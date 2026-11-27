@@ -1,12 +1,14 @@
-# Database Schema (SQLite, Alembic-managed)
+# Database Schema (MySQL operational DB / SQLite audit store)
 
-Database file: `data.db` (path from `DATABASE_PATH`). Every connection: `PRAGMA foreign_keys=ON`,
-`journal_mode=WAL`, `busy_timeout=5000`.
+Operational data uses the SQLAlchemy URL in `DATABASE_URL` (MySQL Community 8.4/InnoDB for the migration target;
+SQLite at `DATABASE_PATH` remains a development fallback). Audit events and request activity remain in the SQLite
+file at `AUDIT_DATABASE_PATH`. Alembic manages the operational schema; the audit store creates its own SQLite tables.
 
 ## 0. Implemented schema — differences from the original design
 
-The ORM models in `app/models` and migrations `ca466367c5de` (initial) and `b7d2e4f1a903` (complete domain schema)
-are authoritative; `tests/integration/test_platform.py` asserts the migrated database matches the models exactly.
+The ORM models in `app/models` and Alembic migration chain are authoritative; SQLite migrations are upgraded in place,
+while a clean MySQL database is initialized from current metadata at the baseline migration. The importer preserves
+existing IDs and checks row counts and relationships.
 Where the design below is broader, the implementation is:
 
 | Design item | Implemented as |
@@ -27,14 +29,14 @@ Where the design below is broader, the implementation is:
 
 | Convention | Rule |
 |---|---|
-| Primary keys | `id INTEGER PRIMARY KEY` (SQLAlchemy `Integer`, autoincrement). |
+| Primary keys | `id INTEGER PRIMARY KEY` (SQLAlchemy `Integer`, autoincrement; MySQL uses `AUTO_INCREMENT`). |
 | Codes | Logic-bearing statuses stored as `VARCHAR(32)` codes with `CHECK (col IN (...))`. |
-| Dates | `Date` → SQLite `DATE` text `YYYY-MM-DD`. |
-| Timestamps | `DateTime(timezone=True)` → SQLite text ISO-8601, always UTC. |
-| Hours | `HoursMinutes` TypeDecorator → SQLite `INTEGER` minutes, Python `Decimal` hours. Columns suffixed `_min`. |
-| Percent inputs | `BasisPoints` TypeDecorator → SQLite `INTEGER` 0–10000 (= 0–100.00 %), Python `Decimal`. Columns suffixed `_bp`. |
-| Booleans | `Boolean` → SQLite `INTEGER` 0/1 with CHECK. |
-| JSON | `JSON` → SQLite `TEXT` (used only for audit details, rule triggers, settings values). |
+| Dates | `Date` → native SQL `DATE` (`YYYY-MM-DD`). |
+| Timestamps | `DateTime(timezone=True)` → UTC timestamps; MySQL `DATETIME` does not retain a timezone marker. |
+| Hours | Integer minutes, Python `Decimal` hours. Columns suffixed `_min`. |
+| Percent inputs | Integer 0–10000 (= 0–100.00 %), Python `Decimal`. Columns suffixed `_bp`. |
+| Booleans | SQL `BOOLEAN` (SQLite stores `INTEGER` 0/1). |
+| JSON | SQLAlchemy `JSON` for operational settings and domain metadata; audit details are JSON in SQLite. |
 | **M** (metadata) | `created_at` (NOT NULL, default now UTC), `created_by_id` (FK users, NULL for system/seed), `updated_at` (NOT NULL), `updated_by_id` (FK users NULL). |
 | **V** (versioned) | `version INTEGER NOT NULL DEFAULT 1` — SQLAlchemy `version_id_col` (optimistic concurrency). |
 | **S** (soft delete) | `archived_at` (NULL), `archived_by_id` (FK users NULL), `archive_reason VARCHAR(500)` NULL. Normal queries filter `archived_at IS NULL`. |
@@ -437,10 +439,10 @@ No longer written. Existing rows are copied once to `audit_events` by `app.cli i
 | user_agent | String(200) | Y | truncated |
 | authenticated_windows_principal | String(200) | Y | historical: set by the former IIS setup |
 
-### Audit tables in `data.db`
-- Audit history from the former separate `audit.db` is imported once; that file remains an archive.
+### Audit tables in `AUDIT_DATABASE_PATH` (SQLite)
+- Audit and request history is kept outside the operational database.
 - `audit_events`: the `audit_logs` columns without a foreign key to `users`, plus `actor_name` and `actor_role`
-  snapshots, a unique `event_uid` and `legacy_id`. Written in the same transaction as the change.
+  snapshots, a unique `event_uid` and `legacy_id`. In MySQL mode, written after the operational commit.
 - `request_logs`: one row per request (except `/static/*` and `/health`): `occurred_at`, `request_id`, actor id, name
   and role, `method`, `path`, `query_string`, `status_code`, `duration_ms`, `client_ip`, `user_agent`,
   `windows_principal` (historical). Request bodies and cookies are never stored.

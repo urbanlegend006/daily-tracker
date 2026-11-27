@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+{% from "_macros.html" import error_summary, errors_for, empty %}
+{% block title %}Work calendar{% endblock %}
+{% block content %}
+<h1 class="h2 mb-1">Shared work calendar</h1>
+<p class="text-secondary">Holidays are excluded from missing-entry reminders and submission completeness for every team. Daily entries can still be recorded on these dates.</p>
+{{ error_summary(errors) }}
+<form class="card card-body shadow-sm mb-3" method="post" action="/admin/calendar">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+  <div class="row g-3 align-items-end">
+    <div class="col-12 col-md-4">
+      <label class="form-label" for="f-work_date">Holiday date</label>
+      <input id="f-work_date" name="work_date" type="date" class="form-control{% if 'work_date' in field_errors %} is-invalid{% endif %}" value="{{ form.get('work_date', '') }}" required {% if 'work_date' in field_errors %}aria-invalid="true" aria-describedby="work_date-error"{% endif %}>
+      {{ errors_for(field_errors, 'work_date') }}
+    </div>
+    <div class="col-12 col-md-6">
+      <label class="form-label" for="f-label">Holiday name</label>
+      <input id="f-label" name="label" maxlength="120" class="form-control{% if 'label' in field_errors %} is-invalid{% endif %}" value="{{ form.get('label', '') }}" required {% if 'label' in field_errors %}aria-invalid="true" aria-describedby="label-error"{% endif %}>
+      {{ errors_for(field_errors, 'label') }}
+    </div>
+    <div class="col-12 col-md-2"><button class="btn btn-primary w-100" type="submit">Add holiday</button></div>
+  </div>
+</form>
+<section class="card">
+  <div class="card-header bg-white"><h2 class="h6 mb-0">Configured holidays</h2></div>
+  {% if days %}
+  <div class="table-responsive"><table class="table table-hover mb-0">
+    <thead><tr><th scope="col">Date</th><th scope="col">Holiday</th><th scope="col"><span class="visually-hidden">Actions</span></th></tr></thead>
+    <tbody>{% for day in days %}<tr>
+      <td>{{ day.work_date|date }}</td><td>{{ day.label }}</td>
+      <td class="text-end"><form method="post" action="/admin/calendar/{{ day.id }}/delete" class="d-inline">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <button class="btn btn-sm btn-outline-danger" type="submit" data-confirm="Remove {{ day.label }} from the shared calendar?">Remove</button>
+      </form></td>
+    </tr>{% endfor %}</tbody>
+  </table></div>
+  {% else %}<div class="card-body">{{ empty('No holidays are configured. Weekdays still follow the standard workweek setting.', 'calendar3') }}</div>{% endif %}
+</section>
+{% endblock %}

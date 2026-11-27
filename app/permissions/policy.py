@@ -2,6 +2,7 @@
 
 import hmac
 from dataclasses import dataclass, field
+from datetime import UTC, datetime, timedelta
 from typing import Any
 
 from fastapi import HTTPException, Request
@@ -9,6 +10,7 @@ from sqlalchemy import ColumnElement, exists, false, or_, select, true
 from sqlalchemy.orm import Session
 
 from app.auth.service import is_locked
+from app.config import get_settings
 from app.models import (
     DailyEntry,
     Permission,
@@ -29,17 +31,41 @@ from app.permissions.catalog import (
     ROLE_ACCESS_HELP,
     SCOPE_RANK,
 )
-from app.utils.timeutil import local_today
+from app.utils.timeutil import local_today, utc_now
 
 SESSION_USER = "user_id"
 SESSION_VERSION = "session_version"
 
 
 def current_actor(request: Request, session: Session) -> User:
-    """The signed-in user. Ends the session if the account changed since sign-in."""
+    """The signed-in user. Ends idle, expired, or revoked sessions."""
     user_id = request.session.get(SESSION_USER)
     if not isinstance(user_id, int):
         raise HTTPException(status_code=401, detail={"code": "sign_in_required"})
+    now = utc_now()
+
+    def timestamp(key: str) -> datetime | None:
+        value = request.session.get(key)
+        if not isinstance(value, str):
+            return None
+        try:
+            result = datetime.fromisoformat(value)
+        except ValueError:
+            return None
+        return result.replace(tzinfo=UTC) if result.tzinfo is None else result
+
+    started = timestamp("session_started_at")
+    last_activity = timestamp("session_last_activity_at")
+    settings = get_settings()
+    if (
+        started is None
+        or last_activity is None
+        or now - started >= timedelta(hours=12)
+        or now - last_activity >= timedelta(minutes=settings.session_idle_timeout_minutes)
+    ):
+        request.session.clear()
+        raise HTTPException(status_code=401, detail={"code": "session_expired"})
+    request.session["session_last_activity_at"] = now.isoformat()
     user = session.get(User, user_id)
     credential = user.credential if user is not None else None
     if (

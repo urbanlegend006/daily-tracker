@@ -1,17 +1,22 @@
 # Local setup and operations
 
-The application is intended to run on a Windows host. Follow the Command Prompt or interactive PowerShell setup in
-the [README](../README.md); no PowerShell scripts are needed. Start from the project directory:
+The application is intended to run on a Windows host. Follow the MySQL Community installation and PowerShell setup in
+the [README](../README.md). Once MySQL is configured and `.env` is set, start from the project directory:
 
 ```powershell
-.\.venv\Scripts\python.exe -m app.cli check-db
-.\.venv\Scripts\python.exe -m uvicorn app.main:app --host 127.0.0.1 --port 8000
+.\scripts\run.ps1
 ```
+
+The launcher checks or starts the configured local MySQL Windows service and confirms database connectivity before
+starting Uvicorn. It does not elevate itself; service-start permission failures must be resolved in Services or an
+administrator PowerShell window.
 
 ## Database commands
 
 ```powershell
-.\.venv\Scripts\python.exe -m app.cli init-db                 # create or upgrade data.db (Alembic head)
+.\.venv\Scripts\python.exe -m app.cli check-db-connection     # verify DATABASE_URL
+.\.venv\Scripts\python.exe -m app.cli init-db                 # create or upgrade operational schema
+.\.venv\Scripts\python.exe -m app.cli import-sqlite --source .\data.db # SQLite to MySQL (empty target only)
 .\.venv\Scripts\python.exe -m app.cli seed                    # idempotent: roles, permissions, lookups,
                                                               # settings and the default team (no users)
 .\.venv\Scripts\python.exe -m app.cli create-admin            # Admin account + one-time password
@@ -31,13 +36,13 @@ floors and activity retention; it also has no downgrade.
 
 ```powershell
 .\.venv\Scripts\python.exe -m app.cli backup
-.\.venv\Scripts\python.exe -m app.cli restore .\backups\daily-tracker_YYYYMMDD_HHMMSS.db --yes
+.\.venv\Scripts\python.exe -m app.cli restore .\backups\daily-tracker_YYYYMMDD_HHMMSS.sql --yes
 .\.venv\Scripts\python.exe -m app.cli restore <file> --yes     # non-interactive
 ```
 
-Stop the application before restoring. Restore stages the backup and merges current audit history before replacement.
-Schedule the direct `app.cli backup` command daily with Windows Task Scheduler; backups older than
-`BACKUP_RETENTION_DAYS` are pruned automatically.
+Stop the application before restoring. MySQL backups use `mysqldump` and pair with a SQLite audit snapshot; keep both
+files together. Restore merges audit events by UID. SQLite mode uses the SQLite online backup API. Schedule
+`app.cli backup` daily with Windows Task Scheduler; backups older than `BACKUP_RETENTION_DAYS` are pruned automatically.
 
 ## Accounts on the host
 

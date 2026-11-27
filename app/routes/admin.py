@@ -12,6 +12,7 @@ from app.config import get_settings
 from app.domain.errors import DomainError, check_version
 from app.models import (
     AuditEvent,
+    NonWorkingDay,
     Permission,
     RequestLog,
     Role,
@@ -545,6 +546,100 @@ async def admin_settings_save(ctx: PageContext = Depends(form_context)) -> Respo
     return redirect("/admin/settings")
 
 
+@router.get("/admin/calendar", name="admin_calendar")
+def admin_calendar(ctx: PageContext = Depends(page_context)) -> Response:
+    ctx.access.require("admin.settings")
+    return _calendar_page(ctx)
+
+
+def _calendar_page(
+    ctx: PageContext,
+    errors: dict[str, Any] | None = None,
+    form: dict[str, Any] | None = None,
+    status_code: int = 200,
+) -> Response:
+    days = ctx.session.scalars(
+        select(NonWorkingDay).order_by(NonWorkingDay.work_date, NonWorkingDay.label)
+    ).all()
+    return render(
+        ctx,
+        "admin/calendar.html",
+        {
+            "days": days,
+            "form": form or {},
+            "breadcrumbs": _crumbs(("Work calendar", None)),
+            **(errors or {}),
+        },
+        status_code=status_code,
+    )
+
+
+@router.post("/admin/calendar", name="admin_calendar_create")
+async def admin_calendar_create(ctx: PageContext = Depends(form_context)) -> Response:
+    ctx.access.require("admin.settings")
+    form = form_dict(await ctx.request.form())
+    work_date = parse_date(form.get("work_date"))
+    holiday_label = " ".join(str(form.get("label", "")).split())
+    try:
+        if work_date is None:
+            raise DomainError("calendar_date_required", "Choose a valid date.", field="work_date")
+        if not holiday_label:
+            raise DomainError("calendar_label_required", "Enter a holiday name.", field="label")
+        if len(holiday_label) > 120:
+            raise DomainError(
+                "calendar_label_too_long", "Use at most 120 characters.", field="label"
+            )
+        if (
+            ctx.session.scalar(select(NonWorkingDay.id).where(NonWorkingDay.work_date == work_date))
+            is not None
+        ):
+            raise DomainError(
+                "calendar_date_exists", "A holiday is already set for this date.", field="work_date"
+            )
+        item = NonWorkingDay(work_date=work_date, label=holiday_label)
+        ctx.session.add(item)
+        ctx.session.flush()
+        record(
+            ctx.session,
+            ctx.request,
+            actor=ctx.actor,
+            entity_type="non_working_day",
+            entity_id=item.id,
+            action="calendar_day_create",
+            new_values={"work_date": work_date.isoformat(), "label": holiday_label},
+        )
+        ctx.session.commit()
+    except DomainError as error:
+        ctx.session.rollback()
+        return _calendar_page(ctx, error_context(error), form, error.status_code)
+    flash(ctx.request, f"{holiday_label} added to the shared work calendar.")
+    return redirect("/admin/calendar")
+
+
+@router.post("/admin/calendar/{day_id}/delete", name="admin_calendar_delete")
+def admin_calendar_delete(day_id: int, ctx: PageContext = Depends(form_context)) -> Response:
+    ctx.access.require("admin.settings")
+    item = ctx.session.get(NonWorkingDay, day_id)
+    if item is None:
+        raise DomainError(
+            "calendar_day_not_found", "That calendar date no longer exists.", status_code=404
+        )
+    previous = {"work_date": item.work_date.isoformat(), "label": item.label}
+    ctx.session.delete(item)
+    record(
+        ctx.session,
+        ctx.request,
+        actor=ctx.actor,
+        entity_type="non_working_day",
+        entity_id=item.id,
+        action="calendar_day_delete",
+        previous_values=previous,
+    )
+    ctx.session.commit()
+    flash(ctx.request, f"{item.label} removed from the shared work calendar.")
+    return redirect("/admin/calendar")
+
+
 # --- backups --------------------------------------------------------------------------------
 
 
@@ -552,7 +647,11 @@ async def admin_settings_save(ctx: PageContext = Depends(form_context)) -> Respo
 def admin_backups(ctx: PageContext = Depends(page_context)) -> Response:
     ctx.access.require("admin.backup")
     directory = Path(get_settings().backup_dir)
-    files = sorted(directory.glob("*.db"), reverse=True) if directory.exists() else []
+    files = (
+        sorted([*directory.glob("*.db"), *directory.glob("*.sql")], reverse=True)
+        if directory.exists()
+        else []
+    )
     backups = [
         {
             "name": f.name,
@@ -687,16 +786,17 @@ def audit_page(ctx: PageContext = Depends(page_context)) -> Response:
             model.occurred_at < datetime.combine(end + timedelta(days=1), time.min, zone)
         )
     page_number = max(1, int(params.get("page", "1") or 1))
-    total = ctx.session.scalar(select(func.count()).select_from(statement.subquery())) or 0
-    logs = ctx.session.scalars(
+    audit_session = ctx.session
+    total = audit_session.scalar(select(func.count()).select_from(statement.subquery())) or 0
+    logs = audit_session.scalars(
         statement.order_by(model.occurred_at.desc(), model.id.desc())
         .limit(50)
         .offset((page_number - 1) * 50)
     ).all()
-    entity_types = ctx.session.scalars(
+    entity_types = audit_session.scalars(
         select(AuditEvent.entity_type).distinct().order_by(AuditEvent.entity_type)
     ).all()
-    actions = ctx.session.scalars(
+    actions = audit_session.scalars(
         select(AuditEvent.action).distinct().order_by(AuditEvent.action)
     ).all()
 

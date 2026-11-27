@@ -8,6 +8,7 @@ from typing import Any
 
 from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
+from sqlalchemy.sql.elements import ColumnElement
 
 from app.calculations.capacity import ratio_pct
 from app.calculations.rates import format_percent
@@ -24,6 +25,7 @@ from app.models import (
     Blocker,
     DailyEntry,
     FailureFollowUp,
+    NonWorkingDay,
     Project,
     ProjectHealthHistory,
     ProjectProgressSnapshot,
@@ -39,14 +41,92 @@ from app.services.progress import REPORTABLE_STATUSES
 from app.utils.timeutil import local_today, utc_now
 
 
-def working_days(start: date, end: date, weekdays: list[int]) -> list[date]:
+def working_days(
+    start: date,
+    end: date,
+    weekdays: list[int],
+    non_working_dates: set[date] | None = None,
+) -> list[date]:
+    holidays = non_working_dates or set()
     days = []
     current = start
     while current <= end:
-        if current.weekday() in weekdays:
+        if current.weekday() in weekdays and current not in holidays:
             days.append(current)
         current += timedelta(days=1)
     return days
+
+
+def _non_working_dates(session: Session, start: date, end: date) -> set[date]:
+    return set(
+        session.scalars(
+            select(NonWorkingDay.work_date).where(
+                NonWorkingDay.work_date >= start, NonWorkingDay.work_date <= end
+            )
+        ).all()
+    )
+
+
+def _parse_filter_date(params: Any, name: str) -> date | None:
+    value = params.get(name)
+    if not value:
+        return None
+    try:
+        return date.fromisoformat(value)
+    except (TypeError, ValueError) as error:
+        raise DomainError("invalid_filter", "Dates must use YYYY-MM-DD.") from error
+
+
+@dataclass
+class PersonalFilters:
+    start: date
+    end: date
+    period: str = "30"
+
+    @classmethod
+    def from_params(cls, params: Any, session: Session) -> "PersonalFilters":
+        today = local_today()
+        period = str(params.get("personal_period") or "30")
+        if period == "custom":
+            start = _parse_filter_date(params, "personal_start_date")
+            end = _parse_filter_date(params, "personal_end_date")
+            if start is None or end is None:
+                raise DomainError("custom_range_required", "Choose both dates for a custom range.")
+        elif period in {"7", "30", "90"}:
+            end = today
+            start = end - timedelta(days=int(period) - 1)
+        else:
+            raise DomainError("invalid_period", "Choose 7, 30, 90 days or a custom range.")
+        if start > end:
+            raise DomainError("reverse_date_range", "The start date must be on or before the end.")
+        if end > today:
+            raise DomainError(
+                "future_date_range", "Historical dashboard ranges cannot include future dates."
+            )
+        limit = int(app_settings.load(session).max_report_range_days)
+        if (end - start).days + 1 > limit:
+            raise DomainError("range_too_large", f"Choose a range of at most {limit} days.")
+        return cls(start=start, end=end, period=period)
+
+
+def _bucket_start(day: date, *, daily: bool) -> date:
+    return day if daily else day - timedelta(days=day.weekday())
+
+
+def _bucket_dates(start: date, end: date, *, daily: bool) -> list[date]:
+    first = _bucket_start(start, daily=daily)
+    last = _bucket_start(end, daily=daily)
+    step = timedelta(days=1 if daily else 7)
+    values: list[date] = []
+    current = first
+    while current <= last:
+        values.append(current)
+        current += step
+    return values
+
+
+def _bucket_label(day: date, *, daily: bool) -> str:
+    return day.strftime("%d %b") if daily else f"Week of {day:%d %b}"
 
 
 def _test_totals(session: Session, conditions: list[Any]) -> dict[str, int]:
@@ -60,6 +140,7 @@ def _test_totals(session: Session, conditions: list[Any]) -> dict[str, int]:
         )
         .join(ProjectWorkEntry, ProjectWorkEntry.id == TestMetricEntry.work_entry_id)
         .join(DailyEntry, DailyEntry.id == ProjectWorkEntry.daily_entry_id)
+        .join(Project, Project.id == ProjectWorkEntry.project_id)
         .where(*conditions)
     ).one()
     executed, passed, failed, blocked, skipped = (int(value) for value in row)
@@ -72,9 +153,14 @@ def _test_totals(session: Session, conditions: list[Any]) -> dict[str, int]:
     }
 
 
-def personal(session: Session, access: Access) -> dict[str, Any]:
+def personal(
+    session: Session,
+    access: Access,
+    filters: PersonalFilters | None = None,
+) -> dict[str, Any]:
     actor = access.actor
     today = local_today()
+    filters = filters or PersonalFilters(today - timedelta(days=29), today)
     settings = app_settings.load(session)
     entry = session.scalar(
         select(DailyEntry).where(
@@ -133,20 +219,177 @@ def personal(session: Session, access: Access) -> dict[str, Any]:
         ).all()
     )
     window_start = today - timedelta(days=7)
-    expected = working_days(window_start, today - timedelta(days=1), settings.working_weekdays)
+    reminder_holidays = _non_working_dates(session, window_start, today - timedelta(days=1))
+    expected = working_days(
+        window_start,
+        today - timedelta(days=1),
+        settings.working_weekdays,
+        reminder_holidays,
+    )
     recorded_dates = set(
         session.scalars(
             select(DailyEntry.work_date).where(
                 DailyEntry.user_id == actor.id,
                 DailyEntry.work_date >= window_start,
+                DailyEntry.work_date < today,
+                DailyEntry.status.in_(REPORTABLE_STATUSES),
                 DailyEntry.archived_at.is_(None),
             )
         ).all()
     )
     missing = [day for day in expected if day not in recorded_dates]
+    history_start = max(filters.start, actor.created_at.date())
+    holidays = _non_working_dates(session, filters.start, filters.end)
+    expected_period_days = (
+        working_days(history_start, filters.end, settings.working_weekdays, holidays)
+        if history_start <= filters.end
+        else []
+    )
+    history_conditions = [
+        DailyEntry.user_id == actor.id,
+        DailyEntry.work_date >= filters.start,
+        DailyEntry.work_date <= filters.end,
+        DailyEntry.status.in_(REPORTABLE_STATUSES),
+        DailyEntry.archived_at.is_(None),
+    ]
+    project_scope = access.project_condition("project.view")
+    history_entries = list(
+        session.scalars(
+            select(DailyEntry).where(*history_conditions).order_by(DailyEntry.work_date)
+        ).all()
+    )
+    history_by_date = {item.work_date: item for item in history_entries}
+    total_recorded = sum(item.calc_total_recorded_min for item in history_entries)
+    total_project = sum(item.calc_project_min for item in history_entries)
+    total_productive = sum(item.calc_productive_min for item in history_entries)
+    total_available = sum(item.calc_available_min for item in history_entries)
+    total_overtime = sum(item.calc_overtime_min for item in history_entries)
+    total_unaccounted = sum(item.calc_unaccounted_min for item in history_entries)
+    submission_count = sum(
+        1 for day in expected_period_days if (item := history_by_date.get(day)) is not None
+    )
+    test_totals = _test_totals(
+        session,
+        [*history_conditions, project_scope],
+    )
+    bucket_daily = (filters.end - filters.start).days < 31
+    buckets = _bucket_dates(filters.start, filters.end, daily=bucket_daily)
+    bucket_index = {day: index for index, day in enumerate(buckets)}
+    recorded_by_bucket = [0] * len(buckets)
+    productive_by_bucket = [0] * len(buckets)
+    available_by_bucket = [0] * len(buckets)
+    for item in history_entries:
+        index = bucket_index[_bucket_start(item.work_date, daily=bucket_daily)]
+        recorded_by_bucket[index] += item.calc_total_recorded_min
+        productive_by_bucket[index] += item.calc_productive_min
+        available_by_bucket[index] += item.calc_available_min
+    allocation_rows = session.execute(
+        select(Project.code, func.sum(ProjectWorkEntry.hours_min))
+        .join(ProjectWorkEntry, ProjectWorkEntry.project_id == Project.id)
+        .join(DailyEntry, DailyEntry.id == ProjectWorkEntry.daily_entry_id)
+        .where(*history_conditions, project_scope)
+        .group_by(Project.code)
+        .order_by(func.sum(ProjectWorkEntry.hours_min).desc(), Project.code)
+    ).all()
+    visible_project_min = sum(int(minutes or 0) for _code, minutes in allocation_rows)
+    top_allocation = [(code, int(minutes or 0)) for code, minutes in allocation_rows[:9]]
+    other_allocation = sum(int(minutes or 0) for _code, minutes in allocation_rows[9:])
+    if other_allocation:
+        top_allocation.append(("Other projects", other_allocation))
+    project_codes = [code for code, _minutes in top_allocation]
+    by_project: dict[tuple[date, str], int] = defaultdict(int)
+    effort_rows = session.execute(
+        select(DailyEntry.work_date, Project.code, func.sum(ProjectWorkEntry.hours_min))
+        .join(ProjectWorkEntry, ProjectWorkEntry.daily_entry_id == DailyEntry.id)
+        .join(Project, Project.id == ProjectWorkEntry.project_id)
+        .where(*history_conditions, project_scope)
+        .group_by(DailyEntry.work_date, Project.code)
+    ).all()
+    for work_date, code, minutes in effort_rows:
+        bucket = _bucket_start(work_date, daily=bucket_daily)
+        key = code if code in project_codes else "Other projects"
+        by_project[(bucket, key)] += int(minutes or 0)
+    effort_series = [
+        {
+            "name": code,
+            "data": [
+                round(by_project[(day, code)] / 60, 2) if by_project[(day, code)] else 0
+                for day in buckets
+            ],
+        }
+        for code in project_codes
+    ]
+    nonproject_by_bucket = [
+        max(0, recorded_by_bucket[index] - sum(by_project[(day, code)] for code in project_codes))
+        for index, day in enumerate(buckets)
+    ]
+    effort_series.append(
+        {"name": "Other work", "data": [round(value / 60, 2) for value in nonproject_by_bucket]}
+    )
+    categories = [_bucket_label(day, daily=bucket_daily) for day in buckets]
+    utilization_values = [
+        float(ratio_pct(productive_by_bucket[index], available_by_bucket[index]) or Decimal(0))
+        if available_by_bucket[index] > 0
+        else None
+        for index in range(len(buckets))
+    ]
+    allocation_chart = {
+        "type": "bar",
+        "title": "Project allocation (hours)",
+        "x_label": "Project",
+        "y_label": "Hours",
+        "categories": [code for code, _minutes in top_allocation],
+        "series": [
+            {"name": "Hours", "data": [round(minutes / 60, 2) for _code, minutes in top_allocation]}
+        ],
+    }
+    visible_projects = list(
+        session.scalars(
+            select(Project)
+            .where(
+                project_scope,
+                Project.archived_at.is_(None),
+                Project.status.in_(("onboarding", "active", "on_hold")),
+            )
+            .order_by(Project.code)
+        ).all()
+    )
+    project_ids = [project.id for project in visible_projects] or [-1]
+    latest_snapshot_ids = (
+        select(func.max(ProjectProgressSnapshot.id))
+        .where(
+            ProjectProgressSnapshot.project_id.in_(project_ids),
+            ProjectProgressSnapshot.snapshot_date <= today,
+        )
+        .group_by(ProjectProgressSnapshot.project_id)
+    )
+    snapshots = {
+        snapshot.project_id: snapshot
+        for snapshot in session.scalars(
+            select(ProjectProgressSnapshot).where(
+                ProjectProgressSnapshot.id.in_(latest_snapshot_ids)
+            )
+        ).all()
+    }
+    test_chart = {
+        "type": "stacked",
+        "title": "Test outcomes",
+        "x_label": "Period",
+        "y_label": "Tests",
+        "categories": ["Selected period"],
+        "series": [
+            {"name": name, "data": [test_totals[key]]}
+            for key, name in (
+                ("passed", "Passed"),
+                ("failed", "Failed"),
+                ("blocked", "Blocked"),
+                ("skipped", "Skipped"),
+            )
+        ],
+    }
     summary = None
     if entry is not None:
-        totals = _test_totals(session, [ProjectWorkEntry.daily_entry_id == entry.id])
+        totals = _test_totals(session, [ProjectWorkEntry.daily_entry_id == entry.id, project_scope])
         pending_lead = session.scalar(
             select(func.count(FailureFollowUp.id)).where(
                 FailureFollowUp.daily_entry_id == entry.id,
@@ -177,6 +420,46 @@ def personal(session: Session, access: Access) -> dict[str, Any]:
         "pending_followups": pending_followups,
         "overdue_actions": overdue_actions,
         "missing_days": missing,
+        "filters": filters,
+        "history": {
+            "recorded_min": total_recorded,
+            "project_min": total_project,
+            "visible_project_min": visible_project_min,
+            "productive_min": total_productive,
+            "available_min": total_available,
+            "overtime_min": total_overtime,
+            "unaccounted_min": total_unaccounted,
+            "utilization": ratio_pct(total_productive, total_available),
+            "submission_count": submission_count,
+            "expected_count": len(expected_period_days),
+            "submission_rate": ratio_pct(submission_count, len(expected_period_days)),
+            "tests": test_totals,
+            "test_pass_rate": ratio_pct(test_totals["passed"], test_totals["executed"]),
+            "test_failure_rate": ratio_pct(test_totals["failed"], test_totals["executed"]),
+        },
+        "visible_projects": visible_projects,
+        "snapshots": snapshots,
+        "allocation": top_allocation,
+        "charts": {
+            "effort": {
+                "type": "stacked",
+                "title": "Recorded effort by period (hours)",
+                "x_label": "Date",
+                "y_label": "Hours",
+                "categories": categories,
+                "series": effort_series,
+            },
+            "utilization": {
+                "type": "line",
+                "title": "Capacity utilization by period (%)",
+                "x_label": "Date",
+                "y_label": "Utilization %",
+                "categories": categories,
+                "series": [{"name": "Utilization", "data": utilization_values}],
+            },
+            "allocation": allocation_chart,
+            "tests": test_chart,
+        },
         "summary": summary,
         "now": utc_now(),
     }
@@ -186,6 +469,7 @@ def personal(session: Session, access: Access) -> dict[str, Any]:
 class TeamFilters:
     start: date
     end: date
+    period: str = "30"
     team_id: int | None = None
     user_id: int | None = None
     project_id: int | None = None
@@ -210,18 +494,35 @@ class TeamFilters:
         start = parse_date("start_date")
         end = parse_date("end_date")
         today = local_today()
+        raw_period = params.get("team_period")
+        period = str(raw_period or ("custom" if start or end else "30"))
         if exact:
             start = end = exact
-        start = start or end or today
-        end = end or start
+            period = "exact"
+        elif period in {"7", "30", "90"}:
+            end = today
+            start = end - timedelta(days=int(period) - 1)
+        elif period == "custom":
+            if start is None or end is None:
+                raise DomainError("custom_range_required", "Choose both dates for a custom range.")
+            start = start or end
+            end = end or start
+        else:
+            raise DomainError("invalid_period", "Choose 7, 30, 90 days or a custom range.")
+        assert start is not None and end is not None
         if start > end:
             raise DomainError("reverse_date_range", "The start date must be on or before the end.")
+        if end > today:
+            raise DomainError(
+                "future_date_range", "Historical dashboard ranges cannot include future dates."
+            )
         limit = int(app_settings.load(session).max_report_range_days)
-        if (end - start).days > limit:
+        if (end - start).days + 1 > limit:
             raise DomainError("range_too_large", f"Choose a range of at most {limit} days.")
         return cls(
             start=start,
             end=end,
+            period=period,
             team_id=parse_int("team_id"),
             user_id=parse_int("user_id"),
             project_id=parse_int("project_id"),
@@ -262,6 +563,8 @@ def team(session: Session, access: Access, filters: TeamFilters) -> dict[str, An
         DailyEntry.archived_at.is_(None),
     ]
     if filters.project_id:
+        if not access.can_on_project("project.view", filters.project_id):
+            raise DomainError("forbidden", "This project is outside your scope.", status_code=403)
         entry_conditions.append(
             DailyEntry.id.in_(
                 select(ProjectWorkEntry.daily_entry_id).where(
@@ -270,21 +573,37 @@ def team(session: Session, access: Access, filters: TeamFilters) -> dict[str, An
             )
         )
     entries = list(session.scalars(select(DailyEntry).where(*entry_conditions)).all())
-    by_user_date = {(entry.user_id, entry.work_date): entry for entry in entries}
     reportable = [entry for entry in entries if entry.status in REPORTABLE_STATUSES]
-
-    days = working_days(filters.start, filters.end, settings.working_weekdays)
-    submission_rows = []
-    missing_rows = []
+    holiday_dates = _non_working_dates(session, filters.start, filters.end)
+    days = working_days(filters.start, filters.end, settings.working_weekdays, holiday_dates)
+    submission_entries = list(
+        session.scalars(
+            select(DailyEntry).where(
+                DailyEntry.user_id.in_(member_ids),
+                DailyEntry.work_date >= filters.start,
+                DailyEntry.work_date <= filters.end,
+                DailyEntry.archived_at.is_(None),
+            )
+        ).all()
+    )
+    by_user_date = {(entry.user_id, entry.work_date): entry for entry in submission_entries}
+    submission_rows: list[dict[str, Any]] = []
+    missing_rows: list[dict[str, Any]] = []
     for member in members:
         statuses = [by_user_date.get((member.id, day)) for day in days]
-        missing_days = [day for day, entry in zip(days, statuses, strict=True) if entry is None]
+        missing_days = [
+            day
+            for day, entry in zip(days, statuses, strict=True)
+            if entry is None or entry.status not in REPORTABLE_STATUSES
+        ]
         latest = by_user_date.get((member.id, filters.end))
         submission_rows.append({"user": member, "entry": latest, "missing": len(missing_days)})
         if missing_days:
             missing_rows.append({"user": member, "days": missing_days})
     available = sum(entry.calc_available_min for entry in reportable)
     productive = sum(entry.calc_productive_min for entry in reportable)
+    project_minutes_total = sum(entry.calc_project_min for entry in reportable)
+    nonproject_minutes_total = sum(entry.calc_non_project_min for entry in reportable)
     over = [
         entry for entry in reportable if entry.calc_total_recorded_min > entry.calc_available_min
     ]
@@ -294,18 +613,31 @@ def team(session: Session, access: Access, filters: TeamFilters) -> dict[str, An
         if entry.calc_available_min > 0 and entry.calc_total_recorded_min < entry.calc_available_min
     ]
     names = {member.id: member.display_name for member in members}
+    workday_set = set(days)
 
-    reportable_conditions = [*entry_conditions, DailyEntry.status.in_(REPORTABLE_STATUSES)]
+    reportable_conditions: list[ColumnElement[bool]] = [
+        *entry_conditions,
+        DailyEntry.status.in_(REPORTABLE_STATUSES),
+    ]
+    report_scope = access.scope("report.view")
+    visible_project_condition: ColumnElement[bool]
+    if report_scope == "all" or (report_scope == "team" and access.scope("project.view") == "all"):
+        visible_project_condition = Project.id.is_not(None)
+    elif report_scope == "team":
+        visible_project_condition = access.project_condition("project.view")
+    else:
+        visible_project_condition = access.project_condition("report.view")
     allocation = session.execute(
         select(Project.code, func.sum(ProjectWorkEntry.hours_min))
         .join(ProjectWorkEntry, ProjectWorkEntry.project_id == Project.id)
         .join(DailyEntry, DailyEntry.id == ProjectWorkEntry.daily_entry_id)
-        .where(*reportable_conditions)
+        .where(*reportable_conditions, visible_project_condition)
         .group_by(Project.code)
         .order_by(Project.code)
     ).all()
 
     test_conditions = list(reportable_conditions)
+    test_conditions.append(visible_project_condition)
     if filters.project_id:
         test_conditions.append(ProjectWorkEntry.project_id == filters.project_id)
     tests = _test_totals(session, test_conditions)
@@ -320,17 +652,16 @@ def team(session: Session, access: Access, filters: TeamFilters) -> dict[str, An
         .join(TestMetricEntry, TestMetricEntry.testing_category_id == TestingCategory.id)
         .join(ProjectWorkEntry, ProjectWorkEntry.id == TestMetricEntry.work_entry_id)
         .join(DailyEntry, DailyEntry.id == ProjectWorkEntry.daily_entry_id)
+        .join(Project, Project.id == ProjectWorkEntry.project_id)
         .where(*test_conditions)
         .group_by(TestingCategory.label, TestingCategory.sort_order)
         .order_by(TestingCategory.sort_order)
     ).all()
 
-    project_conditions = [
+    project_conditions: list[ColumnElement[bool]] = [
         Project.archived_at.is_(None),
         Project.status.in_(("onboarding", "active", "on_hold")),
-        access.project_condition("report.view")
-        if access.scope("report.view") not in ("all", "team")
-        else Project.id.is_not(None),
+        visible_project_condition,
     ]
     if filters.project_id:
         project_conditions.append(Project.id == filters.project_id)
@@ -419,6 +750,12 @@ def team(session: Session, access: Access, filters: TeamFilters) -> dict[str, An
     )
     project_names = {project.id: project.code for project in projects}
     utilization = ratio_pct(productive, available)
+    expected_entries = len(members) * len(days)
+    submitted_entries = sum(
+        1
+        for entry in submission_entries
+        if entry.work_date in workday_set and entry.status in REPORTABLE_STATUSES
+    )
     summary = team_summary(
         TeamSummaryInput(
             work_date=filters.end,
@@ -432,13 +769,43 @@ def team(session: Session, access: Access, filters: TeamFilters) -> dict[str, An
             missing=sum(
                 1
                 for member in members
-                if filters.end in days and (member.id, filters.end) not in by_user_date
+                if filters.end in days
+                and (
+                    (entry := by_user_date.get((member.id, filters.end))) is None
+                    or entry.status not in REPORTABLE_STATUSES
+                )
             ),
             over_capacity=len({entry.user_id for entry in over}),
             utilization_pct=utilization,
         )
     )
     charts = {
+        "effort_trend": {
+            "type": "stacked",
+            "title": "Recorded effort by period (hours)",
+            "x_label": "Date",
+            "y_label": "Hours",
+            "categories": [
+                _bucket_label(day, daily=(filters.end - filters.start).days < 31)
+                for day in _bucket_dates(
+                    filters.start, filters.end, daily=(filters.end - filters.start).days < 31
+                )
+            ],
+            "series": [],
+        },
+        "utilization_trend": {
+            "type": "line",
+            "title": "Team capacity utilization by period (%)",
+            "x_label": "Date",
+            "y_label": "Utilization %",
+            "categories": [
+                _bucket_label(day, daily=(filters.end - filters.start).days < 31)
+                for day in _bucket_dates(
+                    filters.start, filters.end, daily=(filters.end - filters.start).days < 31
+                )
+            ],
+            "series": [],
+        },
         "allocation": {
             "type": "bar",
             "title": "Project allocation (hours)",
@@ -495,14 +862,53 @@ def team(session: Session, access: Access, filters: TeamFilters) -> dict[str, An
             ],
         },
     }
+    trend_dates = _bucket_dates(
+        filters.start,
+        filters.end,
+        daily=(filters.end - filters.start).days < 31,
+    )
+    trend_index = {day: index for index, day in enumerate(trend_dates)}
+    project_minutes = [0] * len(trend_dates)
+    nonproject_minutes = [0] * len(trend_dates)
+    productive_minutes = [0] * len(trend_dates)
+    available_minutes = [0] * len(trend_dates)
+    for entry in reportable:
+        index = trend_index[
+            _bucket_start(entry.work_date, daily=(filters.end - filters.start).days < 31)
+        ]
+        project_minutes[index] += entry.calc_project_min
+        nonproject_minutes[index] += entry.calc_non_project_min
+        productive_minutes[index] += entry.calc_productive_min
+        available_minutes[index] += entry.calc_available_min
+    charts["effort_trend"]["series"] = [
+        {"name": "Project work", "data": [round(value / 60, 2) for value in project_minutes]},
+        {"name": "Non-project", "data": [round(value / 60, 2) for value in nonproject_minutes]},
+    ]
+    charts["utilization_trend"]["series"] = [
+        {
+            "name": "Utilization",
+            "data": [
+                float(ratio_pct(productive_minutes[index], available_minutes[index]) or Decimal(0))
+                if available_minutes[index] > 0
+                else None
+                for index in range(len(trend_dates))
+            ],
+        }
+    ]
     return {
         "filters": filters,
         "members": members,
         "submission_rows": submission_rows,
         "missing_rows": missing_rows,
+        "missing_entry_count": sum(len(row["days"]) for row in missing_rows),
         "utilization": utilization,
+        "submission_rate": ratio_pct(submitted_entries, expected_entries),
+        "submitted_entries": submitted_entries,
+        "expected_entries": expected_entries,
         "available_min": available,
         "productive_min": productive,
+        "project_min": project_minutes_total,
+        "nonproject_min": nonproject_minutes_total,
         "over": over,
         "under": under,
         "names": names,

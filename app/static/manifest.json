@@ -1,0 +1,17 @@
+{
+  "name": "Daily Tracker",
+  "short_name": "Daily Tracker",
+  "description": "Engineering daily activity, capacity, test execution, and project health tracker.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#f1f5f9",
+  "theme_color": "#1a1f36",
+  "icons": [
+    {
+      "src": "/static/favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}

@@ -7,17 +7,17 @@ Single source of truth for assumptions and stakeholder decisions. Referenced by 
 
 | ID | Decision |
 |---|---|
-| SD-1 | **Email and password sign-in (interim).** IIS is unavailable, so users sign in with an `@pfizer.com` email and a password stored as an Argon2id hash in `user_credentials` (`data.db`). Users self-register; the Admin activates them. Azure AD will replace this in a later release. The session is kept in a signed, HTTP-only, SameSite=Lax cookie. |
+| SD-1 | **Email and password sign-in (interim).** IIS is unavailable, so users sign in with an `@pfizer.com` email and a password stored as an Argon2id hash in `user_credentials` (MySQL operational DB; SQLite fallback). Users self-register; the Admin activates them. Azure AD may replace this later. The session is kept in a signed, HTTP-only, SameSite=Lax cookie. |
 | SD-2 | Role-based permissions are enforced centrally for the signed-in user. Roles: Automation Engineer, Automation Lead, Automation Manager and Admin. |
 | SD-3 | Administrative and override actions are restricted to the single Admin account. Development has an explicit `admin` / `admin` bootstrap with forced first change; production has no default password and is bootstrapped by an authorised host operator with a random one-time password. |
-| SD-4 | Every state-changing request is audited with acting user, UTC timestamp, client IP, truncated user agent and correlation ID, in the same transaction as the change. Request activity is kept 30 days, then archived to a file. |
+| SD-4 | Every state-changing request is audited with acting user, UTC timestamp, client IP, truncated user agent and correlation ID. In MySQL mode the audit event is written to the SQLite audit store after the operational commit; request activity is kept 30 days, then archived to a file. |
 | SD-5 | Teammates reach the app over plain HTTP on the corporate network (no certificate available); Uvicorn binds to the host's corporate address. Accepted for development only. |
 | SD-6 | Activity on a project the engineer is not assigned to: **warn, allow save, flag**; a Lead/Manager/Admin must confirm the flag when reviewing the entry. |
 | SD-7 | **Git is not used.** No Git commands, hooks, Git-based versioning or Git-dependent dependencies. Distribution is by folder copy/zip. |
-| SD-8 | Daily SQLite backup scheduled with Windows Task Scheduler (`python -m app.cli backup`) plus manual backup/restore commands and an Administration → Backups page. An in-application scheduler was not added. |
+| SD-8 | Daily operational-database and SQLite audit-store backup scheduled with Windows Task Scheduler (`python -m app.cli backup`) plus manual backup/restore commands and an Administration → Backups page. An in-application scheduler was not added. |
 | SD-9 | Code and database live in `C:\dev\daily-tracker` (outside OneDrive). |
 | SD-10 | Design (Phases 0–1) is reviewed by the stakeholder before implementation. |
-| SD-11 | Exactly one Admin account has override and administration permissions. Production will use SQL Server and Azure AD. |
+| SD-11 | Exactly one Admin account has override and administration permissions. MySQL Community 8.4 is the selected operational database; local password sign-in remains unchanged for this migration. |
 
 ## Platform and environment
 
@@ -25,8 +25,8 @@ Single source of truth for assumptions and stakeholder decisions. Referenced by 
 |---|---|
 | A-1 | Host OS is Windows 10/11 (currently an Amazon WorkSpaces VDI); Python 3.12+ (3.13.7 present). IIS is not available. Node.js is not required. |
 | A-2 | PyPI and the npm registry (for one-time download of vendored front-end assets) are reachable during installation only. |
-| A-3 | SQLite ≥ 3.35 (bundled with Python 3.12+). WAL journal mode, `foreign_keys=ON`, `busy_timeout=5000` on every connection. |
-| A-4 | One application process (one Uvicorn worker) — required for SQLite write safety. |
+| A-3 | MySQL Community Server 8.4 LTS is the Windows operational target; SQLite ≥ 3.35 (bundled with Python 3.12+) remains for audit data and optional local operational fallback. SQLite enables WAL, foreign keys, and a 5-second busy timeout. |
+| A-4 | One application process (one Uvicorn worker) is the supported deployment until multi-worker behavior is validated. |
 | A-5 | Playwright browser tests use the Playwright Chromium headless build (`python -m playwright install chromium`) and are skipped when Playwright is unavailable. |
 
 ## Data and time
@@ -44,7 +44,7 @@ Single source of truth for assumptions and stakeholder decisions. Referenced by 
 | A-18 | KPI/report calculations include only **reportable** daily-entry statuses: Submitted, Reviewed, Locked (configurable). Search can show all statuses the viewer may see. |
 | A-19 | "End of day" for follow-up targets = 22:00 Asia/Kolkata (configurable). |
 | A-20 | Business records are archived (soft-deleted) via `archived_at`/`archived_by`; submitted daily entries are never hard-deleted through normal screens. Only Draft entries that were never submitted may be discarded by their owner (audited "controlled delete"). |
-| A-21 | One active daily entry per engineer per work date (partial unique index on non-archived rows). No versioning of entries; history via audit log. |
+| A-21 | One active daily entry per engineer per work date (MySQL generated active-date column and unique key; SQLite partial unique index). No versioning of entries; history via audit log. |
 
 ## Organisation
 

@@ -11,6 +11,8 @@ class Settings(BaseSettings):
     app_env: str = "development"
     app_host: str = "127.0.0.1"
     app_port: int = 8000
+    database_url: str | None = None
+    database_migration_url: str | None = None
     database_path: Path = Path("data.db")
     audit_database_path: Path = Path("audit.db")
     backup_dir: Path = Path("backups")
@@ -21,6 +23,9 @@ class Settings(BaseSettings):
     allowed_email_domain: str = "pfizer.com"
     lockout_threshold: int = 10
     lockout_minutes: int = 30
+    login_ip_failure_limit: int = Field(default=60, ge=1)
+    login_ip_window_minutes: int = Field(default=15, ge=1)
+    session_idle_timeout_minutes: int = Field(default=60, ge=1)
     activity_retention_days: int = 30
     archive_dir: Path = Path("archive")
     allowed_client_networks: str = ""

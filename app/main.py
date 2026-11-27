@@ -24,11 +24,11 @@ from starlette.responses import Response
 from alembic.config import Config
 from alembic.script import ScriptDirectory
 from app.api.v1 import router as api_router
-from app.audit_store import get_store
 from app.auth.service import admin_usernames, development_admin_was_seeded
 from app.config import get_settings
-from app.database import engine, foreign_keys_enabled, set_write_intent
+from app.database import SessionLocal, engine, foreign_keys_enabled, set_write_intent
 from app.domain.errors import DomainError, FieldError
+from app.models import RequestLog
 from app.models.base import utc_now
 from app.permissions.catalog import ADMIN_ACCESS_HELP, ROLE_ACCESS_HELP, SCOPE_ACCESS_HELP
 from app.routes import admin, auth, dashboard, entries, followups, projects, raid, search
@@ -66,6 +66,7 @@ TITLES = {
     404: "Not found",
     409: "Conflict",
     413: "Request too large",
+    429: "Too many sign-in attempts",
     422: "Please check your input",
     423: "Account locked",
     500: "Unexpected error",
@@ -83,9 +84,7 @@ def _prune_activity_log() -> None:
         return
     _last_prune = today
     try:
-        prune_activity(
-            get_store().engine, settings.activity_retention_days, Path(settings.archive_dir)
-        )
+        prune_activity(engine, settings.activity_retention_days, Path(settings.archive_dir))
     except Exception:
         logger.exception("Activity-log retention failed; it will be retried tomorrow.")
 
@@ -100,13 +99,13 @@ async def lifespan(_: FastAPI) -> AsyncIterator[None]:
             raise RuntimeError(
                 "Production mode requires a strong SESSION_SECRET in the host config."
             )
-        with Session(get_store().engine) as session:
-            if development_admin_was_seeded(session):
+        with Session(engine) as operational_session:
+            if development_admin_was_seeded(operational_session):
                 raise RuntimeError(
                     "Production mode cannot use a database with the development Admin bootstrap. "
                     "Create a clean production database and run create-admin."
                 )
-            admins = admin_usernames(session)
+            admins = admin_usernames(operational_session)
             if len(admins) != 1:
                 raise RuntimeError(
                     f"Production mode requires exactly one Admin account; found {len(admins)}."
@@ -165,22 +164,26 @@ async def request_controls(request: Request, call_next: RequestResponseEndpoint)
 def _log_request(request: Request, status_code: int, elapsed_ms: float) -> bool:
     actor_id, actor_name, actor_role = getattr(request.state, "audit_actor", (None, None, None))
     try:
-        get_store().write_request(
-            {
-                "occurred_at": utc_now(),
-                "request_id": request.state.request_id,
-                "actor_user_id": actor_id,
-                "actor_name": actor_name,
-                "actor_role": actor_role,
-                "method": request.method[:10],
-                "path": request.url.path[:500],
-                "query_string": request.url.query[:2000] or None,
-                "status_code": status_code,
-                "duration_ms": round(elapsed_ms),
-                "client_ip": request.client.host if request.client else None,
-                "user_agent": request.headers.get("user-agent", "")[:200] or None,
-            }
-        )
+        with SessionLocal() as session:
+            session.add(
+                RequestLog(
+                    {
+                        "occurred_at": utc_now(),
+                        "request_id": request.state.request_id,
+                        "actor_user_id": actor_id,
+                        "actor_name": actor_name,
+                        "actor_role": actor_role,
+                        "method": request.method[:10],
+                        "path": request.url.path[:500],
+                        "query_string": request.url.query[:2000] or None,
+                        "status_code": status_code,
+                        "duration_ms": round(elapsed_ms),
+                        "client_ip": request.client.host if request.client else None,
+                        "user_agent": request.headers.get("user-agent", "")[:200] or None,
+                    }
+                )
+            )
+            session.commit()
         return True
     except Exception:
         logger.exception("Failed to write the request log request_id=%s", request.state.request_id)

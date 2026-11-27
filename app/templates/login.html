@@ -2,25 +2,48 @@
 {% from "_macros.html" import error_summary, errors_for %}
 {% block title %}Sign in{% endblock %}
 {% block content %}
-<div class="row justify-content-center">
-  <div class="col-12 col-md-8 col-xl-5">
-    <h1 class="h2 mb-3">Sign in</h1>
-    {% if notice %}<div class="alert alert-{{ notice.level }}" role="{{ 'alert' if notice.level in ['warning', 'danger'] else 'status' }}">{{ notice.message }}</div>{% endif %}
-    {{ error_summary(errors) }}
-    <form method="post" action="/login" class="card card-body shadow-sm" novalidate>
-      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-      <input type="hidden" name="next" value="{{ next_path }}">
-      <label for="f-email" class="form-label">Email</label>
-      <input id="f-email" name="email" class="form-control form-control-lg{% if 'email' in field_errors %} is-invalid{% endif %}" maxlength="254" autocomplete="username" value="{{ form.get('email', '') }}" required autofocus {% if 'email' in field_errors %}aria-invalid="true" aria-describedby="email-error"{% else %}aria-describedby="email-help"{% endif %}>
-      <div id="email-help" class="form-text mb-2">Your @{{ settings.allowed_email_domain }} address. The Admin signs in with the username <code>admin</code>.</div>
-      {{ errors_for(field_errors, 'email') }}
-      <label for="f-password" class="form-label mt-2">Password</label>
-      <input id="f-password" name="password" type="password" class="form-control form-control-lg{% if 'password' in field_errors %} is-invalid{% endif %}" maxlength="128" autocomplete="current-password" required {% if 'password' in field_errors %}aria-invalid="true" aria-describedby="password-error"{% endif %}>
-      {{ errors_for(field_errors, 'password') }}
-      <button type="submit" class="btn btn-primary btn-lg mt-3">Sign in</button>
-    </form>
-    <p class="mt-3 mb-1">New to Daily Tracker? <a href="/register">Register for an account</a>.</p>
-    <p class="small text-secondary">Forgot your password? Ask the Admin for a temporary password.</p>
+<div class="auth-shell">
+  <div class="card auth-card">
+    <div class="row g-0">
+      <div class="col-lg-5 d-none d-lg-flex auth-hero">
+        <div>
+          <span class="env-pill mb-3 d-inline-block">Engineering Operations</span>
+          <h2 class="h3 fw-bold mb-2">Daily Tracker</h2>
+          <p class="small opacity-75 mb-0">Deterministic activity logging, capacity analytics, test execution metrics, and RAID governance — built for engineering clarity.</p>
+          <ul class="auth-hero-list">
+            <li><i class="bi bi-clock-history" aria-hidden="true"></i><span>Track capacity &amp; project utilization effortlessly</span></li>
+            <li><i class="bi bi-check2-square" aria-hidden="true"></i><span>Log UI &amp; API test runs with automated KPIs</span></li>
+            <li><i class="bi bi-shield-check" aria-hidden="true"></i><span>Full audit trail &amp; role-based project health</span></li>
+          </ul>
+        </div>
+        <p class="small opacity-75 mb-0">Offline-ready · WCAG 2.1 AA · Light &amp; Dark mode</p>
+      </div>
+      <div class="col-12 col-lg-7 auth-panel">
+        <h1 class="h2 mb-1">Sign in</h1>
+        <p class="text-secondary small mb-3">Welcome back. Enter your credentials to open your workspace.</p>
+        {% if notice %}<div class="alert alert-{{ notice.level }}" role="{{ 'alert' if notice.level in ['warning', 'danger'] else 'status' }}">{{ notice.message }}</div>{% endif %}
+        {{ error_summary(errors) }}
+        <form method="post" action="/login" novalidate>
+          <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+          <input type="hidden" name="next" value="{{ next_path }}">
+          <div class="mb-3">
+            <label for="f-email" class="form-label">Email</label>
+            <input id="f-email" name="email" class="form-control form-control-lg{% if 'email' in field_errors %} is-invalid{% endif %}" maxlength="254" autocomplete="username" value="{{ form.get('email', '') }}" required autofocus {% if 'email' in field_errors %}aria-invalid="true" aria-describedby="email-error"{% else %}aria-describedby="email-help"{% endif %}>
+            <div id="email-help" class="form-text">Your @{{ settings.allowed_email_domain }} address. The Admin signs in with the username <code>admin</code>.</div>
+            {{ errors_for(field_errors, 'email') }}
+          </div>
+          <div class="mb-3">
+            <label for="f-password" class="form-label">Password</label>
+            <input id="f-password" name="password" type="password" class="form-control form-control-lg{% if 'password' in field_errors %} is-invalid{% endif %}" maxlength="128" autocomplete="current-password" required {% if 'password' in field_errors %}aria-invalid="true" aria-describedby="password-error"{% endif %}>
+            {{ errors_for(field_errors, 'password') }}
+          </div>
+          <button type="submit" class="btn btn-primary btn-lg w-100 mt-2">Sign in</button>
+        </form>
+        <hr class="my-4">
+        <p class="mb-1 small">New to Daily Tracker? <a href="/register" class="fw-semibold">Register for an account</a>.</p>
+        <p class="small text-secondary mb-0">Forgot your password? Ask the Admin for a temporary password.</p>
+      </div>
+    </div>
   </div>
 </div>
 {% endblock %}

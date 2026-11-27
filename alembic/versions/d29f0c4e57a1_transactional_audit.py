@@ -17,6 +17,8 @@ depends_on: str | Sequence[str] | None = None
 
 
 def upgrade() -> None:
+    if op.get_bind().dialect.name == "mysql":
+        return
     op.create_table(
         "audit_events",
         sa.Column("id", sa.Integer(), primary_key=True),

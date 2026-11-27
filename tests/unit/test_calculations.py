@@ -1,9 +1,11 @@
+from datetime import date
 from decimal import Decimal
 
 import pytest
 
 from app.calculations.capacity import calculate_capacity, ratio_pct
 from app.calculations.rates import format_percent, metric_rates
+from app.services.dashboard import working_days
 
 
 def test_john_acceptance_capacity() -> None:
@@ -14,6 +16,21 @@ def test_john_acceptance_capacity() -> None:
     assert totals.project_utilization_pct == Decimal(100)
     assert totals.overtime_min == 0
     assert totals.unaccounted_min == 0
+
+
+def test_working_days_skip_shared_holidays() -> None:
+    days = working_days(
+        date(2026, 11, 21),
+        date(2026, 11, 27),
+        [0, 1, 2, 3, 4],
+        {date(2026, 11, 25)},
+    )
+    assert days == [
+        date(2026, 11, 23),
+        date(2026, 11, 24),
+        date(2026, 11, 26),
+        date(2026, 11, 27),
+    ]
 
 
 def test_overtime_and_unaccounted_time() -> None:

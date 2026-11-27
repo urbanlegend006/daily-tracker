@@ -32,8 +32,8 @@
   {% if entry %}<input type="hidden" name="entry_id" value="{{ entry.id }}"><input type="hidden" name="version" value="{{ form.get('version') or entry.version }}">{% endif %}
   <div class="row g-4">
     <div class="col-12 col-xl-8">
-      <section class="card shadow-sm mb-4" aria-labelledby="day-heading">
-        <div class="card-header bg-white"><h2 class="h5 mb-0" id="day-heading">Day details</h2></div>
+      <section class="card section-day shadow-sm mb-4" aria-labelledby="day-heading">
+        <div class="card-header bg-white"><h2 class="h5 mb-0" id="day-heading"><i class="bi bi-calendar-day text-primary me-1" aria-hidden="true"></i> Day details</h2></div>
         <div class="card-body"><div class="row g-3">
           {{ input('work_date', 'Work date', form, field_errors, type='date', required=true) }}
           {{ input('job_function', 'Role or job function for the day', form, field_errors, required=true, attrs='maxlength="100"') }}
@@ -43,17 +43,17 @@
           {{ input('overtime_explanation', 'Overtime explanation', form, field_errors, type='textarea', col='col-12', help='Required on submission when overtime exceeds the configured threshold.', attrs='maxlength="1000"') }}
         </div></div>
       </section>
-      <section class="card shadow-sm mb-4" aria-labelledby="nonproject-heading">
-        <div class="card-header bg-white"><h2 class="h5 mb-0" id="nonproject-heading">Time not linked to a project</h2></div>
+      <section class="card section-nonproject shadow-sm mb-4" aria-labelledby="nonproject-heading">
+        <div class="card-header bg-white"><h2 class="h5 mb-0" id="nonproject-heading"><i class="bi bi-clock-history text-primary me-1" aria-hidden="true"></i> Time not linked to a project</h2></div>
         <div class="card-body"><div class="row g-3">
           {% for field, title in [('leave_hours','Leave'),('holiday_hours','Holiday'),('meeting_hours','Meetings'),('training_hours','Training'),('admin_hours','Administrative'),('support_hours','Support (non-project)'),('other_hours','Other non-project')] %}
           {{ input(field, title ~ ' (h)', form, field_errors, type='number', col='col-6 col-md-4', attrs='min="0" max="24" step="' ~ increment_hours ~ '"', value=form.get(field) or '0') }}
           {% endfor %}
         </div></div>
       </section>
-      <section class="card shadow-sm" aria-labelledby="work-heading">
+      <section class="card section-work shadow-sm" aria-labelledby="work-heading">
         <div class="card-header bg-white d-flex justify-content-between align-items-center">
-          <h2 class="h5 mb-0" id="work-heading">Project work</h2>
+          <h2 class="h5 mb-0" id="work-heading"><i class="bi bi-kanban text-success me-1" aria-hidden="true"></i> Project work</h2>
           <button type="button" class="btn btn-sm btn-outline-primary" id="add-work"><i class="bi bi-plus-lg" aria-hidden="true"></i> Add project work</button>
         </div>
         <div class="card-body">
@@ -70,7 +70,7 @@
     </div>
     <aside class="col-12 col-xl-4">
       <div class="card shadow-sm summary-card">
-        <div class="card-header bg-white"><h2 class="h5 mb-0">Calculated totals</h2></div>
+        <div class="card-header bg-white"><h2 class="h5 mb-0"><i class="bi bi-calculator text-primary me-1" aria-hidden="true"></i> Calculated totals</h2></div>
         <div id="totals-panel" aria-live="polite"><div class="card-body text-secondary small">Calculating…</div></div>
         <div class="card-footer bg-white small text-secondary">Totals are calculated by the server with the same rules used on submission.</div>
       </div>

@@ -1,6 +1,6 @@
 import json
 import re
-from datetime import date, timedelta
+from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 
 import pytest
@@ -18,6 +18,7 @@ from app.models import (
     AuditEvent,
     DailyEntry,
     FailureFollowUp,
+    LoginAttemptWindow,
     Project,
     RequestLog,
     Risk,
@@ -177,6 +178,54 @@ def test_accounts_lock_after_ten_failures_until_unlocked(env: Env) -> None:
     assert env.post(f"/admin/users/{john}/unlock", {}).status_code == 303
     env.logout()
     env.login("john")
+
+
+def test_ip_throttle_preserves_login_details_and_clears_after_success(
+    env: Env, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    settings = get_settings()
+    monkeypatch.setattr(settings, "login_ip_failure_limit", 2)
+    monkeypatch.setattr(settings, "login_ip_window_minutes", 15)
+    for _ in range(2):
+        failed = env.sign_in("john.sample@pfizer.com", "incorrect-password-value")
+        assert failed.status_code == 401 and "Incorrect password" in failed.text
+    limited = env.sign_in("john.sample@pfizer.com", "incorrect-password-value")
+    assert limited.status_code == 429
+    assert "Too many failed sign-in attempts" in limited.text
+    assert 1 <= int(limited.headers["retry-after"]) <= 900
+    with env.sessions() as session:
+        bucket = session.scalar(select(LoginAttemptWindow))
+        assert bucket is not None and bucket.ip_hash != "127.0.0.1"
+
+    retry_time = datetime.now(UTC) + timedelta(minutes=16)
+    monkeypatch.setattr(accounts, "utc_now", lambda: retry_time)
+    signed_in = env.sign_in("john.sample@pfizer.com", TEST_PASSWORD)
+    assert signed_in.status_code == 303
+    with env.sessions() as session:
+        assert session.scalar(select(LoginAttemptWindow)) is None
+
+
+def test_idle_session_expires_and_shows_notice(env: Env, monkeypatch: pytest.MonkeyPatch) -> None:
+    import app.permissions.policy as policy
+
+    now = datetime(2026, 11, 27, tzinfo=UTC)
+    monkeypatch.setattr(accounts, "utc_now", lambda: now)
+    monkeypatch.setattr(policy, "utc_now", lambda: now)
+    env.login("john")
+    monkeypatch.setattr(policy, "utc_now", lambda: now + timedelta(minutes=61))
+    expired = env.client.get("/entries", follow_redirects=False)
+    assert expired.status_code == 303 and "reason=expired" in expired.headers["location"]
+    assert (
+        "Your session expired. Sign in again." in env.client.get(expired.headers["location"]).text
+    )
+
+    monkeypatch.setattr(policy, "utc_now", lambda: now)
+    monkeypatch.setattr(get_settings(), "session_idle_timeout_minutes", 900)
+    env.login("john")
+    monkeypatch.setattr(policy, "utc_now", lambda: now + timedelta(hours=12))
+    absolute_expired = env.client.get("/entries", follow_redirects=False)
+    assert absolute_expired.status_code == 303
+    assert "reason=expired" in absolute_expired.headers["location"]
 
 
 def test_admin_activates_and_manages_accounts_with_self_protection(env: Env) -> None:

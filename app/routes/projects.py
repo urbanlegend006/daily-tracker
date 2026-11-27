@@ -180,6 +180,14 @@ def project_onboard(ctx: PageContext = Depends(page_context)) -> Response:
         "validation_lead_id": ctx.actor.id,
         "create_default_phases": "on",
         "baseline_completion_pct": "0",
+        "planned_effort_hours": "0",
+        "planned_capacity_hours": "0",
+        "planned_team_size": "0",
+        "planned_test_cases": "0",
+        "planned_ui_test_cases": "0",
+        "planned_api_test_cases": "0",
+        "planned_integration_test_cases": "0",
+        "planned_automation_candidates": "0",
     }
     return _onboard_page(ctx, form)
 

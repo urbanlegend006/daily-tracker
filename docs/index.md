@@ -15,7 +15,7 @@ Maps the planning artifacts required by spec §43 to documents.
 | 9 | Non-functional requirements | [requirements-analysis.md §7](./requirements-analysis.md#7-non-functional-requirements) |
 | 10 | Domain entities | [database-schema.md](./database-schema.md) |
 | 11 | Entity relationships | [database-schema.md §2](./database-schema.md#2-entity-relationship-diagram) |
-| 12 | Detailed SQLite schema | [database-schema.md §3–9](./database-schema.md) |
+| 12 | Operational and audit database schema | [database-schema.md](./database-schema.md) |
 | 13 | Constraints and indexes | [database-schema.md §10](./database-schema.md#10-index-summary-common-searches) |
 | 14 | Business rules | [business-rules.md](./business-rules.md) |
 | 15 | Capacity formulas | [business-rules.md §3](./business-rules.md#3-capacity-and-hours-spec-20) |
@@ -40,7 +40,7 @@ Maps the planning artifacts required by spec §43 to documents.
 | 34 | Acceptance-criteria matrix | [acceptance-criteria.md](./acceptance-criteria.md) |
 | 35 | Blocking questions | [requirements-analysis.md §11](./requirements-analysis.md#11-blocking-questions) — none |
 
-Also: [architecture.md](./architecture.md) (high-level diagram, layers, repository structure, PostgreSQL path).
+Also: [architecture.md](./architecture.md) (high-level diagram, layers, repository structure, MySQL deployment notes).
 
 Guides and references: [user-guide.md](./user-guide.md), [admin-guide.md](./admin-guide.md),
 [csv-data-dictionary.md](./csv-data-dictionary.md), [open-source-dependencies.md](./open-source-dependencies.md),

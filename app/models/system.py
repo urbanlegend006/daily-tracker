@@ -1,7 +1,17 @@
-from datetime import datetime
+from datetime import date, datetime
 from uuid import uuid4
 
-from sqlalchemy import JSON, DateTime, ForeignKey, Index, Integer, String, Text
+from sqlalchemy import (
+    JSON,
+    CheckConstraint,
+    Date,
+    DateTime,
+    ForeignKey,
+    Index,
+    Integer,
+    String,
+    Text,
+)
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.database import Base
@@ -88,6 +98,34 @@ class AppSetting(Base):
         DateTime(timezone=True), default=utc_now, nullable=False
     )
     updated_by_id: Mapped[int | None] = mapped_column(ForeignKey("users.id"))
+
+
+class NonWorkingDay(Base):
+    """An organization-wide holiday excluded from expected-entry calculations."""
+
+    __tablename__ = "non_working_days"
+    __table_args__ = (Index("uq_non_working_days_work_date", "work_date", unique=True),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    work_date: Mapped[date] = mapped_column(Date, nullable=False)
+    label: Mapped[str] = mapped_column(String(120), nullable=False)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utc_now, nullable=False
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utc_now, onupdate=utc_now, nullable=False
+    )
+
+
+class LoginAttemptWindow(Base):
+    """Failed sign-ins bucketed by a keyed hash of the client IP."""
+
+    __tablename__ = "login_attempt_windows"
+    __table_args__ = (CheckConstraint("failed_attempts >= 0", name="login_attempts_nonnegative"),)
+
+    ip_hash: Mapped[str] = mapped_column(String(64), primary_key=True)
+    window_started_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    failed_attempts: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
 
 
 class FormSubmissionToken(Base):

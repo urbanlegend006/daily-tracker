@@ -99,5 +99,28 @@
   <div class="chart" id="{{ id }}" data-chart="{{ id }}" role="img" aria-label="{{ spec.title }}. {{ summary }}"></div>
   <script type="application/json" id="{{ id }}-data">{{ spec|json_script }}</script>
   <figcaption class="small text-secondary mt-2">{{ summary }}</figcaption>
+    <details class="small mt-2">
+      <summary>View data table</summary>
+      <div class="table-responsive mt-2">
+        <table class="table table-sm table-bordered mb-0">
+          <caption class="visually-hidden">{{ spec.title }} chart data</caption>
+          <thead><tr>
+            <th scope="col">{{ spec.x_label or 'Category' }}</th>
+            {% if spec.data is defined %}<th scope="col">Value</th>
+            {% else %}{% for series in spec.series|default([]) %}<th scope="col">{{ series.name }}</th>{% endfor %}{% endif %}
+          </tr></thead>
+          <tbody>
+            {% if spec.data is defined %}
+              {% for item in spec.data %}<tr><th scope="row">{{ item.name }}</th><td>{{ item.value }}</td></tr>
+              {% else %}<tr><td colspan="2">No chart data.</td></tr>{% endfor %}
+            {% else %}
+              {% for category in spec.categories|default([]) %}{% set row_index = loop.index0 %}<tr><th scope="row">{{ category }}</th>
+                {% for series in spec.series|default([]) %}<td>{{ series.data[row_index] if row_index < series.data|length and series.data[row_index] is not none else '—' }}</td>{% endfor %}
+              </tr>{% else %}<tr><td colspan="{{ (spec.series|default([])|length) + 1 }}">No chart data.</td></tr>{% endfor %}
+            {% endif %}
+          </tbody>
+        </table>
+      </div>
+    </details>
 </figure>
 {%- endmacro %}

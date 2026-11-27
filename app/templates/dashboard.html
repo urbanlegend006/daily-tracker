@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "_macros.html" import badge, empty, error_summary, overdue_badge %}
+{% from "_macros.html" import badge, chart, empty, error_summary, overdue_badge %}
 {% block title %}Dashboard{% endblock %}
 {% block content %}
 {% set p = personal %}
@@ -16,6 +16,20 @@
   {% endif %}
 </div>
 {{ error_summary(errors) }}
+<form class="card card-body mb-3" method="get" action="/">
+  {% for key, value in query.items() if key not in ['personal_period', 'personal_start_date', 'personal_end_date'] %}<input type="hidden" name="{{ key }}" value="{{ value }}">{% endfor %}
+  <div class="row g-2 align-items-end">
+    <div class="col-6 col-md-3"><label class="form-label small" for="p-period">My analytics period</label>
+      <select class="form-select form-select-sm" id="p-period" name="personal_period">
+        {% for value, title in [('7', 'Last 7 days'), ('30', 'Last 30 days'), ('90', 'Last 90 days'), ('custom', 'Custom range')] %}<option value="{{ value }}" {% if p.filters.period == value %}selected{% endif %}>{{ title }}</option>{% endfor %}
+      </select>
+    </div>
+    <div class="col-6 col-md-3"><label class="form-label small" for="p-start">From</label><input class="form-control form-control-sm" type="date" id="p-start" name="personal_start_date" value="{{ p.filters.start.isoformat() if p.filters.period == 'custom' else '' }}"></div>
+    <div class="col-6 col-md-3"><label class="form-label small" for="p-end">To</label><input class="form-control form-control-sm" type="date" id="p-end" name="personal_end_date" value="{{ p.filters.end.isoformat() if p.filters.period == 'custom' else '' }}"></div>
+    <div class="col-6 col-md-3"><button class="btn btn-sm btn-primary w-100" type="submit">Update my dashboard</button></div>
+  </div>
+  <p class="form-text mb-0 mt-2">Historical KPIs use submitted, reviewed, and locked entries. Your current draft appears in “My day”.</p>
+</form>
 {% if p.missing_days %}
 <div class="alert alert-warning" role="alert">
   <i class="bi bi-calendar-x" aria-hidden="true"></i>
@@ -24,26 +38,95 @@
 </div>
 {% endif %}
 <section aria-labelledby="personal-heading" class="mb-4">
-  <h2 class="h5" id="personal-heading">My day</h2>
+  <h2 class="h5 mb-3" id="personal-heading">My day</h2>
   <div class="row g-3">
-    <div class="col-6 col-xl-3"><div class="card kpi-card h-100"><div class="card-body">
-      <div class="text-secondary small">Today's entry</div>
-      <div class="mt-1">{% if p.entry %}{{ badge('entry_status', p.entry.status) }}{% else %}<span class="status-badge tone-gray"><i class="bi bi-dash-circle" aria-hidden="true"></i> Not started</span>{% endif %}</div>
+    <div class="col-6 col-xl-3"><div class="card kpi-card h-100"><div class="card-body d-flex align-items-center gap-3">
+      <div class="kpi-icon"><i class="bi bi-journal-check" aria-hidden="true"></i></div>
+      <div>
+        <div class="kpi-label">Today's entry</div>
+        <div class="mt-1">{% if p.entry %}{{ badge('entry_status', p.entry.status) }}{% else %}<span class="status-badge tone-gray"><i class="bi bi-dash-circle" aria-hidden="true"></i> Not started</span>{% endif %}</div>
+      </div>
     </div></div></div>
-    <div class="col-6 col-xl-3"><div class="card kpi-card h-100"><div class="card-body">
-      <div class="text-secondary small">Recorded hours</div>
-      <div class="kpi-value">{{ (p.entry.calc_total_recorded_min if p.entry else 0)|hours }}</div>
+    <div class="col-6 col-xl-3"><div class="card kpi-card kpi-green h-100"><div class="card-body d-flex align-items-center gap-3">
+      <div class="kpi-icon"><i class="bi bi-clock" aria-hidden="true"></i></div>
+      <div>
+        <div class="kpi-label">Recorded hours</div>
+        <div class="kpi-value">{{ (p.entry.calc_total_recorded_min if p.entry else 0)|hours }}</div>
+      </div>
     </div></div></div>
-    <div class="col-6 col-xl-3"><div class="card kpi-card h-100"><div class="card-body">
-      <div class="text-secondary small">Available capacity</div>
-      <div class="kpi-value">{{ p.entry.calc_available_min|hours if p.entry else '—' }}</div>
+    <div class="col-6 col-xl-3"><div class="card kpi-card kpi-purple h-100"><div class="card-body d-flex align-items-center gap-3">
+      <div class="kpi-icon"><i class="bi bi-battery-charging" aria-hidden="true"></i></div>
+      <div>
+        <div class="kpi-label">Available capacity</div>
+        <div class="kpi-value">{{ p.entry.calc_available_min|hours if p.entry else '—' }}</div>
+      </div>
     </div></div></div>
-    <div class="col-6 col-xl-3"><div class="card kpi-card h-100"><div class="card-body">
-      <div class="text-secondary small">Capacity utilization</div>
-      <div class="kpi-value">{{ p.utilization|pct('—') }}</div>
+    <div class="col-6 col-xl-3"><div class="card kpi-card h-100"><div class="card-body d-flex align-items-center gap-3">
+      <div class="kpi-icon"><i class="bi bi-speedometer2" aria-hidden="true"></i></div>
+      <div>
+        <div class="kpi-label">Capacity utilization</div>
+        <div class="kpi-value">{{ p.utilization|pct('—') }}</div>
+      </div>
     </div></div></div>
   </div>
-  {% if p.summary %}<p class="mt-3 mb-0" data-testid="personal-summary">{{ p.summary }}</p>{% endif %}
+  {% if p.summary %}<p class="mt-3 mb-0 text-secondary" data-testid="personal-summary">{{ p.summary }}</p>{% endif %}
+  <section class="mt-4" aria-labelledby="personal-analytics-heading">
+    <div class="d-flex flex-wrap justify-content-between align-items-baseline gap-2 mb-3">
+      <h2 class="h5 mb-0" id="personal-analytics-heading">My work and project overview</h2>
+      <span class="small text-secondary">{{ p.filters.start|date }} – {{ p.filters.end|date }}</span>
+    </div>
+    <div class="row g-3 mb-3">
+      {% for title, value, help, tone in [
+        ('Recorded hours', p.history.recorded_min|hours ~ ' h', 'Project and non-project hours in reportable entries.', ''),
+        ('Productive hours', p.history.productive_min|hours ~ ' h', 'Project work plus configured productive non-project activities.', 'kpi-green'),
+        ('Capacity utilization', p.history.utilization|pct('—'), 'Productive hours divided by available capacity.', 'kpi-purple'),
+        ('Entry completeness', p.history.submission_rate|pct('—'), p.history.submission_count ~ ' of ' ~ p.history.expected_count ~ ' expected workdays submitted.', 'kpi-green'),
+        ('Overtime', p.history.overtime_min|hours ~ ' h', 'Recorded hours above available capacity.', 'kpi-amber'),
+        ('Unaccounted capacity', p.history.unaccounted_min|hours ~ ' h', 'Available capacity not covered by recorded work.', '')
+      ] %}
+      <div class="col-6 col-xl-2"><div class="card kpi-card {{ tone }} h-100"><div class="card-body">
+        <div class="kpi-label" title="{{ help }}">{{ title }} <i class="bi bi-info-circle" aria-hidden="true"></i></div><div class="kpi-value">{{ value }}</div>
+      </div></div></div>
+      {% endfor %}
+    </div>
+    {% if p.history.tests.executed %}
+    <div class="row g-3 mb-3">
+      {% for title, value, tone in [('Tests executed', p.history.tests.executed, ''), ('Pass rate', p.history.test_pass_rate|pct('—'), 'kpi-green'), ('Failure rate', p.history.test_failure_rate|pct('—'), 'kpi-red')] %}
+      <div class="col-6 col-xl-2"><div class="card kpi-card {{ tone }} h-100"><div class="card-body"><div class="kpi-label">{{ title }}</div><div class="kpi-value">{{ value }}</div></div></div></div>
+      {% endfor %}
+    </div>
+    {% endif %}
+    <div class="row g-3">
+      <div class="col-12 col-xl-6"><section class="card h-100"><div class="card-body">
+        {% set effort_summary %}{{ p.history.recorded_min|hours }} total hours across reportable entries, including {{ p.history.project_min|hours }} project hours. Drafts are excluded.{% endset %}
+        {{ chart('personal-effort', p.charts.effort, effort_summary) }}
+      </div></section></div>
+      <div class="col-12 col-xl-6"><section class="card h-100"><div class="card-body">
+        {% set utilization_summary %}{{ p.history.utilization|pct('Not applicable') }} capacity utilization for this period, based on productive hours divided by available capacity.{% endset %}
+        {{ chart('personal-utilization', p.charts.utilization, utilization_summary) }}
+      </div></section></div>
+      <div class="col-12 col-xl-6"><section class="card h-100"><div class="card-body">
+        {% set allocation_summary %}{% if p.charts.allocation.categories %}{% for code, minutes in p.allocation %}{{ code }}: {{ minutes|hours }} h{% if not loop.last %}; {% endif %}{% endfor %}.{% else %}No project hours in reportable entries for this period.{% endif %}{% endset %}
+        {{ chart('personal-allocation', p.charts.allocation, allocation_summary) }}
+      </div></section></div>
+      {% if p.history.tests.executed %}<div class="col-12 col-xl-6"><section class="card h-100"><div class="card-body">
+        {% set test_summary %}{{ p.history.tests.executed }} tests executed: {{ p.history.tests.passed }} passed, {{ p.history.tests.failed }} failed, {{ p.history.tests.blocked }} blocked, {{ p.history.tests.skipped }} skipped.{% endset %}
+        {{ chart('personal-tests', p.charts.tests, test_summary) }}
+      </div></section></div>{% endif %}
+    </div>
+    <section class="card mt-3">
+      <div class="card-header bg-white d-flex justify-content-between align-items-center"><h3 class="h6 mb-0">Visible project health and progress</h3><a class="small" href="/projects/progress">Open Project Progress</a></div>
+      {% if p.visible_projects %}<div class="table-responsive"><table class="table table-hover mb-0">
+        <thead><tr><th scope="col">Project</th><th scope="col">Status</th><th scope="col">Health</th><th scope="col" class="num">Planned</th><th scope="col" class="num">Actual</th><th scope="col"><span class="visually-hidden">Details</span></th></tr></thead>
+        <tbody>{% for project in p.visible_projects %}{% set snap = p.snapshots.get(project.id) %}<tr>
+          <th scope="row"><a href="/projects/{{ project.id }}">{{ project.code }} — {{ project.name }}</a></th>
+          <td>{{ badge('project_status', project.status) }}</td><td>{{ badge('health', project.current_health) }}</td>
+          <td class="num">{{ snap.planned_bp|bp_pct if snap else '—' }}</td><td class="num">{{ snap.approved_bp|bp_pct if snap else '—' }}</td>
+          <td class="text-end"><a class="btn btn-sm btn-outline-secondary" href="/projects/progress?project_id={{ project.id }}">Details</a></td>
+        </tr>{% endfor %}</tbody>
+      </table></div>{% else %}<div class="card-body">{{ empty('No active projects are visible in your current scope.', 'kanban') }}</div>{% endif %}
+    </section>
+  </section>
   <div class="row g-3 mt-1">
     <div class="col-12 col-xl-4">
       <section class="card h-100"><div class="card-header bg-white"><h3 class="h6 mb-0">Projects worked on today</h3></div>
@@ -55,7 +138,7 @@
         <ul class="list-group list-group-flush">
           {% for item in p.pending_followups %}
           <li class="list-group-item"><a href="/followups/{{ item.id }}">{{ item.failure_summary|truncate(60) }}</a>
-            <div class="small">{{ badge('review_status', item.review_status) }} {{ overdue_badge(overdue_at('followup', item.review_status, item.due_at)) }}</div></li>
+            <div class="small mt-1">{{ badge('review_status', item.review_status) }} {{ overdue_badge(overdue_at('followup', item.review_status, item.due_at)) }}</div></li>
           {% else %}<li class="list-group-item text-secondary">No pending follow-ups.</li>{% endfor %}
         </ul>
       </section>
@@ -86,10 +169,13 @@
 
 {% if team %}
 <section aria-labelledby="team-heading">
-  <div class="d-flex justify-content-between align-items-center"><h2 class="h5" id="team-heading">Team and projects</h2>
+  <div class="d-flex justify-content-between align-items-center mb-2"><h2 class="h5 mb-0" id="team-heading">Team and projects</h2>
     {% if access.can('capacity.manage') %}<a class="btn btn-sm btn-outline-secondary" href="/capacity"><i class="bi bi-people" aria-hidden="true"></i> Manage team capacity</a>{% endif %}</div>
   <form class="card card-body mb-3" method="get" action="/" hx-get="/" hx-target="#team-dashboard" hx-push-url="true" hx-indicator="#loading">
+    <input type="hidden" name="personal_period" value="{{ p.filters.period }}">
+    {% if p.filters.period == 'custom' %}<input type="hidden" name="personal_start_date" value="{{ p.filters.start.isoformat() }}"><input type="hidden" name="personal_end_date" value="{{ p.filters.end.isoformat() }}">{% endif %}
     <div class="row g-2 align-items-end">
+      <div class="col-6 col-md-2"><label class="form-label small" for="d-period">Team period</label><select class="form-select form-select-sm" id="d-period" name="team_period"><option value="7" {% if query.get('team_period', '30') == '7' %}selected{% endif %}>Last 7 days</option><option value="30" {% if query.get('team_period', '30') == '30' %}selected{% endif %}>Last 30 days</option><option value="90" {% if query.get('team_period', '30') == '90' %}selected{% endif %}>Last 90 days</option><option value="custom" {% if query.get('team_period') == 'custom' or (not query.get('team_period') and (query.get('start_date') or query.get('end_date'))) %}selected{% endif %}>Custom range</option></select></div>
       <div class="col-6 col-md-2"><label class="form-label small" for="d-work_date">Exact date</label><input class="form-control form-control-sm" type="date" id="d-work_date" name="work_date" value="{{ query.get('work_date', '') }}"></div>
       <div class="col-6 col-md-2"><label class="form-label small" for="d-start">From</label><input class="form-control form-control-sm" type="date" id="d-start" name="start_date" value="{{ query.get('start_date', '') }}"></div>
       <div class="col-6 col-md-2"><label class="form-label small" for="d-end">To</label><input class="form-control form-control-sm" type="date" id="d-end" name="end_date" value="{{ query.get('end_date', '') }}"></div>
@@ -100,8 +186,8 @@
       <div class="col-12 col-md-4 d-flex gap-2"><button class="btn btn-sm btn-primary" type="submit">Apply filters</button><a class="btn btn-sm btn-outline-secondary" href="/">Clear filters</a></div>
     </div>
   </form>
-  <div id="team-dashboard">{% include "partials/team_dashboard.html" %}</div>
+  <div id="team-dashboard" hx-history="false">{% include "partials/team_dashboard.html" %}</div>
 </section>
 {% endif %}
 {% endblock %}
-{% block scripts %}{% if team %}<script src="/static/vendor/echarts/echarts.min.js"></script><script src="/static/js/charts.js"></script>{% endif %}{% endblock %}
+{% block scripts %}<script src="/static/vendor/echarts/echarts.min.js"></script><script src="/static/js/charts.js"></script>{% endblock %}
