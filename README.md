@@ -41,8 +41,8 @@ and `tools/check_no_ai.py` (run as part of the test suite) fails the build if an
 ## Architecture
 
 FastAPI + Jinja2 server-rendered pages with HTMX, Bootstrap 5, Bootstrap Icons and Apache ECharts (all served from
-`app/static/vendor`, no CDN); SQLAlchemy 2 + Alembic with MySQL Community for operational data and a local SQLite
-audit store (SQLite remains available when `DATABASE_URL` is blank). See [docs/architecture.md](docs/architecture.md).
+`app/static/vendor`, no CDN); SQLAlchemy 2 + Alembic with MySQL Community for operational, audit, and request-history
+data (SQLite remains available when `DATABASE_URL` is blank). See [docs/architecture.md](docs/architecture.md).
 
 ```
 app/        main.py · config.py · database.py · cli.py
@@ -101,15 +101,15 @@ If `.env` does not exist, setup copies `.env.example`. Edit `.env` and set:
 - `DATABASE_URL` to the `daily_tracker_app` account.
 - `DATABASE_MIGRATION_URL` to the `daily_tracker_migrator` account.
 - A unique `SESSION_SECRET` of at least 32 random bytes.
-- `AUDIT_DATABASE_PATH` to a writable local SQLite file, normally `./audit.db`.
+- `AUDIT_DATABASE_PATH` if using SQLite fallback mode (normally `./audit.db`).
 
 For example, keep the URL structure in `.env.example` and replace each password with its URL-encoded value. Characters
 such as `@`, `:`, `/`, `%`, and `#` must be percent-encoded in a URL password. `.env` is local configuration and must
 not be committed.
 
 `DATABASE_PATH` identifies the SQLite operational file when `DATABASE_URL` is blank, and is also the default source
-path for the one-time SQLite importer. With MySQL configured, operational records and credentials live in MySQL;
-change events and request activity live in `AUDIT_DATABASE_PATH` as SQLite.
+path for the one-time SQLite importer. With MySQL configured, operational records, credentials, audit events, and
+request activity live in MySQL; `AUDIT_DATABASE_PATH` is used only in SQLite fallback mode.
 
 ### Start the database and app
 
@@ -157,7 +157,7 @@ database configuration:
 
 The SQLite migration command upgrades the source schema to the current revision; the backup includes both the
 operational database and its SQLite audit companion. Install/configure MySQL and create the database and accounts
-above. Then update `DATABASE_URL`, `DATABASE_MIGRATION_URL`, and `AUDIT_DATABASE_PATH` in `.env` and run:
+above. Then update `DATABASE_URL` and `DATABASE_MIGRATION_URL` in `.env` and run:
 
 ```powershell
 .\.venv\Scripts\python.exe -m app.cli check-db-connection
@@ -169,8 +169,8 @@ above. Then update `DATABASE_URL`, `DATABASE_MIGRATION_URL`, and `AUDIT_DATABASE
 
 `import-sqlite` reads its source without modifying it, preserves operational IDs and password hashes, and refuses a
 MySQL target that already contains operational rows. Run the import before `run.ps1`; otherwise its first-run setup
-will seed the empty target and the importer will correctly refuse to merge into that non-empty database. The audit
-and request history is copied to `AUDIT_DATABASE_PATH` during `init-db` and stays in SQLite.
+will seed the empty target and the importer will correctly refuse to merge into that non-empty database. In MySQL mode,
+audit and request tables live in the MySQL database itself (note that `import-sqlite` imports operational tables only).
 
 ### Reaching the app from other VDIs
 
@@ -204,7 +204,7 @@ restricts which addresses the app accepts.
 | `DATABASE_URL` | MySQL Community URL in `.env.example`; blank uses SQLite | Operational database connection; use `mysql+pymysql`, `utf8mb4`, and the least-privilege application account |
 | `DATABASE_MIGRATION_URL` | blank (uses `DATABASE_URL`) | Optional separate MySQL account used for schema migrations and restore; recommended for DDL separation |
 | `DATABASE_PATH` | `./data.db` | SQLite operational database path when `DATABASE_URL` is blank; otherwise the default SQLite source path for `import-sqlite` |
-| `AUDIT_DATABASE_PATH` | `./audit.db` | Local SQLite file for audit events, request history, and retention metadata |
+| `AUDIT_DATABASE_PATH` | `./audit.db` | Local SQLite audit file used only in SQLite fallback mode |
 | `BACKUP_DIR`, `BACKUP_RETENTION_DAYS` | `./backups`, `30` | Backup location and pruning |
 | `ARCHIVE_DIR`, `ACTIVITY_RETENTION_DAYS` | `./archive`, `30` | Where old request activity is exported before removal, and how many days to keep |
 | `ALLOWED_EMAIL_DOMAIN` | `pfizer.com` | Only addresses in this domain can register or sign in |
@@ -237,11 +237,11 @@ Business thresholds (capacity, health, risk bands, report limits) are edited in 
 - Passwords are stored only as salted Argon2id hashes in the `user_credentials` table of the operational database. Sign-in is
   isolated in `app/auth` so that Azure AD can replace it in a later release.
 
-Changes, sign-ins and request activity are recorded in the SQLite file configured by `AUDIT_DATABASE_PATH` and shown
-under **Audit History** (*Changes* and *Activity log* tabs). Static assets and `/health` are excluded from request
-activity. When operational data uses MySQL, a successful operational transaction is followed by its SQLite audit
-write; the databases cannot share one atomic transaction. Audit-write failures are logged for the operator. Request
-activity older than 30 days is exported to `ARCHIVE_DIR` and removed daily; change history is kept permanently.
+Changes, sign-ins and request activity are recorded in `audit_events` and `request_logs` inside the configured
+database (MySQL in the standard setup; `AUDIT_DATABASE_PATH` in SQLite fallback mode) and shown under **Audit History**
+(*Changes* and *Activity log* tabs). Static assets and `/health` are excluded from request activity. In MySQL mode,
+change events commit in the same InnoDB transaction as the operational change. Request activity older than 30 days is
+exported to `ARCHIVE_DIR` and removed daily; change history is kept permanently.
 
 ### Development test data
 
@@ -308,18 +308,18 @@ that installed browser.
 .\.venv\Scripts\python.exe -m app.cli restore .\backups\daily-tracker_YYYYMMDD_HHMMSS.sql --yes
 ```
 
-Stop the application before restoring. For MySQL, `backup` calls `mysqldump` with a single consistent transaction;
-`restore` calls the MySQL client and uses `DATABASE_MIGRATION_URL` when configured. Each operational backup has a
-matching `daily-tracker-audit_*.db` SQLite snapshot. Restore merges audit records by event UID and leaves current
-history in place. Keep both files together. MySQL's `mysqldump.exe` and `mysql.exe` must be on `PATH` or in the
-standard MySQL Server 8.4 `bin` directory. SQLite mode continues to use SQLite's online backup API. Schedule
+Stop the application before restoring. For MySQL, `backup` calls `mysqldump` with a single consistent transaction
+to create `daily-tracker_YYYYMMDD_HHMMSS.sql` (which includes operational, audit, and request tables); `restore` calls
+the MySQL client and uses `DATABASE_MIGRATION_URL` when configured. MySQL's `mysqldump.exe` and `mysql.exe` must be on
+`PATH` or in the standard MySQL Server 8.4 `bin` directory. SQLite mode uses SQLite's online backup API with a
+matching `daily-tracker-audit_*.db` snapshot and merges audit records by event UID on restore. Schedule
 `app.cli backup` daily with Windows Task Scheduler.
 
 ## Production considerations
 
 The MySQL migration retains local password sign-in; it does not add SSO or MFA. If `APP_ENV=production` is used, set
 a unique `SESSION_SECRET`, serve over HTTPS (secure cookies are enforced), change the Admin's temporary password,
-and restrict access to the MySQL credentials, SQLite audit file, `archive`, and `backups`. Errors show a reference id;
+and restrict access to `.env` (MySQL credentials), `archive`, `backups`, and any SQLite files. Errors show a reference id;
 stack traces only go to the log. See [docs/security.md](docs/security.md) and
 [docs/architecture.md](docs/architecture.md).
 
@@ -346,8 +346,8 @@ stack traces only go to the log. See [docs/security.md](docs/security.md) and
 
 - Sign-in uses local passwords over plain HTTP in development; use HTTPS before production deployment.
 - Self-registration has no email verification; the Admin confirms each registration before activating it.
-- SQLite supports one writer at a time; MySQL is the selected operational database for this migration. The audit
-  history remains in SQLite.
+- SQLite supports one writer at a time; MySQL is the selected database for operational, audit, and request-history
+  data in this migration (SQLite remains a development fallback).
 - The interactive Swagger UI is not served (it would require a CDN); the OpenAPI JSON is available.
 - Daily backups are scheduled outside the application (Windows Task Scheduler).
 

@@ -67,21 +67,21 @@ applying after their review/expiry date at the next snapshot or assessment.
 ## Backups and restore
 
 - Manual: **Administration → Backups → Create backup now**, or `.\.venv\Scripts\python.exe -m app.cli backup`. SQLite mode uses SQLite's online
-  backup API to write a `.db` snapshot. MySQL mode uses `mysqldump` to create `daily-tracker_YYYYMMDD_HHMMSS.sql`
-  and a matching `daily-tracker-audit_YYYYMMDD_HHMMSS.db` SQLite snapshot; keep the pair together. Backups are
-  pruned after `BACKUP_RETENTION_DAYS`.
+  backup API to write a `.db` snapshot and a matching `daily-tracker-audit_YYYYMMDD_HHMMSS.db` snapshot. MySQL mode uses
+  `mysqldump` to create `daily-tracker_YYYYMMDD_HHMMSS.sql` (containing operational, audit, and request tables). Backups
+  are pruned after `BACKUP_RETENTION_DAYS`.
 - Daily: create a Windows Task Scheduler task running `C:\dev\daily-tracker\.venv\Scripts\python.exe` with
   arguments `-m app.cli backup` and start-in directory `C:\dev\daily-tracker` once a day, and copy the
   `backups` folder to separate storage regularly.
 - Restore (application stopped): pass the `.db` backup in SQLite mode or the `.sql` backup in MySQL mode to
   `.\.venv\Scripts\python.exe -m app.cli restore <backup-file> --yes`.
-  MySQL restore requires the `mysql` client and its paired audit snapshot. Restore creates a pre-restore backup first
-  and merges audit events by UID.
+  MySQL restore requires the `mysql` client; SQLite restore merges audit events by UID from any companion audit snapshot.
+  Restore creates a pre-restore backup first.
 - Verify: start the app and open `/health` — it must report `"status": "ok"`.
 
 ## File permissions
 
-Keep `.env`, the backups folder and SQLite audit file readable only by the application account and administrators.
+Keep `.env`, the backups folder, `archive`, and any SQLite database files readable only by the application account and administrators.
 MySQL passwords belong only in `.env`, never in committed files or command-line arguments. MySQL runtime access is
 granted to the least-privilege app account; schema changes use the separate migration account. In MySQL mode,
 operational access is enforced by MySQL grants. For local SQLite mode, restrict the operational file and its parent
@@ -93,27 +93,23 @@ icacls C:\dev\daily-tracker\backups /inheritance:r /grant:r "$env:USERNAME:(OI)(
 ```
 
 In SQLite mode, keep `data.db-wal` and `data.db-shm` with `data.db`; never copy a live database file — use the backup
-command instead. For MySQL, protect the MySQL data directory with the service account's ACLs and keep the paired
-`.sql` and audit `.db` backups together.
+command instead. For MySQL, protect the MySQL data directory with the service account's ACLs and keep `.sql` backups secure.
 
 ## Audit history
 
-Audit records are stored in the SQLite file configured by `AUDIT_DATABASE_PATH`, separate from operational records.
+In MySQL mode, audit and request records are stored in `audit_events` and `request_logs` inside the operational MySQL
+database and commit in the same InnoDB transaction as operational changes. In SQLite fallback mode, audit records are
+stored in `AUDIT_DATABASE_PATH` with append-only SQLite triggers.
 **Audit History → Changes** lists important changes (create, update, submit,
 review, return, lock, unlock, override, archive, restore, controlled delete, status transitions, assignment and
 settings changes) and account events (register, activate, reject, deactivate, reactivate, role change, sign-in,
 failed sign-in, lockout, unlock, password change and reset, sign-out) with changed fields, previous and new values,
 reason, actor and a request reference. Passwords are never recorded. It is read-only; there is no way to edit or
-delete audit rows in the application, and SQLite triggers reject updates and deletes. In MySQL mode, operational
-data commits before its audit event is written to SQLite; these stores cannot share one atomic transaction, so an
-audit write failure is logged for operator follow-up. **Audit History → Activity log** lists requests except
+delete audit rows in the application. **Audit History → Activity log** lists requests except
 static assets and `/health` (page views, exports, API calls) with actor name and role, path and query, status,
 duration, client IP and user agent; request bodies and cookies are never stored. Activity older than
-`ACTIVITY_RETENTION_DAYS` (30) is exported daily to a JSON Lines file in `ARCHIVE_DIR` and then removed; a trigger
-only permits deleting rows older than the recorded retention cutoff, which can only move forward. Change history is
-never removed. During SQLite-to-MySQL migration, existing operational audit/request rows are copied to the configured
-audit store; the source SQLite database remains unchanged. Protect the archive folder and backups like the audit file.
-Triggers do not prevent someone with filesystem access from replacing a SQLite database file. Older records may show
+`ACTIVITY_RETENTION_DAYS` (30) is exported daily to a JSON Lines file in `ARCHIVE_DIR` and then removed. Change history
+is never removed. Protect the archive folder and backups like the database credentials. Older records may show
 a Windows principal from the former IIS setup.
 
 ## Development data

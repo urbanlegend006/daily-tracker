@@ -18,9 +18,8 @@ flowchart TB
     ORM["SQLAlchemy 2 models<br/>app/models"]
     AUD["Audit service"]
   end
-  DB[("MySQL Community<br/>InnoDB · operational data")]
-  AUDDB[("SQLite audit.db<br/>change + request history")]
-  BK[("backups/*.sql + *.db")]
+  DB[("MySQL Community<br/>InnoDB · operational + audit data")]
+  BK[("backups/*.sql (MySQL)<br/>or *.db (SQLite fallback)")]
   CLI["python -m app.cli<br/>init-db · seed · create-admin · backup · restore · prune-activity · reset-dev"]
 
   UI -- "HTTP (corporate network)" --> MW --> PR & API
@@ -29,14 +28,14 @@ flowchart TB
   PR & API --> SVC
   SVC --> CALC
   SVC --> ORM --> DB
-  SVC --> AUD --> AUDDB
-  CLI --> DB & AUDDB
+  SVC --> AUD --> ORM
+  CLI --> DB
   CLI --> BK
 ```
 
-The recommended Windows setup uses MySQL Community 8.4 for operational records and a local SQLite file for audit and
-request history. Set `DATABASE_URL` blank to use SQLite for operational data as a development fallback. The app's
-PowerShell launcher checks or starts the configured local MySQL service before Uvicorn.
+The recommended Windows setup uses MySQL Community 8.4 for operational, audit, and request-history records. Set
+`DATABASE_URL` blank to use SQLite (with an optional separate `AUDIT_DATABASE_PATH`) as a development fallback. The
+app's PowerShell launcher checks or starts the configured local MySQL service before Uvicorn.
 
 ## 2. Layer responsibilities
 
@@ -96,8 +95,9 @@ constraints**. Query helpers live in the service that owns the use case (`search
 - Alembic owns operational schema changes; the application does not migrate at web startup. Existing SQLite migrations
   remain in place. A MySQL baseline builds the current operational metadata; future schema changes use Alembic revisions.
   SQLite table rebuilds use foreign keys disabled and `PRAGMA foreign_key_check`.
-- The MySQL operational schema excludes audit and request tables. Those records live in a separate SQLite audit file.
-  MySQL changes commit first, followed by the SQLite audit write; the stores cannot share an atomic transaction.
+- In MySQL mode, `audit_events`, `request_logs`, `audit_logs`, and `activity_retention` live in the same MySQL
+  database (added in revision `c4e92b17a65d`), so operational writes and audit events share one atomic InnoDB
+  transaction. In SQLite fallback mode, `AUDIT_DATABASE_PATH` can still keep a separate SQLite audit file.
 - Daily entry saves update project-work and metric rows **in place** (matched by id) so follow-ups and blockers keep
   their links; removing a row that a follow-up references is refused.
 
@@ -168,8 +168,9 @@ separate schema-migration account.
   enforce the imported relationships on the target.
 - MySQL sign-in failures use atomic per-IP counter upserts and row locks so concurrent attempts cannot bypass the
   configured failure limit. Account credential rows are locked while applying account lockout rules.
-- MySQL backups use `mysqldump`; each operational backup has a matching SQLite audit snapshot. Restore merges audit
-  records by their stable event UID.
+- MySQL backups use `mysqldump` to write a single `.sql` dump covering operational, audit, and request tables;
+  SQLite fallback mode pairs a `.db` snapshot with a SQLite audit snapshot and merges audit records by event UID on
+  restore.
 - App password sign-in and public APIs are unchanged. SSO and MFA are outside this database migration.
 
 ## 9. Validation and error-handling strategy

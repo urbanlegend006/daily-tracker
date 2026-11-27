@@ -1,8 +1,9 @@
-# Database Schema (MySQL operational DB / SQLite audit store)
+# Database Schema (MySQL operational + audit DB / SQLite fallback)
 
-Operational data uses the SQLAlchemy URL in `DATABASE_URL` (MySQL Community 8.4/InnoDB for the migration target;
-SQLite at `DATABASE_PATH` remains a development fallback). Audit events and request activity remain in the SQLite
-file at `AUDIT_DATABASE_PATH`. Alembic manages the operational schema; the audit store creates its own SQLite tables.
+Operational, audit, and request-history data use the SQLAlchemy URL in `DATABASE_URL` (MySQL Community 8.4/InnoDB
+for the migration target; SQLite at `DATABASE_PATH` remains a development fallback). In SQLite fallback mode, audit
+events and request activity can also live in `AUDIT_DATABASE_PATH`. Alembic manages the database schema (including
+revision `c4e92b17a65d`, which creates the audit and retention tables in MySQL).
 
 ## 0. Implemented schema — differences from the original design
 
@@ -439,16 +440,18 @@ No longer written. Existing rows are copied once to `audit_events` by `app.cli i
 | user_agent | String(200) | Y | truncated |
 | authenticated_windows_principal | String(200) | Y | historical: set by the former IIS setup |
 
-### Audit tables in `AUDIT_DATABASE_PATH` (SQLite)
-- Audit and request history is kept outside the operational database.
+### Audit tables (`audit_events`, `request_logs`)
+- In MySQL mode, `audit_events`, `request_logs`, `audit_logs`, and `activity_retention` reside in the operational MySQL
+  database (created by Alembic revision `c4e92b17a65d`). In SQLite fallback mode, they live in `AUDIT_DATABASE_PATH`
+  (or the SQLite operational file when configured identically).
 - `audit_events`: the `audit_logs` columns without a foreign key to `users`, plus `actor_name` and `actor_role`
-  snapshots, a unique `event_uid` and `legacy_id`. In MySQL mode, written after the operational commit.
+  snapshots, a unique `event_uid` and `legacy_id`. In MySQL mode, written in the same InnoDB transaction as the
+  operational change.
 - `request_logs`: one row per request (except `/static/*` and `/health`): `occurred_at`, `request_id`, actor id, name
   and role, `method`, `path`, `query_string`, `status_code`, `duration_ms`, `client_ip`, `user_agent`,
   `windows_principal` (historical). Request bodies and cookies are never stored.
-- The one-time import marker is stored in `app_settings`.
-Triggers `audit_events_no_update/no_delete` and `request_logs_no_update` make both tables append-only;
-`request_logs_no_delete` only allows deleting rows older than `activity_retention.cutoff` (retention export).
+- In SQLite mode, triggers `audit_events_no_update/no_delete` and `request_logs_no_update` make both tables append-only,
+  and `request_logs_no_delete` only allows deleting rows older than `activity_retention.cutoff` (retention export).
 
 ### activity_retention
 Single row (`id` = 1), `cutoff` DateTime N. Triggers reject a cutoff later than one day ago, any move backwards and

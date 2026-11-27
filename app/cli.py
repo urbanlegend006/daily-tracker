@@ -530,7 +530,7 @@ def create_backup(label: str = "") -> Path:
                 )
         else:
             _snapshot(engine, destination)
-        _snapshot(get_store().engine, audit_destination)
+            _snapshot(get_store().engine, audit_destination)
     except Exception:
         destination.unlink(missing_ok=True)
         audit_destination.unlink(missing_ok=True)
@@ -568,9 +568,6 @@ def restore_backup(path: Path) -> Path | None:
     if engine.dialect.name == "mysql":
         if path.suffix.lower() != ".sql":
             raise ValueError("The configured MySQL database requires a .sql backup file.")
-        audit_snapshot = _audit_companion_path(path)
-        if not audit_snapshot.is_file():
-            raise FileNotFoundError(f"Matching SQLite audit snapshot not found: {audit_snapshot}")
         safety = create_backup("pre-restore")
         executable = _mysql_executable("mysql")
         migration_url = settings.database_migration_url or database_url()
@@ -588,7 +585,6 @@ def restore_backup(path: Path) -> Path | None:
             raise RuntimeError(
                 f"MySQL restore failed: {result.stderr.decode(errors='replace').strip()}"
             )
-        import_sqlite_audit_history(audit_snapshot, settings.audit_database_path)
         return safety
     database = Path(settings.database_path)
     if database.exists():
