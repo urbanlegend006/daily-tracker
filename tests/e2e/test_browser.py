@@ -47,6 +47,8 @@ def live_server(live_database: Path, live_audit_database: Path) -> Iterator[str]
     port = _free_port()
     environment = {
         **os.environ,
+        "DATABASE_URL": "",
+        "DATABASE_MIGRATION_URL": "",
         "DATABASE_PATH": str(database),
         "AUDIT_DATABASE_PATH": str(live_audit_database),
         "ARCHIVE_DIR": str(database.with_name("archive")),

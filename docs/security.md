@@ -13,7 +13,7 @@ defaults**.
 | Impersonation | Email + password sign-in; Argon2id hashes; audit of every sign-in, failure, lockout and account change; self-review blocked; client IP recorded directly (no proxy) | Low once signed in. Self-registration has no email verification: the Admin must confirm each pending registration before activating it. |
 | Password guessing | Lockout for 30 minutes after 10 failures per account (configurable); additional throttle after 60 failures from one client IP in 15 minutes; minimum 12 characters; password must differ from the email | Distributed guessing remains possible. Sign-in messages continue to distinguish account and password failures per the existing development decision. |
 | Password interception (HTTP) | No certificate is available in development: passwords cross the network in plain text. Users are told not to reuse their Pfizer network password | **Accepted for development only.** Production must use HTTPS. |
-| Stolen database file or credentials | Passwords stored only as salted Argon2id hashes (`user_credentials`); least-privilege MySQL account; NTFS ACLs on `.env`, SQLite audit store, `archive` and `backups` | An attacker with database access can read operational data; an attacker with a database copy can attempt offline cracking of weak passwords. |
+| Stolen database file or credentials | Passwords stored only as salted Argon2id hashes (`user_credentials`); least-privilege MySQL account; NTFS ACLs on `.env`, `archive`, `backups`, and any SQLite files | An attacker with database access can read operational data; an attacker with a database copy can attempt offline cracking of weak passwords. |
 | Known or default Admin password | **Production:** none; `create-admin` / `reset-admin-password` issue random one-time passwords. **Development:** `seed-dev-admin` deliberately creates `admin` / `admin`, forced to change immediately and refused in production | Medium in development, low after first change / production. |
 | Privilege escalation | Admin-only permissions are granted only to the Admin role; the role can't be requested at registration or assigned through any screen; the Admin can't change their own status or role | Low. |
 | Unauthenticated network read access | Every page and API requires sign-in; optional `ALLOWED_CLIENT_NETWORKS` CIDR allowlist; bind Uvicorn to the corporate address only | Anyone on an allowed network can reach the sign-in page. |
@@ -25,7 +25,7 @@ defaults**.
 | Duplicate submissions | Mandatory one-time form tokens on create forms; optional `Idempotency-Key` on API writes; optimistic concurrency; unique constraints | Low |
 | Lost updates | `version` columns → 409 | Low |
 | Large payload DoS | Body size limit 1 MiB; pagination caps; report date-range cap | Low |
-| Data loss | MySQL `mysqldump` plus a paired SQLite audit snapshot (or SQLite online backup in fallback mode); retention; restore takes a pre-restore backup and merges audit history | Host disk failure → copy `backups/` to another location (documented). |
+| Data loss | MySQL `mysqldump` covering operational and audit tables (or SQLite online backup + paired SQLite audit snapshot in fallback mode); retention; restore takes a pre-restore backup | Host disk failure → copy `backups/` to another location (documented). |
 | Information leakage | Production mode: generic error pages with request id; stack traces only in logs; logs exclude form bodies; passwords never logged, audited or echoed into retry pages | Low |
 | Supply chain | Pinned versions; licences reviewed ([open-source-dependencies.md](./open-source-dependencies.md)); AI-prohibition scanner; vendored static assets with recorded versions; no CDN at runtime (Swagger UI disabled) | Low |
 
@@ -74,7 +74,7 @@ and removed; change and account history is permanent and append-only.
 
 ## 6. Database file and credential protection
 
-- Keep `.env`, SQLite audit data, archive and backups outside sync folders. Recommended NTFS ACL: application host
+- Keep `.env`, `archive`, `backups`, and any SQLite files outside sync folders. Recommended NTFS ACL: application host
   user Full Control, remove broad `Users` write access (`icacls` commands in the admin guide).
 - In MySQL mode, operational access is granted to the runtime account only for the app database; a separate account
   is used for migrations. The app does not store or log database credentials. MySQL backup and restore use the

@@ -40,9 +40,11 @@ floors and activity retention; it also has no downgrade.
 .\.venv\Scripts\python.exe -m app.cli restore <file> --yes     # non-interactive
 ```
 
-Stop the application before restoring. MySQL backups use `mysqldump` and pair with a SQLite audit snapshot; keep both
-files together. Restore merges audit events by UID. SQLite mode uses the SQLite online backup API. Schedule
-`app.cli backup` daily with Windows Task Scheduler; backups older than `BACKUP_RETENTION_DAYS` are pruned automatically.
+Stop the application before restoring. MySQL backups use `mysqldump` to write a single `.sql` dump covering both
+operational and audit tables, and MySQL restore runs the `mysql` client with `DATABASE_MIGRATION_URL` when configured.
+SQLite fallback mode uses the SQLite online backup API paired with a `daily-tracker-audit_*.db` snapshot and merges
+audit events by UID on restore. Schedule `app.cli backup` daily with Windows Task Scheduler; backups older than
+`BACKUP_RETENTION_DAYS` are pruned automatically.
 
 ## Accounts on the host
 

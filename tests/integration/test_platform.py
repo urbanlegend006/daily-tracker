@@ -89,6 +89,7 @@ def test_database_readiness_checks_configured_path_without_creating_it(
 ) -> None:
     settings = get_settings()
     path = tmp_path / "custom database.db"
+    monkeypatch.setattr(settings, "database_url", None)
     monkeypatch.setattr(settings, "database_path", path)
     assert main(["check-db"]) == 2
 
@@ -412,6 +413,8 @@ def test_backup_and_restore_round_trip(tmp_path: Path, template_db: Path) -> Non
     shutil.copy(template_db, database)
     environment = {
         **os.environ,
+        "DATABASE_URL": "",
+        "DATABASE_MIGRATION_URL": "",
         "DATABASE_PATH": str(database),
         "BACKUP_DIR": str(tmp_path / "backups"),
         "AUDIT_DATABASE_PATH": str(tmp_path / "audit.db"),

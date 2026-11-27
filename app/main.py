@@ -1,7 +1,7 @@
 import ipaddress
 import logging
-from collections.abc import AsyncIterator
-from contextlib import asynccontextmanager
+from collections.abc import AsyncIterator, Iterator
+from contextlib import asynccontextmanager, contextmanager
 from datetime import date
 from pathlib import Path
 from time import perf_counter
@@ -13,7 +13,7 @@ from fastapi import FastAPI, HTTPException, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
-from sqlalchemy import text
+from sqlalchemy import Engine, text
 from sqlalchemy.exc import DBAPIError, IntegrityError
 from sqlalchemy.orm import Session
 from starlette.concurrency import run_in_threadpool
@@ -26,7 +26,7 @@ from alembic.script import ScriptDirectory
 from app.api.v1 import router as api_router
 from app.auth.service import admin_usernames, development_admin_was_seeded
 from app.config import get_settings
-from app.database import SessionLocal, engine, foreign_keys_enabled, set_write_intent
+from app.database import SessionLocal, engine, foreign_keys_enabled, get_session, set_write_intent
 from app.domain.errors import DomainError, FieldError
 from app.models import RequestLog
 from app.models.base import utc_now
@@ -76,6 +76,18 @@ SAFE_METHODS = frozenset({"GET", "HEAD", "OPTIONS"})
 _last_prune: date | None = None
 
 
+@contextmanager
+def _session_scope() -> Iterator[Session]:
+    """Yield a session, honoring FastAPI dependency overrides during tests."""
+    override = app.dependency_overrides.get(get_session)
+    if override is not None:
+        with contextmanager(override)() as session:
+            yield session
+        return
+    with SessionLocal() as session:
+        yield session
+
+
 def _prune_activity_log() -> None:
     """Archive and remove request activity past the retention period (at most daily)."""
     global _last_prune
@@ -84,7 +96,10 @@ def _prune_activity_log() -> None:
         return
     _last_prune = today
     try:
-        prune_activity(engine, settings.activity_retention_days, Path(settings.archive_dir))
+        with _session_scope() as session:
+            bind = session.get_bind()
+            prune_engine = bind if isinstance(bind, Engine) else bind.engine
+        prune_activity(prune_engine, settings.activity_retention_days, Path(settings.archive_dir))
     except Exception:
         logger.exception("Activity-log retention failed; it will be retried tomorrow.")
 
@@ -99,7 +114,7 @@ async def lifespan(_: FastAPI) -> AsyncIterator[None]:
             raise RuntimeError(
                 "Production mode requires a strong SESSION_SECRET in the host config."
             )
-        with Session(engine) as operational_session:
+        with _session_scope() as operational_session:
             if development_admin_was_seeded(operational_session):
                 raise RuntimeError(
                     "Production mode cannot use a database with the development Admin bootstrap. "
@@ -164,23 +179,21 @@ async def request_controls(request: Request, call_next: RequestResponseEndpoint)
 def _log_request(request: Request, status_code: int, elapsed_ms: float) -> bool:
     actor_id, actor_name, actor_role = getattr(request.state, "audit_actor", (None, None, None))
     try:
-        with SessionLocal() as session:
+        with _session_scope() as session:
             session.add(
                 RequestLog(
-                    {
-                        "occurred_at": utc_now(),
-                        "request_id": request.state.request_id,
-                        "actor_user_id": actor_id,
-                        "actor_name": actor_name,
-                        "actor_role": actor_role,
-                        "method": request.method[:10],
-                        "path": request.url.path[:500],
-                        "query_string": request.url.query[:2000] or None,
-                        "status_code": status_code,
-                        "duration_ms": round(elapsed_ms),
-                        "client_ip": request.client.host if request.client else None,
-                        "user_agent": request.headers.get("user-agent", "")[:200] or None,
-                    }
+                    occurred_at=utc_now(),
+                    request_id=request.state.request_id,
+                    actor_user_id=actor_id,
+                    actor_name=actor_name,
+                    actor_role=actor_role,
+                    method=request.method[:10],
+                    path=request.url.path[:500],
+                    query_string=request.url.query[:2000] or None,
+                    status_code=status_code,
+                    duration_ms=round(elapsed_ms),
+                    client_ip=request.client.host if request.client else None,
+                    user_agent=request.headers.get("user-agent", "")[:200] or None,
                 )
             )
             session.commit()
