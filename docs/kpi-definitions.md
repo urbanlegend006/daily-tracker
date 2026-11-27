@@ -10,7 +10,9 @@ in detail views, "—" with `title="Not applicable"` in tables/charts. NaN/∞/N
 CSV: empty cell for not applicable.
 
 Population: unless stated, only daily entries whose status ∈ `reportable_entry_statuses` (default Submitted, Reviewed,
-Locked) and non-archived rows.
+Locked) and non-archived rows. Dashboard history follows this same population; the current-day entry status is shown
+separately. Expected-entry counts exclude configured shared non-working days as well as weekdays excluded by
+`working_weekdays`.
 
 ## 1. Test-metric KPIs (per metric group, or summed across any filter)
 
@@ -41,8 +43,8 @@ Locked) and non-archived rows.
 | Team capacity utilization | Σ productive / Σ available × 100 over the filter | N/A |
 | Over-capacity engineer (day) | recorded > available | — |
 | Under-recorded engineer (day) | recorded < available and available > 0 | — |
-| Missing entry | working day (⚙ `working_weekdays`, default Mon–Fri) with no non-archived entry for an active team member | — |
-| Submission rate | entries in reportable status / expected entries × 100 | N/A |
+| Missing entry | expected workday for an active team member with no non-archived entry in a reportable status | — |
+| Submission rate | reportable entries / expected entries × 100; expected entries are active team members × expected workdays in range | N/A |
 
 ## 3. Project KPIs
 

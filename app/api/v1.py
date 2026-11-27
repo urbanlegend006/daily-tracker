@@ -750,8 +750,9 @@ def audit_logs(
         statement = statement.where(AuditEvent.entity_type == entity_type)
     if entity_id is not None:
         statement = statement.where(AuditEvent.entity_id == entity_id)
-    total = ctx.session.scalar(select(func.count()).select_from(statement.subquery())) or 0
-    items = ctx.session.scalars(
+    audit_session = ctx.session
+    total = audit_session.scalar(select(func.count()).select_from(statement.subquery())) or 0
+    items = audit_session.scalars(
         statement.order_by(AuditEvent.id.desc()).limit(page_size).offset((page - 1) * page_size)
     ).all()
     return _page(list(items), int(total), page, page_size)

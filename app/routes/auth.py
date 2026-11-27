@@ -108,7 +108,14 @@ def login_page(request: Request, session: Session = Depends(get_session)) -> Res
         return redirect("/")
     csrf_token(request)
     params = request.query_params
-    return _login_page(request, notice=params.get("reason"), next_path=params.get("next", "/"))
+    notice = params.get("reason")
+    if (
+        notice is None
+        and request.cookies.get(SIGNED_IN_COOKIE)
+        and not request.session.get(SESSION_USER)
+    ):
+        notice = "expired"
+    return _login_page(request, notice=notice, next_path=params.get("next", "/"))
 
 
 @router.post("/login", name="login_submit")
@@ -125,18 +132,28 @@ def login_submit(
         csrf_token(request)
         return _login_page(request, form=form, error=PAGE_EXPIRED, status_code=403)
     try:
+        accounts.check_ip_failure_limit(session, request)
         user = accounts.authenticate(session, request, email, password)
     except DomainError as error:
+        if error.code != "sign_in_rate_limited":
+            accounts.record_ip_failure(session, request)
         session.commit()
-        return _login_page(
+        response = _login_page(
             request, form=form, error=error, next_path=next_path, status_code=error.status_code
         )
+        if error.code == "sign_in_rate_limited":
+            response.headers["Retry-After"] = str(error.extra["retry_after"])
+        return response
+    accounts.clear_ip_failures(session, request)
     session.commit()
     credential = user.credential
     assert credential is not None
     request.session.clear()
     request.session[SESSION_USER] = user.id
     request.session[SESSION_VERSION] = credential.session_version
+    now = accounts.utc_now().isoformat()
+    request.session["session_started_at"] = now
+    request.session["session_last_activity_at"] = now
     csrf_token(request)
     request.state.audit_actor = (user.id, user.display_name, user.job_title)
     target = "/account/password" if credential.must_change_password else _safe_next(next_path)

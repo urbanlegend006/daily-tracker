@@ -3,9 +3,14 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#161c33">
   <meta name="csrf-token" content="{{ csrf_token|default('') }}">
-  <meta name="htmx-config" content='{"includeIndicatorStyles": false, "allowEval": false}'>
+  <meta name="htmx-config" content='{"includeIndicatorStyles": false, "allowEval": false, "attributesToSettle": ["class"], "refreshOnHistoryMiss": true}'>
   <title>{% block title %}Daily Tracker{% endblock %} · Daily Tracker</title>
+  <link rel="icon" type="image/svg+xml" href="/static/favicon.svg">
+  <link rel="manifest" href="/static/manifest.json">
+  <link rel="preload" href="/static/vendor/fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <script src="/static/js/theme-init.js"></script>
   <link rel="stylesheet" href="/static/vendor/bootstrap/bootstrap.min.css">
   <link rel="stylesheet" href="/static/vendor/bootstrap-icons/bootstrap-icons.min.css">
   <link rel="stylesheet" href="/static/css/app.css">
@@ -17,37 +22,64 @@
   <header class="navbar app-header px-3">
     <div class="d-flex align-items-center gap-2">
       {% if actor %}
-      <button class="btn btn-sm btn-outline-light d-lg-none" type="button" data-bs-toggle="offcanvas" data-bs-target="#sidebar" aria-controls="sidebar" aria-label="Open navigation">
+      <button class="btn-header d-lg-none" type="button" data-bs-toggle="offcanvas" data-bs-target="#sidebar" aria-controls="sidebar" aria-label="Open navigation">
         <i class="bi bi-list" aria-hidden="true"></i>
       </button>
       {% endif %}
-      <a class="navbar-brand fw-semibold text-white" href="/">Daily Tracker</a>
-      <span class="badge text-bg-secondary">{{ settings.app_env|upper }}</span>
+      <a class="app-brand" href="/">
+        <span class="app-brand-mark" aria-hidden="true">DT</span>
+        <span>Daily Tracker</span>
+      </a>
+      <span class="env-pill">{{ settings.app_env|upper }}</span>
     </div>
-    {% if actor %}
-    <div class="d-flex align-items-center gap-2 text-white">
-      <span class="small d-none d-sm-inline">Signed in as <strong>{{ actor.display_name }}</strong>{% if actor.roles %} <span class="badge text-bg-light">{{ actor.roles|map(attribute='name')|join(', ') }}</span>{% endif %}</span>
-      <a class="btn btn-sm btn-outline-light" href="/account/password">Change password</a>
+    <div class="d-flex align-items-center gap-2">
+      <button type="button" class="btn-header btn-theme-toggle" id="theme-toggle" aria-label="Switch to dark mode" aria-pressed="false" title="Switch to dark mode">
+        <i class="bi bi-moon-stars-fill" aria-hidden="true"></i>
+      </button>
+      {% if actor %}
+      <span class="header-user-pill d-none d-md-inline-flex">
+        <span>Signed in as <strong>{{ actor.display_name }}</strong></span>
+        {% if actor.roles %}<span class="header-role-badge">{{ actor.roles|map(attribute='name')|join(', ') }}</span>{% endif %}
+      </span>
+      <a class="btn-header" href="/account/password"><i class="bi bi-key" aria-hidden="true"></i> <span class="d-none d-sm-inline">Change password</span></a>
       <form method="post" action="/logout" class="d-inline">
         <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-        <button class="btn btn-sm btn-outline-light" type="submit">Sign out</button>
+        <button class="btn-header" type="submit"><i class="bi bi-box-arrow-right" aria-hidden="true"></i> <span class="d-none d-sm-inline">Sign out</span></button>
       </form>
+      {% endif %}
     </div>
-    {% endif %}
   </header>
   <div class="app-shell">
     {% if actor %}
     <nav class="offcanvas-lg offcanvas-start app-sidebar" tabindex="-1" id="sidebar" aria-label="Main navigation">
-      <div class="offcanvas-header d-lg-none">
-        <h2 class="offcanvas-title h5">Navigation</h2>
+      <div class="offcanvas-header d-lg-none border-bottom">
+        <h2 class="offcanvas-title h5 mb-0">Navigation</h2>
         <button type="button" class="btn-close" data-bs-dismiss="offcanvas" data-bs-target="#sidebar" aria-label="Close navigation"></button>
       </div>
-      <ul class="nav flex-column p-2">
-        {% for item in nav %}
-        {% set active = current_path == item.href or (item.href != '/' and current_path.startswith(item.href ~ '/') and item.href not in ['/entries', '/projects']) or (item.href == '/entries' and current_path.startswith('/entries/') and current_path != '/entries/new') or (item.href == '/projects' and current_path.startswith('/projects/') and current_path not in ['/projects/onboard', '/projects/progress']) %}
-        <li class="nav-item"><a class="nav-link{% if active %} active{% endif %}" href="{{ item.href }}" {% if active %}aria-current="page"{% endif %}><i class="bi bi-{{ item.icon }}" aria-hidden="true"></i> {{ item.title }}</a></li>
+      {% set groups = [
+        ('Daily Work', ['/', '/entries', '/entries/new', '/search/activity']),
+        ('Projects & RAID', ['/projects', '/projects/onboard', '/projects/progress', '/raid', '/followups']),
+        ('Reports & Admin', ['/reports', '/admin', '/audit'])
+      ] %}
+      <div class="p-2">
+        {% for group_title, hrefs in groups %}
+          {% set group_items = nav|selectattr('href', 'in', hrefs)|list %}
+          {% if group_items %}
+          <div class="sidebar-section-label">{{ group_title }}</div>
+          <ul class="nav flex-column mb-1">
+            {% for item in group_items %}
+            {% set active = current_path == item.href or (item.href != '/' and current_path.startswith(item.href ~ '/') and item.href not in ['/entries', '/projects']) or (item.href == '/entries' and current_path.startswith('/entries/') and current_path != '/entries/new') or (item.href == '/projects' and current_path.startswith('/projects/') and current_path not in ['/projects/onboard', '/projects/progress']) %}
+            <li class="nav-item">
+              <a class="nav-link{% if active %} active{% endif %}" href="{{ item.href }}" {% if active %}aria-current="page"{% endif %}>
+                <i class="bi bi-{{ item.icon }}" aria-hidden="true"></i>
+                <span>{{ item.title }}</span>
+              </a>
+            </li>
+            {% endfor %}
+          </ul>
+          {% endif %}
         {% endfor %}
-      </ul>
+      </div>
     </nav>
     {% endif %}
     <main id="main-content" class="app-main" tabindex="-1">
@@ -73,7 +105,7 @@
     </main>
   </div>
   <div class="htmx-indicator loading-indicator" id="loading" role="status" aria-live="polite">
-    <span class="spinner-border spinner-border-sm" aria-hidden="true"></span>
+    <span class="spinner-border spinner-border-sm text-primary" aria-hidden="true"></span>
     <span>Loading…</span>
   </div>
   <script src="/static/vendor/bootstrap/bootstrap.bundle.min.js"></script>

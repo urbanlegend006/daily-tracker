@@ -1,5 +1,7 @@
 param(
-    [switch]$SkipBrowser
+    [switch]$SkipBrowser,
+    [ValidateSet("chrome", "msedge")]
+    [string]$BrowserChannel = ""
 )
 $ErrorActionPreference = "Stop"
 
@@ -20,6 +22,7 @@ $PytestArgs = @("--cov=app.calculations", "--cov=app.services", "--cov=app.schem
                 "--cov=app.permissions", "--cov=app.domain", "--cov-report=term-missing:skip-covered",
                 "--cov-fail-under=80")
 if ($SkipBrowser) { $PytestArgs += @("--ignore=tests/e2e/test_browser.py") }
+elseif ($BrowserChannel) { $PytestArgs += @("--browser-channel", $BrowserChannel) }
 & $Python -m pytest @PytestArgs
 if ($LASTEXITCODE -ne 0) { throw "tests failed" }
 Write-Host "All quality checks passed."

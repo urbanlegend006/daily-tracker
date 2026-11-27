@@ -7,8 +7,7 @@ from uuid import uuid4
 from fastapi import Request
 from sqlalchemy.orm import Session
 
-from app.audit_store import queue_event
-from app.models import User
+from app.models import AuditEvent, User
 from app.models.base import utc_now
 
 # Never persisted in audit details, whatever the caller passes.
@@ -81,5 +80,5 @@ def record(
         "client_ip": request.client.host if request is not None and request.client else None,
         "user_agent": request.headers.get("user-agent", "")[:200] if request is not None else None,
     }
-    queue_event(session, row)
+    session.add(AuditEvent(**row))
     return row

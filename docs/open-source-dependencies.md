@@ -13,6 +13,7 @@ pinned version recorded, licence recorded, and not an AI or machine-learning lib
 | pydantic | 2.11.3 | Request/response validation | PyPI | MIT |
 | pydantic-settings | 2.8.1 | Environment configuration | PyPI | MIT |
 | sqlalchemy | 2.0.40 | ORM and parameterised SQL | PyPI | MIT |
+| PyMySQL | 1.1.1 | MySQL Community DBAPI driver for SQLAlchemy | PyPI | MIT |
 | alembic | 1.15.2 | Schema migrations | PyPI | MIT |
 | jinja2 | 3.1.6 | Server-side templates (autoescaping) | PyPI | BSD-3-Clause |
 | itsdangerous | 2.2.0 | Signed session cookie | PyPI | BSD-3-Clause |

@@ -36,14 +36,21 @@ def live_database(template_db: Path, tmp_path_factory: pytest.TempPathFactory) -
 
 
 @pytest.fixture(scope="module")
-def live_server(live_database: Path) -> Iterator[str]:
+def live_audit_database(live_database: Path) -> Path:
+    # The SQLite fallback keeps operational and audit writes in one transactional file.
+    return live_database
+
+
+@pytest.fixture(scope="module")
+def live_server(live_database: Path, live_audit_database: Path) -> Iterator[str]:
     database = live_database
     port = _free_port()
     environment = {
         **os.environ,
         "DATABASE_PATH": str(database),
-        "AUDIT_DATABASE_PATH": str(database.with_name("browser-audit.db")),
+        "AUDIT_DATABASE_PATH": str(live_audit_database),
         "ARCHIVE_DIR": str(database.with_name("archive")),
+        "BACKUP_DIR": str(database.with_name("backups")),
         "APP_ENV": "development",
         "LOG_LEVEL": "WARNING",
     }
@@ -100,9 +107,9 @@ def login(page: Page, base: str, username: str, password: str = TEST_PASSWORD) -
 
 
 def test_activity_log_failure_warns_without_blocking(
-    page: Page, live_server: str, live_database: Path
+    page: Page, live_server: str, live_audit_database: Path
 ) -> None:
-    with sqlite3.connect(live_database) as connection:
+    with sqlite3.connect(live_audit_database) as connection:
         connection.execute(
             "CREATE TRIGGER reject_browser_activity BEFORE INSERT ON request_logs "
             "BEGIN SELECT RAISE(ABORT, 'activity unavailable'); END"
@@ -112,7 +119,7 @@ def test_activity_log_failure_warns_without_blocking(
         expect(page.get_by_role("alert")).to_contain_text("activity log could not be saved")
         expect(page.locator("#f-email")).to_be_visible()
     finally:
-        with sqlite3.connect(live_database) as connection:
+        with sqlite3.connect(live_audit_database) as connection:
             connection.execute("DROP TRIGGER reject_browser_activity")
 
 
@@ -292,4 +299,524 @@ def test_dashboard_and_progress_charts_render(
     page.goto(f"{live_server}/projects/progress?project_id=2")
     expect(page.locator("#c-execution svg")).to_have_count(1)
     expect(page.locator("#c-effort svg")).to_have_count(1)
+    assert console_errors == []
+
+
+def test_theme_toggle_persists_across_pages_and_rethemes_charts(
+    page: Page, live_server: str, console_errors: list[str]
+) -> None:
+    page.goto(f"{live_server}/login")
+    html = page.locator("html")
+    toggle = page.locator("#theme-toggle")
+    expect(html).to_have_attribute("data-theme", "light")
+    expect(html).to_have_attribute("data-bs-theme", "light")
+    expect(toggle).to_have_attribute("aria-pressed", "false")
+
+    light_bg = page.evaluate("getComputedStyle(document.body).backgroundColor")
+    toggle.click()
+    expect(html).to_have_attribute("data-theme", "dark")
+    expect(html).to_have_attribute("data-bs-theme", "dark")
+    expect(toggle).to_have_attribute("aria-pressed", "true")
+    assert page.evaluate("localStorage.getItem('dt-theme')") == "dark"
+    dark_bg = page.evaluate("getComputedStyle(document.body).backgroundColor")
+    assert dark_bg != light_bg
+
+    login(page, live_server, "manager")
+    page.goto(f"{live_server}/?work_date=2026-11-16")
+    expect(html).to_have_attribute("data-theme", "dark")
+    expect(page.locator("#chart-tests svg")).to_have_count(1)
+    header_bg = page.evaluate(
+        "getComputedStyle(document.querySelector('.card-header.bg-white')).backgroundColor"
+    )
+    assert header_bg != "rgb(255, 255, 255)"
+
+    page.locator("#theme-toggle").click()
+    expect(html).to_have_attribute("data-theme", "light")
+    expect(page.locator("#chart-tests svg")).to_have_count(1)
+    assert console_errors == []
+
+
+def test_os_dark_preference_auto_detected_without_saved_preference(
+    browser: playwright_api.Browser, live_server: str
+) -> None:
+    context = browser.new_context(color_scheme="dark")
+    try:
+        page = context.new_page()
+        page.goto(f"{live_server}/login")
+        expect(page.locator("html")).to_have_attribute("data-theme", "dark")
+        expect(page.locator("html")).to_have_attribute("data-bs-theme", "dark")
+        expect(page.locator("#theme-toggle")).to_have_attribute("aria-pressed", "true")
+    finally:
+        context.close()
+
+
+def test_auth_split_layout_and_login_error_feedback(page: Page, live_server: str) -> None:
+    page.set_viewport_size({"width": 1280, "height": 800})
+    page.goto(f"{live_server}/login")
+    expect(page.locator(".auth-hero")).to_be_visible()
+
+    page.fill("#f-email", "unknown.user@pfizer.com")
+    page.fill("#f-password", "Wrong-Password-123")
+    page.click("button:has-text('Sign in')")
+    expect(page.locator("#error-summary")).to_be_visible()
+    expect(page.locator("#f-email")).to_have_attribute("aria-invalid", "true")
+
+    page.set_viewport_size({"width": 390, "height": 800})
+    expect(page.locator(".auth-hero")).not_to_be_visible()
+    expect(page.locator("#f-email")).to_be_visible()
+
+
+def test_entry_blocker_toggle_confirm_cancel_and_review_workflow(
+    page: Page, live_server: str, console_errors: list[str]
+) -> None:
+    login(page, live_server, "john")
+    page.goto(f"{live_server}/entries/new?work_date=2026-11-25")
+    page.click("#add-work")
+    row = page.locator(".work-row").first
+    blocker_box = row.locator(".blocker-fields")
+    expect(blocker_box).to_be_hidden()
+    row.locator('[data-field="has_blocker"]').check()
+    expect(blocker_box).to_be_visible()
+
+    row.locator('[data-field="project_id"]').select_option(label="P1 — Project 1")
+    row.locator('[data-field="activity_type_id"]').select_option(label="UI automation")
+    row.locator('[data-field="title"]').fill("Blocker and review UI flow")
+    row.locator('[data-field="hours"]').fill("4")
+    row.locator('[data-field="blocker_title"]').fill("Shared staging environment down")
+
+    page.once("dialog", lambda dialog: dialog.dismiss())
+    page.click("button[value='submit']")
+    expect(page).to_have_url(f"{live_server}/entries/new?work_date=2026-11-25")
+    expect(row.locator('[data-field="title"]')).to_have_value("Blocker and review UI flow")
+
+    page.once("dialog", lambda dialog: dialog.accept())
+    page.click("button[value='submit']")
+    expect(page.locator(".alert-success")).to_contain_text("submitted")
+    entry_url = page.url
+
+    page.click("button:has-text('Sign out')")
+    expect(page.locator("h1")).to_contain_text("Sign in")
+
+    login(page, live_server, "validation-lead")
+    page.goto(entry_url)
+    expect(page.locator("#review-heading")).to_be_visible()
+    page.click("button[value='review']")
+    expect(page.locator(".alert-success")).to_contain_text("Entry marked as reviewed.")
+    expect(page.locator("h1 + div")).to_contain_text("Reviewed")
+    assert console_errors == []
+
+
+def test_project_tabs_collapsible_forms_and_raid_matrix(
+    page: Page, live_server: str, console_errors: list[str]
+) -> None:
+    login(page, live_server, "validation-lead")
+    page.goto(f"{live_server}/projects")
+    page.locator("th a:has-text('Code')").click()
+    expect(page.locator("th[aria-sort='descending']")).to_have_count(1)
+    page.locator("th a:has-text('Code')").click()
+    expect(page.locator("th[aria-sort='ascending']")).to_have_count(1)
+
+    page.locator("tbody a:has-text('P1')").click()
+    expect(page.locator("h1")).to_contain_text("P1")
+    page.click(".nav-tabs a:has-text('Plan')")
+    expect(page.locator("#phases")).to_be_visible()
+    page.locator("#phases details summary").click()
+    expect(page.locator("#phases details input[name='name']")).to_be_visible()
+
+    page.goto(f"{live_server}/raid?tab=risks")
+    expect(page.locator(".risk-matrix")).to_be_visible()
+    expect(page.locator(".risk-matrix tbody td")).to_have_count(25)
+    page.click(".nav-tabs a:has-text('Action items')")
+    expect(page).to_have_url(f"{live_server}/raid?tab=actions")
+    assert console_errors == []
+
+
+def test_dashboard_htmx_team_filters_and_error_back_navigation(
+    page: Page, live_server: str, console_errors: list[str]
+) -> None:
+    login(page, live_server, "manager")
+    page.select_option("#d-period", "90")
+    page.click("button:has-text('Apply filters')")
+    expect(page.locator("#team-dashboard [data-testid='team-summary']")).to_be_visible()
+    expect(page.locator("#chart-effort-trend svg")).to_have_count(1)
+    assert console_errors == []
+
+    page.goto(f"{live_server}/entries/999999")
+    expect(page.locator("h1")).to_contain_text("Not found")
+    page.click("[data-history-back]")
+    expect(page.locator("h1")).to_contain_text("Dashboard")
+    assert [err for err in console_errors if "404 (Not Found)" not in err] == []
+
+
+def test_admin_user_creation_capacity_entry_return_feedback_and_lock_flow(
+    page: Page, live_server: str, console_errors: list[str]
+) -> None:
+    # 1. Admin creates a new engineer via UI and receives the one-time temporary password.
+    login(page, live_server, "admin1")
+    page.goto(f"{live_server}/admin/users/new")
+    page.fill("#f-display_name", "E2E Engineer")
+    page.fill("#f-email", "e2e.eng@pfizer.com")
+    page.select_option("#f-role_code", "engineer")
+    page.fill("#f-standard_daily_hours", "7.5")
+    page.click("button:has-text('Create user')")
+    expect(page.locator("h1")).to_contain_text("Temporary password for E2E Engineer")
+    temp_pw = page.locator("#temporary-password").inner_text().strip()
+    assert len(temp_pw) >= 12
+    page.click("button:has-text('Sign out')")
+
+    # 2. Manager updates the engineer's standard daily capacity via /capacity UI.
+    login(page, live_server, "manager")
+    page.goto(f"{live_server}/capacity")
+    cap_row = page.locator("tr", has_text="E2E Engineer")
+    cap_row.locator("input[name='standard_daily_hours']").fill("6.5")
+    cap_row.locator("button:has-text('Save')").click()
+    expect(page.locator(".alert-success")).to_be_visible()
+    page.click("button:has-text('Sign out')")
+
+    # 3. New engineer signs in, replaces temporary password, verifies capacity, and submits entry.
+    page.goto(f"{live_server}/login")
+    page.fill("#f-email", "e2e.eng@pfizer.com")
+    page.fill("#f-password", temp_pw)
+    page.click("button:has-text('Sign in')")
+    expect(page.locator("h1")).to_contain_text("Change password")
+    page.fill("#f-current_password", temp_pw)
+    new_pw = "E2E-Engineer-Pass-2026"
+    page.fill("#f-password", new_pw)
+    page.fill("#f-confirm_password", new_pw)
+    page.click("button:has-text('Change password')")
+    expect(page.locator("h1")).to_contain_text("Dashboard")
+
+    page.goto(f"{live_server}/entries/new?work_date=2026-11-26")
+    expect(page.locator("#f-standard_capacity_hours")).to_have_value("6.5")
+    page.click("#add-work")
+    row = page.locator(".work-row").first
+    row.locator('[data-field="project_id"]').select_option(label="P1 — Project 1")
+    row.locator('[data-field="activity_type_id"]').select_option(label="UI automation")
+    row.locator('[data-field="title"]').fill("E2E lifecycle test run")
+    row.locator('[data-field="hours"]').fill("4")
+    page.once("dialog", lambda d: d.accept())
+    page.click("button[value='submit']")
+    expect(page.locator(".alert-success")).to_contain_text("submitted")
+    entry_url = page.url
+    page.click("button:has-text('Sign out')")
+
+    # 4. Manager returns the entry with feedback comment (and adds a standalone comment first).
+    login(page, live_server, "manager")
+    page.goto(entry_url)
+    page.fill("#review-reason", "Initial check looks good, checking details.")
+    page.click("button[value='comment']")
+    expect(page.locator(".alert-success")).to_contain_text("Comment added.")
+    page.fill("#review-reason", "Please add regression notes and verify UI execution hours.")
+    page.once("dialog", lambda d: d.accept())
+    page.click("button[value='return']")
+    expect(page.locator(".alert-success")).to_contain_text("Entry returned to the engineer.")
+    expect(page.locator("h1 + div")).to_contain_text("Returned")
+    page.click("button:has-text('Sign out')")
+
+    # 5. Engineer sees Returned banner, edits entry, and resubmits.
+    page.goto(f"{live_server}/login")
+    page.fill("#f-email", "e2e.eng@pfizer.com")
+    page.fill("#f-password", new_pw)
+    page.click("button:has-text('Sign in')")
+    page.goto(entry_url)
+    expect(page.locator(".alert-warning")).to_contain_text("Please add regression notes")
+    page.click("a:has-text('Edit entry')")
+    expect(page.locator(".alert-warning")).to_contain_text("Returned for correction:")
+    page.fill("#f-general_notes", "Added regression notes as requested.")
+    page.once("dialog", lambda d: d.accept())
+    page.click("button[value='submit']")
+    expect(page.locator(".alert-success")).to_contain_text("Entry submitted.")
+    page.click("button:has-text('Sign out')")
+
+    # 6. Validation Lead confirms unassigned project work, marks reviewed and locks; Admin unlocks.
+    login(page, live_server, "validation-lead")
+    page.goto(entry_url)
+    page.locator("input[name='confirmed_work_ids']").check()
+    page.click("button[value='review']")
+    expect(page.locator(".alert-success")).to_contain_text("Entry marked as reviewed.")
+    page.once("dialog", lambda d: d.accept())
+    page.click("button[value='lock']")
+    expect(page.locator(".alert-success")).to_contain_text("Entry locked.")
+    expect(page.locator("h1 + div")).to_contain_text("Locked")
+    page.click("button:has-text('Sign out')")
+
+    login(page, live_server, "admin1")
+    page.goto(entry_url)
+    page.fill("#review-reason", "Unlocking entry so engineer can attach extra notes.")
+    page.once("dialog", lambda d: d.accept())
+    page.click("button[value='unlock']")
+    expect(page.locator(".alert-success")).to_contain_text("Entry unlocked and returned.")
+    page.click("button:has-text('Sign out')")
+
+    # 7. Engineer copies entry into a new draft and discards that draft.
+    page.goto(f"{live_server}/login")
+    page.fill("#f-email", "e2e.eng@pfizer.com")
+    page.fill("#f-password", new_pw)
+    page.click("button:has-text('Sign in')")
+    page.goto(entry_url)
+    page.fill("#copy-to", "2026-11-27")
+    page.click("button:has-text('Copy to new draft')")
+    expect(page.locator("h1")).to_contain_text("Edit daily entry")
+    expect(page.locator("#f-work_date")).to_have_value("2026-11-27")
+    page.click("a:has-text('Cancel')")
+    page.once("dialog", lambda d: d.accept())
+    page.click("button:has-text('Discard draft')")
+    expect(page.locator(".alert-success")).to_contain_text("Draft discarded.")
+    expect(page).to_have_url(f"{live_server}/entries")
+    assert console_errors == []
+
+
+def test_admin_ui_pending_activation_role_temp_password_and_deactivate(
+    page: Page, live_server: str, console_errors: list[str]
+) -> None:
+    reg_pw = "Pending-UI-Pass-2026"
+    page.goto(f"{live_server}/register")
+    page.fill("#f-display_name", "Pending UI User")
+    page.fill("#f-email", "pending.ui@pfizer.com")
+    page.select_option("#f-requested_role", "lead")
+    page.fill("#f-password", reg_pw)
+    page.fill("#f-confirm_password", reg_pw)
+    page.click("button:has-text('Register')")
+    expect(page.get_by_role("status")).to_contain_text("The Admin must activate your account")
+
+    login(page, live_server, "admin1")
+    page.goto(f"{live_server}/admin/users?status=pending")
+    page.click("a:has-text('Pending UI User')")
+    page.select_option("#activate-role", "engineer")
+    page.click("button:has-text('Activate')")
+    expect(page.locator(".alert-success")).to_be_visible()
+    expect(page.locator("#account-heading + p")).to_contain_text("Active")
+
+    page.select_option("#change-role", "lead")
+    page.click("button:has-text('Save role')")
+    expect(page.locator(".alert-success")).to_be_visible()
+    expect(page.locator("main")).to_contain_text("Automation Lead")
+
+    page.once("dialog", lambda d: d.accept())
+    page.click("button:has-text('Issue temporary password')")
+    expect(page.locator("h1")).to_contain_text("Temporary password for Pending UI User")
+    assert len(page.locator("#temporary-password").inner_text().strip()) >= 12
+    page.click("a:has-text('Back to user')")
+
+    page.once("dialog", lambda d: d.accept())
+    page.click("button:has-text('Deactivate')")
+    expect(page.locator(".alert-success")).to_be_visible()
+    expect(page.locator("#account-heading + p")).to_contain_text("Deactivated")
+
+    page.click("button:has-text('Reactivate')")
+    expect(page.locator(".alert-success")).to_be_visible()
+    expect(page.locator("#account-heading + p")).to_contain_text("Active")
+    assert console_errors == []
+
+
+def test_project_onboarding_full_tabs_progress_health_and_archive_ui(
+    page: Page, live_server: str, console_errors: list[str]
+) -> None:
+    login(page, live_server, "manager")
+    page.goto(f"{live_server}/projects/onboard")
+    page.fill("#f-code", "E2E-UI")
+    page.fill("#f-name", "E2E UI Project")
+    page.fill("#f-start_date", "2026-01-01")
+    page.fill("#f-planned_end_date", "2026-12-31")
+    page.fill("#f-planned_test_cases", "10")
+    page.check("#f-create_default_phases")
+    page.click("button:has-text('Onboard project')")
+    expect(page.locator("h1")).to_contain_text("E2E-UI — E2E UI Project")
+    project_url = page.url.split("?")[0]
+
+    # Team tab: add assignment
+    page.click(".nav-tabs a:has-text('Team')")
+    page.locator("#assignments details summary").click()
+    page.locator("#assignments details select[name='user_id']").select_option(label="Engineer Two")
+    page.locator("#assignments details input[name='allocation_pct']").fill("50")
+    page.locator("#assignments details button:has-text('Save assignment')").click()
+    expect(page.locator(".alert-success")).to_be_visible()
+    expect(page.locator("#assignments")).to_contain_text("Engineer Two")
+
+    # Plan tab: add phase, milestone, deliverable
+    page.click(".nav-tabs a:has-text('Plan')")
+    page.locator("#phases details summary").click()
+    page.locator("#phases details input[name='name']").fill("E2E Extra Phase")
+    page.locator("#phases details button:has-text('Save phase')").click()
+    expect(page.locator("#phases")).to_contain_text("E2E Extra Phase")
+
+    page.locator("#milestones details summary").click()
+    page.locator("#milestones details input[name='name']").fill("E2E Milestone")
+    page.locator("#milestones details input[name='planned_completion_date']").fill("2026-06-30")
+    page.locator("#milestones details input[name='weight_pct']").fill("100")
+    page.locator("#milestones details button:has-text('Save milestone')").click()
+    expect(page.locator("#milestones")).to_contain_text("E2E Milestone")
+
+    page.locator("#deliverables details summary").click()
+    page.locator("#deliverables details input[name='name']").fill("E2E Deliverable")
+    page.locator("#deliverables details input[name='planned_date']").fill("2026-06-30")
+    page.locator("#deliverables details button:has-text('Save deliverable')").click()
+    expect(page.locator("#deliverables")).to_contain_text("E2E Deliverable")
+
+    # Progress tab: record snapshot
+    page.click(".nav-tabs a:has-text('Progress')")
+    page.fill("#f-accomplishments", "Completed E2E onboarding flow")
+    page.click("button:has-text('Record snapshot')")
+    expect(page.locator(".alert-success")).to_be_visible()
+    expect(page.locator("main")).to_contain_text("Completed E2E onboarding flow")
+
+    # Health tab: recalculate health
+    page.click(".nav-tabs a:has-text('Health')")
+    page.click("button:has-text('Recalculate health')")
+    expect(page.locator(".alert-success")).to_be_visible()
+    page.click("button:has-text('Sign out')")
+
+    # Admin: health override + archive / restore project
+    login(page, live_server, "admin1")
+    page.goto(f"{project_url}?tab=health")
+    page.select_option("#f-health", "amber")
+    page.fill("#f-expires_on", "2026-12-31")
+    page.fill("#f-reason", "Manual override during E2E browser verification")
+    page.once("dialog", lambda d: d.accept())
+    page.click("button:has-text('Record override')")
+    expect(page.locator(".alert-success")).to_be_visible()
+    expect(page.locator("h1 + div")).to_contain_text("Amber")
+
+    page.once("dialog", lambda d: d.accept())
+    page.click("button:has-text('Archive')")
+    expect(page.locator("h1 + div")).to_contain_text("Archived")
+    page.once("dialog", lambda d: d.accept())
+    page.click("button:has-text('Restore')")
+    expect(page.locator("h1 + div")).not_to_contain_text("Archived")
+    assert console_errors == []
+
+
+def test_failed_test_followup_create_filter_and_resolve_ui(
+    page: Page, live_server: str, console_errors: list[str]
+) -> None:
+    login(page, live_server, "john")
+    page.goto(f"{live_server}/entries")
+    page.locator("tr", has_text="16 Nov 2026").locator("a:has-text('Open')").click()
+    page.locator("main a:has-text('Follow-up')").first.click()
+    expect(page.locator("h1")).to_contain_text("New failed-test follow-up")
+
+    page.fill("#f-failure_summary", "E2E login selector intermittent failure")
+    page.fill("#f-affected_tests", "1")
+    page.select_option("#f-failure_category", "script_failure")
+    page.select_option("#f-review_owner_id", label="Validation Lead")
+    page.fill("#f-target_review_date", "2026-12-15")
+    page.click("button:has-text('Create follow-up')")
+    expect(page.locator(".alert-success")).to_be_visible()
+    page.click("button:has-text('Sign out')")
+
+    login(page, live_server, "validation-lead")
+    page.goto(f"{live_server}/followups")
+    page.select_option("#f-pr", label="P1")
+    page.click("button:has-text('Filter')")
+    page.click("a:has-text('E2E login selector intermittent failure')")
+    page.select_option("#f-review_status", "resolved")
+    page.fill("#f-resolution", "Stabilized selector and re-ran suite successfully.")
+    page.click("button:has-text('Save follow-up')")
+    expect(page.locator(".alert-success")).to_be_visible()
+    expect(page.locator("main")).to_contain_text("Resolved")
+    assert console_errors == []
+
+
+def test_raid_create_edit_and_archive_all_kinds_ui(
+    page: Page, live_server: str, console_errors: list[str]
+) -> None:
+    login(page, live_server, "validation-lead")
+    page.goto(f"{live_server}/raid/new?kind=risks")
+    page.select_option("#f-project_id", label="P1 — Project 1")
+    page.fill("#f-title", "E2E Browser Risk Item")
+    page.select_option("#f-probability", "4")
+    page.select_option("#f-impact", "4")
+    page.select_option("#f-owner_id", label="Validation Lead")
+    page.fill("#f-identified_date", "2026-11-16")
+    page.fill("#f-target_date", "2026-12-20")
+    page.click("button:has-text('Save risk')")
+    expect(page.locator(".alert-success")).to_be_visible()
+    expect(page.locator("main")).to_contain_text("High")
+
+    page.select_option("#f-status", "mitigated")
+    page.click("button:has-text('Save risk')")
+    expect(page.locator(".alert-success")).to_be_visible()
+    risk_url = page.url
+
+    page.once("dialog", lambda d: d.accept())
+    page.click("button:has-text('Archive')")
+    expect(page.locator(".alert-success")).to_be_visible()
+    page.goto(risk_url)
+    expect(page.locator(".alert-secondary")).to_contain_text("archived")
+    page.once("dialog", lambda d: d.accept())
+    page.click("button:has-text('Restore')")
+    expect(page.locator(".alert-success")).to_be_visible()
+
+    page.goto(f"{live_server}/raid/new?kind=actions")
+    page.select_option("#f-project_id", label="P1 — Project 1")
+    page.fill("#f-description", "E2E Action Item Verification")
+    page.select_option("#f-owner_id", label="John")
+    page.fill("#f-assigned_date", "2026-11-16")
+    page.fill("#f-due_date", "2026-12-22")
+    page.click("button:has-text('Save action')")
+    expect(page.locator(".alert-success")).to_be_visible()
+    page.goto(f"{live_server}/raid?tab=actions")
+    expect(page.locator("main")).to_contain_text("E2E Action Item Verification")
+    assert console_errors == []
+
+
+def test_admin_configuration_reports_and_audit_ui(
+    page: Page, live_server: str, console_errors: list[str]
+) -> None:
+    login(page, live_server, "admin1")
+    page.goto(f"{live_server}/admin")
+    expect(page.locator("main")).to_contain_text("Work calendar")
+
+    # Teams
+    page.goto(f"{live_server}/admin/teams")
+    new_team = page.locator("section", has_text="New team")
+    new_team.locator("input[name='code']").fill("E2E-TM")
+    new_team.locator("input[name='name']").fill("E2E Team")
+    new_team.locator("button:has-text('Create team')").click()
+    expect(page.locator(".alert-success")).to_be_visible()
+    expect(page.locator("main")).to_contain_text("E2E Team")
+
+    # Lookups
+    page.goto(f"{live_server}/admin/lookups/activity-types")
+    add_lookup = page.locator("section", has_text="Add value")
+    add_lookup.locator("input[name='code']").fill("e2e_act")
+    add_lookup.locator("input[name='label']").fill("E2E Activity")
+    add_lookup.locator("button:has-text('Add')").click()
+    expect(page.locator(".alert-success")).to_be_visible()
+    expect(page.locator("main")).to_contain_text("e2e_act")
+
+    # Work calendar
+    page.goto(f"{live_server}/admin/calendar")
+    page.fill("#f-work_date", "2026-12-26")
+    page.fill("#f-label", "E2E Holiday")
+    page.click("button:has-text('Add holiday')")
+    expect(page.locator("main")).to_contain_text("E2E Holiday")
+    page.once("dialog", lambda d: d.accept())
+    page.locator("tr", has_text="E2E Holiday").locator("button:has-text('Remove')").click()
+    expect(page.locator(".alert-success")).to_be_visible()
+
+    # Settings
+    page.goto(f"{live_server}/admin/settings")
+    page.once("dialog", lambda d: d.accept())
+    page.click("button:has-text('Save settings')")
+    expect(page.locator(".alert-success")).to_be_visible()
+
+    # Backups page UI (POST /admin/backups invokes app.cli.create_backup)
+    page.goto(f"{live_server}/admin/backups")
+    expect(page.locator("h1")).to_contain_text("Database backups")
+    expect(page.locator("button:has-text('Create backup now')")).to_be_visible()
+
+    # Audit history (Changes + Activity log tabs)
+    page.goto(f"{live_server}/audit")
+    expect(page.locator("main")).to_contain_text("calendar_day_create")
+    page.click(".nav-tabs a:has-text('Activity log')")
+    expect(page.locator("table tbody tr").first).to_be_visible()
+
+    # Reports CSV download
+    page.goto(f"{live_server}/reports")
+    with page.expect_download() as download_info:
+        page.locator("a[href*='/reports/export/daily-activity.csv']").click()
+    download = download_info.value
+    assert download.suggested_filename.startswith("daily-activity")
+    assert download.suggested_filename.endswith(".csv")
     assert console_errors == []

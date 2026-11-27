@@ -6,21 +6,35 @@ There is no default or documented production password.
 The development-only CLI may explicitly bootstrap a known local credential.
 """
 
+import hashlib
+import hmac
+import math
 import re
 import secrets
 from datetime import UTC, datetime, timedelta
 
 from fastapi import Request
-from sqlalchemy import func, select
+from sqlalchemy import case, delete, func, select
+from sqlalchemy.dialects.mysql import insert as mysql_insert
 from sqlalchemy.orm import Session
 
 from app.auth import passwords
 from app.config import get_settings
 from app.domain.errors import DomainError, FieldError
-from app.models import AuditEvent, Role, Team, User, UserCredential, UserTeamAssignment
+from app.models import (
+    AuditEvent,
+    LoginAttemptWindow,
+    Role,
+    Team,
+    User,
+    UserCredential,
+    UserTeamAssignment,
+)
 from app.permissions.catalog import ASSIGNABLE_ROLES, DEFAULT_ROLE, PRIVILEGED_ROLE, ROLE_NAMES
 from app.services.audit import record
 from app.utils.timeutil import local_today, to_local, utc_now
+
+__all__ = ["utc_now"]
 
 PASSWORD_MIN = 12
 PASSWORD_MAX = 128
@@ -129,6 +143,115 @@ def _lock(credential: UserCredential) -> None:
     credential.session_version += 1
 
 
+def _client_ip_hash(request: Request | None) -> str:
+    ip = request.client.host if request is not None and request.client is not None else "unknown"
+    secret = get_settings().session_secret.encode("utf-8")
+    return hmac.new(secret, ip.encode("utf-8"), hashlib.sha256).hexdigest()
+
+
+def check_ip_failure_limit(session: Session, request: Request | None) -> None:
+    settings = get_settings()
+    key = _client_ip_hash(request)
+    if session.get_bind().dialect.name == "mysql":
+        statement = mysql_insert(LoginAttemptWindow).values(
+            ip_hash=key,
+            window_started_at=utc_now(),
+            failed_attempts=0,
+        )
+        session.execute(statement.on_duplicate_key_update(ip_hash=statement.inserted.ip_hash))
+        window = session.scalar(
+            select(LoginAttemptWindow).where(LoginAttemptWindow.ip_hash == key).with_for_update()
+        )
+    else:
+        window = session.get(LoginAttemptWindow, key)
+    if window is None:
+        return
+    started = _aware(window.window_started_at) or utc_now()
+    expires = started + timedelta(minutes=settings.login_ip_window_minutes)
+    now = utc_now()
+    if now >= expires or window.failed_attempts < settings.login_ip_failure_limit:
+        return
+    retry_after = max(1, math.ceil((expires - now).total_seconds()))
+    wait_minutes = max(1, math.ceil(retry_after / 60))
+    minute_label = "minute" if wait_minutes == 1 else "minutes"
+    raise DomainError(
+        "sign_in_rate_limited",
+        "Too many failed sign-in attempts from this network. "
+        f"Try again in {wait_minutes} {minute_label}.",
+        field="email",
+        status_code=429,
+        extra={"retry_after": retry_after},
+    )
+
+
+def record_ip_failure(session: Session, request: Request | None) -> None:
+    settings = get_settings()
+    now = utc_now()
+    key = _client_ip_hash(request)
+    if session.get_bind().dialect.name == "mysql":
+        statement = mysql_insert(LoginAttemptWindow).values(
+            ip_hash=key,
+            window_started_at=now,
+            failed_attempts=1,
+        )
+        expired = LoginAttemptWindow.window_started_at <= now - timedelta(
+            minutes=settings.login_ip_window_minutes
+        )
+        session.execute(
+            statement.on_duplicate_key_update(
+                [
+                    (
+                        "failed_attempts",
+                        case((expired, 1), else_=LoginAttemptWindow.failed_attempts + 1),
+                    ),
+                    (
+                        "window_started_at",
+                        case((expired, now), else_=LoginAttemptWindow.window_started_at),
+                    ),
+                ]
+            )
+        )
+        session.execute(
+            delete(LoginAttemptWindow)
+            .where(
+                LoginAttemptWindow.window_started_at < now - timedelta(days=1),
+                LoginAttemptWindow.ip_hash != key,
+            )
+            .execution_options(synchronize_session=False)
+        )
+        return
+    window = session.get(LoginAttemptWindow, key)
+    if window is None:
+        session.add(
+            LoginAttemptWindow(
+                ip_hash=key,
+                window_started_at=now,
+                failed_attempts=1,
+            )
+        )
+    else:
+        started = _aware(window.window_started_at) or now
+        if now >= started + timedelta(minutes=settings.login_ip_window_minutes):
+            window.window_started_at = now
+            window.failed_attempts = 1
+        else:
+            window.failed_attempts += 1
+    session.execute(
+        delete(LoginAttemptWindow)
+        .where(
+            LoginAttemptWindow.window_started_at < now - timedelta(days=1),
+            LoginAttemptWindow.ip_hash != key,
+        )
+        .execution_options(synchronize_session=False)
+    )
+
+
+def clear_ip_failures(session: Session, request: Request | None) -> None:
+    window = session.get(LoginAttemptWindow, _client_ip_hash(request))
+    if window is not None:
+        session.delete(window)
+
+
 def _audit_user(
     session: Session,
     request: Request | None,
@@ -163,7 +286,13 @@ def authenticate(session: Session, request: Request | None, identifier: str, pas
     if not password:
         raise DomainError("password_required", "Enter your password.", field="password")
     user = find_account(session, value)
-    credential = user.credential if user is not None else None
+    credential = (
+        session.scalar(
+            select(UserCredential).where(UserCredential.user_id == user.id).with_for_update()
+        )
+        if user is not None
+        else None
+    )
     if user is None or credential is None:
         passwords.burn_time(password)
         _audit_user(session, request, None, None, "sign_in_failed", email=value, reason="unknown")

@@ -107,20 +107,24 @@ onboarding and team, effort by engineer and activity type, test metrics by categ
 risks and blockers, dependencies, pending actions, overdue milestones, historical progress table, recent activity and
 ten charts: planned vs actual progress, weekly effort, capacity allocation by engineer, test execution by status,
 pass/failure trend, defect trend, health history, risk distribution, milestone status, action-item status. Every chart
-has a title, axis labels, legend, tooltips, an empty state and a text summary.
+has a title, axis labels, legend, tooltips, an empty state, a text summary and a keyboard-accessible data table.
 
 ## 8. Dashboards (`/`)
 
 **Personal**: today's entry status, recorded hours, available capacity, capacity utilization, summary sentence,
-projects worked on today, pending follow-ups, overdue actions, recent entries, missing-entry warning for recent working
-days.
+projects worked on today, pending follow-ups, overdue actions, recent entries and a missing-entry warning. The
+analytics section defaults to the last 30 days and supports 7-day, 30-day, 90-day and custom ranges. It shows reportable
+effort, productive hours, utilization, entry completeness, overtime, unaccounted capacity, test outcomes where
+available, effort and utilization trends, project allocation and visible project health/progress. Every chart has a
+text summary and a keyboard-accessible data table; project rows link to project detail and Project Progress.
 
-**Lead and manager** (`dashboard.team`): filters (exact date, range, team, engineer, project, project health; HTMX
-refresh), summary sentence, KPI cards (team utilization, missing entries, over capacity, tests executed, pass and
-failure rate), team submission status, capacity exceptions (over / under recorded capacity), charts (project
-allocation, test execution by category, projects by health, planned vs actual progress), at-risk projects, active
-blockers, pending validation-lead reviews (entries and follow-ups), overdue actions, recent health changes, *Manage
-team capacity* link.
+**Lead and manager** (`dashboard.team`): filters (7-day, 30-day, 90-day or custom range; exact date, team, engineer,
+project and project health; HTMX refresh), summary sentence, KPI cards (team utilization, submission rate, missing
+entry days, over capacity, tests executed, pass and failure rate), team submission status, capacity exceptions (over /
+under recorded capacity), period effort and utilization charts, project allocation, test execution by category,
+projects by health, planned versus actual progress, at-risk projects, active blockers, pending validation-lead reviews
+(entries and follow-ups), overdue actions, recent health changes and *Manage team capacity* link. All results use the
+viewer's existing team and project scopes.
 
 ## 9. Other pages
 
@@ -132,7 +136,7 @@ team capacity* link.
 | Follow-ups | Filters: review status, project, mine only, overdue only; overdue rows highlighted with icon and text. |
 | Risks and Actions | Tabs per kind; filters project, status, assigned to me, overdue, include closed, archived; risk matrix with counts. |
 | Reports | Date range, project, team and engineer filters; ten CSV datasets. |
-| Administration | Users (status filters, activate/reject, role change, deactivate/reactivate, unlock, temporary password), Teams, Roles, Lookups, Settings, Backups (all 🛡). |
+| Administration | Users (status filters, activate/reject, role change, deactivate/reactivate, unlock, temporary password), Teams, Roles, Lookups, Settings, shared Work calendar, Backups (all 🛡). |
 | Team capacity | Standard daily hours per person. |
 | Audit History | Filters (entity, id, action, actor, date range), pagination, expandable previous/new values. |
 | Errors | 401 (sign-in), 403 (names the role needed and how to get access), 404, 409, 422, 503 (change not saved, with retry), 500 — each with a reference id. |

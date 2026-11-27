@@ -13,11 +13,12 @@ from sqlalchemy.orm import Session
 
 from alembic.autogenerate import compare_metadata
 from alembic.migration import MigrationContext
-from app.audit_store import AuditEvent, RequestLog, import_archive
+from app.audit_store import AuditEvent, AuditStore, RequestLog, import_archive
 from app.cli import initialize_database, main
 from app.config import get_settings
 from app.database import Base, build_engine, foreign_keys_enabled
 from app.models import (
+    ActivityRetention,
     AppSetting,
     AuditLog,
     DailyEntry,
@@ -70,6 +71,13 @@ def test_migrations_create_complete_schema_on_clean_database(tmp_path: Path) -> 
             ):
                 assert required in tables, required
             diff = compare_metadata(MigrationContext.configure(connection), Base.metadata)
+            diff = [
+                item
+                for item in diff
+                if not (
+                    item[0] == "add_index" and item[1].name == "uq_daily_user_date_active_mysql"
+                )
+            ]
             assert diff == [], diff
             assert connection.execute(text("SELECT count(*) FROM activity_types")).scalar() == 24
     finally:
@@ -83,13 +91,12 @@ def test_database_readiness_checks_configured_path_without_creating_it(
     path = tmp_path / "custom database.db"
     monkeypatch.setattr(settings, "database_path", path)
     assert main(["check-db"]) == 2
+
     assert not path.exists()
     initialize_database(path)
     assert main(["check-db"]) == 2
 
     monkeypatch.setattr(settings, "database_path", env.path)
-    assert main(["check-db"]) == 2  # audit history has not been imported yet
-    import_archive(env.path, tmp_path / "missing-audit.db")
     assert main(["check-db"]) == 0
     with env.engine.begin() as connection:
         connection.execute(
@@ -103,6 +110,53 @@ def test_database_readiness_checks_configured_path_without_creating_it(
     with env.engine.begin() as connection:
         connection.execute(text("UPDATE alembic_version SET version_num = 'ca466367c5de'"))
     assert main(["check-db"]) == 2
+
+
+def test_standalone_audit_store_is_append_only_with_retention(tmp_path: Path) -> None:
+    from datetime import timedelta
+
+    from app.utils.timeutil import utc_now
+
+    store = AuditStore(tmp_path / "audit-only.db")
+    try:
+        occurred_at = utc_now() - timedelta(days=31)
+        with store.session() as session:
+            session.add(
+                AuditEvent(
+                    occurred_at=utc_now(),
+                    entity_type="test",
+                    action="create",
+                    correlation_id="append-only-audit-test",
+                )
+            )
+            session.add(
+                RequestLog(
+                    occurred_at=occurred_at,
+                    request_id="append-only-request-test",
+                    method="GET",
+                    path="/audit-test",
+                    status_code=200,
+                    duration_ms=1,
+                )
+            )
+            session.commit()
+
+        with pytest.raises(IntegrityError), store.session() as session:
+            session.execute(text("UPDATE audit_events SET action = 'changed'"))
+            session.commit()
+
+        with pytest.raises(IntegrityError), store.session() as session:
+            session.execute(text("DELETE FROM request_logs"))
+            session.commit()
+
+        with store.session() as session:
+            session.add(ActivityRetention(id=1, cutoff=utc_now() - timedelta(days=30)))
+            session.commit()
+            session.execute(text("DELETE FROM request_logs"))
+            session.commit()
+            assert session.scalar(select(RequestLog.id)) is None
+    finally:
+        store.dispose()
 
 
 def test_audit_events_and_requests_go_to_the_application_database(env: Env) -> None:

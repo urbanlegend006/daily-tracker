@@ -1,6 +1,41 @@
 (() => {
   "use strict";
 
+  const THEME_KEY = "dt-theme";
+
+  const applyTheme = (theme) => {
+    const root = document.documentElement;
+    root.dataset.theme = theme;
+    root.setAttribute("data-bs-theme", theme);
+    const meta = document.querySelector('meta[name="theme-color"]');
+    if (meta) meta.content = theme === "dark" ? "#0f121a" : "#161c33";
+
+    const toggle = document.getElementById("theme-toggle");
+    if (toggle) {
+      const isDark = theme === "dark";
+      toggle.setAttribute("aria-pressed", isDark ? "true" : "false");
+      toggle.setAttribute("aria-label", isDark ? "Switch to light mode" : "Switch to dark mode");
+      toggle.setAttribute("title", isDark ? "Switch to light mode" : "Switch to dark mode");
+      const icon = toggle.querySelector("i");
+      if (icon) {
+        icon.className = isDark ? "bi bi-sun-fill" : "bi bi-moon-stars-fill";
+      }
+    }
+    window.dispatchEvent(new CustomEvent("dt:themechange", { detail: { theme } }));
+  };
+
+  const toggleBtn = document.getElementById("theme-toggle");
+  if (toggleBtn) {
+    applyTheme(document.documentElement.dataset.theme === "dark" ? "dark" : "light");
+    toggleBtn.addEventListener("click", () => {
+      const next = document.documentElement.dataset.theme === "dark" ? "light" : "dark";
+      try {
+        window.localStorage.setItem(THEME_KEY, next);
+      } catch (_) {}
+      applyTheme(next);
+    });
+  }
+
   if (document.cookie.split("; ").some((part) => part === "dt_activity_log_error=1")) {
     document.cookie = "dt_activity_log_error=; Max-Age=0; Path=/; SameSite=Lax";
     const warning = document.createElement("div");
@@ -9,6 +44,15 @@
     warning.textContent = "The activity log could not be saved. Your completed changes are not affected; contact the host operator.";
     document.getElementById("main-content").prepend(warning);
   }
+
+  // Auto-dismiss non-error flash alerts after 6 seconds for a cleaner UX.
+  document.querySelectorAll(".flash-area .alert-success, .flash-area .alert-info").forEach((alertEl) => {
+    window.setTimeout(() => {
+      if (window.bootstrap && window.bootstrap.Alert) {
+        window.bootstrap.Alert.getOrCreateInstance(alertEl).close();
+      }
+    }, 6000);
+  });
 
   // Confirmation dialogs for consequential actions: <button data-confirm="...">.
   document.addEventListener("click", (event) => {

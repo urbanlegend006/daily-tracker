@@ -41,8 +41,8 @@ and `tools/check_no_ai.py` (run as part of the test suite) fails the build if an
 ## Architecture
 
 FastAPI + Jinja2 server-rendered pages with HTMX, Bootstrap 5, Bootstrap Icons and Apache ECharts (all served from
-`app/static/vendor`, no CDN); SQLAlchemy 2 + Alembic on SQLite (`data.db`, WAL, foreign keys on). See
-[docs/architecture.md](docs/architecture.md).
+`app/static/vendor`, no CDN); SQLAlchemy 2 + Alembic with MySQL Community for operational data and a local SQLite
+audit store (SQLite remains available when `DATABASE_URL` is blank). See [docs/architecture.md](docs/architecture.md).
 
 ```
 app/        main.py · config.py · database.py · cli.py
@@ -54,75 +54,123 @@ docs/       design and guides   tools/   check_no_ai.py      scripts/  setup · 
 
 ## Prerequisites
 
-- Windows 10/11 (other OSes work with equivalent commands), Python 3.12 or newer.
+- Windows 10/11, Python 3.12 or 3.13, and MySQL Community Server 8.4 LTS for the MySQL setup.
 - Internet access only during installation (PyPI). The application runs fully offline afterwards.
 
 ## Local setup
 
-Use Command Prompt or an interactive PowerShell terminal. No PowerShell scripts are needed. First, change to the
-project directory:
+### Install and configure MySQL
 
-```cmd
-cd /d C:\dev\daily-tracker
-```
+Install MySQL Community Server on the same Windows computer as the app. The MySQL 8.4 Windows MSI also installs
+MySQL Configurator; the official [Windows installation guide](https://dev.mysql.com/doc/refman/8.4/en/windows-installation.html)
+describes both. MySQL 8.4 requires the Microsoft Visual C++ 2019 Redistributable.
 
-In PowerShell use `Set-Location C:\dev\daily-tracker` instead. For first-time installation:
+1. Download the **MySQL Community Server 8.4 MSI** from [MySQL Downloads](https://dev.mysql.com/downloads/mysql/)
+   and run the installer. Use MySQL Configurator to configure a standalone development server.
+2. Enable TCP/IP on port **3306**. Configure it as a Windows service named **MySQL84** and select automatic start
+   with Windows. Set a strong administrator password and finish the configuration.
+3. Create an application account and a separate migration account from MySQL Workbench or the MySQL command-line
+   client. Replace the example passwords before running these statements:
 
-```text
-python -m venv .venv
-.\.venv\Scripts\python.exe -m pip install -r requirements.txt
-```
+   ```sql
+   CREATE DATABASE daily_tracker
+     CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci;
+   CREATE USER 'daily_tracker_app'@'127.0.0.1' IDENTIFIED BY 'replace-with-a-strong-password';
+   GRANT SELECT, INSERT, UPDATE, DELETE ON daily_tracker.*
+     TO 'daily_tracker_app'@'127.0.0.1';
+   CREATE USER 'daily_tracker_migrator'@'127.0.0.1' IDENTIFIED BY 'replace-with-another-strong-password';
+   GRANT ALL PRIVILEGES ON daily_tracker.*
+     TO 'daily_tracker_migrator'@'127.0.0.1';
+   ```
 
-Create `.env` only if it does not already exist. In Command Prompt:
+   The application account is used by the running app. The migration account is used for schema changes and restore.
+   Do not grant the application account DDL privileges. If MySQL Configurator chose another service name, pass it to
+   `run.ps1` as described below.
 
-```cmd
-if not exist .env copy .env.example .env
-```
+### Prepare the app and configure `.env`
 
-In PowerShell:
+In PowerShell, change to the project directory and prepare Python dependencies and `.env`:
 
 ```powershell
-if (-not (Test-Path .env)) { Copy-Item .env.example .env }
+Set-Location C:\dev\daily-tracker
+.\scripts\setup.ps1 -PrepareOnly
 ```
 
-Set a unique `SESSION_SECRET` in `.env`. Stop any running server before upgrading an existing database, then run these
-commands in either terminal:
+If `.env` does not exist, setup copies `.env.example`. Edit `.env` and set:
 
-```text
-.\.venv\Scripts\python.exe -m app.cli init-db
-.\.venv\Scripts\python.exe -m app.cli seed
-.\.venv\Scripts\python.exe -m app.cli check-db
+- `DATABASE_URL` to the `daily_tracker_app` account.
+- `DATABASE_MIGRATION_URL` to the `daily_tracker_migrator` account.
+- A unique `SESSION_SECRET` of at least 32 random bytes.
+- `AUDIT_DATABASE_PATH` to a writable local SQLite file, normally `./audit.db`.
+
+For example, keep the URL structure in `.env.example` and replace each password with its URL-encoded value. Characters
+such as `@`, `:`, `/`, `%`, and `#` must be percent-encoded in a URL password. `.env` is local configuration and must
+not be committed.
+
+`DATABASE_PATH` identifies the SQLite operational file when `DATABASE_URL` is blank, and is also the default source
+path for the one-time SQLite importer. With MySQL configured, operational records and credentials live in MySQL;
+change events and request activity live in `AUDIT_DATABASE_PATH` as SQLite.
+
+### Start the database and app
+
+Use the launcher rather than starting Uvicorn directly:
+
+```powershell
+.\scripts\run.ps1
+```
+
+The launcher checks the MySQL service, attempts to start it if stopped, waits up to 30 seconds for a successful
+database connection, checks schema/default-data readiness, and only then starts the app. On a new empty database it
+applies migrations and seeds the default roles and lookup data. Open the configured `APP_HOST` and `APP_PORT` address
+(the default is http://127.0.0.1:8000). Stop the app with Ctrl+C.
+
+For a new development database, create the convenient Admin account after the first startup:
+
+```powershell
 .\.venv\Scripts\python.exe -m app.cli seed-dev-admin
 ```
 
-`seed` creates roles, permissions, lookups, settings and the default team; it never creates users. Upgrading to a
-newer permission catalogue resets customised built-in role grants to the defaults once. **Development only:**
-`seed-dev-admin` pre-registers the convenient `admin` / `admin` account and marks it for an immediate password change
-at first sign-in. Never use this credential in production or expose the app to other VDIs before changing it.
+It creates `admin` / `admin` and requires a password change at first sign-in. Never use that credential outside
+development.
 
-For subsequent starts, run `check-db`; if it reports pending migrations or missing default data, run `init-db` and
-`seed` again.
+Starting a Windows service can require elevated rights. `run.ps1` does not elevate itself. If it cannot start MySQL,
+open PowerShell as an administrator or use **Services** to start the service, then run the launcher again. To use a
+different service name or wait longer:
 
-### Starting the server
-
-Only on this computer:
-
-```text
-.\.venv\Scripts\python.exe -m uvicorn app.main:app --host 127.0.0.1 --port 8000 --no-proxy-headers
+```powershell
+.\scripts\run.ps1 -MySqlServiceName "MySQL84" -MySqlStartTimeoutSeconds 60
 ```
 
-Then open http://127.0.0.1:8000. To let colleagues on the corporate network connect, bind to this machine's corporate
-address instead (find it with `ipconfig`; on the development VDI it is `10.117.62.119` at the time of writing):
+The app is bound to `127.0.0.1` by default. To allow colleagues to connect, set `APP_HOST` in `.env` to this
+computer's corporate interface address and follow [Reaching the app from other VDIs](#reaching-the-app-from-other-vdis).
+Starting Uvicorn directly bypasses the service and connection preflight.
 
-```text
-.\.venv\Scripts\python.exe -m uvicorn app.main:app --host 10.117.62.119 --port 8000 --no-proxy-headers
+### Migrate an existing SQLite installation
+
+Stop the app and leave `.env` configured for SQLite for the source-upgrade step. Make a backup before changing the
+database configuration:
+
+```powershell
+.\.venv\Scripts\python.exe -m app.cli backup
+.\.venv\Scripts\python.exe -m app.cli init-db
 ```
 
-and open `http://10.117.62.119:8000`. Stop the server with Ctrl+C.
+The SQLite migration command upgrades the source schema to the current revision; the backup includes both the
+operational database and its SQLite audit companion. Install/configure MySQL and create the database and accounts
+above. Then update `DATABASE_URL`, `DATABASE_MIGRATION_URL`, and `AUDIT_DATABASE_PATH` in `.env` and run:
 
-> **Plain HTTP on the network.** No certificate is available for this development set-up, so passwords travel
-> unencrypted on the network. Use development-only passwords, never your Pfizer network password. Production will use
-> Azure AD sign-in instead.
+```powershell
+.\.venv\Scripts\python.exe -m app.cli check-db-connection
+.\.venv\Scripts\python.exe -m app.cli init-db
+.\.venv\Scripts\python.exe -m app.cli import-sqlite --source .\data.db
+.\.venv\Scripts\python.exe -m app.cli seed
+.\.venv\Scripts\python.exe -m app.cli check-db
+```
+
+`import-sqlite` reads its source without modifying it, preserves operational IDs and password hashes, and refuses a
+MySQL target that already contains operational rows. Run the import before `run.ps1`; otherwise its first-run setup
+will seed the empty target and the importer will correctly refuse to merge into that non-empty database. The audit
+and request history is copied to `AUDIT_DATABASE_PATH` during `init-db` and stays in SQLite.
 
 ### Reaching the app from other VDIs
 
@@ -144,17 +192,25 @@ To test, ask a colleague on another VDI to open `http://10.117.62.119:8000/healt
 network blockers applies; a JSON response means sign-in will work. `ALLOWED_CLIENT_NETWORKS` (see below) further
 restricts which addresses the app accepts.
 
+> **Plain HTTP on the network.** This development setup does not provide TLS, so passwords travel unencrypted when
+> colleagues connect. Use development-only passwords, never your corporate network password. The MySQL migration
+> does not change the app's local password sign-in.
+
 ### Environment configuration (`.env`)
 
 | Variable | Default | Purpose |
 |---|---|---|
 | `APP_ENV` | `development` | `production` enforces a strong `SESSION_SECRET`, secure cookies, and restricts a one-time Admin password to login/password-change until replaced |
-| `DATABASE_PATH` | `./data.db` | SQLite database file (data, credentials and audit history) |
-| `AUDIT_DATABASE_PATH` | `./audit.db` | Read-only archive imported once when upgrading from the former separate audit database |
+| `DATABASE_URL` | MySQL Community URL in `.env.example`; blank uses SQLite | Operational database connection; use `mysql+pymysql`, `utf8mb4`, and the least-privilege application account |
+| `DATABASE_MIGRATION_URL` | blank (uses `DATABASE_URL`) | Optional separate MySQL account used for schema migrations and restore; recommended for DDL separation |
+| `DATABASE_PATH` | `./data.db` | SQLite operational database path when `DATABASE_URL` is blank; otherwise the default SQLite source path for `import-sqlite` |
+| `AUDIT_DATABASE_PATH` | `./audit.db` | Local SQLite file for audit events, request history, and retention metadata |
 | `BACKUP_DIR`, `BACKUP_RETENTION_DAYS` | `./backups`, `30` | Backup location and pruning |
 | `ARCHIVE_DIR`, `ACTIVITY_RETENTION_DAYS` | `./archive`, `30` | Where old request activity is exported before removal, and how many days to keep |
 | `ALLOWED_EMAIL_DOMAIN` | `pfizer.com` | Only addresses in this domain can register or sign in |
 | `LOCKOUT_THRESHOLD`, `LOCKOUT_MINUTES` | `10`, `30` | Failed sign-ins before an account locks, and for how long |
+| `LOGIN_IP_FAILURE_LIMIT`, `LOGIN_IP_WINDOW_MINUTES` | `60`, `15` | Failed sign-ins from one client IP before a temporary throttle |
+| `SESSION_IDLE_TIMEOUT_MINUTES` | `60` | Inactivity before a signed-in session expires; absolute session age remains 12 hours |
 | `DISPLAY_TIMEZONE` | `Asia/Kolkata` | Display time zone ("today", follow-up due times, lockout times) |
 | `STANDARD_WORKDAY_HOURS` | `8` | Default standard capacity |
 | `SESSION_SECRET` | — | ≥ 32 random bytes |
@@ -178,13 +234,14 @@ Business thresholds (capacity, health, risk bands, report limits) are edited in 
 - **Forgotten password:** ask the Admin to issue a temporary password (shown once); you must change it at your next
   sign-in. If the Admin is locked out or forgets their password, run `reset-admin-password` or `unlock-user admin` on
   the host (below).
-- Passwords are stored only as salted Argon2id hashes in the `user_credentials` table of `data.db`. Sign-in is
+- Passwords are stored only as salted Argon2id hashes in the `user_credentials` table of the operational database. Sign-in is
   isolated in `app/auth` so that Azure AD can replace it in a later release.
 
-Changes, sign-ins and request activity are recorded in `data.db` and shown under **Audit History** (*Changes* and
-*Activity log* tabs). Static assets and `/health` are excluded from request activity. Changes and their audit events
-commit together; if the database rejects either, nothing is saved and the app offers to try again. Request activity
-older than 30 days is exported to `ARCHIVE_DIR` and removed daily; change history is kept permanently.
+Changes, sign-ins and request activity are recorded in the SQLite file configured by `AUDIT_DATABASE_PATH` and shown
+under **Audit History** (*Changes* and *Activity log* tabs). Static assets and `/health` are excluded from request
+activity. When operational data uses MySQL, a successful operational transaction is followed by its SQLite audit
+write; the databases cannot share one atomic transaction. Audit-write failures are logged for the operator. Request
+activity older than 30 days is exported to `ARCHIVE_DIR` and removed daily; change history is kept permanently.
 
 ### Development test data
 
@@ -215,13 +272,21 @@ In **production**, `seed-dev-admin` is refused. An authorised operator on the pr
 ## Database and migrations
 
 ```text
-.\.venv\Scripts\python.exe -m app.cli init-db                     # alembic upgrade head
+.\.venv\Scripts\python.exe -m app.cli check-db-connection        # SELECT 1 against DATABASE_URL
+.\.venv\Scripts\python.exe -m app.cli init-db                     # alembic upgrade head (migration URL if configured)
+.\.venv\Scripts\python.exe -m app.cli import-sqlite --source .\data.db  # one-time operational import to MySQL
 .\.venv\Scripts\python.exe -m alembic current                     # show revision
 .\.venv\Scripts\python.exe -m app.cli prune-activity --days 30    # archive and remove old request activity
 .\.venv\Scripts\python.exe -m app.cli reset-dev --yes             # development only: recreate with defaults
 ```
 
 ## Tests and quality
+
+Install the optional development and browser-test dependencies once:
+
+```powershell
+.\.venv\Scripts\python.exe -m pip install -e ".[dev,e2e]"
+```
 
 ```text
 .\.venv\Scripts\python.exe -m ruff format --check app tests
@@ -231,27 +296,32 @@ In **production**, `seed-dev-admin` is refused. An authorised operator on the pr
 .\.venv\Scripts\python.exe tools\check_no_ai.py
 ```
 
-Browser tests use Playwright (`pip install -r requirements-dev.txt` then
-`python -m playwright install chromium`); they are skipped automatically when Playwright is unavailable.
+Browser tests use Playwright (`pip install -e ".[dev,e2e]"` and then
+`python -m playwright install chromium`). If Chromium downloads are blocked but Chrome or Edge is installed, run
+`scripts/test.ps1 -BrowserChannel chrome` or `scripts/test.ps1 -BrowserChannel msedge`; the browser suite then uses
+that installed browser.
 
 ## Backup and restore
 
 ```text
 .\.venv\Scripts\python.exe -m app.cli backup
-.\.venv\Scripts\python.exe -m app.cli restore .\backups\daily-tracker_YYYYMMDD_HHMMSS.db --yes
+.\.venv\Scripts\python.exe -m app.cli restore .\backups\daily-tracker_YYYYMMDD_HHMMSS.sql --yes
 ```
 
-Stop the application before restoring. Restore verifies and stages the backup, saves a `pre-restore` backup, merges
-current audit history and keeps record IDs from being reused before replacing `data.db`. Schedule the direct
-`app.cli backup` command daily with Windows Task Scheduler.
+Stop the application before restoring. For MySQL, `backup` calls `mysqldump` with a single consistent transaction;
+`restore` calls the MySQL client and uses `DATABASE_MIGRATION_URL` when configured. Each operational backup has a
+matching `daily-tracker-audit_*.db` SQLite snapshot. Restore merges audit records by event UID and leaves current
+history in place. Keep both files together. MySQL's `mysqldump.exe` and `mysql.exe` must be on `PATH` or in the
+standard MySQL Server 8.4 `bin` directory. SQLite mode continues to use SQLite's online backup API. Schedule
+`app.cli backup` daily with Windows Task Scheduler.
 
-## Production and Azure AD
+## Production considerations
 
-Production is planned on SQL Server with Azure AD (Microsoft Entra ID) sign-in, which will replace the local password
-module in `app/auth`. Until then, if `APP_ENV=production` is used: set a unique `SESSION_SECRET`, serve over HTTPS
-(secure cookies are enforced), change the Admin's temporary password before starting, and restrict NTFS permissions
-on `data.db`, the archived `audit.db`, `archive` and `backups`. Errors show a reference id; stack traces only go to
-the log. See [docs/security.md](docs/security.md) and the migration notes in [docs/architecture.md](docs/architecture.md).
+The MySQL migration retains local password sign-in; it does not add SSO or MFA. If `APP_ENV=production` is used, set
+a unique `SESSION_SECRET`, serve over HTTPS (secure cookies are enforced), change the Admin's temporary password,
+and restrict access to the MySQL credentials, SQLite audit file, `archive`, and `backups`. Errors show a reference id;
+stack traces only go to the log. See [docs/security.md](docs/security.md) and
+[docs/architecture.md](docs/architecture.md).
 
 ## Troubleshooting
 
@@ -264,16 +334,20 @@ the log. See [docs/security.md](docs/security.md) and the migration notes in [do
 | Admin password lost | Run `reset-admin-password` on the host and sign in with the printed temporary password. |
 | "The page expired" | Reload the page and submit again. |
 | Colleagues can't open the app | See [Reaching the app from other VDIs](#reaching-the-app-from-other-vdis). |
-| `database is locked` | Only one Uvicorn worker is supported; stop other processes using `data.db`. |
-| Backup fails with "used by another process" | Close tools holding `data.db` open (e.g. a DB browser) and retry. |
+| MySQL service was not found | Install/configure MySQL Community Server 8.4 as a Windows service or pass `-MySqlServiceName` to `run.ps1`. |
+| MySQL would not start | Start it from **Services** or run `Start-Service -Name MySQL84` in an elevated PowerShell window. Check the MySQL `.err` log if the service stops again. |
+| Database connection fails | Check `DATABASE_URL`, database/user/password, TCP port 3306, and that the MySQL service accepts TCP connections. Do not paste the URL into logs or tickets because it contains credentials. |
+| MySQL migration fails with permission denied | Set `DATABASE_MIGRATION_URL` to the schema-migration account and rerun `init-db`. |
+| `database is locked` | In SQLite mode, stop other processes using the operational or audit `.db` file and retry. |
+| MySQL backup/restore cannot find a client | Add the MySQL Server `bin` folder to `PATH` or install MySQL Community Server 8.4. |
 | Browser tests skipped | Install Playwright and Chromium (see above). |
 
 ## Known limitations
 
-- Sign-in uses local passwords over plain HTTP in development; Azure AD and HTTPS are planned for production.
+- Sign-in uses local passwords over plain HTTP in development; use HTTPS before production deployment.
 - Self-registration has no email verification; the Admin confirms each registration before activating it.
-- SQLite supports one writer at a time: run a single Uvicorn worker. Migration notes for SQL Server are in
-  [docs/architecture.md](docs/architecture.md).
+- SQLite supports one writer at a time; MySQL is the selected operational database for this migration. The audit
+  history remains in SQLite.
 - The interactive Swagger UI is not served (it would require a CDN); the OpenAPI JSON is available.
 - Daily backups are scheduled outside the application (Windows Task Scheduler).
 
