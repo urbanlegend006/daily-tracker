@@ -1,0 +1,203 @@
+:root {
+  color-scheme: light;
+  --tracker-navy: #18324b;
+  --tracker-blue: #0b5cab;
+  --tracker-focus: #b54708;
+}
+
+body {
+  background: #f5f7fa;
+  color: #172b3a;
+}
+
+.app-header {
+  background: var(--tracker-navy);
+  color: #fff;
+  min-height: 3.5rem;
+}
+
+.app-shell {
+  display: flex;
+  min-height: calc(100vh - 3.5rem);
+}
+
+.app-sidebar {
+  background: #fff;
+  border-right: 1px solid #dfe5ec;
+}
+
+@media (min-width: 992px) {
+  .app-sidebar {
+    width: 15.5rem;
+    flex: 0 0 15.5rem;
+  }
+}
+
+.app-sidebar .nav-link {
+  color: #22384d;
+  border-radius: .375rem;
+  padding: .45rem .75rem;
+}
+
+.app-sidebar .nav-link:hover {
+  background: #eef3f8;
+}
+
+.app-sidebar .nav-link.active {
+  background: #e3eefa;
+  color: #0a4a8a;
+  font-weight: 600;
+}
+
+.app-main {
+  flex: 1 1 auto;
+  min-width: 0;
+  padding: 1.25rem 1.5rem 3rem;
+}
+
+a:focus-visible,
+button:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible,
+summary:focus-visible,
+.nav-link:focus-visible {
+  outline: 3px solid var(--tracker-focus);
+  outline-offset: 2px;
+}
+
+.skip-link {
+  position: absolute;
+  z-index: 1100;
+  top: -4rem;
+  left: 1rem;
+  padding: .6rem 1rem;
+  background: #fff;
+  color: #172b3a;
+}
+
+.skip-link:focus {
+  top: 1rem;
+}
+
+.status-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: .25rem;
+  padding: .2rem .55rem;
+  border: 1px solid currentColor;
+  border-radius: 999px;
+  font-size: .8rem;
+  white-space: nowrap;
+}
+
+/* Contrast ratios >= 4.5:1 against the tinted backgrounds (WCAG 2.1 AA). */
+.tone-green { color: #176b3a; background: #e8f5ed; }
+.tone-amber { color: #7a4f00; background: #fff5d6; }
+.tone-red { color: #a4161a; background: #fdecec; }
+.tone-blue { color: #0a4a8a; background: #e7f0fb; }
+.tone-gray { color: #4a5563; background: #f0f2f5; }
+
+.kpi-card .kpi-value {
+  font-size: 1.6rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.summary-list > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: .45rem 0;
+  border-bottom: 1px solid #e8edf2;
+}
+
+.summary-list > div:last-child {
+  border-bottom: 0;
+}
+
+.summary-list dt {
+  font-weight: 500;
+}
+
+.summary-list dd {
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.summary-card {
+  position: sticky;
+  top: 1rem;
+}
+
+.loading-indicator {
+  display: none;
+  position: fixed;
+  right: 1rem;
+  bottom: 1rem;
+  z-index: 1200;
+  padding: .75rem 1rem;
+  border-radius: .5rem;
+  background: #fff;
+  box-shadow: 0 .25rem 1rem #0002;
+}
+
+.loading-indicator.htmx-request,
+.htmx-request .loading-indicator {
+  display: inline-flex;
+  gap: .5rem;
+  align-items: center;
+}
+
+.chart {
+  width: 100%;
+  height: 280px;
+}
+
+.work-row {
+  background: #fff;
+}
+
+.metric-group {
+  background: #f8fafc;
+}
+
+.table td,
+.table th {
+  vertical-align: middle;
+}
+
+.num {
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.risk-matrix td {
+  width: 3.5rem;
+  height: 2.6rem;
+  text-align: center;
+  font-weight: 600;
+}
+
+.empty-state {
+  border: 1px dashed #c9d3de;
+  border-radius: .5rem;
+  background: #fbfcfd;
+}
+
+details > summary {
+  cursor: pointer;
+}
+
+@media (max-width: 1199.98px) {
+  .summary-card {
+    position: static;
+  }
+}
+
+@media (max-width: 575.98px) {
+  .app-main {
+    padding: 1rem .75rem 2rem;
+  }
+}

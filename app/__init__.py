@@ -1,0 +1,1 @@
+"""Daily Tracker application package."""

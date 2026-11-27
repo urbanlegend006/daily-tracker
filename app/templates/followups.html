@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+{% from "_macros.html" import badge, overdue_badge, empty, pagination %}
+{% block title %}Follow-ups{% endblock %}
+{% block content %}
+<h1 class="h2 mb-1">Failed-test follow-ups</h1>
+<p class="text-secondary">Structured reviews of failed tests. Overdue items are flagged.</p>
+<form class="card card-body mb-3" method="get" action="/followups">
+  <div class="row g-2 align-items-end">
+    <div class="col-6 col-md-3"><label class="form-label small" for="f-rs">Review status</label>
+      <select class="form-select form-select-sm" id="f-rs" name="review_status"><option value="">All</option>{% for code, text in choices.FOLLOWUP_REVIEW_STATUSES %}<option value="{{ code }}" {% if query.get('review_status') == code %}selected{% endif %}>{{ text }}</option>{% endfor %}</select></div>
+    <div class="col-6 col-md-3"><label class="form-label small" for="f-pr">Project</label>
+      <select class="form-select form-select-sm" id="f-pr" name="project_id"><option value="">All</option>{% for p in projects %}<option value="{{ p.id }}" {% if query.get('project_id') == p.id|string %}selected{% endif %}>{{ p.code }}</option>{% endfor %}</select></div>
+    <div class="col-6 col-md-2"><div class="form-check"><input class="form-check-input" type="checkbox" id="f-mine" name="mine" value="yes" {% if query.get('mine') == 'yes' %}checked{% endif %}><label class="form-check-label" for="f-mine">Mine only</label></div></div>
+    <div class="col-6 col-md-2"><div class="form-check"><input class="form-check-input" type="checkbox" id="f-od" name="overdue" value="yes" {% if query.get('overdue') == 'yes' %}checked{% endif %}><label class="form-check-label" for="f-od">Overdue only</label></div></div>
+    <div class="col-12 col-md-2 d-flex gap-2"><button class="btn btn-sm btn-primary" type="submit">Filter</button><a class="btn btn-sm btn-outline-secondary" href="/followups">Clear</a></div>
+  </div>
+</form>
+<section class="card shadow-sm">
+  {% if page.items %}
+  <div class="table-responsive"><table class="table table-hover align-middle mb-0">
+    <thead><tr><th scope="col">Summary</th><th scope="col">Project</th><th scope="col">Engineer · date</th><th scope="col" class="num">Affected</th><th scope="col">Review owner</th><th scope="col">Due</th><th scope="col">Status</th></tr></thead>
+    <tbody>{% for item in page.items %}{% set late = overdue_at('followup', item.review_status, item.due_at) %}
+      <tr class="{{ 'table-danger' if late else '' }}">
+        <td><a href="/followups/{{ item.id }}">{{ item.failure_summary|truncate(70) }}</a></td>
+        <td>{{ item.project.code }}</td>
+        <td><a href="/entries/{{ item.daily_entry_id }}">{{ item.daily_entry.user.display_name }} · {{ item.daily_entry.work_date|date }}</a></td>
+        <td class="num">{{ item.affected_tests }}</td>
+        <td>{{ item.review_owner.display_name }}</td>
+        <td>{{ item.due_at|datetime }} {{ overdue_badge(late) }}</td>
+        <td>{{ badge('review_status', item.review_status) }} {{ badge('priority', item.priority) }}</td>
+      </tr>{% endfor %}</tbody>
+  </table></div>
+  {{ pagination(page, params, '/followups') }}
+  {% else %}<div class="card-body">{{ empty('No follow-ups match these filters.', 'flag') }}</div>{% endif %}
+</section>
+{% endblock %}

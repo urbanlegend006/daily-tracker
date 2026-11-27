@@ -1,0 +1,58 @@
+{% extends "base.html" %}
+{% from "_macros.html" import input, select, error_summary, errors_for %}
+{% block title %}{{ user.display_name if user else 'New user' }}{% endblock %}
+{% block content %}
+<h1 class="h2 mb-3">{{ user.display_name if user else 'New user' }}</h1>
+{{ error_summary(errors) }}
+{% set team_opts = [] %}{% for t in teams %}{% set _ = team_opts.append((t.id, t.name)) %}{% endfor %}
+{% if user %}
+<section class="card shadow-sm mb-3" aria-labelledby="account-heading"><div class="card-body">
+  <h2 class="h5" id="account-heading">Account</h2>
+  <p class="mb-2">Status: <strong>{{ user.account_status|capitalize }}</strong>{% if locked %} · <strong class="text-danger">Locked</strong>{% endif %}{% if user.credential and user.credential.must_change_password %} · temporary password not yet changed{% endif %}</p>
+  <p class="mb-3">Role: <strong>{{ user.roles|map(attribute='name')|join(', ') or '—' }}</strong>{% if user.requested_role %} · requested at registration: <strong>{{ dict(role_options).get(user.requested_role, user.requested_role) }}</strong>{% endif %}</p>
+  {% if is_self %}
+  <p class="text-secondary small mb-0">You can't change the status or role of your own account. Use <a href="/account/password">Change password</a> for your password.</p>
+  {% else %}
+  <div class="d-flex flex-wrap gap-2 align-items-end">
+    {% if user.account_status == 'pending' %}
+    <form method="post" action="/admin/users/{{ user.id }}/status" class="d-flex gap-2 align-items-end">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}"><input type="hidden" name="action" value="activate">
+      <div><label class="form-label small" for="activate-role">Activate as</label>
+      <select class="form-select form-select-sm" id="activate-role" name="role_code">{% for code, name in role_options %}<option value="{{ code }}" {% if (user.requested_role or 'engineer') == code %}selected{% endif %}>{{ name }}</option>{% endfor %}</select></div>
+      <button class="btn btn-sm btn-success" type="submit">Activate</button>
+    </form>
+    <form method="post" action="/admin/users/{{ user.id }}/status"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><input type="hidden" name="action" value="reject"><button class="btn btn-sm btn-outline-danger" type="submit" data-confirm="Reject this registration?">Reject</button></form>
+    {% elif user.account_status == 'active' %}
+    <form method="post" action="/admin/users/{{ user.id }}/status"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><input type="hidden" name="action" value="deactivate"><button class="btn btn-sm btn-outline-danger" type="submit" data-confirm="Deactivate this account? The user is signed out immediately.">Deactivate</button></form>
+    {% else %}
+    <form method="post" action="/admin/users/{{ user.id }}/status"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><input type="hidden" name="action" value="reactivate"><button class="btn btn-sm btn-outline-success" type="submit">Reactivate</button></form>
+    {% endif %}
+    {% if locked %}<form method="post" action="/admin/users/{{ user.id }}/unlock"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><button class="btn btn-sm btn-outline-primary" type="submit">Unlock</button></form>{% endif %}
+    <form method="post" action="/admin/users/{{ user.id }}/temporary-password"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><button class="btn btn-sm btn-outline-secondary" type="submit" data-confirm="Issue a temporary password? The user is signed out and must change it at next sign-in.">Issue temporary password</button></form>
+  </div>
+  {% if not is_admin_account and user.account_status == 'active' %}
+  <form method="post" action="/admin/users/{{ user.id }}/role" class="d-flex gap-2 align-items-end mt-3">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}"><input type="hidden" name="version" value="{{ user.version }}">
+    <div><label class="form-label small" for="change-role">Change role</label>
+    <select class="form-select form-select-sm" id="change-role" name="role_code">{% for code, name in role_options %}<option value="{{ code }}" {% if form.get('role_code') == code %}selected{% endif %}>{{ name }}</option>{% endfor %}<option disabled>Admin (reserved)</option></select></div>
+    <button class="btn btn-sm btn-primary" type="submit">Save role</button>
+  </form>
+  {% endif %}
+  {% endif %}
+</div></section>
+{% endif %}
+<form class="card card-body shadow-sm" method="post" action="{{ '/admin/users/' ~ user.id if user else '/admin/users' }}">
+  <h2 class="h5">Profile</h2>
+  <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+  {% if user %}<input type="hidden" name="version" value="{{ form.get('version') or user.version }}">{% endif %}
+  <div class="row g-3">
+    {{ input('display_name', 'Full name', form, field_errors, required=true, attrs='maxlength="120"') }}
+    {{ input('email', 'Email', form, field_errors, type='email', required=not is_admin_account, attrs='maxlength="254"', help=('The Admin account signs in with the username admin while this is blank.' if is_admin_account else 'An @' ~ settings.allowed_email_domain ~ ' address. The user signs in with it.')) }}
+    {% if not user %}{{ select('role_code', 'Role', role_options, form, field_errors, required=true, blank=None, help='The Admin role is reserved for the single Admin account.') }}{% endif %}
+    {{ input('standard_daily_hours', 'Standard daily hours (blank = default)', form, field_errors, type='number', attrs='min="0" max="24" step="0.25"') }}
+    {{ select('team_id', 'Add to team (primary)', team_opts, form, field_errors, blank='No change' if user else 'Default team') }}
+  </div>
+  {% if not user %}<p class="small text-secondary mt-3 mb-0">Saving creates an active account and shows a one-time temporary password to give to the user.</p>{% endif %}
+  <div class="d-flex gap-2 mt-3"><button class="btn btn-primary" type="submit">{{ 'Save profile' if user else 'Create user' }}</button><a class="btn btn-link text-secondary" href="/admin/users">Cancel</a></div>
+</form>
+{% endblock %}

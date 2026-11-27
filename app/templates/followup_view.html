@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% from "_macros.html" import badge, overdue_badge %}
+{% block title %}Follow-up #{{ followup.id }}{% endblock %}
+{% block content %}
+<h1 class="h2 mb-1">Failed-test follow-up #{{ followup.id }}</h1>
+<p>{{ badge('review_status', followup.review_status) }} {{ badge('priority', followup.priority) }} {{ overdue_badge(overdue_at('followup', followup.review_status, followup.due_at)) }}</p>
+<dl class="row card card-body flex-row shadow-sm">
+  <dt class="col-sm-3">Project</dt><dd class="col-sm-9">{{ followup.project.code }} — {{ followup.project.name }}</dd>
+  <dt class="col-sm-3">Daily entry</dt><dd class="col-sm-9"><a href="/entries/{{ followup.daily_entry_id }}">{{ followup.daily_entry.user.display_name }} · {{ followup.daily_entry.work_date|date }}</a></dd>
+  <dt class="col-sm-3">Summary</dt><dd class="col-sm-9">{{ followup.failure_summary }}</dd>
+  <dt class="col-sm-3">Affected tests</dt><dd class="col-sm-9">{{ followup.affected_tests }}</dd>
+  <dt class="col-sm-3">Failure category</dt><dd class="col-sm-9">{{ label('failure_category', followup.failure_category) }}</dd>
+  <dt class="col-sm-3">Root cause</dt><dd class="col-sm-9">{{ label('root_cause', followup.root_cause_status) }}</dd>
+  <dt class="col-sm-3">Review owner</dt><dd class="col-sm-9">{{ followup.review_owner.display_name }}</dd>
+  <dt class="col-sm-3">Action owner</dt><dd class="col-sm-9">{{ followup.action_owner.display_name if followup.action_owner else '—' }}</dd>
+  <dt class="col-sm-3">Due</dt><dd class="col-sm-9">{{ followup.due_at|datetime }}</dd>
+  <dt class="col-sm-3">Resolution</dt><dd class="col-sm-9">{{ followup.resolution|text }}</dd>
+  <dt class="col-sm-3">Reference</dt><dd class="col-sm-9">{% if followup.reference_link %}<a href="{{ followup.reference_link }}" rel="noopener noreferrer">{{ followup.reference_link }}</a>{% else %}—{% endif %}</dd>
+  <dt class="col-sm-3">Comments</dt><dd class="col-sm-9">{{ followup.comments|text }}</dd>
+</dl>
+{% endblock %}

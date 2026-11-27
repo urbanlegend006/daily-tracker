@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% block title %}Change not saved{% endblock %}
+{% block content %}
+<div class="card shadow-sm" role="alertdialog" aria-labelledby="audit-failure-title" aria-describedby="audit-failure-message">
+  <div class="card-body">
+    <h1 class="h3" id="audit-failure-title">Change not saved</h1>
+    <p id="audit-failure-message">{{ message }} Try again?</p>
+    <p class="small text-secondary">Reference: {{ request_id or '—' }}</p>
+    <div class="d-flex gap-2">
+      <form method="post" action="{{ retry_action }}">
+        {% for name, value in retry_fields %}<input type="hidden" name="{{ name }}" value="{{ value }}">{% endfor %}
+        <button type="submit" class="btn btn-primary">Yes, try again</button>
+      </form>
+      <button type="button" class="btn btn-outline-secondary" data-history-back>No, go back</button>
+    </div>
+  </div>
+</div>
+{% endblock %}

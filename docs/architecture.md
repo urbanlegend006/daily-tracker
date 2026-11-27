@@ -1,0 +1,180 @@
+# Architecture
+
+## 1. High-level architecture
+
+```mermaid
+flowchart TB
+  subgraph Browser["Browser (teammate PC or host)"]
+    UI["Jinja2-rendered HTML<br/>Bootstrap 5 · HTMX · ECharts · app.js<br/>(all served from /static, no CDN)"]
+  end
+  subgraph Host["Host machine — one Uvicorn worker"]
+    AUTH["Sign-in<br/>app/auth (email + Argon2id password;<br/>replaceable by Azure AD)"]
+    MW["Middleware<br/>request id · body-size limit · client allowlist · security headers ·<br/>signed session cookie · error handlers"]
+    PR["Page & HTMX routes<br/>app/routes"]
+    API["JSON API /api/v1<br/>app/api"]
+    PERM["Access policy<br/>app/permissions"]
+    SVC["Domain services<br/>app/services"]
+    CALC["Pure calculations<br/>app/calculations"]
+    ORM["SQLAlchemy 2 models<br/>app/models"]
+    AUD["Audit service"]
+  end
+  DB[("SQLite data.db<br/>WAL · foreign keys ON")]
+  BK[("backups/*.db")]
+  CLI["python -m app.cli<br/>init-db · seed · create-admin · backup · restore · prune-activity · reset-dev"]
+
+  UI -- "HTTP (corporate network)" --> MW --> PR & API
+  PR --> AUTH --> ORM
+  PR & API --> PERM
+  PR & API --> SVC
+  SVC --> CALC
+  SVC --> ORM --> DB
+  SVC --> AUD --> ORM
+  CLI --> DB
+  CLI --> BK
+```
+
+One process with one Uvicorn worker (required for SQLite write safety).
+
+## 2. Layer responsibilities
+
+| Layer | Folder | Responsibility | Must not |
+|---|---|---|---|
+| Templates / partials | `app/templates`, `app/templates/partials` | Accessible markup, HTMX attributes, chart data blocks | Calculate KPIs or decide permissions |
+| Page routes | `app/routes` | Parse form/query, call `Access` + services, choose template, Post/Redirect/Get | Contain business rules |
+| JSON API | `app/api/v1.py` | Same services and checks with Pydantic responses | Same |
+| Schemas | `app/schemas` | Pydantic input/output models, field-level and cross-field validation | Access the DB |
+| Sign-in | `app/auth` | Email/password authentication, Argon2id hashing, lockout, registration, temporary passwords | Be used outside sign-in and account management (replaceable by Azure AD) |
+| Access policy | `app/permissions` | Permission catalogue, scopes, admin-only permissions, SQL scope filters | Be bypassed by role-name checks elsewhere |
+| Domain | `app/domain` | Constrained value catalogue and labels, `DomainError`, `Validation`, optimistic concurrency check | I/O |
+| Services | `app/services` | Use cases, parameterised queries, transactions, cross-entity validation, review state machine, audit, CSV streaming, search | Render HTML |
+| Calculations | `app/calculations` | Pure deterministic functions: capacity, rates, progress, health, risk, overdue, summaries | Import SQLAlchemy |
+| Models | `app/models` | ORM mappings, CHECK/UNIQUE/FK constraints, indexes | Business logic |
+| Utils | `app/utils` | Time-zone conversion and display formatting (never outputs None/NaN) | Domain rules |
+
+Validation order for a write: **schema validation → permission check → service/domain validation → database
+constraints**. Query helpers live in the service that owns the use case (`search.py`, `dashboard.py`,
+`project_report.py`, `exports.py`) rather than in a separate repository layer.
+
+## 3. Request lifecycle
+
+1. Uvicorn serves HTTP directly, bound to `127.0.0.1` or the host's corporate address, with `--no-proxy-headers` so
+   the recorded client address is the real one.
+2. `request_controls` middleware assigns `X-Request-ID`, marks unsafe methods as write requests (their transactions
+   start with `BEGIN IMMEDIATE`), runs the daily activity-log retention, enforces `MAX_REQUEST_BYTES` (413) and the
+   optional client network allowlist, and adds security headers (CSP `default-src 'self'`, no inline script or style).
+3. `SessionMiddleware` (signed, HTTP-only, SameSite=Lax cookie, 12 h) carries `user_id`, `session_version` and
+   `csrf_token`.
+4. `page_context` loads the signed-in user, ends the session if the account is no longer active or its
+   `session_version` changed (password reset, lockout, deactivation), sends users with a temporary password to
+   **Change password**, and builds the request's `Access` object. Without a session, pages redirect to `/login`
+   and `/api` returns `401 sign_in_required`. `form_context` additionally validates the CSRF token (form field or
+   `X-CSRF-Token`) and records an optional API `Idempotency-Key` in the same transaction.
+5. Admin-only permissions are effective only through the Admin role.
+6. Route → `access.require(...)` → service (single transaction; the route commits or rolls back) → audit → commit.
+   The change and its audit record commit together; if the database rejects the write, nothing is saved and the user
+   is offered a retry with the submitted values (never passwords).
+7. `DomainError`, `HTTPException`, validation errors, integrity errors and unexpected exceptions are mapped by central
+   handlers to an HTML error page or the [JSON error structure](./api-overview.md#error-structure). Form pages catch
+   recoverable `DomainError`s and re-render with the user's values and inline errors (HTTP 422/409).
+
+## 4. Data access and transactions
+
+- `app/database.py`: engine with `PRAGMA foreign_keys=ON`, `journal_mode=WAL`, `busy_timeout=5000`,
+  `synchronous=NORMAL` on every connection; `/health` verifies foreign keys and the Alembic revision. Write requests
+  begin with `BEGIN IMMEDIATE` so a read-then-write transaction waits for the write lock instead of failing with
+  `SQLITE_BUSY` when another writer committed in between; reads use deferred transactions.
+- Primary keys are assigned above `id_floors.last_id` (the highest ID ever issued per table), so IDs referenced by
+  audit history are never reused after a deletion or restore.
+- One `Session` per request; multi-table writes (entry + work + metrics + blockers + audit) commit together.
+- Optimistic concurrency: business tables have `version`; edit forms submit it; a mismatch raises
+  `ConflictError` (409, "changed by someone else") — see `app/domain/errors.py::check_version`.
+- Hours are stored as integer minutes and percentage inputs as integer basis points (exact on SQLite and
+  PostgreSQL). Statuses are short text codes with CHECK constraints; configurable lists (activity types, testing
+  categories) are lookup tables.
+- Alembic owns the schema; the application never calls `metadata.create_all` at startup. Table rebuilds required by
+  SQLite are done in migrations with foreign keys disabled and `PRAGMA foreign_key_check` afterwards (`alembic/env.py`).
+- Daily entry saves update project-work and metric rows **in place** (matched by id) so follow-ups and blockers keep
+  their links; removing a row that a follow-up references is refused.
+
+## 5. Repository structure
+
+```
+daily-tracker/
+├─ app/
+│  ├─ main.py           # FastAPI app, middleware, exception handlers, routers, /health
+│  ├─ config.py         # pydantic-settings (environment / .env)
+│  ├─ database.py       # engine, sessions, SQLite pragmas
+│  ├─ cli.py            # init-db, seed, create-admin, create-user, unlock-user, backup, restore,
+│  │                    # prune-activity, remove-sample-data, seed-dev-admin, seed-dev-data, reset-dev
+│  ├─ auth/             # service.py (canonical sign-in), passwords.py, accounts.py (compatibility shim)
+│  ├─ api/v1.py         # JSON API
+│  ├─ routes/           # common.py, auth, dashboard, entries, followups, search, projects, raid, admin
+│  ├─ schemas/          # entries, projects, raid, api, common
+│  ├─ services/         # daily_entries, entry_transitions, followups, projects, progress, health, raid,
+│  │                    # search, exports, dashboard, project_report, admin, app_settings, lookups, audit,
+│  │                    # retention, dev_data, seed
+│  ├─ calculations/     # capacity, rates, progress (incl. health rules), risk, overdue, summaries
+│  ├─ permissions/      # catalog.py, policy.py
+│  ├─ domain/           # choices.py, errors.py
+│  ├─ models/           # identity, lookups, projects, daily, metrics, governance, system
+│  ├─ utils/            # timeutil.py, formatting.py
+│  ├─ templates/        # base, _macros, pages, partials/, admin/
+│  └─ static/           # css/app.css, js/{app,entry-form,charts}.js, vendor/
+├─ alembic/             # env.py, versions/
+├─ tests/               # unit/, integration/, e2e/ (acceptance + Playwright)
+├─ tools/check_no_ai.py
+├─ scripts/             # legacy PowerShell helpers (not required; see README commands)
+├─ docs/
+├─ .env.example · alembic.ini · pyproject.toml · requirements*.txt · README.md · LICENSE · THIRD_PARTY_NOTICES.md
+```
+
+## 6. Configuration split
+
+| Kind | Where | Examples |
+|---|---|---|
+| Infrastructure (restart required) | `.env` via `app/config.py` | `APP_ENV`, `DATABASE_PATH`, `SESSION_SECRET`, `ALLOWED_EMAIL_DOMAIN`, `LOCKOUT_THRESHOLD`, `LOCKOUT_MINUTES`, `ACTIVITY_RETENTION_DAYS`, `ARCHIVE_DIR`, `BACKUP_DIR`, `MAX_REQUEST_BYTES`, `DISPLAY_TIMEZONE` |
+| Business (Administration → Settings, audited) | `app_settings` table via `app/services/app_settings.py` | Workday hours, increment, productive flags, overtime threshold, health thresholds, risk bands, working weekdays, report range |
+
+## 7. Front-end approach
+
+- Server-rendered pages. HTMX updates the Activity Search results, team dashboard and the entry form's
+  server-calculated totals (`POST /entries/partials/totals`), so no KPI is computed in JavaScript.
+- `entry-form.js` builds project-work sections and metric groups with DOM APIs from JSON blocks, performs
+  client-side cross-field checks and maps server field errors back to inputs. `app.js` provides confirmations,
+  unsaved-change warning, duplicate-submit guard and CSRF header for HTMX.
+- `charts.js` renders ECharts (SVG, colour-blind-safe palette with decal patterns) from aggregated JSON; every chart
+  has a title, axis labels, legend, tooltips, empty state and a text summary (`<figcaption>`).
+- Strict CSP: `script-src 'self'; style-src 'self'` — no inline scripts, styles or event handlers. Browser tests assert
+  there are no console errors.
+
+## 8. Production migration path (SQL Server and Azure AD)
+
+Production is planned on **SQL Server** with **Azure AD** sign-in. Snowflake is not recommended: it is an analytics
+warehouse, not suited to this application's many small transactional writes. Portable types (integer minutes/basis
+points, text codes + CHECK) and parameterised SQLAlchemy queries carry over. Items to replace or re-implement:
+
+- SQLite pragmas and `BEGIN IMMEDIATE` (use SQL Server isolation, for example `READ COMMITTED SNAPSHOT`, and row
+  locks); the SQLite online backup API in `app.cli backup/restore` (use SQL Server backups).
+- Append-only triggers on `audit_events` and `request_logs`, and the retention-cutoff triggers, rewritten as SQL Server
+  triggers or replaced with permissions that deny UPDATE/DELETE.
+- Explicit primary-key assignment above `id_floors` (SQL Server `IDENTITY` columns never reuse values, so the floors
+  can be dropped; copying data needs `IDENTITY_INSERT`).
+- The partial unique index on active daily entries becomes a filtered index.
+- The SQLite table-rebuild migrations are replaced by a SQL Server baseline migration; data is copied table by table.
+- Azure AD: link each `users` row to its Azure AD object ID, replace `app/auth` and the sign-in, registration and
+  password pages with the OIDC flow, map Azure AD groups or app roles to the four roles, then drop
+  `user_credentials`.
+- Multiple Uvicorn workers become possible once SQLite is gone.
+
+## 9. Validation and error-handling strategy
+
+| Layer | Mechanism | Example |
+|---|---|---|
+| HTML | `required`, `min`, `max`, `step`, `maxlength`, `type=date` | hours `min=0 step=0.25` |
+| Client JS | `entry-form.js` cross-field checks with inline messages and error summary | passed + failed + … ≤ executed |
+| Pydantic | Field constraints, model validators, field paths such as `works[1].metrics[0].passed` | non-negative counts, date order |
+| Domain service | `Validation` collects errors (block) and warnings (shown after save) | overtime explanation, unassigned project, variance explanation |
+| Database | NOT NULL, CHECK, UNIQUE, FK | `metric_outcomes_le_executed`, `uq_daily_user_date_active` |
+
+Draft saves enforce type/range rules; submission enforces every rule. Production errors show a request reference;
+stack traces are logged only.

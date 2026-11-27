@@ -1,0 +1,47 @@
+{% extends "base.html" %}
+{% from "_macros.html" import input, select, error_summary, badge, overdue_badge %}
+{% block title %}{{ 'Follow-up #' ~ followup.id if followup else 'New follow-up' }}{% endblock %}
+{% block content %}
+<h1 class="h2 mb-1">{{ 'Failed-test follow-up #' ~ followup.id if followup else 'New failed-test follow-up' }}</h1>
+<p class="text-secondary">
+  {{ work.project.code }} · <a href="/entries/{{ work.daily_entry_id }}">{{ work.daily_entry.user.display_name }} · {{ work.daily_entry.work_date|date }}</a> · {{ work.title }}
+  {% if metric %} · {{ metric.testing_category.label }} metrics: {{ metric.failed }} failed of {{ metric.executed }} executed{% endif %}
+  {% if followup %} · {{ badge('review_status', followup.review_status) }} {{ overdue_badge(overdue_at('followup', followup.review_status, followup.due_at)) }}{% endif %}
+</p>
+{{ error_summary(errors) }}
+{% set users_opts = [] %}{% for u in users %}{% set _ = users_opts.append((u.id, u.display_name)) %}{% endfor %}
+<form class="card card-body shadow-sm" method="post" action="{{ '/followups/' ~ followup.id if followup else '/followups' }}" data-dirty-warning="true">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+  <input type="hidden" name="form_token" value="{{ form_token }}">
+  <input type="hidden" name="work_entry_id" value="{{ work.id }}">
+  <input type="hidden" name="metric_id" value="{{ metric.id if metric else '' }}">
+  {% if followup %}<input type="hidden" name="version" value="{{ form.get('version') or followup.version }}">{% endif %}
+  <div class="row g-3">
+    {{ input('failure_summary', 'Failure summary', form, field_errors, type='textarea', required=true, col='col-12', attrs='minlength="10" maxlength="1000"') }}
+    {{ input('affected_tests', 'Number of affected tests', form, field_errors, type='number', required=true, col='col-md-4', attrs='min="1" step="1"' ~ (' max="' ~ metric.failed ~ '"' if metric else '')) }}
+    {{ select('failure_category', 'Failure category', choices.FAILURE_CATEGORIES, form, field_errors, required=true, col='col-md-4') }}
+    {{ select('priority', 'Priority', choices.PRIORITIES, form, field_errors, required=true, blank=None, col='col-md-4') }}
+    {{ select('root_cause_status', 'Root-cause status', choices.ROOT_CAUSE, form, field_errors, blank=None, col='col-md-4') }}
+    {% set statuses = choices.FOLLOWUP_REVIEW_STATUSES if can_close else choices.FOLLOWUP_REVIEW_STATUSES|rejectattr('0', 'in', ['resolved', 'closed'])|list %}
+    {{ select('review_status', 'Review status', statuses, form, field_errors, blank=None, col='col-md-4', help=None if can_close else 'Resolving or closing requires a lead.') }}
+    {{ select('review_owner_id', 'Review owner', users_opts, form, field_errors, required=true, col='col-md-4') }}
+    {{ select('action_owner_id', 'Action owner', users_opts, form, field_errors, blank='Not set', col='col-md-4') }}
+    {{ input('target_review_date', 'Target review date', form, field_errors, type='date', required=true, col='col-md-4') }}
+    {{ input('target_review_time', 'Target review time (' ~ settings.display_timezone ~ ')', form, field_errors, type='time', col='col-md-4') }}
+    {{ input('reference_link', 'Reference or evidence link', form, field_errors, type='url', col='col-md-6', attrs='maxlength="500"', help='http(s) URL or network path.') }}
+    {{ input('resolution', 'Resolution', form, field_errors, type='textarea', col='col-md-6', help='Required before resolving or closing.') }}
+    {{ input('comments', 'Comments', form, field_errors, type='textarea', col='col-12') }}
+  </div>
+  <div class="d-flex gap-2 mt-3">
+    <button class="btn btn-primary" type="submit">{{ 'Save follow-up' if followup else 'Create follow-up' }}</button>
+    <a class="btn btn-link text-secondary" href="/entries/{{ work.daily_entry_id }}">Back to entry</a>
+  </div>
+</form>
+{% if followup %}
+<p class="small text-secondary mt-2">Created {{ followup.created_at|datetime }} · updated {{ followup.updated_at|datetime }}{% if followup.completed_at %} · completed {{ followup.completed_at|datetime }}{% endif %}</p>
+{% if can_close %}
+<form method="post" action="/followups/{{ followup.id }}/archive" class="mt-2"><input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+  <button class="btn btn-sm btn-outline-secondary" type="submit" data-confirm="Archive this follow-up?"><i class="bi bi-archive" aria-hidden="true"></i> Archive</button></form>
+{% endif %}
+{% endif %}
+{% endblock %}

@@ -1,0 +1,306 @@
+"""Shared web-layer helpers: page context, rendering, CSRF, flashes, duplicate-submit tokens."""
+
+import json
+import secrets
+from dataclasses import dataclass
+from datetime import date
+from pathlib import Path
+from typing import Any
+
+from fastapi import Depends, HTTPException, Request
+from fastapi.responses import RedirectResponse, Response
+from fastapi.templating import Jinja2Templates
+from markupsafe import Markup
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+from starlette.datastructures import FormData
+
+from app.calculations.overdue import is_overdue_at, is_overdue_date
+from app.config import get_settings
+from app.database import get_session, write_intent
+from app.domain import choices
+from app.domain.errors import DomainError, FieldError
+from app.models import FormSubmissionToken, IdempotencyKey, User
+from app.permissions.catalog import ROLE_ACCESS_HELP, SCOPE_ACCESS_HELP
+from app.permissions.policy import Access, build_access, current_actor, require_csrf
+from app.utils import formatting
+from app.utils.timeutil import local_today, utc_now
+
+templates = Jinja2Templates(directory=Path(__file__).resolve().parents[1] / "templates")
+env = templates.env
+env.filters["hours"] = formatting.hours
+env.filters["hours_plain"] = formatting.hours_plain
+env.filters["pct"] = formatting.pct
+env.filters["bp_pct"] = formatting.bp_pct
+env.filters["bp_plain"] = formatting.bp_plain
+env.filters["date"] = formatting.fmt_date
+env.filters["datetime"] = formatting.fmt_datetime
+env.filters["text"] = formatting.text
+env.globals["label"] = choices.label
+env.globals["choices"] = choices
+env.globals["settings"] = get_settings()
+env.globals["role_access_help"] = ROLE_ACCESS_HELP
+
+
+def _json_script(value: Any) -> Markup:
+    """Serialise data for a <script type="application/json"> block safely."""
+    text = json.dumps(value, default=str).replace("<", "\\u003c").replace(">", "\\u003e")
+    return Markup(text.replace("&", "\\u0026"))  # noqa: S704 - escaped above
+
+
+env.filters["json_script"] = _json_script
+
+
+def _overdue_at(kind: str, status: str, due_at: Any) -> bool:
+    return is_overdue_at(kind, status, due_at, utc_now())
+
+
+def _overdue_date(kind: str, status: str, due: Any) -> bool:
+    return is_overdue_date(kind, status, due, local_today())
+
+
+env.globals["overdue_at"] = _overdue_at
+env.globals["overdue_date"] = _overdue_date
+
+
+class SignInRequired(Exception):
+    """Raised when a page needs a signed-in user; handled as a redirect to /login."""
+
+    def __init__(self, reason: str = "sign_in_required") -> None:
+        super().__init__(reason)
+        self.reason = reason
+
+
+class PasswordChangeRequired(Exception):
+    """Raised when the signed-in user must replace a temporary password before continuing."""
+
+
+PASSWORD_CHANGE_PATHS = frozenset({"/account/password", "/logout"})
+
+
+NAVIGATION: tuple[tuple[str, str, str, str | None], ...] = (
+    ("Dashboard", "/", "speedometer2", "dashboard.personal"),
+    ("My Daily Activity", "/entries", "calendar-check", "entry.create"),
+    ("New Daily Entry", "/entries/new", "plus-circle", "entry.create"),
+    ("Activity Search", "/search/activity", "search", "entry.view"),
+    ("Projects", "/projects", "kanban", "project.view"),
+    ("Project Onboarding", "/projects/onboard", "rocket-takeoff", "project.onboard"),
+    ("Project Search and Progress", "/projects/progress", "graph-up", "report.view"),
+    ("Risks and Actions", "/raid", "exclamation-triangle", "raid.create"),
+    ("Follow-ups", "/followups", "flag", "entry.view"),
+    ("Reports", "/reports", "file-earmark-spreadsheet", "report.view"),
+    ("Administration", "/admin", "gear", "admin.users"),
+    ("Audit History", "/audit", "clock-history", "audit.view"),
+)
+
+
+@dataclass
+class PageContext:
+    request: Request
+    session: Session
+    actor: User
+    access: Access
+
+
+def csrf_token(request: Request) -> str:
+    token = request.session.get("csrf_token")
+    if not isinstance(token, str):
+        token = secrets.token_urlsafe(32)
+        request.session["csrf_token"] = token
+    return token
+
+
+def page_context(request: Request, session: Session = Depends(get_session)) -> PageContext:
+    try:
+        actor = current_actor(request, session)
+    except HTTPException as error:
+        if error.status_code == 401:
+            detail: dict[str, Any] = error.detail if isinstance(error.detail, dict) else {}
+            raise SignInRequired(str(detail.get("code", "sign_in_required"))) from error
+        raise
+    credential = actor.credential
+    if (
+        credential is not None
+        and credential.must_change_password
+        and request.url.path not in PASSWORD_CHANGE_PATHS
+    ):
+        raise PasswordChangeRequired()
+    return PageContext(request, session, actor, build_access(request, session, actor))
+
+
+async def form_context(request: Request, session: Session = Depends(get_session)) -> PageContext:
+    """Page context for state-changing form posts: CSRF is verified first.
+
+    API callers may send an `Idempotency-Key` header. The key is stored in the same transaction
+    as the change, so a retried request whose first attempt committed is rejected, not repeated.
+    """
+    await require_csrf(request)
+    ctx = page_context(request, session)
+    key = request.headers.get("idempotency-key", "").strip()
+    if key and request.url.path.startswith("/api/"):
+        if len(key) > 128:
+            raise DomainError(
+                "idempotency_key_invalid", "Idempotency-Key must be at most 128 characters."
+            )
+        if session.get(IdempotencyKey, (ctx.actor.id, key)) is not None:
+            raise DomainError(
+                "already_processed",
+                "This request was already completed. Check the saved record instead of retrying.",
+                status_code=409,
+            )
+        session.add(
+            IdempotencyKey(
+                user_id=ctx.actor.id,
+                key=key,
+                method=request.method,
+                path=request.url.path[:500],
+            )
+        )
+    return ctx
+
+
+def flash(request: Request, message: str, level: str = "success") -> None:
+    messages = request.session.get("flash", [])
+    if not isinstance(messages, list):
+        messages = []
+    messages.append({"level": level, "message": message})
+    request.session["flash"] = messages[-6:]
+
+
+def flash_warnings(request: Request, warnings: list[FieldError]) -> None:
+    for warning in warnings[:5]:
+        flash(request, warning.message, "warning")
+
+
+def navigation(access: Access | None) -> list[dict[str, str]]:
+    if access is None:
+        return []
+    items = []
+    for title, href, icon, permission in NAVIGATION:
+        if (
+            permission is None
+            or access.can(permission)
+            or (permission == "raid.create" and access.can("raid.manage"))
+            or (
+                permission == "admin.users"
+                and any(
+                    access.can(code) for code in ("admin.teams", "admin.settings", "admin.lookups")
+                )
+            )
+        ):
+            items.append({"title": title, "href": href, "icon": icon})
+    return items
+
+
+def render(
+    ctx: PageContext | Request,
+    template: str,
+    context: dict[str, Any] | None = None,
+    *,
+    status_code: int = 200,
+) -> Response:
+    if isinstance(ctx, PageContext):
+        request, actor, access = ctx.request, ctx.actor, ctx.access
+    else:
+        request, actor, access = ctx, None, None
+    flashes = request.session.pop("flash", []) if "session" in request.scope else []
+    base: dict[str, Any] = {
+        "actor": actor,
+        "access": access,
+        "csrf_token": csrf_token(request) if "session" in request.scope else "",
+        "nav": navigation(access),
+        "current_path": request.url.path,
+        "flashes": flashes,
+        "today": local_today(),
+        "errors": [],
+        "field_errors": {},
+        "form": {},
+        "breadcrumbs": [],
+    }
+    base.update(context or {})
+    return templates.TemplateResponse(
+        request=request, name=template, context=base, status_code=status_code
+    )
+
+
+def error_context(error: DomainError) -> dict[str, Any]:
+    details = error.details or [FieldError(error.code, error.message, error.field)]
+    if error.status_code == 403:
+        details = [*details, FieldError("access_help", SCOPE_ACCESS_HELP)]
+    field_errors: dict[str, list[str]] = {}
+    for detail in details:
+        if detail.field:
+            field_errors.setdefault(detail.field, []).append(detail.message)
+    return {"errors": details, "field_errors": field_errors}
+
+
+def redirect(url: str) -> RedirectResponse:
+    return RedirectResponse(url, status_code=303)
+
+
+def form_dict(form: FormData) -> dict[str, Any]:
+    data: dict[str, Any] = {}
+    for key in form:
+        if key in {"csrf_token", "form_token"}:
+            continue
+        values = form.getlist(key)
+        data[key] = values if key.endswith("_ids") else values[-1]
+    return data
+
+
+def checkbox(form: dict[str, Any], name: str) -> bool:
+    return str(form.get(name, "")).lower() in {"on", "true", "1", "yes"}
+
+
+def parse_date(value: Any) -> date | None:
+    if value in (None, ""):
+        return None
+    try:
+        return date.fromisoformat(str(value))
+    except ValueError as error:
+        raise DomainError("invalid_date", "Dates must use YYYY-MM-DD.") from error
+
+
+def issue_form_token(session: Session, actor: User, purpose: str) -> str:
+    # End any read transaction first, then write in an immediate one (see app.database).
+    session.commit()
+    token = secrets.token_urlsafe(24)
+    with write_intent():
+        session.add(FormSubmissionToken(token=token, user_id=actor.id, purpose=purpose))
+        session.commit()
+    return token
+
+
+def consume_form_token(session: Session, actor: User, token: Any, purpose: str) -> None:
+    """Require the form's one-time token, rejecting resubmission (double click, browser retry)."""
+    row = (
+        session.scalar(
+            select(FormSubmissionToken).where(
+                FormSubmissionToken.token == token,
+                FormSubmissionToken.user_id == actor.id,
+                FormSubmissionToken.purpose == purpose,
+            )
+        )
+        if isinstance(token, str) and token
+        else None
+    )
+    if row is None:
+        raise DomainError(
+            "form_expired",
+            "This form expired or was opened in another session. Check your details and "
+            "submit again.",
+            status_code=409,
+        )
+    if row.consumed_at is not None:
+        raise DomainError(
+            "duplicate_submission",
+            "This form was already submitted. Check the saved record before trying again.",
+            status_code=409,
+        )
+    row.consumed_at = utc_now()
+
+
+def wants_html(request: Request) -> bool:
+    if request.url.path.startswith("/api/"):
+        return False
+    return "text/html" in request.headers.get("accept", "")

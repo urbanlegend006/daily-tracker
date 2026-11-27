@@ -1,0 +1,54 @@
+{% extends "base.html" %}
+{% from "_macros.html" import badge, empty, pagination, overdue_badge %}
+{% block title %}Risks and actions{% endblock %}
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-3">
+  <div><h1 class="h2 mb-1">Risks, blockers, dependencies and actions</h1><p class="text-secondary mb-0">Structured RAID items for projects in your scope. Overdue status is calculated from dates and status.</p></div>
+  {% if access.can('raid.create') %}<a class="btn btn-primary" href="/raid/new?kind={{ kind }}{% if query.get('project_id') %}&project_id={{ query.project_id }}{% endif %}"><i class="bi bi-plus-lg" aria-hidden="true"></i> New {{ meta.singular }}</a>{% endif %}
+</div>
+<ul class="nav nav-tabs mb-3">{% for key, m in kinds.items() %}<li class="nav-item"><a class="nav-link {% if key == kind %}active{% endif %}" {% if key == kind %}aria-current="page"{% endif %} href="/raid?tab={{ key }}{% if query.get('mine') %}&mine=yes{% endif %}">{{ m.title }}</a></li>{% endfor %}</ul>
+<form class="card card-body shadow-sm mb-3" method="get" action="/raid">
+  <input type="hidden" name="tab" value="{{ kind }}">
+  <div class="row g-2 align-items-end">
+    <div class="col-md-3"><label class="form-label small" for="r-project">Project</label><select class="form-select form-select-sm" id="r-project" name="project_id"><option value="">All</option>{% for p in projects %}<option value="{{ p.id }}" {% if query.get('project_id') == p.id|string %}selected{% endif %}>{{ p.code }}</option>{% endfor %}</select></div>
+    <div class="col-md-2"><label class="form-label small" for="r-status">Status</label><select class="form-select form-select-sm" id="r-status" name="status"><option value="">Any</option>{% for code, text in choices.ALL_CHOICES[meta.status_kind] %}<option value="{{ code }}" {% if query.get('status') == code %}selected{% endif %}>{{ text }}</option>{% endfor %}</select></div>
+    <div class="col-6 col-md-2"><div class="form-check"><input class="form-check-input" type="checkbox" id="r-mine" name="mine" value="yes" {% if query.get('mine') == 'yes' %}checked{% endif %}><label class="form-check-label" for="r-mine">Assigned to me</label></div></div>
+    <div class="col-6 col-md-2"><div class="form-check"><input class="form-check-input" type="checkbox" id="r-overdue" name="overdue" value="yes" {% if query.get('overdue') == 'yes' %}checked{% endif %}><label class="form-check-label" for="r-overdue">Overdue only</label></div></div>
+    <div class="col-6 col-md-1"><div class="form-check"><input class="form-check-input" type="checkbox" id="r-closed" name="open" value="no" {% if query.get('open') == 'no' %}checked{% endif %}><label class="form-check-label" for="r-closed">Include closed</label></div></div>
+    <div class="col-6 col-md-1"><div class="form-check"><input class="form-check-input" type="checkbox" id="r-arch" name="archived" value="yes" {% if query.get('archived') == 'yes' %}checked{% endif %}><label class="form-check-label" for="r-arch">Archived</label></div></div>
+    <div class="col-md-1 d-flex gap-1"><button class="btn btn-sm btn-primary" type="submit">Filter</button><a class="btn btn-sm btn-outline-secondary" href="/raid?tab={{ kind }}">Clear</a></div>
+  </div>
+</form>
+{% if kind == 'risks' %}
+<section class="card shadow-sm mb-3"><div class="card-header bg-white"><h2 class="h6 mb-0">Risk matrix (probability × impact) — open risks in scope</h2></div>
+  <div class="card-body d-flex flex-wrap gap-4">
+    <table class="table table-bordered risk-matrix w-auto mb-0">
+      <caption class="small">Cells show the severity band and the number of active risks. Bands: Low ≤ {{ bands.low_max }}, Medium ≤ {{ bands.medium_max }}, High ≤ {{ bands.high_max }}, Critical above.</caption>
+      <thead><tr><th scope="col">P \ I</th>{% for i in range(1, 6) %}<th scope="col">{{ i }}</th>{% endfor %}</tr></thead>
+      <tbody>{% for row in matrix %}{% set p = 5 - loop.index0 %}<tr><th scope="row">{{ p }}</th>
+        {% for severity in row %}{% set i = loop.index %}{% set n = matrix_counts.get((p, i), 0) %}
+        <td class="tone-{{ {'low': 'gray', 'medium': 'amber', 'high': 'red', 'critical': 'red'}[severity] }}" title="{{ label('severity', severity) }}: score {{ p * i }}"><span class="visually-hidden">{{ label('severity', severity) }}, score {{ p * i }}, </span>{{ severity[0]|upper }}{% if n %} · {{ n }}{% endif %}</td>
+        {% endfor %}</tr>{% endfor %}</tbody>
+    </table>
+  </div>
+</section>
+{% endif %}
+<section class="card shadow-sm">
+  {% if page.items %}
+  <div class="table-responsive"><table class="table table-hover align-middle mb-0">
+    <thead><tr><th scope="col">Item</th><th scope="col">Project</th><th scope="col">Owner</th>
+      {% if kind == 'risks' %}<th scope="col" class="num">Score</th><th scope="col">Severity</th>{% elif kind == 'blockers' %}<th scope="col">Severity</th>{% elif kind == 'actions' %}<th scope="col">Priority</th>{% else %}<th scope="col">Type</th>{% endif %}
+      <th scope="col">Due</th><th scope="col">Status</th></tr></thead>
+    <tbody>{% for item in page.items %}{% set due = item[meta.due] %}<tr>
+      <td><a href="/raid/{{ kind }}/{{ item.id }}">{{ (item.title if kind in ['risks', 'blockers'] else item.description)|truncate(80) }}</a></td>
+      <td>{{ project_codes.get(item.project_id) }}</td>
+      <td>{{ user_names.get(item.owner_id) or item.owner_text|default('—', true) }}</td>
+      {% if kind == 'risks' %}<td class="num">{{ item.risk_score }}</td><td>{{ badge('severity', item.severity) }}</td>{% elif kind == 'blockers' %}<td>{{ badge('severity', item.severity) }}</td>{% elif kind == 'actions' %}<td>{{ badge('priority', item.priority) }}</td>{% else %}<td>{{ label('dependency_type', item.dependency_type) }}{% if item.is_external %} (external){% endif %}</td>{% endif %}
+      <td>{{ due|date }} {{ overdue_badge(overdue_date({'risks': 'risk', 'blockers': 'blocker', 'dependencies': 'dependency', 'actions': 'action'}[kind], item.status, due)) }}</td>
+      <td>{{ badge(meta.status_kind, item.status) }}</td>
+    </tr>{% endfor %}</tbody>
+  </table></div>
+  {{ pagination(page, params, '/raid') }}
+  {% else %}<div class="card-body">{{ empty('No ' ~ meta.title|lower ~ ' match these filters.', 'clipboard-check') }}</div>{% endif %}
+</section>
+{% endblock %}

@@ -1,0 +1,103 @@
+{% macro badge(kind, code) -%}
+{%- set tone = {
+  'green': 'green', 'completed': 'green', 'reviewed': 'green', 'locked': 'gray', 'accepted': 'green', 'delivered': 'green',
+  'done': 'green', 'met': 'green', 'resolved': 'green', 'closed': 'gray', 'mitigated': 'green', 'submitted': 'blue',
+  'amber': 'amber', 'returned': 'amber', 'on_hold': 'amber', 'delayed': 'amber', 'monitoring': 'amber', 'medium': 'amber', 'high': 'red',
+  'red': 'red', 'blocked': 'red', 'critical': 'red', 'rejected': 'red', 'occurred': 'red', 'late': 'red',
+  'in_progress': 'blue', 'active': 'blue', 'onboarding': 'blue', 'open': 'blue', 'draft': 'gray',
+  'not_assessed': 'gray', 'not_started': 'gray', 'archived': 'gray', 'cancelled': 'gray', 'proposed': 'gray', 'low': 'gray',
+  'pending_validation_lead_review': 'amber', 'pending_engineer_review': 'amber', 'pending_project_team_review': 'amber',
+  'under_investigation': 'blue', 'action_identified': 'blue', 'not_required': 'gray', 'pending': 'gray', 'not_applicable': 'gray'
+}.get(code, 'gray') -%}
+{%- set icon = {'green': 'check-circle', 'amber': 'exclamation-circle', 'red': 'x-octagon', 'blue': 'arrow-repeat', 'gray': 'dash-circle'}[tone] -%}
+<span class="status-badge tone-{{ tone }}"><i class="bi bi-{{ icon }}" aria-hidden="true"></i> {{ label(kind, code) }}</span>
+{%- endmacro %}
+
+{% macro overdue_badge(flag) -%}
+{% if flag %}<span class="status-badge tone-red"><i class="bi bi-alarm" aria-hidden="true"></i> Overdue</span>{% endif %}
+{%- endmacro %}
+
+{% macro errors_for(field_errors, name) -%}
+{% for message in field_errors.get(name, []) %}<div class="invalid-feedback d-block" id="{{ name|replace('.', '-')|replace('[', '-')|replace(']', '') }}-error">{{ message }}</div>{% endfor %}
+{%- endmacro %}
+
+{% macro input(name, title, form, field_errors, type='text', required=false, help=None, attrs='', col='col-md-6', value=None) -%}
+{%- set current = value if value is not none else form.get(name) -%}
+{%- set invalid = name in field_errors -%}
+<div class="{{ col }}">
+  <label class="form-label" for="f-{{ name }}">{{ title }}{% if required %} <span class="text-danger" aria-hidden="true">*</span>{% endif %}</label>
+  {% if type == 'textarea' %}
+  <textarea class="form-control{% if invalid %} is-invalid{% endif %}" id="f-{{ name }}" name="{{ name }}" rows="2" {% if required %}required{% endif %} {% if invalid %}aria-invalid="true" aria-describedby="{{ name }}-error"{% endif %} {{ attrs|safe }}>{{ current if current is not none else '' }}</textarea>
+  {% else %}
+  <input class="form-control{% if invalid %} is-invalid{% endif %}" id="f-{{ name }}" name="{{ name }}" type="{{ type }}" value="{{ current if current is not none else '' }}" {% if required %}required{% endif %} {% if invalid %}aria-invalid="true" aria-describedby="{{ name }}-error"{% endif %} {{ attrs|safe }}>
+  {% endif %}
+  {% if help %}<div class="form-text">{{ help }}</div>{% endif %}
+  {{ errors_for(field_errors, name) }}
+</div>
+{%- endmacro %}
+
+{% macro select(name, title, options, form, field_errors, required=false, blank='Select…', col='col-md-6', value=None, help=None) -%}
+{%- set current = (value if value is not none else form.get(name))|string -%}
+{%- set invalid = name in field_errors -%}
+<div class="{{ col }}">
+  <label class="form-label" for="f-{{ name }}">{{ title }}{% if required %} <span class="text-danger" aria-hidden="true">*</span>{% endif %}</label>
+  <select class="form-select{% if invalid %} is-invalid{% endif %}" id="f-{{ name }}" name="{{ name }}" {% if required %}required{% endif %} {% if invalid %}aria-invalid="true" aria-describedby="{{ name }}-error"{% endif %}>
+    {% if blank is not none %}<option value="">{{ blank }}</option>{% endif %}
+    {% for code, text in options %}<option value="{{ code }}" {% if current == code|string %}selected{% endif %}>{{ text }}</option>{% endfor %}
+  </select>
+  {% if help %}<div class="form-text">{{ help }}</div>{% endif %}
+  {{ errors_for(field_errors, name) }}
+</div>
+{%- endmacro %}
+
+{% macro checkbox(name, title, checked, col='col-md-6') -%}
+<div class="{{ col }}"><div class="form-check mt-md-4">
+  <input class="form-check-input" type="checkbox" id="f-{{ name }}" name="{{ name }}" value="on" {% if checked %}checked{% endif %}>
+  <label class="form-check-label" for="f-{{ name }}">{{ title }}</label>
+</div></div>
+{%- endmacro %}
+
+{% macro error_summary(errors) -%}
+{% if errors %}
+<div class="alert alert-danger" role="alert" tabindex="-1" id="error-summary">
+  <h2 class="h6 mb-2"><i class="bi bi-exclamation-octagon" aria-hidden="true"></i> Please correct the following:</h2>
+  <ul class="mb-0">{% for item in errors %}<li>{{ item.message }}</li>{% endfor %}</ul>
+</div>
+{% endif %}
+{%- endmacro %}
+
+{% macro empty(message, icon='inbox') -%}
+<div class="empty-state text-center text-secondary py-4"><i class="bi bi-{{ icon }} fs-2 d-block mb-2" aria-hidden="true"></i>{{ message }}</div>
+{%- endmacro %}
+
+{% macro sort_header(title, key, current, params, path) -%}
+{%- set active = current.lstrip('-') == key -%}
+{%- set descending = current.startswith('-') -%}
+{%- set next_sort = key if (active and descending) else '-' ~ key -%}
+<th scope="col" {% if active %}aria-sort="{{ 'descending' if descending else 'ascending' }}"{% endif %}>
+  <a class="link-dark text-decoration-none" href="{{ path }}?{{ params(sort=next_sort, page=1)|urlencode }}">{{ title }}
+  {% if active %}<i class="bi bi-caret-{{ 'down' if descending else 'up' }}-fill" aria-hidden="true"></i>{% endif %}</a>
+</th>
+{%- endmacro %}
+
+{% macro pagination(page, params, path) -%}
+{% if page.pages > 1 %}
+<nav aria-label="Pagination" class="d-flex justify-content-between align-items-center p-3">
+  <span class="small text-secondary">Page {{ page.page }} of {{ page.pages }} · {{ page.total }} result{{ '' if page.total == 1 else 's' }}</span>
+  <ul class="pagination pagination-sm mb-0">
+    <li class="page-item {% if not page.has_previous %}disabled{% endif %}"><a class="page-link" href="{{ path }}?{{ params(page=page.page - 1)|urlencode }}" {% if not page.has_previous %}aria-disabled="true" tabindex="-1"{% endif %}>Previous</a></li>
+    <li class="page-item {% if not page.has_next %}disabled{% endif %}"><a class="page-link" href="{{ path }}?{{ params(page=page.page + 1)|urlencode }}" {% if not page.has_next %}aria-disabled="true" tabindex="-1"{% endif %}>Next</a></li>
+  </ul>
+</nav>
+{% elif page.total %}
+<p class="small text-secondary p-3 mb-0">{{ page.total }} result{{ '' if page.total == 1 else 's' }}</p>
+{% endif %}
+{%- endmacro %}
+
+{% macro chart(id, spec, summary) -%}
+<figure class="chart-figure mb-0">
+  <div class="chart" id="{{ id }}" data-chart="{{ id }}" role="img" aria-label="{{ spec.title }}. {{ summary }}"></div>
+  <script type="application/json" id="{{ id }}-data">{{ spec|json_script }}</script>
+  <figcaption class="small text-secondary mt-2">{{ summary }}</figcaption>
+</figure>
+{%- endmacro %}

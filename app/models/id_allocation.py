@@ -1,0 +1,51 @@
+"""Primary keys are never reused, even after a row is deleted or a backup is restored.
+
+`id_floors` keeps the highest ID ever issued per table. New rows get IDs above both that floor and
+the current maximum, so audit history referring to a removed row can't be attributed to a new one.
+"""
+
+from collections import defaultdict
+from typing import Any
+
+from sqlalchemy import Integer, Table, event, func, inspect, select
+from sqlalchemy.orm import Session
+
+from app.models.system import IdFloor
+
+UNTRACKED_TABLES = frozenset({"audit_events", "request_logs", "audit_logs", "id_floors"})
+
+
+def _tracked_table(obj: Any) -> Table | None:
+    mapper = inspect(obj).mapper
+    table = mapper.local_table
+    keys = mapper.primary_key
+    if (
+        not isinstance(table, Table)
+        or table.name in UNTRACKED_TABLES
+        or len(keys) != 1
+        or keys[0].name != "id"
+        or not isinstance(keys[0].type, Integer)
+        or getattr(obj, "id", None) is not None
+    ):
+        return None
+    return table
+
+
+@event.listens_for(Session, "before_flush")
+def _assign_ids(session: Session, _context: object, _instances: object) -> None:
+    pending: dict[Table, list[Any]] = defaultdict(list)
+    for obj in session.new:
+        table = _tracked_table(obj)
+        if table is not None:
+            pending[table].append(obj)
+    for table, objects in pending.items():
+        floor = session.get(IdFloor, table.name)
+        highest = session.execute(select(func.max(table.c.id))).scalar() or 0
+        next_id = max(highest, floor.last_id if floor else 0)
+        for obj in objects:
+            next_id += 1
+            obj.id = next_id
+        if floor is None:
+            session.add(IdFloor(table_name=table.name, last_id=next_id))
+        else:
+            floor.last_id = next_id

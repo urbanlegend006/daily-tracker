@@ -1,0 +1,440 @@
+"""Project Search and Progress view (spec §23): aggregated queries over a date range."""
+
+from collections import defaultdict
+from datetime import date, timedelta
+from decimal import Decimal
+from typing import Any
+
+from sqlalchemy import func, select
+from sqlalchemy.orm import Session
+
+from app.calculations.capacity import ratio_pct
+from app.calculations.rates import format_percent, metric_rates
+from app.domain.choices import TERMINAL, label
+from app.models import (
+    ActionItem,
+    ActivityType,
+    Blocker,
+    DailyEntry,
+    Dependency,
+    Project,
+    ProjectAssignment,
+    ProjectHealthHistory,
+    ProjectMilestone,
+    ProjectProgressSnapshot,
+    ProjectWorkEntry,
+    Risk,
+    TestingCategory,
+    TestMetricEntry,
+    User,
+)
+from app.schemas.entries import COUNT_FIELDS
+from app.services.progress import REPORTABLE_STATUSES, latest_snapshot
+from app.utils.timeutil import local_today
+
+HEALTH_LEVEL = {"red": 1, "amber": 2, "green": 3}
+
+
+def _week(day: date) -> date:
+    return day - timedelta(days=day.weekday())
+
+
+def _hours(minutes: int | None) -> float:
+    return round((minutes or 0) / 60, 2)
+
+
+def _bp(value: int | None) -> float | None:
+    return None if value is None else float(Decimal(value) / 100)
+
+
+def project_report(
+    session: Session,
+    project: Project,
+    start: date | None,
+    end: date | None,
+    phase_id: int | None = None,
+) -> dict[str, Any]:
+    today = local_today()
+    start = start or project.start_date
+    end = end or today
+    work_conditions = [
+        ProjectWorkEntry.project_id == project.id,
+        DailyEntry.status.in_(REPORTABLE_STATUSES),
+        DailyEntry.archived_at.is_(None),
+        DailyEntry.work_date >= start,
+        DailyEntry.work_date <= end,
+    ]
+    if phase_id:
+        work_conditions.append(ProjectWorkEntry.phase_id == phase_id)
+
+    def work_query(*columns: Any) -> Any:
+        return (
+            select(*columns)
+            .select_from(ProjectWorkEntry)
+            .join(DailyEntry, DailyEntry.id == ProjectWorkEntry.daily_entry_id)
+            .where(*work_conditions)
+        )
+
+    total_effort = session.scalar(
+        work_query(func.coalesce(func.sum(ProjectWorkEntry.hours_min), 0))
+    )
+    by_engineer = session.execute(
+        work_query(User.display_name, func.sum(ProjectWorkEntry.hours_min))
+        .join(User, User.id == DailyEntry.user_id)
+        .group_by(User.display_name)
+        .order_by(func.sum(ProjectWorkEntry.hours_min).desc())
+    ).all()
+    by_activity = session.execute(
+        work_query(ActivityType.label, func.sum(ProjectWorkEntry.hours_min))
+        .join(ActivityType, ActivityType.id == ProjectWorkEntry.activity_type_id)
+        .group_by(ActivityType.label)
+        .order_by(func.sum(ProjectWorkEntry.hours_min).desc())
+    ).all()
+    daily_effort = session.execute(
+        work_query(DailyEntry.work_date, func.sum(ProjectWorkEntry.hours_min))
+        .group_by(DailyEntry.work_date)
+        .order_by(DailyEntry.work_date)
+    ).all()
+    weekly_effort: dict[date, int] = defaultdict(int)
+    for day, minutes in daily_effort:
+        weekly_effort[_week(day)] += int(minutes or 0)
+
+    sums = [func.coalesce(func.sum(getattr(TestMetricEntry, name)), 0) for name in COUNT_FIELDS]
+    category_rows = session.execute(
+        work_query(TestingCategory.label, *sums)
+        .join(TestMetricEntry, TestMetricEntry.work_entry_id == ProjectWorkEntry.id)
+        .join(TestingCategory, TestingCategory.id == TestMetricEntry.testing_category_id)
+        .group_by(TestingCategory.label, TestingCategory.sort_order)
+        .order_by(TestingCategory.sort_order)
+    ).all()
+    categories = []
+    totals = dict.fromkeys(COUNT_FIELDS, 0)
+    for row in category_rows:
+        counts = {name: int(value) for name, value in zip(COUNT_FIELDS, row[1:], strict=True)}
+        for name in COUNT_FIELDS:
+            totals[name] += counts[name]
+        categories.append({"label": row[0], "counts": counts, "rates": metric_rates(counts)})
+    total_rates = metric_rates(totals)
+
+    trend_rows = session.execute(
+        work_query(
+            DailyEntry.work_date,
+            func.sum(TestMetricEntry.executed),
+            func.sum(TestMetricEntry.passed),
+            func.sum(TestMetricEntry.failed),
+            func.sum(TestMetricEntry.defects_raised),
+            func.sum(TestMetricEntry.defects_closed),
+        )
+        .join(TestMetricEntry, TestMetricEntry.work_entry_id == ProjectWorkEntry.id)
+        .group_by(DailyEntry.work_date)
+        .order_by(DailyEntry.work_date)
+    ).all()
+    weekly_tests: dict[date, list[int]] = defaultdict(lambda: [0, 0, 0, 0, 0])
+    for day, *values in trend_rows:
+        bucket = weekly_tests[_week(day)]
+        for index, value in enumerate(values):
+            bucket[index] += int(value or 0)
+    weeks = sorted(set(weekly_effort) | set(weekly_tests))
+
+    snapshots = list(
+        session.scalars(
+            select(ProjectProgressSnapshot)
+            .where(
+                ProjectProgressSnapshot.project_id == project.id,
+                ProjectProgressSnapshot.snapshot_date >= start,
+                ProjectProgressSnapshot.snapshot_date <= end,
+            )
+            .order_by(ProjectProgressSnapshot.snapshot_date, ProjectProgressSnapshot.id)
+        ).all()
+    )
+    current = latest_snapshot(session, project.id, end)
+    health_history = list(
+        session.scalars(
+            select(ProjectHealthHistory)
+            .where(
+                ProjectHealthHistory.project_id == project.id,
+                ProjectHealthHistory.as_of_date >= start,
+                ProjectHealthHistory.as_of_date <= end,
+            )
+            .order_by(ProjectHealthHistory.as_of_date, ProjectHealthHistory.id)
+        ).all()
+    )
+    team = session.execute(
+        select(ProjectAssignment, User.display_name)
+        .join(User, User.id == ProjectAssignment.user_id)
+        .where(ProjectAssignment.project_id == project.id, ProjectAssignment.is_active.is_(True))
+        .order_by(User.display_name)
+    ).all()
+    risks = list(
+        session.scalars(
+            select(Risk)
+            .where(Risk.project_id == project.id, Risk.archived_at.is_(None))
+            .order_by(Risk.risk_score.desc())
+        ).all()
+    )
+    blockers = list(
+        session.scalars(
+            select(Blocker)
+            .where(Blocker.project_id == project.id, Blocker.archived_at.is_(None))
+            .order_by(Blocker.identified_date.desc())
+        ).all()
+    )
+    dependencies = list(
+        session.scalars(
+            select(Dependency)
+            .where(Dependency.project_id == project.id, Dependency.archived_at.is_(None))
+            .order_by(Dependency.required_by_date)
+        ).all()
+    )
+    actions = list(
+        session.scalars(
+            select(ActionItem)
+            .where(ActionItem.project_id == project.id, ActionItem.archived_at.is_(None))
+            .order_by(ActionItem.due_date)
+        ).all()
+    )
+    milestones = list(
+        session.scalars(
+            select(ProjectMilestone)
+            .where(
+                ProjectMilestone.project_id == project.id, ProjectMilestone.archived_at.is_(None)
+            )
+            .order_by(ProjectMilestone.planned_completion_date)
+        ).all()
+    )
+    recent = session.execute(
+        work_query(ProjectWorkEntry, DailyEntry, User.display_name)
+        .join(User, User.id == DailyEntry.user_id)
+        .order_by(DailyEntry.work_date.desc(), ProjectWorkEntry.id.desc())
+        .limit(15)
+    ).all()
+
+    active_risks = [r for r in risks if r.status not in TERMINAL["risk"]]
+    active_blockers = [b for b in blockers if b.status not in TERMINAL["blocker"]]
+    pending_actions = [a for a in actions if a.status not in TERMINAL["action"]]
+    overdue_milestones = [
+        m
+        for m in milestones
+        if m.status not in TERMINAL["milestone"] and m.planned_completion_date < today
+    ]
+    risk_counts = _count(active_risks, "severity")
+    milestone_counts = _count(milestones, "status")
+    action_counts = _count(actions, "status")
+    week_labels = [week.isoformat() for week in weeks]
+
+    charts = {
+        "progress": {
+            "type": "line",
+            "title": "Planned versus actual progress",
+            "x_label": "Snapshot date",
+            "y_label": "Progress %",
+            "y_max": 100,
+            "categories": [s.snapshot_date.isoformat() for s in snapshots],
+            "series": [
+                {"name": "Planned", "data": [_bp(s.planned_bp) for s in snapshots]},
+                {"name": "Actual (approved)", "data": [_bp(s.approved_bp) for s in snapshots]},
+            ],
+        },
+        "effort": {
+            "type": "bar",
+            "title": "Weekly effort",
+            "x_label": "Week starting",
+            "y_label": "Hours",
+            "categories": week_labels,
+            "series": [{"name": "Hours", "data": [_hours(weekly_effort.get(w)) for w in weeks]}],
+        },
+        "execution": {
+            "type": "stacked",
+            "title": "Test execution by status",
+            "x_label": "Testing category",
+            "y_label": "Tests",
+            "categories": [c["label"] for c in categories],
+            "series": [
+                {"name": label_, "data": [c["counts"][key] for c in categories]}
+                for key, label_ in (
+                    ("passed", "Passed"),
+                    ("failed", "Failed"),
+                    ("blocked", "Blocked"),
+                    ("skipped", "Skipped"),
+                )
+            ],
+        },
+        "pass_trend": {
+            "type": "line",
+            "title": "Pass and failure trend",
+            "x_label": "Week starting",
+            "y_label": "Rate %",
+            "y_max": 100,
+            "categories": week_labels,
+            "series": [
+                {
+                    "name": "Pass rate",
+                    "data": [_rate(weekly_tests[w][1], weekly_tests[w][0]) for w in weeks],
+                },
+                {
+                    "name": "Failure rate",
+                    "data": [_rate(weekly_tests[w][2], weekly_tests[w][0]) for w in weeks],
+                },
+            ],
+        },
+        "defects": {
+            "type": "line",
+            "title": "Defect trend",
+            "x_label": "Week starting",
+            "y_label": "Defects",
+            "categories": week_labels,
+            "series": [
+                {"name": "Raised", "data": [weekly_tests[w][3] for w in weeks]},
+                {"name": "Closed", "data": [weekly_tests[w][4] for w in weeks]},
+            ],
+        },
+        "allocation": {
+            "type": "bar",
+            "title": "Capacity allocation by engineer",
+            "x_label": "Engineer",
+            "y_label": "Hours",
+            "categories": [name for name, _ in by_engineer],
+            "series": [{"name": "Hours", "data": [_hours(m) for _, m in by_engineer]}],
+        },
+        "health": {
+            "type": "line",
+            "title": "Project-health history",
+            "x_label": "Assessment date",
+            "y_label": "Level (3 green, 2 amber, 1 red)",
+            "y_max": 3,
+            "categories": [h.as_of_date.isoformat() for h in health_history],
+            "series": [
+                {
+                    "name": "Health level",
+                    "data": [HEALTH_LEVEL.get(h.effective_health) for h in health_history],
+                }
+            ],
+        },
+        "risks": _pie("Risk distribution (active, by severity)", risk_counts, "severity"),
+        "milestones": _pie("Milestone status", milestone_counts, "milestone_status"),
+        "actions": _pie("Action-item status", action_counts, "action_status"),
+    }
+    automation_progress = ratio_pct(totals["automated"], project.planned_automation_candidates)
+    return {
+        "start": start,
+        "end": end,
+        "total_effort_min": int(total_effort or 0),
+        "by_engineer": by_engineer,
+        "by_activity": by_activity,
+        "categories": categories,
+        "totals": totals,
+        "total_rates": total_rates,
+        "automation_progress": automation_progress,
+        "snapshots": snapshots,
+        "current": current,
+        "health_history": health_history,
+        "team": team,
+        "risks": active_risks,
+        "blockers": active_blockers,
+        "dependencies": [d for d in dependencies if d.status not in TERMINAL["dependency"]],
+        "pending_actions": pending_actions,
+        "overdue_milestones": overdue_milestones,
+        "recent": recent,
+        "charts": charts,
+        "summaries": _summaries(
+            charts,
+            snapshots,
+            health_history,
+            totals,
+            total_rates,
+            weekly_effort,
+            by_engineer,
+            risk_counts,
+            milestone_counts,
+            action_counts,
+        ),
+    }
+
+
+def _rate(numerator: int, denominator: int) -> float | None:
+    value = ratio_pct(numerator, denominator)
+    return None if value is None else float(round(value, 1))
+
+
+def _count(items: list[Any], attribute: str) -> dict[str, int]:
+    counts: dict[str, int] = defaultdict(int)
+    for item in items:
+        counts[getattr(item, attribute)] += 1
+    return dict(counts)
+
+
+def _pie(title: str, counts: dict[str, int], kind: str) -> dict[str, Any]:
+    return {
+        "type": "pie",
+        "title": title,
+        "data": [
+            {"name": label(kind, key), "value": value} for key, value in sorted(counts.items())
+        ],
+    }
+
+
+def _describe(counts: dict[str, int], kind: str, none: str) -> str:
+    if not counts:
+        return none
+    return "; ".join(f"{label(kind, key)}: {value}" for key, value in sorted(counts.items())) + "."
+
+
+def _summaries(
+    charts: dict[str, Any],
+    snapshots: list[ProjectProgressSnapshot],
+    health_history: list[ProjectHealthHistory],
+    totals: dict[str, int],
+    rates: dict[str, Decimal | None],
+    weekly_effort: dict[date, int],
+    by_engineer: Any,
+    risk_counts: dict[str, int],
+    milestone_counts: dict[str, int],
+    action_counts: dict[str, int],
+) -> dict[str, str]:
+    latest = snapshots[-1] if snapshots else None
+    progress = (
+        f"{len(snapshots)} snapshot(s). Latest ({latest.snapshot_date.isoformat()}): planned "
+        f"{format_percent(_bp(latest.planned_bp))}, "
+        f"actual {format_percent(_bp(latest.approved_bp))}."
+        if latest
+        else "No progress snapshots in this period."
+    )
+    return {
+        "progress": progress,
+        "effort": (
+            f"{len(weekly_effort)} week(s) with recorded effort, totalling "
+            f"{sum(weekly_effort.values()) / 60:g} hours."
+            if weekly_effort
+            else "No effort recorded in this period."
+        ),
+        "execution": (
+            f"{totals['executed']} executed: {totals['passed']} passed, {totals['failed']} failed, "
+            f"{totals['blocked']} blocked, {totals['skipped']} skipped."
+            if totals["executed"]
+            else "No tests executed in this period."
+        ),
+        "pass_trend": (
+            f"Overall pass rate {format_percent(rates['pass_rate'])}, failure rate "
+            f"{format_percent(rates['failure_rate'])}."
+            if totals["executed"]
+            else "No tests executed in this period."
+        ),
+        "defects": (
+            f"{totals['defects_raised']} defects raised and {totals['defects_closed']} closed; "
+            f"closure rate {format_percent(rates['defect_closure_rate'])}."
+        ),
+        "allocation": (
+            "; ".join(f"{name}: {_hours(m):g} h" for name, m in by_engineer) + "."
+            if by_engineer
+            else "No effort recorded in this period."
+        ),
+        "health": (
+            f"{len(health_history)} assessment(s); latest "
+            f"{label('health', health_history[-1].effective_health)}."
+            if health_history
+            else "No health assessments in this period."
+        ),
+        "risks": _describe(risk_counts, "severity", "No active risks."),
+        "milestones": _describe(milestone_counts, "milestone_status", "No milestones."),
+        "actions": _describe(action_counts, "action_status", "No action items."),
+    }

@@ -1,0 +1,37 @@
+{% if totals %}
+<dl class="card-body summary-list mb-0">
+  <div><dt>Project hours</dt><dd data-total="project">{{ totals.project_min|hours }}</dd></div>
+  <div><dt>Non-project hours</dt><dd>{{ totals.non_project_min|hours }}</dd></div>
+  <div><dt>Total recorded</dt><dd data-total="recorded">{{ totals.total_recorded_min|hours }}</dd></div>
+  <div><dt>Available capacity</dt><dd data-total="available">{{ totals.available_min|hours }}</dd></div>
+  <div><dt>Productive hours</dt><dd>{{ totals.productive_min|hours }}</dd></div>
+  <div><dt>Capacity utilization</dt><dd data-total="utilization">{{ utilization|pct }}</dd></div>
+  <div><dt>Project allocation utilization</dt><dd data-total="allocation">{{ allocation|pct }}</dd></div>
+  <div><dt>Overtime</dt><dd>{{ totals.overtime_min|hours }}</dd></div>
+  <div><dt>Unaccounted time</dt><dd>{{ totals.unaccounted_min|hours }}</dd></div>
+  {% if tests and tests.executed %}
+  <div><dt>Tests executed</dt><dd>{{ tests.executed }} ({{ tests.passed }} passed, {{ tests.failed }} failed)</dd></div>
+  {% endif %}
+</dl>
+{% if groups %}
+<div class="px-3 pb-2">
+  <h3 class="h6">Test-metric rates</h3>
+  <ul class="small list-unstyled mb-0">
+    {% for g in groups %}<li>Work {{ g.work }}, group {{ g.group }}: pass {{ g.rates.pass_rate|pct }}, failure {{ g.rates.failure_rate|pct }}, blocked {{ g.rates.blocked_rate|pct }}, execution {{ g.rates.execution_progress|pct }}</li>{% endfor %}
+  </ul>
+</div>
+{% endif %}
+{% endif %}
+{% if problems %}
+<div class="px-3 pb-2" role="alert">
+  <h3 class="h6 text-danger"><i class="bi bi-x-octagon" aria-hidden="true"></i> Must be fixed before submission</h3>
+  <ul class="small text-danger mb-0">{% for item in problems %}<li>{{ item.message }}</li>{% endfor %}</ul>
+</div>
+{% endif %}
+{% if warnings %}
+<div class="px-3 pb-3">
+  <h3 class="h6 text-warning-emphasis"><i class="bi bi-exclamation-triangle" aria-hidden="true"></i> Warnings</h3>
+  <ul class="small mb-0">{% for item in warnings %}<li>{{ item.message }}</li>{% endfor %}</ul>
+</div>
+{% endif %}
+{% if totals and not problems and not warnings %}<p class="small text-success px-3 pb-3 mb-0"><i class="bi bi-check-circle" aria-hidden="true"></i> Ready to submit.</p>{% endif %}

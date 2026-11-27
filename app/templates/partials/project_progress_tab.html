@@ -1,0 +1,84 @@
+{% from "_macros.html" import badge, empty, input, select, error_summary %}
+{% set cf = child.form if child.get('kind') == 'config' else {} %}
+{% set sf = child.form if child.get('kind') == 'snapshot' else {} %}
+{% set of = child.form if child.get('kind') == 'override' else {} %}
+{% set fe = child.field_errors if child.get('field_errors') else {} %}
+<div class="row g-3">
+  <div class="col-12 col-xl-5">
+    <section class="card shadow-sm mb-3"><div class="card-header bg-white"><h2 class="h5 mb-0">Calculated now</h2></div>
+      {% if preview %}
+      <dl class="card-body summary-list mb-0">
+        <div><dt>Planned progress</dt><dd>{{ preview.planned_bp|bp_pct }}</dd></div>
+        <div><dt>Calculated progress</dt><dd>{{ preview.calculated_bp|bp_pct }}</dd></div>
+        <div><dt>Approved progress</dt><dd>{{ preview.approved_bp|bp_pct }}{% if preview.is_override %} (override){% endif %}</dd></div>
+        {% for d in dimensions %}
+          {% set value = {'requirements_planning': preview.test_planning_bp, 'test_design': preview.test_design_bp, 'environment_readiness': (preview.manual_dimension_values or {}).get('environment_readiness'), 'test_execution': preview.test_execution_bp, 'automation': preview.automation_bp, 'defect_closure': preview.defect_resolution_bp, 'final_signoff': (preview.manual_dimension_values or {}).get('final_signoff')}[d.code] %}
+          <div><dt class="fw-normal">{{ d.label }} <span class="small text-secondary">({{ d.source }}, weight {{ (config.weights.get(d.code, 0))|bp_pct }})</span></dt><dd>{{ value|bp_pct }}</dd></div>
+        {% endfor %}
+        <div><dt>Milestone progress</dt><dd>{{ preview.milestone_progress_bp|bp_pct }}</dd></div>
+        <div><dt>Phase progress</dt><dd>{{ preview.phase_progress_bp|bp_pct }}</dd></div>
+        <div><dt>Effort to date (actual / planned)</dt><dd>{{ preview.actual_effort_min|hours }} / {{ preview.planned_effort_to_date_min|hours }} h</dd></div>
+        <div><dt>Effort remaining</dt><dd>{{ preview.effort_remaining_min|hours }} h</dd></div>
+        <div><dt>Forecast completion</dt><dd>{{ preview.forecast_completion_date|date('Insufficient data') }}</dd></div>
+      </dl>
+      {% else %}<div class="card-body">{{ empty('The project has not started yet.', 'hourglass') }}</div>{% endif %}
+      <div class="card-footer bg-white small text-secondary">Method: {{ label('progress_method', config.method) }} · rule {{ config.rule_version }}. Only Submitted, Reviewed and Locked entries count.</div>
+    </section>
+    {% if active_override %}<div class="alert alert-info small" role="status"><i class="bi bi-info-circle" aria-hidden="true"></i> Progress override of {{ active_override.override_value_bp|bp_pct }} applies until {{ active_override.override_review_date|date }}: {{ active_override.override_reason }}</div>{% endif %}
+    {% if can['progress.configure'] %}
+    <section class="card shadow-sm mb-3"><div class="card-header bg-white"><h2 class="h6 mb-0">Progress method and weights</h2></div>
+      <form class="card-body row g-2" method="post" action="/projects/{{ project.id }}/progress-config">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">{% if config.project_id %}<input type="hidden" name="version" value="{{ config.version }}">{% endif %}
+        {{ select('method', 'Method', choices.PROGRESS_METHODS, cf, fe, blank=None, col='col-12', value=cf.get('method') or config.method) }}
+        {% for d in dimensions %}
+        {{ input('weight_' ~ d.code, d.label ~ ' (%)', cf, fe, type='number', col='col-6', attrs='min="0" max="100" step="0.01"', value=cf.get('weight_' ~ d.code) if cf else (config.weights.get(d.code, 0))|bp_plain) }}
+        {% endfor %}
+        <div class="col-12 form-text">Active weights must total 100%. {% if not config.project_id %}Currently using the default configuration.{% endif %}</div>
+        <div class="col-12"><button class="btn btn-sm btn-outline-primary" type="submit">Save configuration</button></div>
+      </form>
+    </section>
+    {% endif %}
+  </div>
+  <div class="col-12 col-xl-7">
+    {% if can['progress.update'] %}
+    <section class="card shadow-sm mb-3"><div class="card-header bg-white"><h2 class="h6 mb-0">Record progress snapshot</h2></div>
+      <form class="card-body row g-2" method="post" action="/projects/{{ project.id }}/snapshots">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        {{ input('snapshot_date', 'Snapshot date', sf, fe, type='date', col='col-md-4', value=sf.get('snapshot_date') or today.isoformat()) }}
+        {% for code in manual_dimensions %}{% set d = dimensions|selectattr('code', 'equalto', code)|first %}
+        {{ input('manual_' ~ code, d.label ~ ' (%)', sf, fe, type='number', col='col-md-4', attrs='min="0" max="100" step="0.01"', value=sf.get('manual_' ~ code) if sf else ((preview.manual_dimension_values or {}).get(code)|bp_plain if preview else '')) }}
+        {% endfor %}
+        {{ input('accomplishments', 'Accomplishments', sf, fe, type='textarea', col='col-md-4') }}
+        {{ input('work_pending', 'Work pending', sf, fe, type='textarea', col='col-md-4') }}
+        {{ input('next_steps', 'Next steps', sf, fe, type='textarea', col='col-md-4') }}
+        <div class="col-12"><button class="btn btn-sm btn-primary" type="submit">Record snapshot</button> <span class="small text-secondary">Metric dimensions are calculated from submitted activity; health is reassessed automatically.</span></div>
+      </form>
+    </section>
+    {% endif %}
+    {% if can_override_progress %}
+    <section class="card shadow-sm mb-3 border-warning"><div class="card-header bg-white"><h2 class="h6 mb-0"><i class="bi bi-shield-lock" aria-hidden="true"></i> Override progress</h2></div>
+      <form class="card-body row g-2" method="post" action="/projects/{{ project.id }}/progress-override">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        {{ input('value', 'Override value (%)', of, fe, type='number', required=true, col='col-md-3', attrs='min="0" max="100" step="0.01"') }}
+        {{ input('review_date', 'Review date', of, fe, type='date', required=true, col='col-md-3') }}
+        {{ input('reason', 'Reason (10+ characters)', of, fe, required=true, col='col-md-6', attrs='minlength="10" maxlength="1000"') }}
+        <div class="col-12"><button class="btn btn-sm btn-warning" type="submit" data-confirm="Record a progress override?">Record override</button></div>
+      </form>
+    </section>
+    {% endif %}
+  </div>
+</div>
+<section class="card shadow-sm"><div class="card-header bg-white"><h2 class="h5 mb-0">Progress history</h2></div>
+  {% if snapshots %}
+  <div class="table-responsive"><table class="table table-sm align-middle mb-0">
+    <thead><tr><th scope="col">Date</th><th scope="col" class="num">Planned</th><th scope="col" class="num">Calculated</th><th scope="col" class="num">Approved</th><th scope="col" class="num">Variance (pts)</th><th scope="col" class="num">Design</th><th scope="col" class="num">Execution</th><th scope="col" class="num">Automation</th><th scope="col" class="num">Defects</th><th scope="col" class="num">Effort (h)</th><th scope="col">Forecast</th><th scope="col">Notes</th></tr></thead>
+    <tbody>{% for s in snapshots %}<tr>
+      <td>{{ s.snapshot_date|date }}</td><td class="num">{{ s.planned_bp|bp_pct }}</td><td class="num">{{ s.calculated_bp|bp_pct }}</td>
+      <td class="num">{{ s.approved_bp|bp_pct }}{% if s.is_override %} <span class="status-badge tone-amber" title="{{ s.override_reason }}">Override</span>{% endif %}</td>
+      <td class="num">{{ s.schedule_variance_bp|bp_plain or '—' }}</td><td class="num">{{ s.test_design_bp|bp_pct('—') }}</td><td class="num">{{ s.test_execution_bp|bp_pct('—') }}</td><td class="num">{{ s.automation_bp|bp_pct('—') }}</td><td class="num">{{ s.defect_resolution_bp|bp_pct('—') }}</td>
+      <td class="num">{{ s.actual_effort_min|hours }}</td><td>{{ s.forecast_completion_date|date('Insufficient data') }}</td>
+      <td class="small">{% if s.accomplishments %}<div>Done: {{ s.accomplishments }}</div>{% endif %}{% if s.work_pending %}<div>Pending: {{ s.work_pending }}</div>{% endif %}{% if s.next_steps %}<div>Next: {{ s.next_steps }}</div>{% endif %}{% if s.is_override %}<div>Override reason: {{ s.override_reason }} (review {{ s.override_review_date|date }})</div>{% endif %}</td>
+    </tr>{% endfor %}</tbody>
+  </table></div>
+  {% else %}<div class="card-body">{{ empty('No progress snapshots yet. Record one to start the history.', 'graph-up') }}</div>{% endif %}
+</section>

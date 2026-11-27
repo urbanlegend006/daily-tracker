@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% block title %}Roles and permissions{% endblock %}
+{% block content %}
+<h1 class="h2 mb-1">Roles and permissions</h1>
+<p class="text-secondary">Choose a scope per permission: own &lt; project &lt; team &lt; all. 🛡 permissions are reserved for the Admin role. The Admin role is fixed.</p>
+<div class="row g-3">
+{% for role in roles %}
+<div class="col-12 col-xl-6">
+<section class="card shadow-sm h-100"><div class="card-header bg-white"><h2 class="h5 mb-0">{{ role.name }}</h2></div>
+  <form method="post" action="/admin/roles/{{ role.id }}"><input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+  <div class="table-responsive"><table class="table table-sm mb-0">
+    <thead><tr><th scope="col">Permission</th><th scope="col">Scope</th></tr></thead>
+    <tbody>{% for code, (description, admin_only) in permissions.items() %}{% set current = grants.get((role.id, code)) %}
+      <tr><td><label for="g-{{ role.id }}-{{ code }}"><code>{{ code }}</code>{% if admin_only %} 🛡{% endif %}<span class="d-block small text-secondary">{{ description }}</span></label></td>
+        <td>{% if role.code == privileged or admin_only %}<span class="small">{{ current or '—' }}</span>
+          {% else %}<select class="form-select form-select-sm" id="g-{{ role.id }}-{{ code }}" name="scope_{{ code }}"><option value="">Not granted</option>{% for s in scopes %}<option value="{{ s }}" {% if current == s %}selected{% endif %}>{{ s }}</option>{% endfor %}</select>{% endif %}</td></tr>
+    {% endfor %}</tbody>
+  </table></div>
+  {% if role.code != privileged %}<div class="card-body"><button class="btn btn-sm btn-primary" type="submit" data-confirm="Save permissions for {{ role.name }}?">Save {{ role.name }} permissions</button></div>{% endif %}
+  </form>
+</section>
+</div>
+{% endfor %}
+</div>
+{% endblock %}

@@ -1,0 +1,38 @@
+{% extends "base.html" %}
+{% from "_macros.html" import input, checkbox, error_summary %}
+{% block title %}Lookup values{% endblock %}
+{% block content %}
+<h1 class="h2 mb-1">Lookup values</h1>
+<ul class="nav nav-tabs my-3">{% for key in tables %}<li class="nav-item"><a class="nav-link {% if key == table %}active{% endif %}" href="/admin/lookups/{{ key }}" {% if key == table %}aria-current="page"{% endif %}>{{ key|replace('-', ' ')|capitalize }}</a></li>{% endfor %}</ul>
+<p class="text-secondary small">Codes are permanent identifiers. Deactivate values instead of deleting them; existing records keep their values.</p>
+{% if child.get('errors') %}{{ error_summary(child.errors) }}{% endif %}
+<section class="card shadow-sm mb-3"><ul class="list-group list-group-flush">
+  {% for item in items %}
+    {% set mine = child.get('item_id') == item.id %}
+    {% set f = child.form if mine else {'label': item.label, 'sort_order': item.sort_order, 'is_active': item.is_active, 'is_testing': item.is_testing|default(false)} %}
+    <li class="list-group-item">
+      <form class="row g-2 align-items-center" method="post" action="/admin/lookups/{{ table }}/{{ item.id }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}"><input type="hidden" name="version" value="{{ item.version }}"><input type="hidden" name="code" value="{{ item.code }}">
+        <div class="col-md-3"><code>{{ item.code }}</code></div>
+        <div class="col-md-4"><label class="visually-hidden" for="l-{{ item.id }}">Label for {{ item.code }}</label><input class="form-control form-control-sm" id="l-{{ item.id }}" name="label" value="{{ f.label }}" required maxlength="120"></div>
+        <div class="col-md-1"><label class="visually-hidden" for="o-{{ item.id }}">Order</label><input class="form-control form-control-sm" type="number" id="o-{{ item.id }}" name="sort_order" value="{{ f.sort_order }}" min="0"></div>
+        {% if has_testing %}<div class="col-md-1"><div class="form-check"><input class="form-check-input" type="checkbox" name="is_testing" id="t-{{ item.id }}" {% if f.is_testing in [True, 'on'] %}checked{% endif %}><label class="form-check-label small" for="t-{{ item.id }}">Testing</label></div></div>{% endif %}
+        <div class="col-md-1"><div class="form-check"><input class="form-check-input" type="checkbox" name="is_active" id="a-{{ item.id }}" {% if f.is_active in [True, 'on'] %}checked{% endif %}><label class="form-check-label small" for="a-{{ item.id }}">Active</label></div></div>
+        <div class="col-md-2 text-end"><button class="btn btn-sm btn-outline-primary" type="submit">Save</button></div>
+      </form>
+    </li>
+  {% endfor %}
+</ul></section>
+{% set mine = child.get('form') and not child.get('item_id') %}
+{% set f = child.form if mine else {'is_active': True, 'sort_order': items|length} %}{% set fe = child.field_errors if mine else {} %}
+<section class="card shadow-sm"><div class="card-header bg-white"><h2 class="h6 mb-0">Add value</h2></div>
+  <form class="card-body row g-2" method="post" action="/admin/lookups/{{ table }}"><input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    {{ input('code', 'Code (lowercase, underscores)', f, fe, required=true, col='col-md-3', attrs='pattern="[a-z0-9_]+" maxlength="48"') }}
+    {{ input('label', 'Label', f, fe, required=true, col='col-md-4', attrs='maxlength="120"') }}
+    {{ input('sort_order', 'Order', f, fe, type='number', col='col-md-1', attrs='min="0"') }}
+    {% if has_testing %}{{ checkbox('is_testing', 'Testing activity', f.get('is_testing') in [True, 'on'], col='col-md-2') }}{% endif %}
+    {{ checkbox('is_active', 'Active', f.get('is_active') in [True, 'on'], col='col-md-1') }}
+    <div class="col-md-1 d-flex align-items-end"><button class="btn btn-sm btn-primary" type="submit">Add</button></div>
+  </form>
+</section>
+{% endblock %}

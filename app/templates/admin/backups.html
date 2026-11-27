@@ -1,0 +1,13 @@
+{% extends "base.html" %}
+{% from "_macros.html" import empty %}
+{% block title %}Backups{% endblock %}
+{% block content %}
+<h1 class="h2 mb-1">Database backups</h1>
+<p class="text-secondary">Backups use SQLite's online backup API and are written to <code>{{ directory }}</code>. Restore with <code>python -m app.cli restore &lt;file&gt; --yes</code> while the application is stopped (see the admin guide).</p>
+<form method="post" action="/admin/backups" class="mb-3"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><button class="btn btn-primary" type="submit"><i class="bi bi-database-down" aria-hidden="true"></i> Create backup now</button></form>
+<section class="card shadow-sm">
+  {% if backups %}<div class="table-responsive"><table class="table mb-0"><thead><tr><th scope="col">File</th><th scope="col" class="num">Size (KB)</th><th scope="col">Created</th></tr></thead>
+    <tbody>{% for b in backups %}<tr><td><code>{{ b.name }}</code></td><td class="num">{{ (b.size / 1024)|round(1) }}</td><td>{{ b.modified.strftime('%d %b %Y %H:%M') }}</td></tr>{% endfor %}</tbody></table></div>
+  {% else %}<div class="card-body">{{ empty('No backups found.', 'database') }}</div>{% endif %}
+</section>
+{% endblock %}

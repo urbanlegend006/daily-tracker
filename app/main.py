@@ -1,0 +1,514 @@
+import ipaddress
+import logging
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
+from datetime import date
+from pathlib import Path
+from time import perf_counter
+from typing import Any
+from urllib.parse import quote
+from uuid import uuid4
+
+from fastapi import FastAPI, HTTPException, Request
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import JSONResponse, RedirectResponse
+from fastapi.staticfiles import StaticFiles
+from sqlalchemy import text
+from sqlalchemy.exc import DBAPIError, IntegrityError
+from sqlalchemy.orm import Session
+from starlette.concurrency import run_in_threadpool
+from starlette.middleware.base import RequestResponseEndpoint
+from starlette.middleware.sessions import SessionMiddleware
+from starlette.responses import Response
+
+from alembic.config import Config
+from alembic.script import ScriptDirectory
+from app.api.v1 import router as api_router
+from app.audit_store import get_store
+from app.auth.service import admin_usernames, development_admin_was_seeded
+from app.config import get_settings
+from app.database import engine, foreign_keys_enabled, set_write_intent
+from app.domain.errors import DomainError, FieldError
+from app.models.base import utc_now
+from app.permissions.catalog import ADMIN_ACCESS_HELP, ROLE_ACCESS_HELP, SCOPE_ACCESS_HELP
+from app.routes import admin, auth, dashboard, entries, followups, projects, raid, search
+from app.routes.common import PasswordChangeRequired, SignInRequired, render, wants_html
+from app.services.retention import prune_activity
+
+settings = get_settings()
+ROOT = Path(__file__).resolve().parent.parent
+logging.basicConfig(
+    level=settings.log_level.upper(), format="%(asctime)s %(levelname)s %(name)s %(message)s"
+)
+logger = logging.getLogger("daily_tracker")
+
+ERROR_MESSAGES: dict[str, str] = {
+    "sign_in_required": "Sign in to continue.",
+    "session_ended": (
+        "You were signed out because your password was reset or your account changed. "
+        "Sign in again."
+    ),
+    "session_expired": "Your session expired. Sign in again.",
+    "password_change_required": "You must set a new password before continuing.",
+    "forbidden": "Your role does not have access to this feature.",
+    "project_out_of_scope": "This project is outside your team or projects.",
+    "client_not_allowed": "This device is outside the networks allowed to use Daily Tracker.",
+    "csrf_missing": "The page expired. Reload and try again.",
+    "csrf_invalid": "The page expired. Reload and try again.",
+    "not_found": "The page or record was not found.",
+    "internal_error": "Something went wrong. The error was logged; try again or contact support.",
+    "integrity_error": "The change conflicts with existing data and was not saved.",
+}
+TITLES = {
+    400: "Bad request",
+    401: "Sign-in required",
+    403: "Not allowed",
+    404: "Not found",
+    409: "Conflict",
+    413: "Request too large",
+    422: "Please check your input",
+    423: "Account locked",
+    500: "Unexpected error",
+    503: "Change not saved",
+}
+SAFE_METHODS = frozenset({"GET", "HEAD", "OPTIONS"})
+_last_prune: date | None = None
+
+
+def _prune_activity_log() -> None:
+    """Archive and remove request activity past the retention period (at most daily)."""
+    global _last_prune
+    today = date.today()
+    if _last_prune == today:
+        return
+    _last_prune = today
+    try:
+        prune_activity(
+            get_store().engine, settings.activity_retention_days, Path(settings.archive_dir)
+        )
+    except Exception:
+        logger.exception("Activity-log retention failed; it will be retried tomorrow.")
+
+
+@asynccontextmanager
+async def lifespan(_: FastAPI) -> AsyncIterator[None]:
+    if settings.app_env == "production":
+        if (
+            len(settings.session_secret.encode("utf-8")) < 32
+            or "change-me" in settings.session_secret
+        ):
+            raise RuntimeError(
+                "Production mode requires a strong SESSION_SECRET in the host config."
+            )
+        with Session(get_store().engine) as session:
+            if development_admin_was_seeded(session):
+                raise RuntimeError(
+                    "Production mode cannot use a database with the development Admin bootstrap. "
+                    "Create a clean production database and run create-admin."
+                )
+            admins = admin_usernames(session)
+            if len(admins) != 1:
+                raise RuntimeError(
+                    f"Production mode requires exactly one Admin account; found {len(admins)}."
+                )
+        # A temporary Admin password is allowed at startup: PasswordChangeRequired limits that
+        # signed-in account to /account/password until it chooses a permanent password.
+    await run_in_threadpool(_prune_activity_log)
+    yield
+
+
+app = FastAPI(
+    title="Daily Tracker",
+    version="1.0.0",
+    lifespan=lifespan,
+    # Swagger UI would load from a public CDN, so only the OpenAPI JSON document is served.
+    docs_url=None,
+    redoc_url=None,
+    openapi_url="/api/openapi.json",
+)
+app.add_middleware(
+    SessionMiddleware,
+    secret_key=settings.session_secret,
+    session_cookie="dt_session",
+    same_site="lax",
+    https_only=settings.app_env == "production",
+    max_age=60 * 60 * 12,
+)
+
+
+@app.middleware("http")
+async def request_controls(request: Request, call_next: RequestResponseEndpoint) -> Response:
+    request_id = str(uuid4())
+    request.state.request_id = request_id
+    set_write_intent(request.method not in SAFE_METHODS)
+    if _last_prune != date.today() and not request.url.path.startswith("/static/"):
+        await run_in_threadpool(_prune_activity_log)
+    started = perf_counter()
+    response = await _controlled_response(request, call_next, request_id)
+    elapsed_ms = (perf_counter() - started) * 1000
+    logger.info(
+        "request_id=%s method=%s path=%s status=%s duration_ms=%.1f",
+        request_id,
+        request.method,
+        request.url.path,
+        response.status_code,
+        elapsed_ms,
+    )
+    if not request.url.path.startswith("/static/") and request.url.path != "/health":
+        logged = await run_in_threadpool(_log_request, request, response.status_code, elapsed_ms)
+        if not logged:
+            response.headers["X-Activity-Log-Error"] = "1"
+            response.set_cookie("dt_activity_log_error", "1", max_age=60, samesite="lax")
+    return response
+
+
+def _log_request(request: Request, status_code: int, elapsed_ms: float) -> bool:
+    actor_id, actor_name, actor_role = getattr(request.state, "audit_actor", (None, None, None))
+    try:
+        get_store().write_request(
+            {
+                "occurred_at": utc_now(),
+                "request_id": request.state.request_id,
+                "actor_user_id": actor_id,
+                "actor_name": actor_name,
+                "actor_role": actor_role,
+                "method": request.method[:10],
+                "path": request.url.path[:500],
+                "query_string": request.url.query[:2000] or None,
+                "status_code": status_code,
+                "duration_ms": round(elapsed_ms),
+                "client_ip": request.client.host if request.client else None,
+                "user_agent": request.headers.get("user-agent", "")[:200] or None,
+            }
+        )
+        return True
+    except Exception:
+        logger.exception("Failed to write the request log request_id=%s", request.state.request_id)
+        return False
+
+
+async def _controlled_response(
+    request: Request, call_next: RequestResponseEndpoint, request_id: str
+) -> Response:
+    content_length = request.headers.get("content-length")
+    if (
+        content_length
+        and content_length.isdigit()
+        and int(content_length) > settings.max_request_bytes
+    ):
+        return JSONResponse(
+            status_code=413,
+            content={
+                "error": {
+                    "code": "request_too_large",
+                    "message": "Request too large.",
+                    "request_id": request_id,
+                }
+            },
+        )
+    if settings.allowed_client_networks and request.client:
+        try:
+            client_ip = ipaddress.ip_address(request.client.host)
+            allowed = any(
+                client_ip in ipaddress.ip_network(network.strip(), strict=False)
+                for network in settings.allowed_client_networks.split(",")
+                if network.strip()
+            )
+        except ValueError:
+            allowed = False
+        if not allowed:
+            return _error_response(
+                request, 403, "client_not_allowed", ERROR_MESSAGES["client_not_allowed"]
+            )
+    try:
+        response = await call_next(request)
+    except Exception:
+        logger.exception(
+            "Unhandled request error request_id=%s path=%s", request_id, request.url.path
+        )
+        response = JSONResponse(
+            status_code=500,
+            content={
+                "error": {
+                    "code": "internal_error",
+                    "message": ERROR_MESSAGES["internal_error"],
+                    "request_id": request_id,
+                }
+            },
+        )
+    response.headers["X-Request-ID"] = request_id
+    response.headers["X-Content-Type-Options"] = "nosniff"
+    response.headers["X-Frame-Options"] = "DENY"
+    response.headers["Referrer-Policy"] = "same-origin"
+    response.headers["Content-Security-Policy"] = (
+        "default-src 'self'; img-src 'self' data:; style-src 'self'; script-src 'self'; "
+        "font-src 'self'; object-src 'none'; frame-ancestors 'none'; base-uri 'self'; "
+        "form-action 'self'"
+    )
+    if not request.url.path.startswith("/static/"):
+        response.headers["Cache-Control"] = "no-store"
+    return response
+
+
+def _error_response(
+    request: Request,
+    status_code: int,
+    code: str,
+    message: str,
+    *,
+    field: str | None = None,
+    details: list[FieldError] | None = None,
+    extra: dict[str, Any] | None = None,
+) -> Response:
+    request_id = getattr(request.state, "request_id", None)
+    resolution = (extra or {}).get("resolution")
+    if not resolution:
+        resolution = {
+            "admin_required": ADMIN_ACCESS_HELP,
+            "role_required": ROLE_ACCESS_HELP,
+            "project_out_of_scope": SCOPE_ACCESS_HELP,
+            "entry_out_of_scope": SCOPE_ACCESS_HELP,
+            "self_review_forbidden": "Ask a different authorized reviewer to review this entry.",
+            "entry_not_editable": "Ask the entry owner to make the change.",
+            "client_not_allowed": (
+                "Connect from an approved network or ask the Admin which network to use."
+            ),
+            "sign_in_required": "Sign in at /login.",
+            "session_ended": "Sign in again at /login.",
+            "password_change_required": "Change your password at /account/password.",
+        }.get(code)
+    if not resolution and status_code == 403 and code not in {"csrf_missing", "csrf_invalid"}:
+        resolution = ROLE_ACCESS_HELP
+    if wants_html(request):
+        return render(
+            request,
+            "error.html",
+            {
+                "title": TITLES.get(status_code, "Error"),
+                "message": message,
+                "code": code,
+                "details": details or [],
+                "request_id": request_id,
+                "icon": "exclamation-octagon" if status_code >= 500 else "exclamation-triangle",
+                "resolution": resolution,
+            },
+            status_code=status_code,
+        )
+    return JSONResponse(
+        status_code=status_code,
+        content=DomainError(
+            code,
+            message,
+            field=field,
+            details=details,
+            extra={**(extra or {}), **({"resolution": resolution} if resolution else {})},
+        ).as_dict(request_id),
+    )
+
+
+def _is_page_request(request: Request) -> bool:
+    return not request.url.path.startswith("/api/") and (
+        wants_html(request) or request.method == "GET"
+    )
+
+
+@app.exception_handler(SignInRequired)
+async def sign_in_required(request: Request, error: SignInRequired) -> Response:
+    reason = error.reason
+    if reason == "sign_in_required" and request.cookies.get("dt_signed_in"):
+        reason = "session_expired"
+    if _is_page_request(request):
+        target = request.url.path + (f"?{request.url.query}" if request.url.query else "")
+        notice = {"session_ended": "session_ended", "session_expired": "expired"}.get(reason)
+        query = f"next={quote(target, safe='')}" + (f"&reason={notice}" if notice else "")
+        response = RedirectResponse(f"/login?{query}", status_code=303)
+        if reason == "session_expired":
+            response.delete_cookie("dt_signed_in")
+        return response
+    return _error_response(request, 401, reason, ERROR_MESSAGES[reason])
+
+
+@app.exception_handler(PasswordChangeRequired)
+async def password_change_required(request: Request, _: PasswordChangeRequired) -> Response:
+    if _is_page_request(request):
+        return RedirectResponse("/account/password", status_code=303)
+    return _error_response(
+        request, 403, "password_change_required", ERROR_MESSAGES["password_change_required"]
+    )
+
+
+@app.exception_handler(DomainError)
+async def domain_error(request: Request, error: DomainError) -> Response:
+    extra = error.extra
+    if error.status_code == 403 and error.code == "forbidden":
+        extra = {"resolution": SCOPE_ACCESS_HELP, **extra}
+    return _error_response(
+        request,
+        error.status_code,
+        error.code,
+        error.message,
+        field=error.field,
+        details=error.details,
+        extra=extra,
+    )
+
+
+@app.exception_handler(HTTPException)
+async def http_error(request: Request, error: HTTPException) -> Response:
+    detail: dict[str, Any] = error.detail if isinstance(error.detail, dict) else {}
+    code = str(
+        detail.get("code")
+        or {404: "not_found", 405: "method_not_allowed"}.get(error.status_code, "error")
+    )
+    if code in {"sign_in_required", "session_ended"} and _is_page_request(request):
+        return RedirectResponse("/login", status_code=303)
+    message = str(
+        detail.get("message")
+        or ERROR_MESSAGES.get(code)
+        or (error.detail if isinstance(error.detail, str) else "Request failed.")
+    )
+    extra = {key: value for key, value in detail.items() if key not in {"code", "message"}}
+    return _error_response(request, error.status_code, code, message, extra=extra)
+
+
+@app.exception_handler(RequestValidationError)
+async def validation_error(request: Request, error: RequestValidationError) -> Response:
+    details = [
+        FieldError(
+            "validation_error",
+            str(item.get("msg", "Invalid value")),
+            ".".join(str(part) for part in item.get("loc", ()) if part not in ("body", "query")),
+        )
+        for item in error.errors()
+    ]
+    return _error_response(
+        request,
+        422,
+        "validation_error",
+        "Some values are not valid.",
+        field=details[0].field if details else None,
+        details=details,
+    )
+
+
+def _is_audit_insert_error(error: DBAPIError) -> bool:
+    statement = (error.statement or "").lstrip().lower()
+    return statement.startswith("insert into audit_events")
+
+
+async def _not_saved(request: Request, error: DBAPIError) -> Response:
+    """The database rejected the write and the transaction was rolled back: nothing was saved."""
+    logger.error(
+        "Write not saved request_id=%s: %s",
+        getattr(request.state, "request_id", None),
+        error.orig,
+    )
+    if request.url.path == "/admin/backups":
+        return _error_response(
+            request,
+            503,
+            "backup_record_not_saved",
+            "The backup's audit record was not saved; a backup file may have been created.",
+            extra={"resolution": "Check the backup list before trying again."},
+        )
+    message = (
+        "The change and its audit record were not saved."
+        if _is_audit_insert_error(error)
+        else "The change was not saved because the database was busy or unavailable."
+    )
+    if wants_html(request) and request.method == "POST":
+        form = await request.form()
+        fields = [(key, value) for key, value in form.multi_items() if isinstance(value, str)]
+        # Never echo passwords back into a page; those forms are re-entered by the user.
+        if any("password" in key for key, _ in fields):
+            fields = []
+        return render(
+            request,
+            "audit_retry.html",
+            {
+                "message": message,
+                "retry_action": str(request.url.path)
+                + (f"?{request.url.query}" if request.url.query else ""),
+                "retry_fields": fields,
+                "request_id": getattr(request.state, "request_id", None),
+            },
+            status_code=503,
+        )
+    return _error_response(
+        request,
+        503,
+        "not_saved",
+        message,
+        extra={"resolution": "Nothing was saved. Try again."},
+    )
+
+
+@app.exception_handler(IntegrityError)
+async def integrity_error(request: Request, error: IntegrityError) -> Response:
+    if _is_audit_insert_error(error):
+        return await _not_saved(request, error)
+    logger.warning(
+        "Integrity error request_id=%s: %s", getattr(request.state, "request_id", None), error.orig
+    )
+    return _error_response(request, 409, "integrity_error", ERROR_MESSAGES["integrity_error"])
+
+
+@app.exception_handler(DBAPIError)
+async def database_error(request: Request, error: DBAPIError) -> Response:
+    if request.method not in SAFE_METHODS:
+        return await _not_saved(request, error)
+    logger.exception("Database error request_id=%s", getattr(request.state, "request_id", None))
+    return _error_response(request, 500, "internal_error", ERROR_MESSAGES["internal_error"])
+
+
+@app.exception_handler(Exception)
+async def unhandled_error(request: Request, error: Exception) -> Response:
+    logger.exception(
+        "Unhandled application error request_id=%s path=%s",
+        getattr(request.state, "request_id", "unavailable"),
+        request.url.path,
+        exc_info=error,
+    )
+    return _error_response(request, 500, "internal_error", ERROR_MESSAGES["internal_error"])
+
+
+app.mount("/static", StaticFiles(directory=ROOT / "app" / "static"), name="static")
+for module in (auth, dashboard, entries, followups, search, projects, raid, admin):
+    app.include_router(module.router)
+app.include_router(api_router)
+
+
+@app.get("/health", name="health", include_in_schema=False)
+def health() -> JSONResponse:
+    try:
+        with engine.connect() as connection:
+            connection.execute(text("SELECT 1"))
+            current = connection.execute(
+                text("SELECT version_num FROM alembic_version")
+            ).scalar_one_or_none()
+        alembic_cfg = Config(str(ROOT / "alembic.ini"))
+        alembic_cfg.set_main_option("script_location", str(ROOT / "alembic"))
+        head = ScriptDirectory.from_config(alembic_cfg).get_current_head()
+        migrated = current == head
+        enabled = foreign_keys_enabled()
+        status = "ok" if migrated and enabled else "not_ready"
+        return JSONResponse(
+            status_code=200 if status == "ok" else 503,
+            content={
+                "status": status,
+                "db": "ok",
+                "migrations": "current" if migrated else "pending",
+                "foreign_keys": enabled,
+            },
+        )
+    except Exception:
+        logger.exception("Health check failed")
+        return JSONResponse(
+            status_code=503,
+            content={
+                "status": "not_ready",
+                "db": "error",
+                "migrations": "unknown",
+                "foreign_keys": False,
+            },
+        )

@@ -1,0 +1,63 @@
+{% extends "base.html" %}
+{% from "_macros.html" import empty, pagination, error_summary %}
+{% block title %}Audit history{% endblock %}
+{% block content %}
+<h1 class="h2 mb-1">Audit history</h1>
+<p class="text-secondary">Read-only record kept in the application database. Times are shown in {{ settings.display_timezone }}.</p>
+<ul class="nav nav-tabs mb-3">
+  <li class="nav-item"><a class="nav-link{% if tab == 'changes' %} active{% endif %}" {% if tab == 'changes' %}aria-current="page"{% endif %} href="/audit">Changes</a></li>
+  <li class="nav-item"><a class="nav-link{% if tab == 'requests' %} active{% endif %}" {% if tab == 'requests' %}aria-current="page"{% endif %} href="/audit?tab=requests">Activity log</a></li>
+</ul>
+{{ error_summary(errors) }}
+<form class="card card-body shadow-sm mb-3" method="get" action="/audit">
+  {% if tab == 'requests' %}<input type="hidden" name="tab" value="requests">{% endif %}
+  <div class="row g-2 align-items-end">
+    {% if tab == 'changes' %}
+    <div class="col-6 col-md-2"><label class="form-label small" for="a-type">Entity</label><select class="form-select form-select-sm" id="a-type" name="entity_type"><option value="">All</option>{% for t in entity_types %}<option value="{{ t }}" {% if query.get('entity_type') == t %}selected{% endif %}>{{ t }}</option>{% endfor %}</select></div>
+    <div class="col-6 col-md-1"><label class="form-label small" for="a-id">Entity ID</label><input class="form-control form-control-sm" id="a-id" name="entity_id" inputmode="numeric" value="{{ query.get('entity_id', '') }}"></div>
+    <div class="col-6 col-md-2"><label class="form-label small" for="a-action">Action</label><select class="form-select form-select-sm" id="a-action" name="action"><option value="">All</option>{% for a in actions %}<option value="{{ a }}" {% if query.get('action') == a %}selected{% endif %}>{{ a }}</option>{% endfor %}</select></div>
+    {% else %}
+    <div class="col-6 col-md-2"><label class="form-label small" for="a-path">Path contains</label><input class="form-control form-control-sm" id="a-path" name="path" value="{{ query.get('path', '') }}"></div>
+    <div class="col-6 col-md-1"><label class="form-label small" for="a-status">Status</label><input class="form-control form-control-sm" id="a-status" name="status" inputmode="numeric" value="{{ query.get('status', '') }}"></div>
+    <div class="col-md-2 d-none d-md-block"></div>
+    {% endif %}
+    <div class="col-6 col-md-2"><label class="form-label small" for="a-actor">By</label><select class="form-select form-select-sm" id="a-actor" name="actor_id"><option value="">Anyone</option>{% for uid, name in users|dictsort(by='value') %}<option value="{{ uid }}" {% if query.get('actor_id') == uid|string %}selected{% endif %}>{{ name }}</option>{% endfor %}</select></div>
+    <div class="col-6 col-md-2"><label class="form-label small" for="a-start">From</label><input class="form-control form-control-sm" type="date" id="a-start" name="start_date" value="{{ query.get('start_date', '') }}"></div>
+    <div class="col-6 col-md-2"><label class="form-label small" for="a-end">To</label><input class="form-control form-control-sm" type="date" id="a-end" name="end_date" value="{{ query.get('end_date', '') }}"></div>
+    <div class="col-md-1 d-flex gap-1"><button class="btn btn-sm btn-primary" type="submit">Filter</button><a class="btn btn-sm btn-outline-secondary" href="/audit{% if tab == 'requests' %}?tab=requests{% endif %}">Clear</a></div>
+  </div>
+</form>
+<section class="card shadow-sm">
+  {% if page.items %}
+  <div class="table-responsive"><table class="table table-sm align-middle mb-0">
+    {% if tab == 'changes' %}
+    <thead><tr><th scope="col">When</th><th scope="col">Who</th><th scope="col">Entity</th><th scope="col">Action</th><th scope="col">Changes</th><th scope="col">Reason</th></tr></thead>
+    <tbody>{% for log in page.items %}<tr>
+      <td class="small">{{ log.occurred_at|datetime }}</td>
+      <td class="small">{{ log.actor_name or users.get(log.actor_user_id, 'System') }}{% if log.actor_role %}<div class="text-secondary">{{ log.actor_role }}</div>{% endif %}{% if log.authenticated_windows_principal %}<div class="text-secondary">🛡 {{ log.authenticated_windows_principal }}</div>{% endif %}</td>
+      <td class="small">{{ log.entity_type }}{% if log.entity_id %} #{{ log.entity_id }}{% endif %}</td>
+      <td><code>{{ log.action }}</code></td>
+      <td class="small">
+        {% set changed = (log.changed_fields or {}).get('fields') %}
+        {% if log.previous_values or log.new_values %}<details><summary>{{ (changed|join(', ')) if changed else 'Values' }}</summary>
+          <dl class="mb-0">{% for key in ((log.new_values or {}).keys()|list + (log.previous_values or {}).keys()|list)|unique %}<dt>{{ key }}</dt><dd>{{ (log.previous_values or {}).get(key)|text }} → {{ (log.new_values or {}).get(key)|text }}</dd>{% endfor %}</dl>
+        </details>{% else %}—{% endif %}
+      </td>
+      <td class="small">{{ log.reason|text }}<div class="text-secondary">req {{ log.correlation_id[:8] }}</div></td>
+    </tr>{% endfor %}</tbody>
+    {% else %}
+    <thead><tr><th scope="col">When</th><th scope="col">Who</th><th scope="col">Request</th><th scope="col">Status</th><th scope="col">Duration</th><th scope="col">Client</th></tr></thead>
+    <tbody>{% for log in page.items %}<tr>
+      <td class="small">{{ log.occurred_at|datetime }}</td>
+      <td class="small">{{ log.actor_name or 'Not identified' }}{% if log.actor_role %}<div class="text-secondary">{{ log.actor_role }}</div>{% endif %}{% if log.windows_principal %}<div class="text-secondary">🛡 {{ log.windows_principal }}</div>{% endif %}</td>
+      <td class="small"><code>{{ log.method }} {{ log.path }}{% if log.query_string %}?{{ log.query_string }}{% endif %}</code></td>
+      <td class="small">{{ log.status_code }}</td>
+      <td class="small">{{ log.duration_ms }} ms</td>
+      <td class="small">{{ log.client_ip|text }}<div class="text-secondary">req {{ log.request_id[:8] }}</div></td>
+    </tr>{% endfor %}</tbody>
+    {% endif %}
+  </table></div>
+  {{ pagination(page, params, '/audit') }}
+  {% else %}<div class="card-body">{{ empty('No audit records match.', 'clock-history') }}</div>{% endif %}
+</section>
+{% endblock %}

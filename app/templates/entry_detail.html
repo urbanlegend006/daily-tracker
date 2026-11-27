@@ -1,0 +1,162 @@
+{% extends "base.html" %}
+{% from "_macros.html" import badge, overdue_badge, empty %}
+{% block title %}Entry {{ entry.work_date|date }}{% endblock %}
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-start gap-3 mb-3">
+  <div>
+    <h1 class="h2 mb-1">Daily entry · {{ entry.user.display_name }} · {{ entry.work_date.strftime('%d %B %Y') }}</h1>
+    <div class="d-flex flex-wrap gap-2 align-items-center">{{ badge('entry_status', entry.status) }} {{ badge('day_status', entry.day_status) }}
+      <span class="small text-secondary">{{ entry.job_function }} · {{ entry.team.name }}</span>
+      {% if entry.assignment_warning %}<span class="status-badge tone-amber"><i class="bi bi-exclamation-triangle" aria-hidden="true"></i> Unassigned project work</span>{% endif %}
+    </div>
+  </div>
+  <div class="d-flex flex-wrap gap-2">
+    {% if is_owner and entry.status in ['draft', 'returned'] and access.can('entry.edit') %}
+      <a class="btn btn-primary" href="/entries/{{ entry.id }}/edit"><i class="bi bi-pencil" aria-hidden="true"></i> Edit entry</a>
+    {% endif %}
+    {% if is_owner and entry.status == 'draft' and not entry.submitted_at and access.can('entry.discard') %}
+      <form method="post" action="/entries/{{ entry.id }}/discard"><input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <button class="btn btn-outline-danger" type="submit" data-confirm="Permanently discard this never-submitted draft?"><i class="bi bi-trash" aria-hidden="true"></i> Discard draft</button></form>
+    {% endif %}
+    {% if is_owner and access.can('entry.create') %}
+      <form method="post" action="/entries/copy" class="d-flex gap-1 align-items-center"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><input type="hidden" name="source_id" value="{{ entry.id }}">
+        <label class="visually-hidden" for="copy-to">Copy to date</label><input class="form-control form-control-sm" type="date" id="copy-to" name="work_date" value="{{ today.isoformat() }}" required>
+        <button class="btn btn-sm btn-outline-secondary" type="submit"><i class="bi bi-files" aria-hidden="true"></i> Copy to new draft</button></form>
+    {% endif %}
+  </div>
+</div>
+{% if entry.status == 'returned' and entry.review_comments %}<div class="alert alert-warning" role="alert"><strong>Returned:</strong> {{ entry.review_comments }}</div>{% endif %}
+<p class="lead fs-6" data-testid="entry-summary">{{ summary }}</p>
+<div class="row g-3">
+  <div class="col-12 col-xl-8">
+    <section class="card shadow-sm mb-3" aria-labelledby="work-heading">
+      <div class="card-header bg-white"><h2 class="h5 mb-0" id="work-heading">Project work</h2></div>
+      <div class="card-body">
+        {% for work in entry.works %}
+        <article class="border rounded p-3 mb-3" aria-labelledby="work-{{ work.id }}">
+          <div class="d-flex flex-wrap justify-content-between gap-2">
+            <h3 class="h6 mb-1" id="work-{{ work.id }}">{{ work.project.code }} · {{ work.title }}</h3>
+            <span class="fw-semibold">{{ work.hours_min|hours }} h</span>
+          </div>
+          <p class="small text-secondary mb-2">{{ work.activity_type.label }}{% if work.phase %} · {{ work.phase.name }}{% endif %} · {{ badge('work_status', work.status) }}
+            {% if work.work_item_progress_bp is not none %} · {{ work.work_item_progress_bp|bp_pct }} complete{% endif %}
+            {% if work.has_blocker %} <span class="status-badge tone-red"><i class="bi bi-sign-stop" aria-hidden="true"></i> Blocker</span>{% endif %}
+            {% if work.has_risk %} <span class="status-badge tone-amber"><i class="bi bi-exclamation-diamond" aria-hidden="true"></i> Risk</span>{% endif %}
+            {% if work.has_dependency %} <span class="status-badge tone-blue"><i class="bi bi-link-45deg" aria-hidden="true"></i> Dependency</span>{% endif %}
+            {% if work.assignment_warning %} <span class="status-badge tone-amber"><i class="bi bi-person-exclamation" aria-hidden="true"></i> Not assigned{% if work.assignment_confirmed_by_id %} (confirmed){% endif %}</span>{% endif %}
+          </p>
+          <dl class="row small mb-2">
+            {% for title, value in [('Workstream', work.workstream), ('Module', work.module), ('Feature / component', work.feature_component), ('Description', work.description), ('Work completed', work.work_completed), ('Work pending', work.work_pending), ('Next planned activity', work.next_planned_activity), ('Progress made', work.progress_made), ('Comments', work.comments)] if value %}
+            <dt class="col-sm-4">{{ title }}</dt><dd class="col-sm-8">{{ value }}</dd>
+            {% endfor %}
+          </dl>
+          {% if work.metrics %}
+          <div class="table-responsive"><table class="table table-sm align-middle mb-0">
+            <caption class="small">Test metrics for {{ work.project.code }}</caption>
+            <thead><tr><th scope="col">Category</th><th scope="col">Execution</th><th scope="col" class="num">Planned</th><th scope="col" class="num">Executed</th><th scope="col" class="num">Passed</th><th scope="col" class="num">Failed</th><th scope="col" class="num">Blocked</th><th scope="col" class="num">Pass rate</th><th scope="col" class="num">Failure rate</th><th scope="col"><span class="visually-hidden">Actions</span></th></tr></thead>
+            <tbody>{% for metric in work.metrics %}{% set r = rates[metric.id] %}
+            <tr data-metric="{{ metric.testing_category.code }}">
+              <th scope="row">{{ metric.testing_category.label }}{% if metric.test_suite %}<div class="small text-secondary">{{ metric.test_suite }}</div>{% endif %}</th>
+              <td>{{ label('execution_type', metric.execution_type) }}</td>
+              <td class="num">{{ metric.planned }}</td><td class="num">{{ metric.executed }}</td><td class="num">{{ metric.passed }}</td><td class="num">{{ metric.failed }}</td><td class="num">{{ metric.blocked }}</td>
+              <td class="num" data-rate="pass">{{ r.pass_rate|pct }}</td><td class="num" data-rate="failure">{{ r.failure_rate|pct }}</td>
+              <td class="text-end">{% if metric.failed and can_followup %}<a class="btn btn-sm btn-outline-warning" href="/followups/new?metric_id={{ metric.id }}"><i class="bi bi-flag" aria-hidden="true"></i> Follow-up</a>{% endif %}</td>
+            </tr>
+            <tr class="small text-secondary"><td colspan="10">
+              <details><summary>All counts and rates</summary>
+                <div class="row">
+                  <div class="col-md-6"><ul class="list-unstyled mb-0">
+                    {% for name, title in [('designed','Designed'),('reviewed','Reviewed'),('automation_candidates','Automation candidates'),('automated','Automated'),('skipped','Skipped'),('not_run','Not run'),('defects_raised','Defects raised'),('defects_retested','Defects retested'),('defects_closed','Defects closed'),('scripts_created','Scripts created'),('scripts_updated','Scripts updated'),('scripts_executed','Scripts executed')] %}<li>{{ title }}: {{ metric[name] }}</li>{% endfor %}
+                  </ul></div>
+                  <div class="col-md-6"><ul class="list-unstyled mb-0">
+                    <li>Blocked rate: {{ r.blocked_rate|pct }}</li><li>Execution progress: {{ r.execution_progress|pct }}</li><li>Test-design progress: {{ r.design_progress|pct }}</li>
+                    <li>Review progress: {{ r.review_progress|pct }}</li><li>Automation progress: {{ r.automation_progress|pct }}</li><li>Defect closure rate: {{ r.defect_closure_rate|pct }}</li>
+                    {% if metric.variance_explanation %}<li>Variance explanation: {{ metric.variance_explanation }}</li>{% endif %}
+                    {% if metric.notes %}<li>Notes: {{ metric.notes }}</li>{% endif %}
+                  </ul></div>
+                </div>
+              </details>
+            </td></tr>
+            {% endfor %}</tbody>
+          </table></div>
+          {% endif %}
+        </article>
+        {% else %}{{ empty('No project work recorded.') }}{% endfor %}
+      </div>
+    </section>
+    <section class="card shadow-sm mb-3" aria-labelledby="followup-heading">
+      <div class="card-header bg-white"><h2 class="h5 mb-0" id="followup-heading">Failed-test follow-ups</h2></div>
+      {% if followups %}
+      <ul class="list-group list-group-flush">{% for item in followups %}
+        <li class="list-group-item d-flex flex-wrap justify-content-between gap-2">
+          <span><a href="/followups/{{ item.id }}">{{ item.failure_summary }}</a><span class="small text-secondary d-block">{{ item.affected_tests }} affected · review owner {{ item.review_owner.display_name }} · due {{ item.due_at|datetime }}</span></span>
+          <span>{{ badge('review_status', item.review_status) }} {{ overdue_badge(overdue_at('followup', item.review_status, item.due_at)) }}</span>
+        </li>{% endfor %}</ul>
+      {% else %}<div class="card-body">{{ empty('No follow-ups for this entry.', 'flag') }}</div>{% endif %}
+    </section>
+    <section class="card shadow-sm" aria-labelledby="comments-heading">
+      <div class="card-header bg-white"><h2 class="h5 mb-0" id="comments-heading">Review history</h2></div>
+      {% if entry.comments %}
+      <ul class="list-group list-group-flush">{% for comment in entry.comments %}
+        <li class="list-group-item"><div class="small text-secondary">{{ comment.author.display_name }} · {{ label('review_action', comment.action) }} · {{ comment.created_at|datetime }}</div>{{ comment.body }}</li>
+      {% endfor %}</ul>
+      {% else %}<div class="card-body text-secondary small">No review activity yet.{% if entry.submitted_at %} Submitted {{ entry.submitted_at|datetime }}.{% endif %}</div>{% endif %}
+    </section>
+  </div>
+  <aside class="col-12 col-xl-4">
+    {% if actions %}
+    <section class="card shadow-sm mb-3" aria-labelledby="review-heading">
+      <div class="card-header bg-white"><h2 class="h5 mb-0" id="review-heading">Review</h2></div>
+      <div class="card-body">
+        <form method="post" action="/entries/{{ entry.id }}/transition" class="vstack gap-3">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+          {% for work in entry.works if work.assignment_warning and not work.assignment_confirmed_by_id %}
+          <div class="form-check">
+            <input class="form-check-input" type="checkbox" name="confirmed_work_ids" value="{{ work.id }}" id="confirm-work-{{ work.id }}">
+            <label class="form-check-label" for="confirm-work-{{ work.id }}">Confirm work on unassigned project {{ work.project.code }}: {{ work.title }}</label>
+          </div>
+          {% endfor %}
+          <div><label class="form-label" for="review-reason">Comment</label>
+            <textarea class="form-control" id="review-reason" name="reason" rows="3" maxlength="4000" aria-describedby="review-help"></textarea>
+            <div class="form-text" id="review-help">Required (10+ characters) to return, unlock or comment.</div></div>
+          <div class="d-flex flex-wrap gap-2">
+            {% if 'review' in actions %}<button class="btn btn-success" name="action" value="review"><i class="bi bi-check2-circle" aria-hidden="true"></i> Mark reviewed</button>{% endif %}
+            {% if 'return' in actions %}<button class="btn btn-outline-danger" name="action" value="return" data-confirm="Return this entry to the engineer?"><i class="bi bi-arrow-return-left" aria-hidden="true"></i> Return</button>{% endif %}
+            {% if 'lock' in actions %}<button class="btn btn-outline-primary" name="action" value="lock" data-confirm="Lock this reviewed entry?"><i class="bi bi-lock" aria-hidden="true"></i> Lock</button>{% endif %}
+            {% if 'unlock' in actions %}<button class="btn btn-warning" name="action" value="unlock" data-confirm="Unlock and return this entry?"><i class="bi bi-unlock" aria-hidden="true"></i> Unlock and return</button>{% endif %}
+            {% if 'comment' in actions %}<button class="btn btn-outline-secondary" name="action" value="comment"><i class="bi bi-chat-left-text" aria-hidden="true"></i> Add comment</button>{% endif %}
+          </div>
+        </form>
+      </div>
+    </section>
+    {% endif %}
+    <section class="card shadow-sm mb-3" aria-labelledby="totals-heading">
+      <div class="card-header bg-white"><h2 class="h5 mb-0" id="totals-heading">Hours and utilization</h2></div>
+      <dl class="card-body summary-list mb-0">
+        <div><dt>Standard capacity</dt><dd>{{ entry.standard_capacity_min|hours }} h</dd></div>
+        <div><dt>Leave / holiday</dt><dd>{{ entry.leave_min|hours }} / {{ entry.holiday_min|hours }} h</dd></div>
+        <div><dt>Meetings / training</dt><dd>{{ entry.meeting_min|hours }} / {{ entry.training_min|hours }} h</dd></div>
+        <div><dt>Admin / support / other</dt><dd>{{ entry.admin_min|hours }} / {{ entry.support_min|hours }} / {{ entry.other_non_project_min|hours }} h</dd></div>
+        <div><dt>Project hours</dt><dd data-total="project">{{ entry.calc_project_min|hours }} h</dd></div>
+        <div><dt>Non-project hours</dt><dd>{{ entry.calc_non_project_min|hours }} h</dd></div>
+        <div><dt>Total recorded</dt><dd data-total="recorded">{{ entry.calc_total_recorded_min|hours }} h</dd></div>
+        <div><dt>Available capacity</dt><dd data-total="available">{{ entry.calc_available_min|hours }} h</dd></div>
+        <div><dt>Productive hours</dt><dd>{{ entry.calc_productive_min|hours }} h</dd></div>
+        <div><dt>Capacity utilization</dt><dd data-total="utilization">{{ utilization|pct }}</dd></div>
+        <div><dt>Project allocation utilization</dt><dd data-total="allocation">{{ allocation|pct }}</dd></div>
+        <div><dt>Overtime</dt><dd>{{ entry.calc_overtime_min|hours }} h</dd></div>
+        <div><dt>Unaccounted time</dt><dd>{{ entry.calc_unaccounted_min|hours }} h</dd></div>
+      </dl>
+    </section>
+    <section class="card shadow-sm mb-3"><div class="card-body small">
+      <dl class="mb-0">
+        <dt>Submitted</dt><dd>{{ entry.submitted_at|datetime }}</dd>
+        <dt>Reviewed</dt><dd>{{ entry.reviewed_at|datetime }}{% if entry.reviewed_by %} by {{ entry.reviewed_by.display_name }}{% endif %}</dd>
+        <dt>Created / updated</dt><dd>{{ entry.created_at|datetime }} / {{ entry.updated_at|datetime }}</dd>
+      </dl>
+    </div></section>
+    {% if entry.general_notes %}<section class="card shadow-sm mb-3"><div class="card-header bg-white"><h2 class="h6 mb-0">General notes</h2></div><div class="card-body">{{ entry.general_notes }}</div></section>{% endif %}
+    {% if entry.overtime_explanation %}<section class="card shadow-sm"><div class="card-header bg-white"><h2 class="h6 mb-0">Overtime explanation</h2></div><div class="card-body">{{ entry.overtime_explanation }}</div></section>{% endif %}
+  </aside>
+</div>
+{% endblock %}

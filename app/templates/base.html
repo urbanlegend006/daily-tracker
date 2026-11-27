@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="csrf-token" content="{{ csrf_token|default('') }}">
+  <meta name="htmx-config" content='{"includeIndicatorStyles": false, "allowEval": false}'>
+  <title>{% block title %}Daily Tracker{% endblock %} · Daily Tracker</title>
+  <link rel="stylesheet" href="/static/vendor/bootstrap/bootstrap.min.css">
+  <link rel="stylesheet" href="/static/vendor/bootstrap-icons/bootstrap-icons.min.css">
+  <link rel="stylesheet" href="/static/css/app.css">
+  <script defer src="/static/vendor/htmx/htmx.min.js"></script>
+  {% block head %}{% endblock %}
+</head>
+<body>
+  <a class="skip-link" href="#main-content">Skip to content</a>
+  <header class="navbar app-header px-3">
+    <div class="d-flex align-items-center gap-2">
+      {% if actor %}
+      <button class="btn btn-sm btn-outline-light d-lg-none" type="button" data-bs-toggle="offcanvas" data-bs-target="#sidebar" aria-controls="sidebar" aria-label="Open navigation">
+        <i class="bi bi-list" aria-hidden="true"></i>
+      </button>
+      {% endif %}
+      <a class="navbar-brand fw-semibold text-white" href="/">Daily Tracker</a>
+      <span class="badge text-bg-secondary">{{ settings.app_env|upper }}</span>
+    </div>
+    {% if actor %}
+    <div class="d-flex align-items-center gap-2 text-white">
+      <span class="small d-none d-sm-inline">Signed in as <strong>{{ actor.display_name }}</strong>{% if actor.roles %} <span class="badge text-bg-light">{{ actor.roles|map(attribute='name')|join(', ') }}</span>{% endif %}</span>
+      <a class="btn btn-sm btn-outline-light" href="/account/password">Change password</a>
+      <form method="post" action="/logout" class="d-inline">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <button class="btn btn-sm btn-outline-light" type="submit">Sign out</button>
+      </form>
+    </div>
+    {% endif %}
+  </header>
+  <div class="app-shell">
+    {% if actor %}
+    <nav class="offcanvas-lg offcanvas-start app-sidebar" tabindex="-1" id="sidebar" aria-label="Main navigation">
+      <div class="offcanvas-header d-lg-none">
+        <h2 class="offcanvas-title h5">Navigation</h2>
+        <button type="button" class="btn-close" data-bs-dismiss="offcanvas" data-bs-target="#sidebar" aria-label="Close navigation"></button>
+      </div>
+      <ul class="nav flex-column p-2">
+        {% for item in nav %}
+        {% set active = current_path == item.href or (item.href != '/' and current_path.startswith(item.href ~ '/') and item.href not in ['/entries', '/projects']) or (item.href == '/entries' and current_path.startswith('/entries/') and current_path != '/entries/new') or (item.href == '/projects' and current_path.startswith('/projects/') and current_path not in ['/projects/onboard', '/projects/progress']) %}
+        <li class="nav-item"><a class="nav-link{% if active %} active{% endif %}" href="{{ item.href }}" {% if active %}aria-current="page"{% endif %}><i class="bi bi-{{ item.icon }}" aria-hidden="true"></i> {{ item.title }}</a></li>
+        {% endfor %}
+      </ul>
+    </nav>
+    {% endif %}
+    <main id="main-content" class="app-main" tabindex="-1">
+      {% if breadcrumbs %}
+      <nav aria-label="Breadcrumb"><ol class="breadcrumb small">
+        <li class="breadcrumb-item"><a href="/">Home</a></li>
+        {% for title, href in breadcrumbs %}
+          {% if loop.last or not href %}<li class="breadcrumb-item active" aria-current="page">{{ title }}</li>
+          {% else %}<li class="breadcrumb-item"><a href="{{ href }}">{{ title }}</a></li>{% endif %}
+        {% endfor %}
+      </ol></nav>
+      {% endif %}
+      <div aria-live="polite" class="flash-area">
+      {% for item in flashes %}
+        <div class="alert alert-{{ 'danger' if item.level == 'error' else item.level }} alert-dismissible fade show" role="{{ 'alert' if item.level in ['error', 'warning'] else 'status' }}">
+          <i class="bi bi-{{ {'success': 'check-circle', 'warning': 'exclamation-triangle', 'error': 'x-octagon', 'info': 'info-circle'}.get(item.level, 'info-circle') }}" aria-hidden="true"></i>
+          {{ item.message }}
+          <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Dismiss"></button>
+        </div>
+      {% endfor %}
+      </div>
+      {% block content %}{% endblock %}
+    </main>
+  </div>
+  <div class="htmx-indicator loading-indicator" id="loading" role="status" aria-live="polite">
+    <span class="spinner-border spinner-border-sm" aria-hidden="true"></span>
+    <span>Loading…</span>
+  </div>
+  <script src="/static/vendor/bootstrap/bootstrap.bundle.min.js"></script>
+  <script src="/static/js/app.js"></script>
+  {% block scripts %}{% endblock %}
+</body>
+</html>

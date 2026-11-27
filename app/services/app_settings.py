@@ -1,0 +1,200 @@
+"""Configurable thresholds stored in app_settings, with documented defaults.
+
+Every business threshold is read through `load()` so it is defined in exactly one place.
+"""
+
+from dataclasses import dataclass
+from datetime import time
+from typing import Any
+
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from app.config import get_settings
+from app.domain.errors import DomainError
+from app.models import AppSetting, User
+from app.models.base import utc_now
+
+
+@dataclass(frozen=True)
+class SettingSpec:
+    default: Any
+    kind: str  # number, integer, boolean, time, list
+    description: str
+    minimum: float | None = None
+    maximum: float | None = None
+
+
+SPECS: dict[str, SettingSpec] = {
+    "standard_workday_hours": SettingSpec(
+        8.0, "number", "Default standard daily capacity (hours).", 0, 24
+    ),
+    "hour_increment_minutes": SettingSpec(
+        15, "integer", "Hours must be entered in multiples of this many minutes.", 1, 60
+    ),
+    "max_daily_hours": SettingSpec(
+        24.0, "number", "Maximum recorded time plus leave in one calendar day.", 1, 24
+    ),
+    "overtime_explanation_threshold_hours": SettingSpec(
+        2.0, "number", "Overtime above this requires an explanation on submission.", 0, 24
+    ),
+    "max_future_days": SettingSpec(
+        1, "integer", "Entries may be dated at most this many days in the future.", 0, 30
+    ),
+    "back_entry_window_days": SettingSpec(
+        90, "integer", "Entries may be dated this many days before the user was created.", 0, 3650
+    ),
+    "productive_meeting": SettingSpec(True, "boolean", "Meeting hours count as productive."),
+    "productive_training": SettingSpec(False, "boolean", "Training hours count as productive."),
+    "productive_admin": SettingSpec(False, "boolean", "Administrative hours count as productive."),
+    "productive_support": SettingSpec(True, "boolean", "Support hours count as productive."),
+    "productive_other": SettingSpec(False, "boolean", "Other hours count as productive."),
+    "require_followup_for_failures": SettingSpec(
+        False, "boolean", "Submitting failed tests requires a linked follow-up."
+    ),
+    "followup_end_of_day": SettingSpec(
+        "22:00", "time", "Default target review time for failed-test follow-ups."
+    ),
+    "working_weekdays": SettingSpec(
+        [0, 1, 2, 3, 4], "list", "Working weekdays (0 = Monday) used for missing-entry checks."
+    ),
+    "health_amber_lag_pp": SettingSpec(
+        5.0, "number", "Amber when progress is more than this many points behind plan.", 0, 100
+    ),
+    "health_red_lag_pp": SettingSpec(
+        15.0, "number", "Red when progress is more than this many points behind plan.", 0, 100
+    ),
+    "health_failure_rate_pct": SettingSpec(
+        20.0, "number", "Amber when the recent test failure rate exceeds this.", 0, 100
+    ),
+    "health_failure_window_days": SettingSpec(
+        14, "integer", "Window (days) for the failure-rate health rule.", 1, 365
+    ),
+    "health_failure_min_executed": SettingSpec(
+        20, "integer", "Minimum executed tests before the failure-rate rule applies.", 0, None
+    ),
+    "health_effort_variance_pct": SettingSpec(
+        20.0, "number", "Amber when absolute effort variance exceeds this percentage.", 0, 1000
+    ),
+    "health_forecast_red_grace_days": SettingSpec(
+        14, "integer", "Red when forecast completion is this many days after planned end.", 0, 365
+    ),
+    "risk_band_low_max": SettingSpec(4, "integer", "Highest risk score rated Low.", 1, 25),
+    "risk_band_medium_max": SettingSpec(9, "integer", "Highest risk score rated Medium.", 1, 25),
+    "risk_band_high_max": SettingSpec(14, "integer", "Highest risk score rated High.", 1, 25),
+    "override_max_review_days": SettingSpec(
+        90, "integer", "Maximum days ahead for an override review or expiry date.", 1, 365
+    ),
+    "max_report_range_days": SettingSpec(
+        366, "integer", "Maximum date range for expensive reports and exports.", 1, 3660
+    ),
+}
+
+
+@dataclass(frozen=True)
+class RuntimeSettings:
+    values: dict[str, Any]
+
+    def __getattr__(self, name: str) -> Any:
+        try:
+            return self.values[name]
+        except KeyError as error:
+            raise AttributeError(name) from error
+
+    @property
+    def increment_min(self) -> int:
+        return int(self.values["hour_increment_minutes"])
+
+    @property
+    def end_of_day(self) -> time:
+        hours, minutes = str(self.values["followup_end_of_day"]).split(":")
+        return time(int(hours), int(minutes))
+
+    @property
+    def productive_flags(self) -> dict[str, bool]:
+        return {
+            "meeting_productive": bool(self.values["productive_meeting"]),
+            "training_productive": bool(self.values["productive_training"]),
+            "admin_productive": bool(self.values["productive_admin"]),
+            "support_productive": bool(self.values["productive_support"]),
+            "other_productive": bool(self.values["productive_other"]),
+        }
+
+
+def defaults() -> dict[str, Any]:
+    values = {key: spec.default for key, spec in SPECS.items()}
+    values["standard_workday_hours"] = get_settings().standard_workday_hours
+    return values
+
+
+def load(session: Session) -> RuntimeSettings:
+    values = defaults()
+    for row in session.scalars(select(AppSetting)).all():
+        if row.key in SPECS:
+            values[row.key] = row.value
+    return RuntimeSettings(values)
+
+
+def coerce(key: str, raw: str) -> Any:
+    spec = SPECS.get(key)
+    if spec is None:
+        raise DomainError("unknown_setting", f"Unknown setting {key}.", field=key)
+    raw = raw.strip()
+    try:
+        if spec.kind == "boolean":
+            if raw.lower() not in {"true", "false", "1", "0", "on", "off", "yes", "no"}:
+                raise ValueError
+            return raw.lower() in {"true", "1", "on", "yes"}
+        if spec.kind == "time":
+            hours, minutes = raw.split(":")
+            time(int(hours), int(minutes))
+            return f"{int(hours):02d}:{int(minutes):02d}"
+        if spec.kind == "list":
+            values = sorted({int(part) for part in raw.split(",") if part.strip()})
+            if not values or any(not 0 <= value <= 6 for value in values):
+                raise ValueError
+            return values
+        value: float | int = int(raw) if spec.kind == "integer" else float(raw)
+    except ValueError as error:
+        raise DomainError(
+            "invalid_setting", f"Enter a valid {spec.kind} value.", field=key
+        ) from error
+    if spec.minimum is not None and value < spec.minimum:
+        raise DomainError("invalid_setting", f"Must be at least {spec.minimum}.", field=key)
+    if spec.maximum is not None and value > spec.maximum:
+        raise DomainError("invalid_setting", f"Must be at most {spec.maximum}.", field=key)
+    return value
+
+
+def validate_combination(values: dict[str, Any]) -> None:
+    if values["health_amber_lag_pp"] >= values["health_red_lag_pp"]:
+        raise DomainError(
+            "invalid_setting",
+            "The amber progress threshold must be lower than the red threshold.",
+            field="health_amber_lag_pp",
+        )
+    if not (
+        values["risk_band_low_max"] < values["risk_band_medium_max"] < values["risk_band_high_max"]
+    ):
+        raise DomainError(
+            "invalid_setting",
+            "Risk bands must increase: Low < Medium < High.",
+            field="risk_band_low_max",
+        )
+
+
+def update(session: Session, actor: User, key: str, raw: str) -> tuple[Any, Any]:
+    """Validate and persist one setting; returns (previous, new) for auditing."""
+    new_value = coerce(key, raw)
+    current = load(session).values
+    previous = current[key]
+    validate_combination({**current, key: new_value})
+    row = session.get(AppSetting, key)
+    if row is None:
+        row = AppSetting(key=key, value=new_value, description=SPECS[key].description)
+        session.add(row)
+    row.value = new_value
+    row.updated_at = utc_now()
+    row.updated_by_id = actor.id
+    session.flush()
+    return previous, new_value

@@ -1,0 +1,25 @@
+{% from "_macros.html" import badge, empty, overdue_badge %}
+<section class="card shadow-sm mb-3"><div class="card-header bg-white"><h2 class="h6 mb-0">Risks</h2></div>
+  {% if risks %}<div class="table-responsive"><table class="table table-sm align-middle mb-0">
+    <thead><tr><th scope="col">Risk</th><th scope="col">Category</th><th scope="col" class="num">P × I</th><th scope="col">Severity</th><th scope="col">Owner</th><th scope="col">Target</th><th scope="col">Status</th></tr></thead>
+    <tbody>{% for r in risks %}<tr><td><a href="/raid/risks/{{ r.id }}">{{ r.title }}</a></td><td>{{ label('risk_category', r.category) }}</td><td class="num">{{ r.probability }} × {{ r.impact }} = {{ r.risk_score }}</td><td>{{ badge('severity', r.severity) }}</td><td>{{ user_names.get(r.owner_id, '—') }}</td><td>{{ r.target_date|date }} {{ overdue_badge(overdue_date('risk', r.status, r.target_date)) }}</td><td>{{ badge('risk_status', r.status) }}</td></tr>{% endfor %}</tbody>
+  </table></div>{% else %}<div class="card-body">{{ empty('No risks recorded.', 'exclamation-diamond') }}</div>{% endif %}
+</section>
+<section class="card shadow-sm mb-3"><div class="card-header bg-white"><h2 class="h6 mb-0">Blockers</h2></div>
+  {% if blockers %}<div class="table-responsive"><table class="table table-sm align-middle mb-0">
+    <thead><tr><th scope="col">Blocker</th><th scope="col">Severity</th><th scope="col">Owner</th><th scope="col">Identified</th><th scope="col">Target</th><th scope="col">Status</th></tr></thead>
+    <tbody>{% for b in blockers %}<tr><td><a href="/raid/blockers/{{ b.id }}">{{ b.title }}</a>{% if b.daily_entry_id %} <a class="small" href="/entries/{{ b.daily_entry_id }}">(from entry)</a>{% endif %}</td><td>{{ badge('severity', b.severity) }}</td><td>{{ user_names.get(b.owner_id, '—') }}</td><td>{{ b.identified_date|date }}</td><td>{{ b.target_resolution_date|date }} {{ overdue_badge(overdue_date('blocker', b.status, b.target_resolution_date)) }}</td><td>{{ badge('blocker_status', b.status) }}</td></tr>{% endfor %}</tbody>
+  </table></div>{% else %}<div class="card-body">{{ empty('No blockers recorded.', 'sign-stop') }}</div>{% endif %}
+</section>
+<section class="card shadow-sm mb-3"><div class="card-header bg-white"><h2 class="h6 mb-0">Dependencies</h2></div>
+  {% if dependencies %}<div class="table-responsive"><table class="table table-sm align-middle mb-0">
+    <thead><tr><th scope="col">Dependency</th><th scope="col">Type</th><th scope="col">Owner</th><th scope="col">Required by</th><th scope="col">Status</th></tr></thead>
+    <tbody>{% for d in dependencies %}<tr><td><a href="/raid/dependencies/{{ d.id }}">{{ d.description|truncate(80) }}</a></td><td>{{ label('dependency_type', d.dependency_type) }} · {{ 'External' if d.is_external else 'Internal' }}</td><td>{{ user_names.get(d.owner_id) or d.owner_text or '—' }}</td><td>{{ d.required_by_date|date }} {{ overdue_badge(overdue_date('dependency', d.status, d.required_by_date)) }}</td><td>{{ badge('dependency_status', d.status) }}</td></tr>{% endfor %}</tbody>
+  </table></div>{% else %}<div class="card-body">{{ empty('No dependencies recorded.', 'link-45deg') }}</div>{% endif %}
+</section>
+<section class="card shadow-sm"><div class="card-header bg-white"><h2 class="h6 mb-0">Action items</h2></div>
+  {% if actions %}<div class="table-responsive"><table class="table table-sm align-middle mb-0">
+    <thead><tr><th scope="col">Action</th><th scope="col">Owner</th><th scope="col">Due</th><th scope="col">Priority</th><th scope="col">Status</th></tr></thead>
+    <tbody>{% for a in actions %}<tr><td><a href="/raid/actions/{{ a.id }}">{{ a.description|truncate(80) }}</a></td><td>{{ user_names.get(a.owner_id, '—') }}</td><td>{{ a.due_date|date }} {{ overdue_badge(overdue_date('action', a.status, a.due_date)) }}</td><td>{{ badge('priority', a.priority) }}</td><td>{{ badge('action_status', a.status) }}</td></tr>{% endfor %}</tbody>
+  </table></div>{% else %}<div class="card-body">{{ empty('No action items recorded.', 'list-check') }}</div>{% endif %}
+</section>

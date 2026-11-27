@@ -1,0 +1,84 @@
+{% extends "base.html" %}
+{% from "_macros.html" import input, select, error_summary, errors_for %}
+{% block title %}{{ 'Edit entry' if entry else 'New daily entry' }}{% endblock %}
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-start gap-3 mb-3">
+  <div>
+    <h1 class="h2 mb-1">{% if entry %}Edit daily entry{% else %}New daily entry{% endif %}</h1>
+    <p class="text-secondary mb-0">Record your time, project work and test results. Drafts can be incomplete; submission runs every check.</p>
+  </div>
+  {% if not entry and recent_entries %}
+  <form method="post" action="/entries/copy" class="card card-body p-2 d-flex flex-row flex-wrap gap-2 align-items-end" aria-label="Copy a previous entry">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <div><label class="form-label small mb-0" for="copy-source">Copy previous entry</label>
+      <select class="form-select form-select-sm" id="copy-source" name="source_id" required>
+        {% for item in recent_entries %}<option value="{{ item.id }}">{{ item.work_date|date }} ({{ label('entry_status', item.status) }})</option>{% endfor %}
+      </select></div>
+    <div><label class="form-label small mb-0" for="copy-date">Into date</label><input class="form-control form-control-sm" type="date" id="copy-date" name="work_date" value="{{ form.get('work_date') or today.isoformat() }}" required></div>
+    <button class="btn btn-sm btn-outline-secondary" type="submit"><i class="bi bi-files" aria-hidden="true"></i> Copy into new draft</button>
+  </form>
+  {% endif %}
+</div>
+{% if entry and entry.status == 'returned' and entry.review_comments %}
+<div class="alert alert-warning" role="alert"><strong>Returned for correction:</strong> {{ entry.review_comments }}</div>
+{% endif %}
+{{ error_summary(errors) }}
+<form id="entry-form" method="post" action="{{ '/entries/' ~ entry.id if entry else '/entries' }}" novalidate
+      data-dirty-warning="true"
+      hx-post="/entries/partials/totals" hx-trigger="recalc delay:350ms, load" hx-target="#totals-panel" hx-swap="innerHTML" hx-indicator="#loading">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+  <input type="hidden" name="form_token" value="{{ form_token }}">
+  <input type="hidden" name="works_json" id="works-json" value="[]">
+  {% if entry %}<input type="hidden" name="entry_id" value="{{ entry.id }}"><input type="hidden" name="version" value="{{ form.get('version') or entry.version }}">{% endif %}
+  <div class="row g-4">
+    <div class="col-12 col-xl-8">
+      <section class="card shadow-sm mb-4" aria-labelledby="day-heading">
+        <div class="card-header bg-white"><h2 class="h5 mb-0" id="day-heading">Day details</h2></div>
+        <div class="card-body"><div class="row g-3">
+          {{ input('work_date', 'Work date', form, field_errors, type='date', required=true) }}
+          {{ input('job_function', 'Role or job function for the day', form, field_errors, required=true, attrs='maxlength="100"') }}
+          {{ input('standard_capacity_hours', 'Standard capacity (hours)', form, field_errors, type='number', required=true, attrs='min="0" max="24" step="' ~ increment_hours ~ '"', value=form.get('standard_capacity_hours', standard_hours)) }}
+          {{ select('day_status', 'Overall day status', choices.DAY_STATUSES, form, field_errors, blank=None) }}
+          {{ input('general_notes', 'General notes', form, field_errors, type='textarea', col='col-12', attrs='maxlength="8000"') }}
+          {{ input('overtime_explanation', 'Overtime explanation', form, field_errors, type='textarea', col='col-12', help='Required on submission when overtime exceeds the configured threshold.', attrs='maxlength="1000"') }}
+        </div></div>
+      </section>
+      <section class="card shadow-sm mb-4" aria-labelledby="nonproject-heading">
+        <div class="card-header bg-white"><h2 class="h5 mb-0" id="nonproject-heading">Time not linked to a project</h2></div>
+        <div class="card-body"><div class="row g-3">
+          {% for field, title in [('leave_hours','Leave'),('holiday_hours','Holiday'),('meeting_hours','Meetings'),('training_hours','Training'),('admin_hours','Administrative'),('support_hours','Support (non-project)'),('other_hours','Other non-project')] %}
+          {{ input(field, title ~ ' (h)', form, field_errors, type='number', col='col-6 col-md-4', attrs='min="0" max="24" step="' ~ increment_hours ~ '"', value=form.get(field) or '0') }}
+          {% endfor %}
+        </div></div>
+      </section>
+      <section class="card shadow-sm" aria-labelledby="work-heading">
+        <div class="card-header bg-white d-flex justify-content-between align-items-center">
+          <h2 class="h5 mb-0" id="work-heading">Project work</h2>
+          <button type="button" class="btn btn-sm btn-outline-primary" id="add-work"><i class="bi bi-plus-lg" aria-hidden="true"></i> Add project work</button>
+        </div>
+        <div class="card-body">
+          <div id="work-list" class="vstack gap-3" aria-live="polite"></div>
+          <p class="text-secondary small mb-0 mt-2" id="work-empty">No project work added. Use “Add project work” for each project or activity.</p>
+          {{ errors_for(field_errors, 'works') }}
+        </div>
+      </section>
+      <div class="d-flex flex-wrap gap-2 mt-4">
+        <button type="submit" name="intent" value="draft" class="btn btn-outline-primary"><i class="bi bi-save" aria-hidden="true"></i> Save draft</button>
+        <button type="submit" name="intent" value="submit" class="btn btn-primary" data-confirm="Submit this daily entry for review?"><i class="bi bi-send" aria-hidden="true"></i> Submit entry</button>
+        <a href="{{ '/entries/' ~ entry.id if entry else '/entries' }}" class="btn btn-link text-secondary">Cancel</a>
+      </div>
+    </div>
+    <aside class="col-12 col-xl-4">
+      <div class="card shadow-sm summary-card">
+        <div class="card-header bg-white"><h2 class="h5 mb-0">Calculated totals</h2></div>
+        <div id="totals-panel" aria-live="polite"><div class="card-body text-secondary small">Calculating…</div></div>
+        <div class="card-footer bg-white small text-secondary">Totals are calculated by the server with the same rules used on submission.</div>
+      </div>
+    </aside>
+  </div>
+</form>
+<script type="application/json" id="entry-options">{{ options_json|json_script }}</script>
+<script type="application/json" id="entry-initial">{{ form.get('works', [])|json_script }}</script>
+<script type="application/json" id="entry-errors">{{ field_errors|json_script }}</script>
+{% endblock %}
+{% block scripts %}<script src="/static/js/entry-form.js"></script>{% endblock %}

@@ -1,0 +1,38 @@
+{% extends "base.html" %}
+{% from "_macros.html" import error_summary %}
+{% block title %}Activity search{% endblock %}
+{% block content %}
+<h1 class="h2 mb-1">Activity search</h1>
+<p class="text-secondary">Find daily activity by date, engineer, project and other structured criteria. Results respect your access scope.</p>
+{{ error_summary(errors) }}
+{% set q = query %}
+<form id="search-form" class="card card-body shadow-sm mb-3" method="get" action="/search/activity"
+      hx-get="/search/activity" hx-target="#results" hx-push-url="true" hx-indicator="#loading">
+  <div class="row g-2">
+    <div class="col-6 col-md-3 col-xl-2"><label class="form-label small" for="s-work_date">Exact date</label><input class="form-control form-control-sm" type="date" id="s-work_date" name="work_date" value="{{ q.get('work_date', '') }}"></div>
+    <div class="col-6 col-md-3 col-xl-2"><label class="form-label small" for="s-start">Start date</label><input class="form-control form-control-sm" type="date" id="s-start" name="start_date" value="{{ q.get('start_date', '') }}"></div>
+    <div class="col-6 col-md-3 col-xl-2"><label class="form-label small" for="s-end">End date</label><input class="form-control form-control-sm" type="date" id="s-end" name="end_date" value="{{ q.get('end_date', '') }}"></div>
+    <div class="col-6 col-md-3 col-xl-2"><label class="form-label small" for="s-user">Engineer</label><select class="form-select form-select-sm" id="s-user" name="user_id"><option value="">Any</option>{% for u in users %}<option value="{{ u.id }}" {% if q.get('user_id') == u.id|string %}selected{% endif %}>{{ u.display_name }}</option>{% endfor %}</select></div>
+    <div class="col-6 col-md-3 col-xl-2"><label class="form-label small" for="s-team">Team</label><select class="form-select form-select-sm" id="s-team" name="team_id"><option value="">Any</option>{% for t in teams %}<option value="{{ t.id }}" {% if q.get('team_id') == t.id|string %}selected{% endif %}>{{ t.name }}</option>{% endfor %}</select></div>
+    <div class="col-6 col-md-3 col-xl-2"><label class="form-label small" for="s-role">Role / job function</label><select class="form-select form-select-sm" id="s-role" name="job_function"><option value="">Any</option>{% for j in job_functions %}<option value="{{ j }}" {% if q.get('job_function') == j %}selected{% endif %}>{{ j }}</option>{% endfor %}</select></div>
+    <div class="col-6 col-md-3 col-xl-2"><label class="form-label small" for="s-project">Project</label><select class="form-select form-select-sm" id="s-project" name="project_id"><option value="">Any</option>{% for p in projects %}<option value="{{ p.id }}" {% if q.get('project_id') == p.id|string %}selected{% endif %}>{{ p.code }} — {{ p.name }}</option>{% endfor %}</select></div>
+    <div class="col-6 col-md-3 col-xl-2"><label class="form-label small" for="s-phase">Project phase</label><select class="form-select form-select-sm" id="s-phase" name="phase_id"><option value="">Any</option>{% for ph in phases %}<option value="{{ ph.id }}" {% if q.get('phase_id') == ph.id|string %}selected{% endif %}>{{ ph.name }} (#{{ ph.project_id }})</option>{% endfor %}</select></div>
+    <div class="col-6 col-md-3 col-xl-2"><label class="form-label small" for="s-activity">Activity type</label><select class="form-select form-select-sm" id="s-activity" name="activity_type_id"><option value="">Any</option>{% for a in activity_types %}<option value="{{ a.id }}" {% if q.get('activity_type_id') == a.id|string %}selected{% endif %}>{{ a.label }}</option>{% endfor %}</select></div>
+    <div class="col-6 col-md-3 col-xl-2"><label class="form-label small" for="s-estatus">Entry status</label><select class="form-select form-select-sm" id="s-estatus" name="entry_status"><option value="">Any</option>{% for code, text in choices.ENTRY_STATUSES %}<option value="{{ code }}" {% if q.get('entry_status') == code %}selected{% endif %}>{{ text }}</option>{% endfor %}</select></div>
+    <div class="col-6 col-md-3 col-xl-2"><label class="form-label small" for="s-wstatus">Project-work status</label><select class="form-select form-select-sm" id="s-wstatus" name="work_status"><option value="">Any</option>{% for code, text in choices.WORK_STATUSES %}<option value="{{ code }}" {% if q.get('work_status') == code %}selected{% endif %}>{{ text }}</option>{% endfor %}</select></div>
+    <div class="col-6 col-md-3 col-xl-2"><label class="form-label small" for="s-category">Testing category</label><select class="form-select form-select-sm" id="s-category" name="testing_category_id"><option value="">Any</option>{% for c in categories %}<option value="{{ c.id }}" {% if q.get('testing_category_id') == c.id|string %}selected{% endif %}>{{ c.label }}</option>{% endfor %}</select></div>
+    <div class="col-6 col-md-3 col-xl-2"><label class="form-label small" for="s-exec">Execution type</label><select class="form-select form-select-sm" id="s-exec" name="execution_type"><option value="">Any</option>{% for code, text in choices.EXECUTION_TYPES %}<option value="{{ code }}" {% if q.get('execution_type') == code %}selected{% endif %}>{{ text }}</option>{% endfor %}</select></div>
+    <div class="col-6 col-md-3 col-xl-2"><label class="form-label small" for="s-review">Follow-up review status</label><select class="form-select form-select-sm" id="s-review" name="review_status"><option value="">Any</option>{% for code, text in choices.FOLLOWUP_REVIEW_STATUSES %}<option value="{{ code }}" {% if q.get('review_status') == code %}selected{% endif %}>{{ text }}</option>{% endfor %}</select></div>
+    {% for name, title in [('has_risk', 'Risk present'), ('has_blocker', 'Blocker present'), ('overdue_followup', 'Overdue follow-up')] %}
+    <div class="col-6 col-md-3 col-xl-2"><label class="form-label small" for="s-{{ name }}">{{ title }}</label><select class="form-select form-select-sm" id="s-{{ name }}" name="{{ name }}"><option value="">Any</option><option value="yes" {% if q.get(name) == 'yes' %}selected{% endif %}>Yes</option><option value="no" {% if q.get(name) == 'no' %}selected{% endif %}>No</option></select></div>
+    {% endfor %}
+    <div class="col-6 col-md-3 col-xl-2"><label class="form-label small" for="s-size">Page size</label><select class="form-select form-select-sm" id="s-size" name="page_size">{% for size in [10, 25, 50, 100] %}<option value="{{ size }}" {% if filters.page_size == size %}selected{% endif %}>{{ size }}</option>{% endfor %}</select></div>
+  </div>
+  <input type="hidden" name="sort" value="{{ filters.sort }}">
+  <div class="d-flex flex-wrap gap-2 mt-3">
+    <button class="btn btn-primary btn-sm" type="submit"><i class="bi bi-search" aria-hidden="true"></i> Search</button>
+    <a class="btn btn-outline-secondary btn-sm" href="/search/activity">Clear filters</a>
+  </div>
+</form>
+<div id="results">{% include "partials/activity_results.html" %}</div>
+{% endblock %}

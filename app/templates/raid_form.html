@@ -1,0 +1,75 @@
+{% extends "base.html" %}
+{% from "_macros.html" import input, select, checkbox, error_summary, badge %}
+{% block title %}{{ ('Edit ' if item else 'New ') ~ meta.singular }}{% endblock %}
+{% block content %}
+<h1 class="h2 mb-1">{{ ('Edit ' if item else 'New ') ~ meta.singular }}{% if item %} #{{ item.id }}{% endif %}</h1>
+{% if item and item.archived_at %}<div class="alert alert-secondary" role="status">This item is archived. Restore it to make changes.</div>{% endif %}
+{{ error_summary(errors) }}
+{% set project_opts = [] %}{% for p in projects %}{% set _ = project_opts.append((p.id, p.code ~ ' — ' ~ p.name)) %}{% endfor %}
+{% set people = [] %}{% for u in users %}{% set _ = people.append((u.id, u.display_name)) %}{% endfor %}
+<form class="card card-body shadow-sm" method="post" action="/raid/{{ kind }}{{ '/' ~ item.id if item else '' }}" data-dirty-warning="true">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+  <input type="hidden" name="form_token" value="{{ form_token }}">
+  {% if item %}<input type="hidden" name="version" value="{{ form.get('version') or item.version }}"><input type="hidden" name="project_id" value="{{ item.project_id }}">{% endif %}
+  <div class="row g-3">
+    {% if item %}<div class="col-md-6"><span class="form-label d-block">Project</span><strong>{{ (projects|selectattr('id', 'equalto', item.project_id)|first or {'code': item.project_id}).code }}</strong></div>
+    {% else %}{{ select('project_id', 'Project', project_opts, form, field_errors, required=true) }}{% endif %}
+    {% if kind == 'risks' %}
+      {{ input('title', 'Title', form, field_errors, required=true, attrs='maxlength="200"') }}
+      {{ select('category', 'Category', choices.RISK_CATEGORIES, form, field_errors, blank=None, col='col-md-4') }}
+      {{ select('probability', 'Probability (1-5)', [(1, '1 — Rare'), (2, '2 — Unlikely'), (3, '3 — Possible'), (4, '4 — Likely'), (5, '5 — Almost certain')], form, field_errors, blank=None, required=true, col='col-md-4') }}
+      {{ select('impact', 'Impact (1-5)', [(1, '1 — Minimal'), (2, '2 — Minor'), (3, '3 — Moderate'), (4, '4 — Major'), (5, '5 — Severe')], form, field_errors, blank=None, required=true, col='col-md-4') }}
+      {% if item %}<div class="col-12 small">Current score {{ item.risk_score }} · severity {{ badge('severity', item.severity) }} (severity is calculated from the score; High and Critical need an owner and target date)</div>{% endif %}
+      {{ input('description', 'Description', form, field_errors, type='textarea', col='col-12') }}
+      {{ input('mitigation_plan', 'Mitigation plan', form, field_errors, type='textarea') }}
+      {{ input('contingency_plan', 'Contingency plan', form, field_errors, type='textarea') }}
+      {{ select('owner_id', 'Owner', people, form, field_errors, blank='Not set', col='col-md-4') }}
+      {{ input('identified_date', 'Identified date', form, field_errors, type='date', required=true, col='col-md-4') }}
+      {{ input('target_date', 'Target date', form, field_errors, type='date', col='col-md-4') }}
+      {{ select('status', 'Status', choices.RISK_STATUSES, form, field_errors, blank=None, col='col-md-4') }}
+      {{ input('closed_date', 'Closed date', form, field_errors, type='date', col='col-md-4') }}
+    {% elif kind == 'blockers' %}
+      {{ input('title', 'Title', form, field_errors, required=true, attrs='maxlength="200"') }}
+      {{ select('severity', 'Severity', choices.SEVERITIES, form, field_errors, blank=None, col='col-md-4') }}
+      {{ select('owner_id', 'Owner', people, form, field_errors, blank='Not set', col='col-md-4') }}
+      {{ select('status', 'Status', choices.BLOCKER_STATUSES, form, field_errors, blank=None, col='col-md-4') }}
+      {{ input('description', 'Description', form, field_errors, type='textarea', col='col-12') }}
+      {{ input('identified_date', 'Identified date', form, field_errors, type='date', required=true, col='col-md-4') }}
+      {{ input('target_resolution_date', 'Target resolution date', form, field_errors, type='date', col='col-md-4') }}
+      {{ input('actual_resolution_date', 'Actual resolution date', form, field_errors, type='date', col='col-md-4') }}
+      {{ input('resolution', 'Resolution', form, field_errors, type='textarea', col='col-12', help='Required when resolving or closing.') }}
+      {% if item and item.daily_entry_id %}<div class="col-12 small">Raised from <a href="/entries/{{ item.daily_entry_id }}">daily entry #{{ item.daily_entry_id }}</a>.</div>{% endif %}
+    {% elif kind == 'dependencies' %}
+      {{ select('dependency_type', 'Dependency type', choices.DEPENDENCY_TYPES, form, field_errors, blank=None, col='col-md-4') }}
+      {{ checkbox('is_external', 'External dependency', form.get('is_external') in [True, 'on'], col='col-md-2') }}
+      {{ select('owner_id', 'Internal owner', people, form, field_errors, blank='Not set', col='col-md-3') }}
+      {{ input('owner_text', 'External owner', form, field_errors, col='col-md-3', attrs='maxlength="200"') }}
+      {{ input('description', 'Description', form, field_errors, type='textarea', required=true, col='col-12') }}
+      {{ input('required_by_date', 'Required-by date', form, field_errors, type='date', required=true, col='col-md-4') }}
+      {{ select('status', 'Status', choices.DEPENDENCY_STATUSES, form, field_errors, blank=None, col='col-md-4') }}
+      {{ input('impact_if_delayed', 'Impact if delayed', form, field_errors, type='textarea') }}
+      {{ input('comments', 'Comments', form, field_errors, type='textarea') }}
+    {% else %}
+      {{ select('link', 'Related item', link_options, form, field_errors, blank='Not set', help='Choose the project first, then save to load its items.' if not link_options else None) }}
+      {{ input('description', 'Action description', form, field_errors, type='textarea', required=true, col='col-12', attrs='maxlength="1000"') }}
+      {{ select('owner_id', 'Owner', people, form, field_errors, required=true, col='col-md-4') }}
+      {{ input('assigned_date', 'Assigned date', form, field_errors, type='date', required=true, col='col-md-4') }}
+      {{ input('due_date', 'Due date', form, field_errors, type='date', required=true, col='col-md-4') }}
+      {{ select('priority', 'Priority', choices.PRIORITIES, form, field_errors, blank=None, col='col-md-4') }}
+      {{ select('status', 'Status', choices.ACTION_STATUSES, form, field_errors, blank=None, col='col-md-4') }}
+      {{ input('completion_date', 'Completion date', form, field_errors, type='date', col='col-md-4') }}
+      {{ input('closure_evidence', 'Closure evidence', form, field_errors, col='col-md-6', attrs='maxlength="1000"') }}
+      {{ input('comments', 'Comments', form, field_errors, type='textarea', col='col-md-6') }}
+    {% endif %}
+  </div>
+  <div class="d-flex gap-2 mt-3">
+    {% if not (item and item.archived_at) %}<button class="btn btn-primary" type="submit">Save {{ meta.singular }}</button>{% endif %}
+    <a class="btn btn-link text-secondary" href="/raid?tab={{ kind }}">Back to list</a>
+  </div>
+</form>
+{% if item and can_archive %}
+<form method="post" action="/raid/{{ kind }}/{{ item.id }}/archive" class="mt-2"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><input type="hidden" name="archived" value="{{ 'no' if item.archived_at else 'yes' }}">
+  <button class="btn btn-sm btn-outline-secondary" type="submit" data-confirm="{{ 'Restore' if item.archived_at else 'Archive' }} this item?"><i class="bi bi-archive" aria-hidden="true"></i> {{ 'Restore' if item.archived_at else 'Archive' }}</button></form>
+{% endif %}
+{% if item %}<p class="small text-secondary mt-2">Created {{ item.created_at|datetime }} · updated {{ item.updated_at|datetime }}</p>{% endif %}
+{% endblock %}

@@ -1,0 +1,81 @@
+{% from "_macros.html" import badge, chart, empty %}
+{% set t = team %}
+<p class="mb-3" data-testid="team-summary">{{ t.summary }}</p>
+<div class="row g-3 mb-3">
+  <div class="col-6 col-xl-2"><div class="card kpi-card h-100"><div class="card-body"><div class="small text-secondary">Team utilization</div><div class="kpi-value">{{ t.utilization|pct('—') }}</div></div></div></div>
+  <div class="col-6 col-xl-2"><div class="card kpi-card h-100"><div class="card-body"><div class="small text-secondary">Missing entries</div><div class="kpi-value">{{ t.missing_rows|length }}</div></div></div></div>
+  <div class="col-6 col-xl-2"><div class="card kpi-card h-100"><div class="card-body"><div class="small text-secondary">Over capacity</div><div class="kpi-value">{{ t.over|length }}</div></div></div></div>
+  <div class="col-6 col-xl-2"><div class="card kpi-card h-100"><div class="card-body"><div class="small text-secondary">Tests executed</div><div class="kpi-value">{{ t.tests.executed }}</div></div></div></div>
+  <div class="col-6 col-xl-2"><div class="card kpi-card h-100"><div class="card-body"><div class="small text-secondary">Pass rate</div><div class="kpi-value">{{ t.pass_rate|pct('—') }}</div></div></div></div>
+  <div class="col-6 col-xl-2"><div class="card kpi-card h-100"><div class="card-body"><div class="small text-secondary">Failure rate</div><div class="kpi-value">{{ t.failure_rate|pct('—') }}</div></div></div></div>
+</div>
+<div class="row g-3">
+  <div class="col-12 col-xl-6">
+    <section class="card h-100"><div class="card-header bg-white"><h3 class="h6 mb-0">Team submission status ({{ t.filters.end|date }})</h3></div>
+      <div class="table-responsive"><table class="table table-sm mb-0">
+        <thead><tr><th scope="col">Engineer</th><th scope="col">Status</th><th scope="col" class="num">Recorded (h)</th><th scope="col" class="num">Missing days</th></tr></thead>
+        <tbody>{% for row in t.submission_rows %}<tr>
+          <td>{{ row.user.display_name }}</td>
+          <td>{% if row.entry %}<a href="/entries/{{ row.entry.id }}">{{ badge('entry_status', row.entry.status) }}</a>{% else %}<span class="status-badge tone-red"><i class="bi bi-x-octagon" aria-hidden="true"></i> Missing</span>{% endif %}</td>
+          <td class="num">{{ row.entry.calc_total_recorded_min|hours if row.entry else '—' }}</td>
+          <td class="num">{{ row.missing }}</td></tr>
+        {% else %}<tr><td colspan="4">{{ empty('No team members in scope.') }}</td></tr>{% endfor %}</tbody>
+      </table></div>
+    </section>
+  </div>
+  <div class="col-12 col-xl-6">
+    <section class="card h-100"><div class="card-header bg-white"><h3 class="h6 mb-0">Capacity exceptions</h3></div>
+      <div class="card-body">
+        <h4 class="h6">Over capacity</h4>
+        <ul class="small">{% for entry in t.over %}<li><a href="/entries/{{ entry.id }}">{{ t.names.get(entry.user_id) }} · {{ entry.work_date|date }}</a>: {{ entry.calc_total_recorded_min|hours }} h of {{ entry.calc_available_min|hours }} h</li>{% else %}<li class="text-secondary">None.</li>{% endfor %}</ul>
+        <h4 class="h6">Under recorded capacity</h4>
+        <ul class="small mb-0">{% for entry in t.under %}<li><a href="/entries/{{ entry.id }}">{{ t.names.get(entry.user_id) }} · {{ entry.work_date|date }}</a>: {{ entry.calc_unaccounted_min|hours }} h unaccounted</li>{% else %}<li class="text-secondary">None.</li>{% endfor %}</ul>
+      </div>
+    </section>
+  </div>
+  <div class="col-12 col-xl-6"><section class="card h-100"><div class="card-body">
+    {% set alloc_summary %}{% if t.allocation %}{% for code, minutes in t.allocation %}{{ code }}: {{ minutes|hours }} h{% if not loop.last %}; {% endif %}{% endfor %}.{% else %}No project hours recorded in this period.{% endif %}{% endset %}
+    {{ chart('chart-allocation', t.charts.allocation, alloc_summary) }}
+  </div></section></div>
+  <div class="col-12 col-xl-6"><section class="card h-100"><div class="card-body">
+    {% set test_summary %}{% if t.tests.executed %}{{ t.tests.executed }} tests executed: {{ t.tests.passed }} passed, {{ t.tests.failed }} failed, {{ t.tests.blocked }} blocked.{% else %}No tests executed in this period.{% endif %}{% endset %}
+    {{ chart('chart-tests', t.charts.tests, test_summary) }}
+  </div></section></div>
+  <div class="col-12 col-xl-6"><section class="card h-100"><div class="card-body">
+    {% set health_summary %}{% if t.health_counts %}{% for key, count in t.health_counts|dictsort %}{{ label('health', key) }}: {{ count }}{% if not loop.last %}; {% endif %}{% endfor %}.{% else %}No active projects.{% endif %}{% endset %}
+    {{ chart('chart-health', t.charts.health, health_summary) }}
+  </div></section></div>
+  <div class="col-12 col-xl-6"><section class="card h-100"><div class="card-body">
+    {% set progress_summary %}{% if t.snapshots %}{% for project in t.projects if project.id in t.snapshots %}{{ project.code }}: planned {{ t.snapshots[project.id].planned_bp|bp_pct }}, actual {{ t.snapshots[project.id].approved_bp|bp_pct }}{% if not loop.last %}; {% endif %}{% endfor %}.{% else %}No progress snapshots recorded.{% endif %}{% endset %}
+    {{ chart('chart-progress', t.charts.progress, progress_summary) }}
+  </div></section></div>
+  <div class="col-12 col-xl-6">
+    <section class="card h-100"><div class="card-header bg-white"><h3 class="h6 mb-0">At-risk projects</h3></div>
+      <ul class="list-group list-group-flush">{% for project in t.at_risk %}<li class="list-group-item d-flex justify-content-between"><a href="/projects/{{ project.id }}">{{ project.code }} — {{ project.name }}</a>{{ badge('health', project.current_health) }}</li>{% else %}<li class="list-group-item text-secondary">No amber or red projects.</li>{% endfor %}</ul>
+    </section>
+  </div>
+  <div class="col-12 col-xl-6">
+    <section class="card h-100"><div class="card-header bg-white"><h3 class="h6 mb-0">Active blockers</h3></div>
+      <ul class="list-group list-group-flush">{% for item in t.blockers %}<li class="list-group-item"><a href="/raid/blockers/{{ item.id }}">{{ item.title }}</a> <span class="small text-secondary">{{ t.project_names.get(item.project_id, '') }}</span> {{ badge('severity', item.severity) }}</li>{% else %}<li class="list-group-item text-secondary">No active blockers.</li>{% endfor %}</ul>
+    </section>
+  </div>
+  <div class="col-12 col-xl-6">
+    <section class="card h-100"><div class="card-header bg-white"><h3 class="h6 mb-0">Pending validation-lead reviews</h3></div>
+      <ul class="list-group list-group-flush">
+        {% for item in t.pending_followups %}<li class="list-group-item"><a href="/followups/{{ item.id }}">Follow-up: {{ item.failure_summary|truncate(70) }}</a></li>{% endfor %}
+        {% for entry in t.awaiting_review %}<li class="list-group-item"><a href="/entries/{{ entry.id }}">Entry awaiting review: {{ t.names.get(entry.user_id, 'Engineer') }} · {{ entry.work_date|date }}</a></li>{% endfor %}
+        {% if not t.pending_followups and not t.awaiting_review %}<li class="list-group-item text-secondary">Nothing awaiting review.</li>{% endif %}
+      </ul>
+    </section>
+  </div>
+  <div class="col-12 col-xl-6">
+    <section class="card h-100"><div class="card-header bg-white"><h3 class="h6 mb-0">Overdue actions</h3></div>
+      <ul class="list-group list-group-flush">{% for item in t.overdue_actions %}<li class="list-group-item"><a href="/raid/actions/{{ item.id }}">{{ item.description|truncate(70) }}</a> <span class="small text-danger">due {{ item.due_date|date }}</span></li>{% else %}<li class="list-group-item text-secondary">No overdue actions.</li>{% endfor %}</ul>
+    </section>
+  </div>
+  <div class="col-12 col-xl-6">
+    <section class="card h-100"><div class="card-header bg-white"><h3 class="h6 mb-0">Recent project-health changes</h3></div>
+      <ul class="list-group list-group-flush">{% for item in t.health_changes %}<li class="list-group-item d-flex justify-content-between"><span><a href="/projects/{{ item.project_id }}?tab=health">{{ t.project_names.get(item.project_id, 'Project') }}</a> · {{ item.as_of_date|date }}{% if item.is_override %} (override){% endif %}</span>{{ badge('health', item.effective_health) }}</li>{% else %}<li class="list-group-item text-secondary">No health assessments yet.</li>{% endfor %}</ul>
+    </section>
+  </div>
+</div>

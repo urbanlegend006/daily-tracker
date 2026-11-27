@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% from "_macros.html" import badge %}
+{% block title %}{{ meta.singular|capitalize }} #{{ item.id }}{% endblock %}
+{% block content %}
+<h1 class="h2 mb-1">{{ meta.singular|capitalize }} #{{ item.id }}</h1>
+<p>{{ badge(meta.status_kind, item.status) }}</p>
+<dl class="row card card-body flex-row shadow-sm">
+  {% for column in item.__table__.columns if column.name not in ['id', 'version', 'archived_at'] %}
+  {% set value = item[column.name] %}
+  <dt class="col-sm-4">{{ column.name|replace('_id', '')|replace('_', ' ')|capitalize }}</dt>
+  <dd class="col-sm-8">{% if column.name.endswith('owner_id') or column.name == 'created_by_id' %}{{ user_names.get(value, '—') }}{% elif value is sameas true %}Yes{% elif value is sameas false %}No{% else %}{{ value|text }}{% endif %}</dd>
+  {% endfor %}
+</dl>
+<p class="small text-secondary">You can view this item but not edit it.</p>
+{% endblock %}

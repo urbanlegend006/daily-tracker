@@ -1,0 +1,85 @@
+# User Guide
+
+## Getting started
+
+1. Open the tracker in your browser at the address your team uses (for example `http://127.0.0.1:8000` on the host, or
+   `http://<host address>:8000` from another computer).
+2. New here? Select **Register for an account**. Enter your full name, your `@pfizer.com` email, a password of at least
+   12 characters (not your email, and not your Pfizer network password) and the role you need. The Admin activates
+   your account and confirms the role; until then, signing in says the registration is waiting for activation.
+3. **Sign in** with your email and password. If something is wrong, the page says exactly what: unknown email, wrong
+   password (with the attempts left), a locked account (with the time it unlocks), or a pending, rejected or
+   deactivated account. After 10 failed attempts the account locks for 30 minutes; the Admin can unlock it sooner.
+4. Forgot your password? Ask the Admin for a temporary password. After signing in with it you must choose a new one.
+   You can change your password at any time with **Change password** in the header; **Sign out** ends your session.
+   Every change and page you open is recorded in the audit log. Do not enter confidential, patient or personal data.
+5. The left navigation (a menu button on small screens) shows only the areas your role can use.
+
+## Recording your day (Automation Engineers, Leads and Managers)
+
+Open **New Daily Entry** (or **Start today's entry** on the dashboard).
+
+1. **Day details** — work date, your role for the day, standard capacity (defaults to your configured hours), overall
+   day status and notes.
+2. **Time not linked to a project** — leave, holiday, meetings, training, administrative, support and other hours.
+   Use quarter hours (0.25).
+3. **Project work** — select **Add project work** for every project or activity. Choose the project, phase, activity
+   type and title; record hours, status, progress, work completed/pending, next activity and any blocker, risk or
+   dependency. Selecting **Blocker** asks for a blocker title; a blocker record is created for the project.
+4. **Test metrics** (optional) — open *Test metrics* and **Add test-metric group** per testing category. Record UI and
+   API results as **separate groups**. The form checks that passed + failed + blocked + skipped never exceeds
+   executed; *not run* is never counted as executed. If executed exceeds planned, or automated exceeds candidates,
+   add a variance explanation.
+5. **Calculated totals** (right-hand panel) are recalculated by the server as you type: project and non-project hours,
+   available capacity, utilization, overtime, unaccounted time, test rates, plus anything that must be fixed before
+   submission and any warnings.
+6. Select **Save draft** to keep incomplete work, or **Submit entry** when finished. Leaving the page with unsaved
+   changes asks for confirmation. Clicking twice cannot create duplicates.
+
+Tips:
+
+- **Copy previous entry** (top of the form, or *Copy to new draft* on an entry) creates a new Draft with the same
+  projects and metric groups; hours, counts and statuses are reset so you can review every value.
+- A never-submitted draft can be **discarded**.
+- Recording work on a project you are not assigned to is allowed but flagged; your reviewer confirms it.
+- One entry per date: opening *New entry* for a date that already has one opens the existing entry.
+
+## Failed tests
+
+On a saved entry, a metric group with failures shows **Follow-up**. Record a failure summary, number of affected tests
+(not more than failed), failure category, root cause, review owner, action owner, target review date and time and
+priority. **Follow-ups** lists your follow-ups; overdue ones are highlighted. Only leads can resolve or close them.
+
+## Reviews (Leads and Managers)
+
+Submitted entries appear in **Pending validation-lead reviews** on the dashboard. On an entry you can **Mark
+reviewed**, **Return** (comment of 10+ characters required), **Lock** a reviewed entry, or **Add comment**. Entries
+with unassigned project work need the checkbox confirmation before review. You cannot review your own entry.
+Returned entries come back to the engineer with your comment; locked entries can only be returned by the Admin.
+
+## Finding information
+
+- **Activity Search** — filter by date, date range, engineer, team, role, project, phase, activity type, entry and
+  work status, testing category, execution type, follow-up review status, risk/blocker presence and overdue
+  follow-ups. Sort by column, choose page size, expand **Details** for the full day, or export CSV.
+- **Projects** — onboarding details, team, plan (phases, milestones, deliverables), progress history, health with the
+  rules that produced it, risks and actions, recent activity.
+- **Project Search and Progress** — choose a project and optional date range for progress, effort, test trends,
+  defects, RAID and health charts. Each chart has a text summary.
+- **Risks and Actions** — risks (with the probability × impact matrix), blockers, dependencies and action items;
+  *Assigned to me* and *Overdue only* filters.
+- **Reports** — ten CSV exports using the selected filters ([column definitions](./csv-data-dictionary.md)).
+
+## Dashboards
+
+Your dashboard shows today's entry, recorded hours, available capacity, utilization, projects worked on, pending
+follow-ups, overdue actions, recent entries and missing-entry warnings for recent working days. Leads and managers
+also see team submission status, missing entries, utilization, capacity exceptions, project allocation, project
+health, at-risk projects, active blockers, pending reviews, overdue actions, test volume and rates, planned versus
+actual progress and recent health changes, filterable by date, range, team, engineer, project and health. Summary
+sentences are generated from fixed templates using recorded values only.
+
+## Status colours
+
+Status is always shown with an icon and text as well as colour: green = healthy/completed, amber = warning/at risk,
+red = critical/off track, blue = in progress, grey = inactive/not assessed.

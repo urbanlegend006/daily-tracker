@@ -1,0 +1,47 @@
+{% from "_macros.html" import badge, empty, input, select %}
+{% set hf = child.form if child.get('kind') == 'health_override' else {} %}
+{% set fe = child.field_errors if child.get('field_errors') else {} %}
+<div class="row g-3">
+  <div class="col-12 col-xl-5">
+    <section class="card shadow-sm mb-3"><div class="card-header bg-white"><h2 class="h5 mb-0">Current health</h2></div>
+      <div class="card-body">
+        <p class="fs-5">{{ badge('health', project.current_health) }}</p>
+        {% if health_history %}{% set latest_health, latest_rules = health_history[0] %}
+        <p class="small text-secondary mb-2">Assessed {{ latest_health.created_at|datetime }} as of {{ latest_health.as_of_date|date }} ({{ latest_health.trigger_source }}, rule {{ latest_health.rule_version }}). Calculated: {{ label('health', latest_health.calculated_health) }}.</p>
+        {% if latest_health.is_override %}<p class="small">Override until {{ latest_health.override_expires_on|date }}: {{ latest_health.override_reason }}</p>{% endif %}
+        <h3 class="h6">Rules that determined the result</h3>
+        <ul class="small mb-0">{% for rule in latest_rules %}<li><strong>{{ rule.code }}</strong> ({{ rule.level }}): {{ rule.message }} Observed {{ rule.observed }}, threshold {{ rule.threshold }}.</li>{% else %}<li>No warning or critical rule triggered{% if latest_health.calculated_health == 'green' %} — all Green conditions met{% endif %}.</li>{% endfor %}</ul>
+        {% else %}<p class="text-secondary small mb-0">Health has not been assessed. Record a progress snapshot or recalculate.</p>{% endif %}
+      </div>
+      {% if can['health.update'] %}
+      <div class="card-footer bg-white"><form method="post" action="/projects/{{ project.id }}/health/recalculate"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><button class="btn btn-sm btn-outline-primary" type="submit"><i class="bi bi-arrow-repeat" aria-hidden="true"></i> Recalculate health</button></form></div>
+      {% endif %}
+    </section>
+    {% if can_override_health %}
+    <section class="card shadow-sm border-warning"><div class="card-header bg-white"><h2 class="h6 mb-0"><i class="bi bi-shield-lock" aria-hidden="true"></i> Override health</h2></div>
+      <form class="card-body row g-2" method="post" action="/projects/{{ project.id }}/health-override">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        {{ select('health', 'Override health', choices.PROJECT_HEALTH, hf, fe, required=true, col='col-md-6') }}
+        {{ input('expires_on', 'Expires on', hf, fe, type='date', required=true, col='col-md-6') }}
+        {{ input('reason', 'Reason (10+ characters)', hf, fe, required=true, col='col-12', attrs='minlength="10" maxlength="1000"') }}
+        <div class="col-12"><button class="btn btn-sm btn-warning" type="submit" data-confirm="Record a health override?">Record override</button></div>
+      </form>
+    </section>
+    {% endif %}
+  </div>
+  <div class="col-12 col-xl-7">
+    <section class="card shadow-sm"><div class="card-header bg-white"><h2 class="h5 mb-0">Health history</h2></div>
+      {% if health_history %}
+      <div class="table-responsive"><table class="table table-sm align-middle mb-0">
+        <thead><tr><th scope="col">As of</th><th scope="col">Effective</th><th scope="col">Calculated</th><th scope="col">Source</th><th scope="col">Rules</th></tr></thead>
+        <tbody>{% for item, rules in health_history %}<tr>
+          <td>{{ item.as_of_date|date }}<div class="small text-secondary">{{ item.created_at|datetime }}</div></td>
+          <td>{{ badge('health', item.effective_health) }}{% if item.is_override %}<div class="small">Override: {{ item.override_reason }} (to {{ item.override_expires_on|date }})</div>{% endif %}</td>
+          <td>{{ badge('health', item.calculated_health) }}</td><td class="small">{{ item.trigger_source }}</td>
+          <td class="small">{{ rules|map(attribute='code')|join(', ') or 'None' }}</td>
+        </tr>{% endfor %}</tbody>
+      </table></div>
+      {% else %}<div class="card-body">{{ empty('No health history yet.', 'heart-pulse') }}</div>{% endif %}
+    </section>
+  </div>
+</div>

@@ -1,0 +1,34 @@
+{% extends "base.html" %}
+{% from "_macros.html" import badge, empty, pagination, sort_header %}
+{% block title %}Projects{% endblock %}
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-3">
+  <div><h1 class="h2 mb-1">Projects</h1><p class="text-secondary mb-0">Projects in your scope.</p></div>
+  <div class="d-flex gap-2">
+    {% if access.can('report.view') %}<a class="btn btn-outline-primary" href="/projects/progress"><i class="bi bi-graph-up" aria-hidden="true"></i> Search and progress</a>{% endif %}
+    {% if access.can('project.onboard') %}<a class="btn btn-primary" href="/projects/onboard"><i class="bi bi-plus-lg" aria-hidden="true"></i> Onboard project</a>{% endif %}
+  </div>
+</div>
+<form class="card card-body shadow-sm mb-3" method="get" action="/projects">
+  <div class="row g-2 align-items-end">
+    <div class="col-md-4"><label class="form-label small" for="p-q">Code or name</label><input class="form-control form-control-sm" id="p-q" name="q" value="{{ query.get('q', '') }}" maxlength="100"></div>
+    <div class="col-6 col-md-2"><label class="form-label small" for="p-status">Status</label><select class="form-select form-select-sm" id="p-status" name="status"><option value="">All</option>{% for code, text in choices.PROJECT_STATUSES %}<option value="{{ code }}" {% if query.get('status') == code %}selected{% endif %}>{{ text }}</option>{% endfor %}</select></div>
+    <div class="col-6 col-md-2"><label class="form-label small" for="p-health">Health</label><select class="form-select form-select-sm" id="p-health" name="health"><option value="">All</option>{% for code, text in choices.PROJECT_HEALTH %}<option value="{{ code }}" {% if query.get('health') == code %}selected{% endif %}>{{ text }}</option>{% endfor %}</select></div>
+    <div class="col-6 col-md-2"><div class="form-check"><input class="form-check-input" type="checkbox" id="p-arch" name="archived" value="yes" {% if query.get('archived') == 'yes' %}checked{% endif %}><label class="form-check-label" for="p-arch">Include archived</label></div></div>
+    <div class="col-6 col-md-2 d-flex gap-2"><button class="btn btn-sm btn-primary" type="submit">Filter</button><a class="btn btn-sm btn-outline-secondary" href="/projects">Clear</a></div>
+  </div>
+</form>
+<section class="card shadow-sm">
+  {% if page.items %}
+  <div class="table-responsive"><table class="table table-hover align-middle mb-0">
+    <thead><tr>{{ sort_header('Code', 'code', sort, params, '/projects') }}{{ sort_header('Name', 'name', sort, params, '/projects') }}{{ sort_header('Status', 'status', sort, params, '/projects') }}{{ sort_header('Health', 'health', sort, params, '/projects') }}{{ sort_header('Start', 'start', sort, params, '/projects') }}{{ sort_header('Planned end', 'end', sort, params, '/projects') }}</tr></thead>
+    <tbody>{% for project in page.items %}<tr>
+      <td><a href="/projects/{{ project.id }}">{{ project.code }}</a></td><td>{{ project.name }}{% if project.archived_at %} <span class="status-badge tone-gray">Archived</span>{% endif %}</td>
+      <td>{{ badge('project_status', project.status) }}</td><td>{{ badge('health', project.current_health) }}</td>
+      <td>{{ project.start_date|date }}</td><td>{{ project.planned_end_date|date }}</td>
+    </tr>{% endfor %}</tbody>
+  </table></div>
+  {{ pagination(page, params, '/projects') }}
+  {% else %}<div class="card-body">{{ empty('No projects match these filters.', 'kanban') }}</div>{% endif %}
+</section>
+{% endblock %}

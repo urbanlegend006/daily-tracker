@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% from "_macros.html" import empty %}
+{% block title %}Users{% endblock %}
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-3"><h1 class="h2 mb-0">Users</h1><a class="btn btn-primary" href="/admin/users/new"><i class="bi bi-person-plus" aria-hidden="true"></i> New user</a></div>
+<nav aria-label="Filter users by status" class="mb-3"><ul class="nav nav-pills">
+  <li class="nav-item"><a class="nav-link{% if not status %} active{% endif %}" {% if not status %}aria-current="page"{% endif %} href="/admin/users">All</a></li>
+  {% for s in statuses %}<li class="nav-item"><a class="nav-link{% if status == s %} active{% endif %}" {% if status == s %}aria-current="page"{% endif %} href="/admin/users?status={{ s }}">{{ s|capitalize }} <span class="badge text-bg-{{ 'warning' if s == 'pending' and counts.get(s) else 'secondary' }}">{{ counts.get(s, 0) }}</span></a></li>{% endfor %}
+</ul></nav>
+<section class="card shadow-sm"><div class="table-responsive"><table class="table table-hover align-middle mb-0">
+  <thead><tr><th scope="col">Name</th><th scope="col">Sign-in</th><th scope="col">Role</th><th scope="col">Requested role</th><th scope="col">Status</th><th scope="col">Last sign-in</th></tr></thead>
+  <tbody>{% for u in users %}<tr>
+    <td><a href="/admin/users/{{ u.id }}">{{ u.display_name }}</a></td>
+    <td>{{ u.email or u.username }}</td>
+    <td>{{ u.roles|map(attribute='name')|join(', ') or '—' }}</td>
+    <td>{{ role_names.get(u.requested_role, '—') if u.requested_role else '—' }}</td>
+    <td>
+      {% set tone = {'active': 'green', 'pending': 'amber', 'rejected': 'red', 'deactivated': 'gray'}.get(u.account_status, 'gray') %}
+      <span class="status-badge tone-{{ tone }}">{{ u.account_status|capitalize }}</span>
+      {% if is_locked(u) %}<span class="status-badge tone-red"><i class="bi bi-lock" aria-hidden="true"></i> Locked</span>{% endif %}
+      {% if u.credential and u.credential.must_change_password %}<span class="status-badge tone-amber">Temporary password</span>{% endif %}
+    </td>
+    <td class="small">{{ u.credential.last_sign_in_at|datetime if u.credential else '—' }}</td>
+  </tr>{% else %}<tr><td colspan="6">{{ empty('No users match.') }}</td></tr>{% endfor %}</tbody>
+</table></div></section>
+{% endblock %}

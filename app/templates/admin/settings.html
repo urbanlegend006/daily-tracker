@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+{% from "_macros.html" import error_summary %}
+{% block title %}Application settings{% endblock %}
+{% block content %}
+<h1 class="h2 mb-1">Application settings</h1>
+<p class="text-secondary">Thresholds used by capacity, health, risk and reporting rules. Every change is audited.</p>
+{{ error_summary(errors) }}
+<form class="card card-body shadow-sm" method="post" action="/admin/settings">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+  <div class="row g-3">
+  {% for key, spec in specs.items() %}
+    {% set raw = form.get(key) if key in form else (values[key]|join(',') if spec.kind == 'list' else values[key]) %}
+    {% set invalid = key in field_errors %}
+    <div class="col-md-6 col-xl-4">
+      {% if spec.kind == 'boolean' %}
+      <div class="form-check mt-4"><input class="form-check-input" type="checkbox" id="s-{{ key }}" name="{{ key }}" {% if values[key] %}checked{% endif %}><label class="form-check-label" for="s-{{ key }}">{{ spec.description }}</label></div>
+      {% else %}
+      <label class="form-label small" for="s-{{ key }}">{{ spec.description }}</label>
+      <input class="form-control form-control-sm{% if invalid %} is-invalid{% endif %}" id="s-{{ key }}" name="{{ key }}" value="{{ raw }}" {% if spec.kind in ['number', 'integer'] %}type="number" step="{{ '1' if spec.kind == 'integer' else 'any' }}"{% if spec.minimum is not none %} min="{{ spec.minimum }}"{% endif %}{% if spec.maximum is not none %} max="{{ spec.maximum }}"{% endif %}{% elif spec.kind == 'time' %}type="time"{% endif %}>
+      <div class="form-text"><code>{{ key }}</code>{% if spec.kind == 'list' %} — comma-separated weekdays, 0 = Monday{% endif %}</div>
+      {% for message in field_errors.get(key, []) %}<div class="invalid-feedback d-block">{{ message }}</div>{% endfor %}
+      {% endif %}
+    </div>
+  {% endfor %}
+  </div>
+  <div class="mt-3"><button class="btn btn-primary" type="submit" data-confirm="Save setting changes?">Save settings</button></div>
+</form>
+{% endblock %}

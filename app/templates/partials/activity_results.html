@@ -1,0 +1,78 @@
+{% from "_macros.html" import badge, empty, overdue_badge, pagination, sort_header %}
+<section class="card shadow-sm" aria-labelledby="results-heading">
+  <div class="card-header bg-white d-flex flex-wrap justify-content-between align-items-center gap-2">
+    <h2 class="h6 mb-0" id="results-heading">Results <span class="text-secondary">({{ page.total }})</span></h2>
+    {% if can_export %}
+    <div class="d-flex flex-wrap gap-1" role="group" aria-label="Export filtered results">
+      {% for dataset, title in [('daily-activity', 'Daily activity'), ('project-work', 'Project work'), ('test-metrics', 'Test metrics'), ('failure-follow-ups', 'Follow-ups')] %}
+      <a class="btn btn-sm btn-outline-success" href="/reports/export/{{ dataset }}.csv?{{ params(page=None, page_size=None, sort=None)|urlencode }}" hx-boost="false"><i class="bi bi-filetype-csv" aria-hidden="true"></i> {{ title }}</a>
+      {% endfor %}
+    </div>
+    {% else %}
+    <p class="small text-secondary mb-0">Your current role cannot export CSV files. {{ role_access_help }}</p>
+    {% endif %}
+  </div>
+  {% if page.items %}
+  <div class="table-responsive"><table class="table table-hover align-middle mb-0">
+    <thead><tr>
+      {{ sort_header('Date', 'date', filters.sort, params, '/search/activity') }}
+      {{ sort_header('Engineer', 'engineer', filters.sort, params, '/search/activity') }}
+      {{ sort_header('Status', 'status', filters.sort, params, '/search/activity') }}
+      <th scope="col">Projects</th>
+      {{ sort_header('Project (h)', 'project_hours', filters.sort, params, '/search/activity') }}
+      {{ sort_header('Recorded (h)', 'recorded', filters.sort, params, '/search/activity') }}
+      <th scope="col">Utilization</th>
+    </tr></thead>
+    {% for entry in page.items %}{% set d = details[entry.id] %}
+    <tbody class="border-top-0">
+      <tr data-entry-id="{{ entry.id }}">
+        <td><a href="/entries/{{ entry.id }}">{{ entry.work_date|date }}</a></td>
+        <td>{{ entry.user.display_name }}<div class="small text-secondary">{{ entry.job_function }} · {{ entry.team.name }}</div></td>
+        <td>{{ badge('entry_status', entry.status) }}</td>
+        <td>{% for work in entry.works %}<span class="badge text-bg-light border me-1">{{ work.project.code }}</span>{% else %}<span class="text-secondary small">No project work</span>{% endfor %}</td>
+        <td class="num">{{ entry.calc_project_min|hours }}</td>
+        <td class="num">{{ entry.calc_total_recorded_min|hours }}</td>
+        <td class="num">{{ d.utilization|pct('—') }}</td>
+      </tr>
+      <tr><td colspan="7" class="pt-0">
+        <details>
+          <summary class="small">Details: {{ entry.works|length }} project activit{{ 'y' if entry.works|length == 1 else 'ies' }}, {{ d.tests.executed }} tests executed, {{ followups[entry.id]|length }} follow-up{{ '' if followups[entry.id]|length == 1 else 's' }}</summary>
+          <div class="row g-3 mt-1 small">
+            <div class="col-lg-8">
+              {% for work in entry.works %}
+              <div class="border rounded p-2 mb-2" data-work-project="{{ work.project.code }}">
+                <strong>{{ work.project.code }} · {{ work.title }}</strong> — {{ work.hours_min|hours }} h · {{ work.activity_type.label }}{% if work.phase %} · {{ work.phase.name }}{% endif %} · {{ label('work_status', work.status) }}
+                {% if work.work_completed %}<div>Completed: {{ work.work_completed }}</div>{% endif %}
+                {% if work.work_pending %}<div>Pending: {{ work.work_pending }}</div>{% endif %}
+                {% if work.metrics %}
+                <table class="table table-sm mb-0 mt-1"><thead><tr><th scope="col">Category</th><th scope="col" class="num">Executed</th><th scope="col" class="num">Passed</th><th scope="col" class="num">Failed</th><th scope="col" class="num">Pass rate</th><th scope="col" class="num">Failure rate</th></tr></thead>
+                  <tbody>{% for metric in work.metrics %}<tr data-metric="{{ metric.testing_category.code }}"><td>{{ metric.testing_category.label }} ({{ label('execution_type', metric.execution_type) }})</td><td class="num">{{ metric.executed }}</td><td class="num">{{ metric.passed }}</td><td class="num">{{ metric.failed }}</td><td class="num" data-rate="pass">{{ d.rates[metric.id].pass_rate|pct }}</td><td class="num" data-rate="failure">{{ d.rates[metric.id].failure_rate|pct }}</td></tr>{% endfor %}</tbody></table>
+                {% endif %}
+              </div>
+              {% else %}<p class="text-secondary">No project work recorded.</p>{% endfor %}
+            </div>
+            <div class="col-lg-4">
+              <dl class="summary-list mb-2">
+                <div><dt>Available</dt><dd>{{ entry.calc_available_min|hours }} h</dd></div>
+                <div><dt>Recorded</dt><dd>{{ entry.calc_total_recorded_min|hours }} h</dd></div>
+                <div><dt>Capacity utilization</dt><dd data-total="utilization">{{ d.utilization|pct }}</dd></div>
+                <div><dt>Project allocation</dt><dd data-total="allocation">{{ d.allocation|pct }}</dd></div>
+                <div><dt>Overtime / unaccounted</dt><dd>{{ entry.calc_overtime_min|hours }} / {{ entry.calc_unaccounted_min|hours }} h</dd></div>
+                <div><dt>Tests executed / passed / failed</dt><dd data-total="tests">{{ d.tests.executed }} / {{ d.tests.passed }} / {{ d.tests.failed }}</dd></div>
+              </dl>
+              {% for f in followups[entry.id] %}
+              <div class="mb-1" data-followup="{{ f.review_status }}"><a href="/followups/{{ f.id }}">{{ f.failure_summary|truncate(60) }}</a> {{ badge('review_status', f.review_status) }} {{ overdue_badge(overdue_at('followup', f.review_status, f.due_at)) }}</div>
+              {% endfor %}
+              <a class="btn btn-sm btn-outline-primary mt-1" href="/entries/{{ entry.id }}">Open complete entry</a>
+            </div>
+          </div>
+        </details>
+      </td></tr>
+    </tbody>
+    {% endfor %}
+  </table></div>
+  {{ pagination(page, params, '/search/activity') }}
+  {% else %}
+  <div class="card-body">{{ empty('No activity matches these filters. Try widening the date range or clearing filters.', 'search') }}</div>
+  {% endif %}
+</section>
