@@ -1,0 +1,60 @@
+{% macro comments_section(entity_type, entity_id, comments, next_url, csrf_token, can_comment=true, heading='Comments') %}
+<section class="card shadow-sm mt-3">
+  <div class="card-header bg-white d-flex justify-content-between align-items-center">
+    <h2 class="h6 mb-0"><i class="bi bi-chat-left-text me-1" aria-hidden="true"></i> {{ heading }} ({{ comments|length }})</h2>
+  </div>
+  <div class="card-body">
+    {% if comments %}
+      <div class="vstack gap-3 mb-3">
+      {% for c in comments %}
+        <div class="border rounded p-2 bg-light-subtle">
+          <div class="d-flex justify-content-between align-items-baseline small mb-1">
+            <span><strong>{{ c.author.display_name if c.author else 'User' }}</strong>{% if c.author and c.author.job_title %} <span class="text-secondary">· {{ c.author.job_title }}</span>{% endif %}</span>
+            <span class="text-secondary">{{ c.created_at|datetime }}</span>
+          </div>
+          <p class="mb-2 small">{{ c.body }}</p>
+          {% if c.replies %}
+            <div class="ms-3 ps-2 border-start vstack gap-2 mb-2">
+            {% for r in c.replies %}
+              <div>
+                <div class="d-flex justify-content-between align-items-baseline small">
+                  <span><strong>{{ r.author.display_name if r.author else 'User' }}</strong>{% if r.author and r.author.job_title %} <span class="text-secondary">· {{ r.author.job_title }}</span>{% endif %}</span>
+                  <span class="text-secondary">{{ r.created_at|datetime }}</span>
+                </div>
+                <p class="mb-0 small">{{ r.body }}</p>
+              </div>
+            {% endfor %}
+            </div>
+          {% endif %}
+          {% if can_comment %}
+          <details class="small">
+            <summary class="text-primary">Reply</summary>
+            <form method="post" action="/comments/{{ entity_type }}/{{ entity_id }}" class="mt-2 d-flex gap-2">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+              <input type="hidden" name="next" value="{{ next_url }}">
+              <input type="hidden" name="parent_id" value="{{ c.id }}">
+              <input type="text" name="body" class="form-control form-control-sm" placeholder="Write a reply..." maxlength="4000" required>
+              <button class="btn btn-sm btn-outline-primary text-nowrap" type="submit">Reply</button>
+            </form>
+          </details>
+          {% endif %}
+        </div>
+      {% endfor %}
+      </div>
+    {% else %}
+      <p class="text-secondary small mb-3">No comments yet.</p>
+    {% endif %}
+    {% if can_comment %}
+    <form method="post" action="/comments/{{ entity_type }}/{{ entity_id }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <input type="hidden" name="next" value="{{ next_url }}">
+      <div class="mb-2">
+        <label for="comment-{{ entity_type }}-{{ entity_id }}" class="form-label small fw-semibold">Add a comment</label>
+        <textarea id="comment-{{ entity_type }}-{{ entity_id }}" name="body" class="form-control form-control-sm" rows="2" maxlength="4000" placeholder="Add a comment or question..." required></textarea>
+      </div>
+      <button class="btn btn-sm btn-primary" type="submit">Post comment</button>
+    </form>
+    {% endif %}
+  </div>
+</section>
+{% endmacro %}

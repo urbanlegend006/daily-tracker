@@ -32,26 +32,16 @@
   {% if entry %}<input type="hidden" name="entry_id" value="{{ entry.id }}"><input type="hidden" name="version" value="{{ form.get('version') or entry.version }}">{% endif %}
   <div class="row g-4">
     <div class="col-12 col-xl-8">
-      <section class="card section-day shadow-sm mb-4" aria-labelledby="day-heading">
-        <div class="card-header bg-white"><h2 class="h5 mb-0" id="day-heading"><i class="bi bi-calendar-day text-primary me-1" aria-hidden="true"></i> Day details</h2></div>
+      <section class="card section-day shadow-sm mb-3" aria-labelledby="day-heading">
+        <div class="card-header bg-white"><h2 class="h5 mb-0" id="day-heading"><i class="bi bi-calendar-day text-primary me-1" aria-hidden="true"></i> Day</h2></div>
         <div class="card-body"><div class="row g-3">
-          {{ input('work_date', 'Work date', form, field_errors, type='date', required=true) }}
-          {{ input('job_function', 'Role or job function for the day', form, field_errors, required=true, attrs='maxlength="100"') }}
-          {{ input('standard_capacity_hours', 'Standard capacity (hours)', form, field_errors, type='number', required=true, attrs='min="0" max="24" step="' ~ increment_hours ~ '"', value=form.get('standard_capacity_hours', standard_hours)) }}
-          {{ select('day_status', 'Overall day status', choices.DAY_STATUSES, form, field_errors, blank=None) }}
-          {{ input('general_notes', 'General notes', form, field_errors, type='textarea', col='col-12', attrs='maxlength="8000"') }}
-          {{ input('overtime_explanation', 'Overtime explanation', form, field_errors, type='textarea', col='col-12', help='Required on submission when overtime exceeds the configured threshold.', attrs='maxlength="1000"') }}
+          {{ input('work_date', 'Work date', form, field_errors, type='date', required=true, col='col-md-3') }}
+          {{ select('day_status', 'Day status', choices.DAY_STATUSES, form, field_errors, blank=None, col='col-md-3') }}
+          {{ input('job_function', 'Role / job function', form, field_errors, required=true, col='col-md-4', attrs='maxlength="100"') }}
+          {{ input('standard_capacity_hours', 'Capacity (h)', form, field_errors, type='number', required=true, col='col-md-2', attrs='min="0" max="24" step="' ~ increment_hours ~ '"', value=form.get('standard_capacity_hours', standard_hours)) }}
         </div></div>
       </section>
-      <section class="card section-nonproject shadow-sm mb-4" aria-labelledby="nonproject-heading">
-        <div class="card-header bg-white"><h2 class="h5 mb-0" id="nonproject-heading"><i class="bi bi-clock-history text-primary me-1" aria-hidden="true"></i> Time not linked to a project</h2></div>
-        <div class="card-body"><div class="row g-3">
-          {% for field, title in [('leave_hours','Leave'),('holiday_hours','Holiday'),('meeting_hours','Meetings'),('training_hours','Training'),('admin_hours','Administrative'),('support_hours','Support (non-project)'),('other_hours','Other non-project')] %}
-          {{ input(field, title ~ ' (h)', form, field_errors, type='number', col='col-6 col-md-4', attrs='min="0" max="24" step="' ~ increment_hours ~ '"', value=form.get(field) or '0') }}
-          {% endfor %}
-        </div></div>
-      </section>
-      <section class="card section-work shadow-sm" aria-labelledby="work-heading">
+      <section class="card section-work shadow-sm mb-3" aria-labelledby="work-heading">
         <div class="card-header bg-white d-flex justify-content-between align-items-center">
           <h2 class="h5 mb-0" id="work-heading"><i class="bi bi-kanban text-success me-1" aria-hidden="true"></i> Project work</h2>
           <button type="button" class="btn btn-sm btn-outline-primary" id="add-work"><i class="bi bi-plus-lg" aria-hidden="true"></i> Add project work</button>
@@ -62,9 +52,24 @@
           {{ errors_for(field_errors, 'works') }}
         </div>
       </section>
+      <section class="card section-nonproject shadow-sm mb-3" aria-labelledby="nonproject-heading">
+        <details {% if field_errors or form.get('general_notes') or form.get('overtime_explanation') %}open{% endif %}>
+          <summary class="card-header bg-white d-flex justify-content-between align-items-center" id="nonproject-heading">
+            <span class="h6 mb-0"><i class="bi bi-clock-history text-primary me-1" aria-hidden="true"></i> Non-project time, leave &amp; notes (optional)</span>
+            <span class="small text-secondary">Leave, holiday, meetings, training, admin, notes</span>
+          </summary>
+          <div class="card-body"><div class="row g-3">
+            {% for field, title in [('leave_hours','Leave'),('holiday_hours','Holiday'),('meeting_hours','Meetings'),('training_hours','Training'),('admin_hours','Administrative'),('support_hours','Support (non-project)'),('other_hours','Other non-project')] %}
+            {{ input(field, title ~ ' (h)', form, field_errors, type='number', col='col-6 col-md-4', attrs='min="0" max="24" step="' ~ increment_hours ~ '"', value=form.get(field) or '0') }}
+            {% endfor %}
+            {{ input('general_notes', 'General notes', form, field_errors, type='textarea', col='col-12', attrs='maxlength="8000"') }}
+            {{ input('overtime_explanation', 'Overtime explanation', form, field_errors, type='textarea', col='col-12', help='Required on submission when overtime exceeds the configured threshold.', attrs='maxlength="1000"') }}
+          </div></div>
+        </details>
+      </section>
       <div class="d-flex flex-wrap gap-2 mt-4">
         <button type="submit" name="intent" value="draft" class="btn btn-outline-primary"><i class="bi bi-save" aria-hidden="true"></i> Save draft</button>
-        <button type="submit" name="intent" value="submit" class="btn btn-primary" data-confirm="Submit this daily entry for review?"><i class="bi bi-send" aria-hidden="true"></i> Submit entry</button>
+        <button type="submit" name="intent" value="submit" class="btn btn-primary" data-confirm="Save and submit this daily entry?"><i class="bi bi-send" aria-hidden="true"></i> Submit entry</button>
         <a href="{{ '/entries/' ~ entry.id if entry else '/entries' }}" class="btn btn-link text-secondary">Cancel</a>
       </div>
     </div>

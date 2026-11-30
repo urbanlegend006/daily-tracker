@@ -278,5 +278,6 @@ def followups_by_entry(session: Session, entry_ids: list[int]) -> dict[int, list
         .where(FailureFollowUp.daily_entry_id.in_(entry_ids), FailureFollowUp.archived_at.is_(None))
         .order_by(FailureFollowUp.id)
     ).all():
-        grouped[followup.daily_entry_id].append(followup)
+        if followup.daily_entry_id is not None:
+            grouped[followup.daily_entry_id].append(followup)
     return grouped

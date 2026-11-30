@@ -53,13 +53,7 @@ DELIVERABLE_STATUSES: Choices = _labelled(
     ("not_started", "in_progress", "delivered", "accepted", "rejected", "cancelled")
 )
 ACCEPTANCE_STATUSES: Choices = _labelled(("pending", "accepted", "rejected", "not_applicable"))
-FOLLOWUP_REVIEW_STATUSES: Choices = _labelled(
-    REVIEW_STATUSES,
-    {
-        "pending_validation_lead_review": "Pending validation-lead review",
-        "pending_project_team_review": "Pending project-team review",
-    },
-)
+FOLLOWUP_REVIEW_STATUSES: Choices = _labelled(REVIEW_STATUSES)
 ROOT_CAUSE: Choices = _labelled(
     ROOT_CAUSE_STATUSES,
     {
@@ -118,7 +112,7 @@ DEFAULT_PHASES: tuple[str, ...] = (
 
 # Items in a terminal status are never overdue and never count as "active".
 TERMINAL = {
-    "followup": frozenset({"resolved", "closed", "not_required"}),
+    "followup": frozenset({"closed"}),
     "action": frozenset({"done", "cancelled"}),
     "milestone": frozenset({"completed", "cancelled"}),
     "blocker": frozenset({"resolved", "closed"}),

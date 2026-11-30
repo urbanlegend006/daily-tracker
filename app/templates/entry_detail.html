@@ -1,5 +1,7 @@
 {% extends "base.html" %}
 {% from "_macros.html" import badge, overdue_badge, empty %}
+{% from "partials/comments_section.html" import comments_section %}
+{% from "partials/history_tab.html" import history_tab %}
 {% block title %}Entry {{ entry.work_date|date }}{% endblock %}
 {% block content %}
 <div class="d-flex flex-wrap justify-content-between align-items-start gap-3 mb-3">
@@ -11,8 +13,14 @@
     </div>
   </div>
   <div class="d-flex flex-wrap gap-2">
-    {% if is_owner and entry.status in ['draft', 'returned'] and access.can('entry.edit') %}
+    {% if can_edit %}
       <a class="btn btn-primary" href="/entries/{{ entry.id }}/edit"><i class="bi bi-pencil" aria-hidden="true"></i> Edit entry</a>
+    {% endif %}
+    {% if can_followup %}
+      <a class="btn btn-outline-warning" href="/followups/new?daily_entry_id={{ entry.id }}{% if entry.works %}&project_id={{ entry.works[0].project_id }}{% endif %}"><i class="bi bi-flag" aria-hidden="true"></i> New follow-up</a>
+    {% endif %}
+    {% if can_raid %}
+      <a class="btn btn-outline-secondary" href="/raid/new?kind=risks"><i class="bi bi-exclamation-triangle" aria-hidden="true"></i> Add RAID</a>
     {% endif %}
     {% if is_owner and entry.status == 'draft' and not entry.submitted_at and access.can('entry.discard') %}
       <form method="post" action="/entries/{{ entry.id }}/discard"><input type="hidden" name="csrf_token" value="{{ csrf_token }}">
@@ -27,6 +35,13 @@
 </div>
 {% if entry.status == 'returned' and entry.review_comments %}<div class="alert alert-warning" role="alert"><strong>Returned:</strong> {{ entry.review_comments }}</div>{% endif %}
 <p class="lead fs-6" data-testid="entry-summary">{{ summary }}</p>
+<ul class="nav nav-tabs mb-3">
+  <li class="nav-item"><a class="nav-link{% if tab == 'overview' %} active{% endif %}" href="/entries/{{ entry.id }}?tab=overview">Overview &amp; Tasks</a></li>
+  <li class="nav-item"><a class="nav-link{% if tab == 'history' %} active{% endif %}" href="/entries/{{ entry.id }}?tab=history"><i class="bi bi-clock-history me-1" aria-hidden="true"></i> History ({{ history|length }})</a></li>
+</ul>
+{% if tab == 'history' %}
+  {{ history_tab(history, 'Daily Entry Change History') }}
+{% else %}
 <div class="row g-3">
   <div class="col-12 col-xl-8">
     <section class="card shadow-sm mb-3" aria-labelledby="work-heading">
@@ -35,8 +50,11 @@
         {% for work in entry.works %}
         <article class="border rounded p-3 mb-3" aria-labelledby="work-{{ work.id }}">
           <div class="d-flex flex-wrap justify-content-between gap-2">
-            <h3 class="h6 mb-1" id="work-{{ work.id }}">{{ work.project.code }} · {{ work.title }}</h3>
-            <span class="fw-semibold">{{ work.hours_min|hours }} h</span>
+            <h3 class="h6 mb-1" id="work-{{ work.id }}"><a href="/projects/{{ work.project_id }}">{{ work.project.code }}</a> · {{ work.title }}</h3>
+            <div class="d-flex align-items-center gap-2">
+              <span class="fw-semibold">{{ work.hours_min|hours }} h</span>
+              {% if can_followup %}<a class="btn btn-sm btn-outline-warning" href="/followups/new?project_id={{ work.project_id }}&daily_entry_id={{ entry.id }}&work_entry_id={{ work.id }}"><i class="bi bi-flag" aria-hidden="true"></i> Follow-up</a>{% endif %}
+            </div>
           </div>
           <p class="small text-secondary mb-2">{{ work.activity_type.label }}{% if work.phase %} · {{ work.phase.name }}{% endif %} · {{ badge('work_status', work.status) }}
             {% if work.work_item_progress_bp is not none %} · {{ work.work_item_progress_bp|bp_pct }} complete{% endif %}
@@ -80,6 +98,7 @@
             {% endfor %}</tbody>
           </table></div>
           {% endif %}
+          {{ comments_section('project_work_entry', work.id, work_comments.get(work.id, []), '/entries/' ~ entry.id, csrf_token, can_comment, heading='Task comments') }}
         </article>
         {% else %}{{ empty('No project work recorded.') }}{% endfor %}
       </div>
@@ -159,4 +178,6 @@
     {% if entry.overtime_explanation %}<section class="card shadow-sm"><div class="card-header bg-white"><h2 class="h6 mb-0">Overtime explanation</h2></div><div class="card-body">{{ entry.overtime_explanation }}</div></section>{% endif %}
   </aside>
 </div>
+{{ comments_section('daily_entry', entry.id, entry_comments, '/entries/' ~ entry.id, csrf_token, can_comment, heading='Daily entry comments') }}
+{% endif %}
 {% endblock %}

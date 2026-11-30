@@ -1,5 +1,7 @@
 {% extends "base.html" %}
 {% from "_macros.html" import input, select, checkbox, error_summary, badge %}
+{% from "partials/comments_section.html" import comments_section %}
+{% from "partials/history_tab.html" import history_tab %}
 {% block title %}{{ ('Edit ' if item else 'New ') ~ meta.singular }}{% endblock %}
 {% block content %}
 <h1 class="h2 mb-1">{{ ('Edit ' if item else 'New ') ~ meta.singular }}{% if item %} #{{ item.id }}{% endif %}</h1>
@@ -72,4 +74,8 @@
   <button class="btn btn-sm btn-outline-secondary" type="submit" data-confirm="{{ 'Restore' if item.archived_at else 'Archive' }} this item?"><i class="bi bi-archive" aria-hidden="true"></i> {{ 'Restore' if item.archived_at else 'Archive' }}</button></form>
 {% endif %}
 {% if item %}<p class="small text-secondary mt-2">Created {{ item.created_at|datetime }} · updated {{ item.updated_at|datetime }}</p>{% endif %}
+{% if item %}
+  {{ comments_section(meta.entity, item.id, item_comments, '/raid/' ~ kind ~ '/' ~ item.id, csrf_token, can_comment) }}
+  {{ history_tab(history, meta.singular|capitalize ~ ' Change History') }}
+{% endif %}
 {% endblock %}

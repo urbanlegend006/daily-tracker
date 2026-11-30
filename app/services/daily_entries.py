@@ -385,23 +385,21 @@ def save_entry(
     *,
     submit: bool = False,
     entry: DailyEntry | None = None,
+    allow_non_owner: bool = False,
 ) -> SaveResult:
     settings = app_settings.load(session)
     if entry is not None:
-        if entry.user_id != actor.id:
-            raise DomainError(
-                "entry_not_editable", "Only the owner can edit this entry.", status_code=403
-            )
-        if entry.status not in EDITABLE_STATUSES:
+        if entry.user_id != actor.id and not allow_non_owner:
             raise DomainError(
                 "entry_not_editable",
-                "Only Draft or Returned entries can be edited.",
-                status_code=409,
+                "You do not have permission to edit this entry.",
+                status_code=403,
             )
         check_version(entry.version, payload.version)
 
+    target_user_id = entry.user_id if entry is not None else actor.id
     duplicate_query = select(DailyEntry.id).where(
-        DailyEntry.user_id == actor.id,
+        DailyEntry.user_id == target_user_id,
         DailyEntry.work_date == payload.work_date,
         DailyEntry.archived_at.is_(None),
     )

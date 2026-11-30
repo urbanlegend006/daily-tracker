@@ -33,6 +33,7 @@ from app.routes.common import (
 from app.schemas.common import parse
 from app.schemas.raid import ActionInput, BlockerInput, DependencyInput, RiskInput
 from app.services import app_settings, raid
+from app.services.comments_history import list_comments, list_history
 from app.services.search import Page
 from app.utils.timeutil import local_today
 
@@ -246,6 +247,9 @@ def _form_page(
             if not item
             else "",
             "can_archive": item is not None and _can_manage(ctx, item),
+            "can_comment": ctx.access.can("comment.create"),
+            "item_comments": list_comments(ctx.session, meta["entity"], item.id) if item else [],
+            "history": list_history(meta["entity"], item.id) if item else [],
             "breadcrumbs": [
                 ("Risks and Actions", f"/raid?tab={kind}"),
                 (f"Edit {meta['singular']}" if item else f"New {meta['singular']}", None),
@@ -355,14 +359,18 @@ def _values(item: Any, kind: str) -> dict[str, Any]:
 def raid_detail(kind: str, item_id: int, ctx: PageContext = Depends(page_context)) -> Response:
     item = _load(ctx, kind, item_id)
     if not _can_manage(ctx, item):
+        meta = _meta(kind)
         return render(
             ctx,
             "raid_view.html",
             {
                 "kind": kind,
-                "meta": _meta(kind),
+                "meta": meta,
                 "item": item,
                 "user_names": {u.id: u.display_name for u in _users(ctx)},
+                "can_comment": ctx.access.can("comment.create"),
+                "item_comments": list_comments(ctx.session, meta["entity"], item.id),
+                "history": list_history(meta["entity"], item.id),
                 "breadcrumbs": [("Risks and Actions", f"/raid?tab={kind}"), (f"#{item.id}", None)],
             },
         )

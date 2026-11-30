@@ -6,8 +6,7 @@
   'red': 'red', 'blocked': 'red', 'critical': 'red', 'rejected': 'red', 'occurred': 'red', 'late': 'red',
   'in_progress': 'blue', 'active': 'blue', 'onboarding': 'blue', 'open': 'blue', 'draft': 'gray',
   'not_assessed': 'gray', 'not_started': 'gray', 'archived': 'gray', 'cancelled': 'gray', 'proposed': 'gray', 'low': 'gray',
-  'pending_validation_lead_review': 'amber', 'pending_engineer_review': 'amber', 'pending_project_team_review': 'amber',
-  'under_investigation': 'blue', 'action_identified': 'blue', 'not_required': 'gray', 'pending': 'gray', 'not_applicable': 'gray'
+  'review': 'amber', 'pending': 'gray', 'not_applicable': 'gray'
 }.get(code, 'gray') -%}
 {%- set icon = {'green': 'check-circle', 'amber': 'exclamation-circle', 'red': 'x-octagon', 'blue': 'arrow-repeat', 'gray': 'dash-circle'}[tone] -%}
 <span class="status-badge tone-{{ tone }}"><i class="bi bi-{{ icon }}" aria-hidden="true"></i> {{ label(kind, code) }}</span>

@@ -19,6 +19,7 @@ pinned version recorded, licence recorded, and not an AI or machine-learning lib
 | python-multipart | 0.0.20 | HTML form parsing | PyPI | Apache-2.0 |
 | tzdata | 2025.2 | IANA time-zone data on Windows | PyPI | Apache-2.0 |
 | argon2-cffi | 25.1.0 | Argon2id password hashing for sign-in | PyPI | MIT |
+| structlog | 25.1.0 | Structured request-scoped logging | PyPI | MIT / Apache-2.0 |
 
 ## Browser assets (`app/static/vendor`, downloaded once at install time, served locally)
 
@@ -35,6 +36,8 @@ pinned version recorded, licence recorded, and not an AI or machine-learning lib
 |---|---|---|---|
 | pytest | 8.3.5 | Test runner | MIT |
 | pytest-cov | 6.1.1 | Coverage | MIT |
+| pytest-timeout | 2.3.1 | Test hang protection | MIT |
+| pytest-xdist | 3.6.1 | Parallel test execution | MIT |
 | httpx | 0.28.1 | FastAPI TestClient transport | BSD-3-Clause |
 | ruff | 0.11.6 | Formatting and linting | MIT |
 | mypy | 1.15.0 | Static type checking (strict) | MIT |

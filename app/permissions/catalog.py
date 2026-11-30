@@ -35,6 +35,8 @@ PERMISSIONS: dict[str, tuple[str, bool]] = {
     "report.view": ("View reports and project progress", False),
     "report.export": ("Export filtered data to CSV", False),
     "audit.view": ("View audit history", False),
+    "comment.create": ("Comment on entries, tasks, projects, follow-ups, and RAID items", False),
+    "role.request": ("Request new roles for Admin approval", False),
     "admin.users": ("Manage users and role membership", True),
     "admin.teams": ("Manage teams and memberships", True),
     "admin.roles": ("Manage role permission grants", True),
@@ -51,11 +53,12 @@ _ENGINEER: dict[str, str] = {
     "entry.submit": "own",
     "entry.discard": "own",
     "entry.view": "own",
-    "followup.create": "own",
+    "followup.create": "all",
     "followup.update": "own",
     "project.view": "project",
     "raid.create": "project",
     "raid.manage": "own",
+    "comment.create": "all",
     "dashboard.personal": "own",
     "report.view": "own",
     "report.export": "own",
@@ -64,6 +67,7 @@ _ENGINEER: dict[str, str] = {
 _LEAD: dict[str, str] = {
     **_ENGINEER,
     "entry.view": "team",
+    "entry.edit": "team",
     "entry.review": "team",
     "entry.lock": "team",
     "followup.create": "team",
@@ -95,6 +99,7 @@ _MANAGER: dict[str, str] = {
     "raid.manage": "all",
     "capacity.manage": "team",
     "audit.view": "team",
+    "role.request": "all",
 }
 
 ROLE_GRANTS: dict[str, dict[str, str]] = {

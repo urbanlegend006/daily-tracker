@@ -7,5 +7,6 @@ pydantic==2.11.3
 pydantic-settings==2.8.1
 python-multipart==0.0.20
 sqlalchemy==2.0.40
+structlog==25.1.0
 tzdata==2025.2
 uvicorn==0.34.0

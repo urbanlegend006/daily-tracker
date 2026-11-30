@@ -5,7 +5,14 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.domain.errors import DomainError, check_version
-from app.models import DailyEntry, FailureFollowUp, ProjectWorkEntry, TestMetricEntry, User
+from app.models import (
+    DailyEntry,
+    FailureFollowUp,
+    Project,
+    ProjectWorkEntry,
+    TestMetricEntry,
+    User,
+)
 from app.schemas.raid import FollowUpInput
 from app.services import app_settings
 from app.services.audit import capture, record
@@ -26,7 +33,7 @@ FIELDS = (
     "resolution",
     "reference_link",
 )
-CLOSED_STATUSES = frozenset({"resolved", "closed"})
+CLOSED_STATUSES = frozenset({"closed"})
 
 
 def save_followup(
@@ -37,17 +44,37 @@ def save_followup(
     *,
     followup: FailureFollowUp | None = None,
 ) -> FailureFollowUp:
-    work = session.get(ProjectWorkEntry, data.work_entry_id)
-    if work is None:
-        raise DomainError(
-            "work_not_found", "The project-work entry no longer exists.", status_code=404
-        )
-    entry = session.get(DailyEntry, work.daily_entry_id)
-    assert entry is not None
+    work: ProjectWorkEntry | None = None
+    entry: DailyEntry | None = None
+    if data.work_entry_id is not None:
+        work = session.get(ProjectWorkEntry, data.work_entry_id)
+        if work is None:
+            raise DomainError(
+                "work_not_found", "The project-work entry no longer exists.", status_code=404
+            )
+        entry = session.get(DailyEntry, work.daily_entry_id)
+        assert entry is not None
+        project_id = work.project_id
+        daily_entry_id: int | None = entry.id
+        work_entry_id: int | None = work.id
+    else:
+        project = session.get(Project, data.project_id) if data.project_id else None
+        if project is None or project.archived_at is not None:
+            raise DomainError("project_not_found", "Choose an open project.", field="project_id")
+        project_id = project.id
+        daily_entry_id = data.daily_entry_id
+        if daily_entry_id is not None:
+            entry = session.get(DailyEntry, daily_entry_id)
+            if entry is None or entry.archived_at is not None:
+                raise DomainError(
+                    "entry_not_found", "Choose a valid daily entry.", field="daily_entry_id"
+                )
+        work_entry_id = None
+
     metric: TestMetricEntry | None = None
     if data.metric_id is not None:
         metric = session.get(TestMetricEntry, data.metric_id)
-        if metric is None or metric.work_entry_id != work.id:
+        if metric is None or (work is not None and metric.work_entry_id != work.id):
             raise DomainError(
                 "metric_mismatch", "The metric group does not match the work.", field="metric_id"
             )
@@ -72,9 +99,9 @@ def save_followup(
     before = capture(followup, FIELDS) if followup else None
     if followup is None:
         followup = FailureFollowUp(
-            project_id=work.project_id,
-            daily_entry_id=entry.id,
-            work_entry_id=work.id,
+            project_id=project_id,
+            daily_entry_id=daily_entry_id,
+            work_entry_id=work_entry_id,
             created_by_id=actor.id,
             version=1,
         )
@@ -82,6 +109,9 @@ def save_followup(
     else:
         check_version(followup.version, data.version)
         followup.version += 1
+        followup.project_id = project_id
+        followup.daily_entry_id = daily_entry_id
+        followup.work_entry_id = work_entry_id
     followup.metric_id = metric.id if metric else None
     followup.failure_summary = data.failure_summary
     followup.affected_tests = data.affected_tests

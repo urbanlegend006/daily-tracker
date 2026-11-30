@@ -13,16 +13,17 @@ from app.domain.errors import DomainError, check_version
 from app.models import (
     AuditEvent,
     NonWorkingDay,
+    PasswordResetRequest,
     Permission,
     RequestLog,
     Role,
     RolePermission,
+    RoleRequest,
     Team,
     User,
     UserTeamAssignment,
 )
 from app.permissions.catalog import (
-    ASSIGNABLE_ROLES,
     PERMISSIONS,
     PRIVILEGED_ROLE,
     ROLE_NAMES,
@@ -46,7 +47,7 @@ from app.services import app_settings
 from app.services.audit import record
 from app.services.lookups import LOOKUP_MODELS
 from app.services.search import Page
-from app.utils.timeutil import display_zone, local_today
+from app.utils.timeutil import display_zone, local_today, utc_now
 
 router = APIRouter()
 
@@ -88,7 +89,7 @@ def _user_page(
         {
             "form": form,
             "user": user,
-            "role_options": [(code, ROLE_NAMES[code]) for code in ASSIGNABLE_ROLES],
+            "role_options": admin_service.assignable_role_options(ctx.session),
             "is_admin_account": user is not None
             and any(role.code == PRIVILEGED_ROLE for role in user.roles),
             "is_self": user is not None and user.id == ctx.actor.id,
@@ -139,6 +140,12 @@ def admin_users(ctx: PageContext = Depends(page_context)) -> Response:
     users = ctx.session.scalars(
         statement.order_by((User.account_status != "pending"), User.display_name)
     ).all()
+    pending_resets = ctx.session.scalars(
+        select(PasswordResetRequest)
+        .options(selectinload(PasswordResetRequest.user))
+        .where(PasswordResetRequest.status == "pending")
+        .order_by(PasswordResetRequest.requested_at.asc())
+    ).all()
     counts: dict[str, int] = {
         status: count
         for status, count in ctx.session.execute(
@@ -152,6 +159,7 @@ def admin_users(ctx: PageContext = Depends(page_context)) -> Response:
         "admin/users.html",
         {
             "users": users,
+            "pending_resets": pending_resets,
             "status": status,
             "statuses": USER_STATUS_FILTERS,
             "counts": counts,
@@ -160,6 +168,52 @@ def admin_users(ctx: PageContext = Depends(page_context)) -> Response:
             "breadcrumbs": _crumbs(("Users", None)),
         },
     )
+
+
+@router.post("/admin/password-resets/{request_id}/approve", name="admin_password_reset_approve")
+def admin_password_reset_approve(
+    request_id: int, ctx: PageContext = Depends(form_context)
+) -> Response:
+    ctx.access.require("admin.users")
+    reset_req = ctx.session.get(PasswordResetRequest, request_id)
+    if reset_req is None:
+        raise DomainError("not_found", "Password reset request not found.", status_code=404)
+    if reset_req.status != "pending":
+        flash(ctx.request, "That password reset request has already been handled.", "warning")
+        return redirect("/admin/users")
+    password = accounts.issue_temporary_password(
+        ctx.session, ctx.request, ctx.actor, reset_req.user
+    )
+    reset_req.status = "approved"
+    reset_req.reviewed_by_id = ctx.actor.id
+    reset_req.reviewed_at = utc_now()
+    ctx.session.commit()
+    return _temporary_password_page(ctx, reset_req.user, password)
+
+
+@router.post("/admin/password-resets/{request_id}/reject", name="admin_password_reset_reject")
+def admin_password_reset_reject(
+    request_id: int, ctx: PageContext = Depends(form_context)
+) -> Response:
+    ctx.access.require("admin.users")
+    reset_req = ctx.session.get(PasswordResetRequest, request_id)
+    if reset_req is None:
+        raise DomainError("not_found", "Password reset request not found.", status_code=404)
+    if reset_req.status == "pending":
+        reset_req.status = "rejected"
+        reset_req.reviewed_by_id = ctx.actor.id
+        reset_req.reviewed_at = utc_now()
+        record(
+            ctx.session,
+            ctx.request,
+            actor=ctx.actor,
+            entity_type="user",
+            entity_id=reset_req.user_id,
+            action="password_reset_rejected",
+        )
+        ctx.session.commit()
+        flash(ctx.request, f"Password reset request for {reset_req.user.display_name} rejected.")
+    return redirect("/admin/users")
 
 
 @router.get("/admin/users/new", name="admin_user_new")
@@ -384,6 +438,11 @@ def admin_roles(ctx: PageContext = Depends(page_context)) -> Response:
             )
         ).all()
     }
+    role_requests = ctx.session.scalars(
+        select(RoleRequest)
+        .options(selectinload(RoleRequest.requested_by), selectinload(RoleRequest.reviewed_by))
+        .order_by((RoleRequest.status != "pending"), RoleRequest.created_at.desc())
+    ).all()
     return render(
         ctx,
         "admin/roles.html",
@@ -393,9 +452,117 @@ def admin_roles(ctx: PageContext = Depends(page_context)) -> Response:
             "grants": grants,
             "scopes": list(SCOPE_RANK),
             "privileged": PRIVILEGED_ROLE,
+            "role_requests": role_requests,
             "breadcrumbs": _crumbs(("Roles and permissions", None)),
         },
     )
+
+
+@router.post("/admin/role-requests/{request_id}/approve", name="admin_role_request_approve")
+async def admin_role_request_approve(
+    request_id: int, ctx: PageContext = Depends(form_context)
+) -> Response:
+    ctx.access.require("admin.roles")
+    role_request = ctx.session.get(RoleRequest, request_id)
+    if role_request is None:
+        raise DomainError("not_found", "Role request not found.", status_code=404)
+    form = form_dict(await ctx.request.form())
+    try:
+        role = admin_service.approve_role_request(
+            ctx.session, ctx.request, ctx.actor, role_request, form.get("review_notes")
+        )
+        ctx.session.commit()
+    except DomainError as error:
+        ctx.session.rollback()
+        flash(ctx.request, error.message, "danger")
+        return redirect("/admin/roles")
+    flash(ctx.request, f"Role '{role.name}' approved and created.")
+    return redirect("/admin/roles")
+
+
+@router.post("/admin/role-requests/{request_id}/reject", name="admin_role_request_reject")
+async def admin_role_request_reject(
+    request_id: int, ctx: PageContext = Depends(form_context)
+) -> Response:
+    ctx.access.require("admin.roles")
+    role_request = ctx.session.get(RoleRequest, request_id)
+    if role_request is None:
+        raise DomainError("not_found", "Role request not found.", status_code=404)
+    form = form_dict(await ctx.request.form())
+    try:
+        admin_service.reject_role_request(
+            ctx.session, ctx.request, ctx.actor, role_request, form.get("review_notes")
+        )
+        ctx.session.commit()
+    except DomainError as error:
+        ctx.session.rollback()
+        flash(ctx.request, error.message, "danger")
+        return redirect("/admin/roles")
+    flash(ctx.request, f"Role request '{role_request.name}' rejected.")
+    return redirect("/admin/roles")
+
+
+def _role_request_page(
+    ctx: PageContext,
+    form: dict[str, Any] | None = None,
+    errors: dict[str, Any] | None = None,
+    status_code: int = 200,
+) -> Response:
+    requests = ctx.session.scalars(
+        select(RoleRequest)
+        .options(selectinload(RoleRequest.requested_by), selectinload(RoleRequest.reviewed_by))
+        .order_by(RoleRequest.created_at.desc())
+    ).all()
+    return render(
+        ctx,
+        "role_request.html",
+        {
+            "form": form or {},
+            "permissions": {
+                code: desc for code, (desc, admin_only) in PERMISSIONS.items() if not admin_only
+            },
+            "scopes": list(SCOPE_RANK),
+            "role_requests": requests,
+            "breadcrumbs": [("Request New Role", None)],
+            **(errors or {}),
+        },
+        status_code=status_code,
+    )
+
+
+@router.get("/roles/request", name="role_request_form")
+def role_request_form(ctx: PageContext = Depends(page_context)) -> Response:
+    ctx.access.require("role.request")
+    return _role_request_page(ctx)
+
+
+@router.post("/roles/request", name="role_request_submit")
+async def role_request_submit(ctx: PageContext = Depends(form_context)) -> Response:
+    ctx.access.require("role.request")
+    form = form_dict(await ctx.request.form())
+    grants = {
+        code: str(form[f"scope_{code}"])
+        for code, (_, admin_only) in PERMISSIONS.items()
+        if not admin_only and form.get(f"scope_{code}")
+    }
+    try:
+        role_request = admin_service.create_role_request(
+            ctx.session,
+            ctx.request,
+            ctx.actor,
+            name=str(form.get("name", "")),
+            code=str(form.get("code", "")) or None,
+            description=str(form.get("description", "")) or None,
+            grants=grants,
+        )
+        ctx.session.commit()
+    except DomainError as error:
+        ctx.session.rollback()
+        return _role_request_page(
+            ctx, form, errors=error_context(error), status_code=error.status_code
+        )
+    flash(ctx.request, f"Role request '{role_request.name}' submitted for Admin approval.")
+    return redirect("/roles/request")
 
 
 @router.post("/admin/roles/{role_id}", name="admin_role_update")

@@ -128,6 +128,7 @@ def test_entry_retry_preserves_values_and_submit_intent(
 ) -> None:
     login(page, live_server, "john")
     page.goto(f"{live_server}/entries/new?work_date=2026-11-23")
+    page.click("#nonproject-heading")
     page.fill("#f-general_notes", "First line\nSecond line")
     with sqlite3.connect(live_database) as connection:
         connection.execute(
@@ -207,6 +208,7 @@ def test_entry_form_dynamic_sections_validation_and_totals(
 def test_unsaved_change_warning(page: Page, live_server: str) -> None:
     login(page, live_server, "john")
     page.goto(f"{live_server}/entries/new?work_date=2026-11-20")
+    page.click("#nonproject-heading")
     page.fill("#f-general_notes", "Unsaved text")
     dialogs: list[str] = []
     page.on("dialog", lambda dialog: (dialogs.append(dialog.type), dialog.dismiss()))
@@ -522,6 +524,7 @@ def test_admin_user_creation_capacity_entry_return_feedback_and_lock_flow(
     expect(page.locator(".alert-warning")).to_contain_text("Please add regression notes")
     page.click("a:has-text('Edit entry')")
     expect(page.locator(".alert-warning")).to_contain_text("Returned for correction:")
+    page.click("#nonproject-heading")
     page.fill("#f-general_notes", "Added regression notes as requested.")
     page.once("dialog", lambda d: d.accept())
     page.click("button[value='submit']")
@@ -618,6 +621,7 @@ def test_project_onboarding_full_tabs_progress_health_and_archive_ui(
     page.fill("#f-name", "E2E UI Project")
     page.fill("#f-start_date", "2026-01-01")
     page.fill("#f-planned_end_date", "2026-12-31")
+    page.click("summary:has-text('Additional metadata')")
     page.fill("#f-planned_test_cases", "10")
     page.check("#f-create_default_phases")
     page.click("button:has-text('Onboard project')")
@@ -692,8 +696,8 @@ def test_failed_test_followup_create_filter_and_resolve_ui(
     login(page, live_server, "john")
     page.goto(f"{live_server}/entries")
     page.locator("tr", has_text="16 Nov 2026").locator("a:has-text('Open')").click()
-    page.locator("main a:has-text('Follow-up')").first.click()
-    expect(page.locator("h1")).to_contain_text("New failed-test follow-up")
+    page.locator("main a[href*='metric_id=']").first.click()
+    expect(page.locator("h1")).to_contain_text("New follow-up")
 
     page.fill("#f-failure_summary", "E2E login selector intermittent failure")
     page.fill("#f-affected_tests", "1")
@@ -709,11 +713,12 @@ def test_failed_test_followup_create_filter_and_resolve_ui(
     page.select_option("#f-pr", label="P1")
     page.click("button:has-text('Filter')")
     page.click("a:has-text('E2E login selector intermittent failure')")
-    page.select_option("#f-review_status", "resolved")
+    page.select_option("#f-review_status", "closed")
+    page.click("summary:has-text('More details')")
     page.fill("#f-resolution", "Stabilized selector and re-ran suite successfully.")
     page.click("button:has-text('Save follow-up')")
     expect(page.locator(".alert-success")).to_be_visible()
-    expect(page.locator("main")).to_contain_text("Resolved")
+    expect(page.locator("main")).to_contain_text("Closed")
     assert console_errors == []
 
 

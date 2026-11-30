@@ -1,4 +1,5 @@
 from datetime import date, datetime
+from typing import Any
 from uuid import uuid4
 
 from sqlalchemy import (
@@ -12,7 +13,7 @@ from sqlalchemy import (
     String,
     Text,
 )
-from sqlalchemy.orm import Mapped, mapped_column
+from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.database import Base
 from app.models.base import utc_now
@@ -167,4 +168,34 @@ class IdempotencyKey(Base):
     path: Mapped[str] = mapped_column(String(500), nullable=False)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=utc_now, nullable=False
+    )
+
+
+class EntityComment(Base):
+    """Threaded comment attached to any operational entity."""
+
+    __tablename__ = "entity_comments"
+    __table_args__ = (Index("ix_entity_comments_target", "entity_type", "entity_id"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    entity_type: Mapped[str] = mapped_column(String(64), nullable=False)
+    entity_id: Mapped[int] = mapped_column(Integer, nullable=False)
+    parent_id: Mapped[int | None] = mapped_column(
+        ForeignKey("entity_comments.id", ondelete="CASCADE"), index=True
+    )
+    author_id: Mapped[int] = mapped_column(
+        ForeignKey("users.id", ondelete="RESTRICT"), nullable=False
+    )
+    body: Mapped[str] = mapped_column(Text, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utc_now, nullable=False, index=True
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utc_now, onupdate=utc_now, nullable=False
+    )
+    author: Mapped[Any] = relationship("User")
+    replies: Mapped[list["EntityComment"]] = relationship(
+        "EntityComment",
+        cascade="all, delete-orphan",
+        order_by="EntityComment.created_at",
     )

@@ -22,7 +22,7 @@ def test_search_by_date_and_engineer_returns_full_detail(env: Env) -> None:
     assert 'data-work-project="P1"' in page.text and 'data-work-project="P2"' in page.text
     assert page.text.count('data-metric="ui"') == 2 and page.text.count('data-metric="api"') == 1
     assert 'data-total="tests">29 / 13 / 16' in page.text
-    assert 'data-followup="pending_validation_lead_review"' in page.text
+    assert 'data-followup="review"' in page.text
     assert 'data-total="utilization">100%' in page.text
 
 
@@ -85,7 +85,7 @@ def test_csv_exports_match_recorded_values(env: Env) -> None:
     utilization = _rows(env.client.get(f"/reports/export/engineer-utilization.csv?{query}").text)
     assert utilization[0]["capacity_utilization_pct"] == "100"
     followups = _rows(env.client.get(f"/reports/export/failure-follow-ups.csv?{query}").text)
-    assert followups[0]["review_status"] == "pending_validation_lead_review"
+    assert followups[0]["review_status"] == "review"
     for dataset in (
         "project-work",
         "project-progress",

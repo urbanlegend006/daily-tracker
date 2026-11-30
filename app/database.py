@@ -23,8 +23,8 @@ def set_write_intent(value: bool) -> None:
 
 
 @contextmanager
-def write_intent() -> Iterator[None]:
-    token = _write_intent.set(True)
+def write_intent(enabled: bool = True) -> Iterator[None]:
+    token = _write_intent.set(enabled)
     try:
         yield
     finally:

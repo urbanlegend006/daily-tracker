@@ -31,6 +31,7 @@ from app.routes.common import (
 )
 from app.schemas.entries import COUNT_FIELDS, parse_entry
 from app.services import app_settings
+from app.services.comments_history import list_comments, list_comments_bulk, list_history
 from app.services.daily_entries import (
     copy_entry,
     discard_entry,
@@ -351,7 +352,7 @@ async def entry_totals(ctx: PageContext = Depends(form_context)) -> Response:
 @router.get("/entries/{entry_id}", name="entry_detail")
 def entry_detail(entry_id: int, ctx: PageContext = Depends(page_context)) -> Response:
     entry = load_entry(ctx.session, entry_id)
-    if not ctx.access.can_on_entry("entry.view", entry):
+    if not (ctx.access.can_on_entry("entry.view", entry) or ctx.access.can("comment.create")):
         raise DomainError("forbidden", "You cannot view this entry.", status_code=403)
     settings = app_settings.load(ctx.session)
     followups = followups_for_entry(ctx.session, entry.id)
@@ -370,17 +371,27 @@ def entry_detail(entry_id: int, ctx: PageContext = Depends(page_context)) -> Res
             executed=sum(m.executed for w in entry.works for m in w.metrics),
             passed=sum(m.passed for w in entry.works for m in w.metrics),
             failed=sum(m.failed for w in entry.works for m in w.metrics),
-            pending_lead_followups=sum(
-                1 for f in followups if f.review_status == "pending_validation_lead_review"
-            ),
+            pending_lead_followups=sum(1 for f in followups if f.review_status == "review"),
             on_leave=entry.day_status == "on_leave",
         )
+    )
+    tab = ctx.request.query_params.get("tab", "overview")
+    if tab not in {"overview", "history"}:
+        tab = "overview"
+    work_ids = [w.id for w in entry.works]
+    entry_comments = list_comments(ctx.session, "daily_entry", entry.id)
+    work_comments = list_comments_bulk(ctx.session, "project_work_entry", work_ids)
+    history = list_history(
+        "daily_entry",
+        entry.id,
+        extra_targets=[("project_work_entry", wid) for wid in work_ids],
     )
     return render(
         ctx,
         "entry_detail.html",
         {
             "entry": entry,
+            "tab": tab,
             "summary": summary,
             "followups": followups,
             "rates": metric_rows,
@@ -388,7 +399,13 @@ def entry_detail(entry_id: int, ctx: PageContext = Depends(page_context)) -> Res
             "allocation": ratio_pct(entry.calc_project_min, entry.calc_available_min),
             "actions": actions,
             "is_owner": entry.user_id == ctx.actor.id,
-            "can_followup": ctx.access.can_on_entry("followup.create", entry),
+            "can_edit": ctx.access.can_on_entry("entry.edit", entry),
+            "can_followup": ctx.access.can("followup.create"),
+            "can_raid": ctx.access.can("raid.create"),
+            "can_comment": ctx.access.can("comment.create"),
+            "entry_comments": entry_comments,
+            "work_comments": work_comments,
+            "history": history,
             "settings_values": settings,
             "breadcrumbs": [
                 (
@@ -405,10 +422,10 @@ def entry_detail(entry_id: int, ctx: PageContext = Depends(page_context)) -> Res
 def entry_edit(entry_id: int, ctx: PageContext = Depends(page_context)) -> Response:
     ctx.access.require("entry.edit")
     entry = load_entry(ctx.session, entry_id)
-    if entry.user_id != ctx.actor.id or entry.status not in {"draft", "returned"}:
+    if not ctx.access.can_on_entry("entry.edit", entry):
         raise DomainError(
             "entry_not_editable",
-            "Only your own Draft or Returned entries can be edited.",
+            "You do not have permission to edit this entry.",
             status_code=403,
         )
     return _form_page(ctx, form=entry_to_form(entry), entry=entry)
@@ -422,6 +439,7 @@ async def entry_update(entry_id: int, ctx: PageContext = Depends(form_context)) 
     if submit:
         ctx.access.require("entry.submit")
     entry = load_entry(ctx.session, entry_id)
+    can_edit = ctx.access.can_on_entry("entry.edit", entry)
     data: dict[str, Any] = {}
     try:
         data = _posted_data(raw)
@@ -434,6 +452,7 @@ async def entry_update(entry_id: int, ctx: PageContext = Depends(form_context)) 
             payload,
             submit=submit,
             entry=entry,
+            allow_non_owner=can_edit,
         )
         ctx.session.commit()
     except DomainError as error:

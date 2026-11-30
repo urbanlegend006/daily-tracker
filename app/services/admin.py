@@ -1,5 +1,6 @@
 """Administration services: users, teams, role grants, lookups (spec §8 Administrator)."""
 
+import re
 from datetime import date
 from decimal import Decimal
 from typing import Any
@@ -16,18 +17,19 @@ from app.models import (
     Permission,
     Role,
     RolePermission,
+    RoleRequest,
     Team,
     User,
     UserTeamAssignment,
 )
 from app.permissions.catalog import (
-    ASSIGNABLE_ROLES,
     DEFAULT_ROLE,
+    PERMISSIONS,
     PRIVILEGED_ROLE,
-    ROLE_NAMES,
     SCOPE_RANK,
 )
 from app.services.audit import capture, record
+from app.utils.timeutil import utc_now
 
 USER_FIELDS = (
     "display_name",
@@ -73,6 +75,31 @@ class LookupInput(BaseModel):
     version: int | None = None
 
 
+def assignable_role_options(session: Session) -> list[tuple[str, str]]:
+    """Return all non-Admin roles (system + approved custom roles) for user assignment."""
+    roles = session.scalars(
+        select(Role).where(Role.code != PRIVILEGED_ROLE).order_by(Role.id)
+    ).all()
+    return [(role.code, role.name) for role in roles]
+
+
+def _resolve_assignable_role(session: Session, role_code: str) -> Role:
+    if role_code == PRIVILEGED_ROLE:
+        raise DomainError(
+            "admin_role_reserved",
+            "The Admin role can't be assigned. There is one Admin account.",
+            field="role_code",
+        )
+    role = session.scalar(select(Role).where(Role.code == role_code))
+    if role is None:
+        raise DomainError(
+            "invalid_role",
+            "Choose a valid non-Admin role.",
+            field="role_code",
+        )
+    return role
+
+
 def save_user(
     session: Session,
     request: Request | None,
@@ -98,21 +125,15 @@ def save_user(
     before = capture(user, USER_FIELDS) if user else None
     if user is None:
         role_code = data.role_code or DEFAULT_ROLE
-        if role_code not in ASSIGNABLE_ROLES:
-            raise DomainError(
-                "admin_role_reserved",
-                "Choose Automation Engineer, Automation Lead or Automation Manager. There is "
-                "one Admin account and its role can't be assigned.",
-                field="role_code",
-            )
+        role = _resolve_assignable_role(session, role_code)
         user = User(
             username=accounts.unique_username(session, email),
             display_name=data.display_name,
             email=email,
-            job_title=ROLE_NAMES[role_code],
+            job_title=role.name,
             account_status="active",
             is_active=True,
-            roles=[accounts.role_by_code(session, role_code)],
+            roles=[role],
             version=1,
         )
         session.add(user)
@@ -206,26 +227,19 @@ def change_status(
 def set_role(
     session: Session, request: Request | None, actor: User, user: User, role_code: str
 ) -> None:
-    if role_code not in ASSIGNABLE_ROLES:
-        raise DomainError(
-            "admin_role_reserved",
-            "The Admin role can't be assigned. Choose Automation Engineer, Automation Lead or "
-            "Automation Manager.",
-            field="role_code",
-        )
+    role = _resolve_assignable_role(session, role_code)
     if user.id == actor.id:
         raise DomainError(
             "self_protected", "You can't change your own role.", field="role_code", status_code=409
         )
-    if any(role.code == PRIVILEGED_ROLE for role in user.roles):
+    if any(r.code == PRIVILEGED_ROLE for r in user.roles):
         raise DomainError(
             "admin_role_fixed",
             "The Admin account's role can't be changed.",
             field="role_code",
             status_code=409,
         )
-    previous = sorted(role.code for role in user.roles)
-    role = accounts.role_by_code(session, role_code)
+    previous = sorted(r.code for r in user.roles)
     user.roles = [role]
     user.job_title = role.name
     user.version += 1
@@ -429,3 +443,166 @@ def save_lookup(
         new_values=capture(item, fields),
     )
     return item
+
+
+def _slugify_role_code(name: str, explicit_code: str | None = None) -> str:
+    raw = (explicit_code or name).strip().lower()
+    code = re.sub(r"[^a-z0-9_]+", "_", raw).strip("_")[:32]
+    if not code or not re.match(r"^[a-z][a-z0-9_]*$", code):
+        raise DomainError(
+            "invalid_role_code",
+            "Role code must start with a letter and contain only lowercase letters, numbers, "
+            "or underscores.",
+            field="code",
+        )
+    return code
+
+
+def _validate_role_grants(session: Session, grants: dict[str, str]) -> dict[str, str]:
+    permissions = {p.code: p for p in session.scalars(select(Permission)).all()}
+    cleaned: dict[str, str] = {}
+    for code, scope in grants.items():
+        if not scope:
+            continue
+        if code not in permissions or scope not in SCOPE_RANK:
+            raise DomainError("invalid_grant", f"Invalid grant {code}:{scope}.")
+        if permissions[code].requires_admin or PERMISSIONS.get(code, ("", False))[1]:
+            raise DomainError("privileged_permission", f"{code} is reserved for the Admin role.")
+        cleaned[code] = scope
+    if not cleaned:
+        raise DomainError(
+            "permissions_required",
+            "Select at least one permission for the new role.",
+            field="permissions",
+        )
+    return cleaned
+
+
+def create_role_request(
+    session: Session,
+    request: Request | None,
+    actor: User,
+    *,
+    name: str,
+    code: str | None,
+    description: str | None,
+    grants: dict[str, str],
+) -> RoleRequest:
+    clean_name = " ".join(name.split())
+    if not clean_name or len(clean_name) > 80:
+        raise DomainError("invalid_role_name", "Enter a role name (1–80 characters).", field="name")
+    role_code = _slugify_role_code(clean_name, code)
+    if session.scalar(select(Role.id).where(func.lower(Role.code) == role_code)) is not None:
+        raise DomainError(
+            "duplicate_code", "A role with this code already exists.", field="code", status_code=409
+        )
+    if (
+        session.scalar(
+            select(RoleRequest.id).where(
+                func.lower(RoleRequest.code) == role_code, RoleRequest.status == "pending"
+            )
+        )
+        is not None
+    ):
+        raise DomainError(
+            "duplicate_request",
+            "A pending role request with this code already exists.",
+            field="code",
+            status_code=409,
+        )
+    cleaned_grants = _validate_role_grants(session, grants)
+    role_request = RoleRequest(
+        code=role_code,
+        name=clean_name,
+        description=(description or "").strip()[:500] or None,
+        requested_permissions=cleaned_grants,
+        status="pending",
+        requested_by_id=actor.id,
+    )
+    session.add(role_request)
+    session.flush()
+    record(
+        session,
+        request,
+        actor=actor,
+        entity_type="role_request",
+        entity_id=role_request.id,
+        action="role_request_create",
+        new_values={"code": role_code, "name": clean_name, "grants": cleaned_grants},
+    )
+    return role_request
+
+
+def approve_role_request(
+    session: Session,
+    request: Request | None,
+    actor: User,
+    role_request: RoleRequest,
+    review_notes: str | None = None,
+) -> Role:
+    if role_request.status != "pending":
+        raise DomainError(
+            "already_reviewed", "This role request has already been reviewed.", status_code=409
+        )
+    if (
+        session.scalar(select(Role.id).where(func.lower(Role.code) == role_request.code.lower()))
+        is not None
+    ):
+        raise DomainError(
+            "duplicate_code", "A role with this code already exists.", status_code=409
+        )
+    role = Role(
+        code=role_request.code,
+        name=role_request.name,
+        description=role_request.description,
+        is_system=False,
+    )
+    session.add(role)
+    session.flush()
+    permissions = {p.code: p for p in session.scalars(select(Permission)).all()}
+    for code, scope in role_request.requested_permissions.items():
+        permission = permissions.get(code)
+        if permission is not None and not permission.requires_admin and scope in SCOPE_RANK:
+            session.add(RolePermission(role_id=role.id, permission_id=permission.id, scope=scope))
+    role_request.status = "approved"
+    role_request.reviewed_by_id = actor.id
+    role_request.reviewed_at = utc_now()
+    role_request.review_notes = (review_notes or "").strip()[:500] or None
+    session.flush()
+    record(
+        session,
+        request,
+        actor=actor,
+        entity_type="role_request",
+        entity_id=role_request.id,
+        action="role_request_approve",
+        new_values={"role_id": role.id, "code": role.code, "name": role.name},
+    )
+    return role
+
+
+def reject_role_request(
+    session: Session,
+    request: Request | None,
+    actor: User,
+    role_request: RoleRequest,
+    review_notes: str | None = None,
+) -> None:
+    if role_request.status != "pending":
+        raise DomainError(
+            "already_reviewed", "This role request has already been reviewed.", status_code=409
+        )
+    role_request.status = "rejected"
+    role_request.reviewed_by_id = actor.id
+    role_request.reviewed_at = utc_now()
+    role_request.review_notes = (review_notes or "").strip()[:500] or None
+    session.flush()
+    record(
+        session,
+        request,
+        actor=actor,
+        entity_type="role_request",
+        entity_id=role_request.id,
+        action="role_request_reject",
+        new_values={"code": role_request.code, "review_notes": role_request.review_notes},
+    )

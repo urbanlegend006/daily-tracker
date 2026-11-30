@@ -473,7 +473,7 @@ def _ensure_followup_and_risk(
                 affected_tests=3,
                 failure_category="script_failure",
                 root_cause_status="under_investigation",
-                review_status="pending_validation_lead_review",
+                review_status="review",
                 review_owner_id=admin.id,
                 action_owner_id=user.id,
                 target_review_date=tuesday + timedelta(days=2),

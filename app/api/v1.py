@@ -561,11 +561,20 @@ def update_followup(
     if item is None:
         raise DomainError("not_found", "Follow-up not found.", status_code=404)
     owners = {item.created_by_id, item.review_owner_id, item.action_owner_id}
-    if ctx.actor.id not in owners and not ctx.access.can_on_entry(
-        "followup.update", item.daily_entry
-    ):
+    can_edit = (
+        ctx.actor.id in owners
+        or (
+            item.daily_entry is not None
+            and ctx.access.can_on_entry("followup.update", item.daily_entry)
+        )
+        or (item.daily_entry is None and ctx.access.can_on_project("project.view", item.project_id))
+    )
+    if not can_edit:
         raise DomainError("forbidden", "You cannot edit this follow-up.", status_code=403)
-    body["work_entry_id"] = item.work_entry_id
+    if item.work_entry_id is not None:
+        body["work_entry_id"] = item.work_entry_id
+    if "project_id" not in body or not body.get("project_id"):
+        body["project_id"] = item.project_id
     data = parse(FollowUpInput, body)
     if data.review_status in CLOSED_STATUSES and data.review_status != item.review_status:
         ctx.access.require("followup.review")

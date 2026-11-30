@@ -24,9 +24,10 @@ from app.schemas.common import parse
 from app.schemas.raid import FollowUpInput
 from app.services import app_settings
 from app.services.audit import record
+from app.services.comments_history import list_comments, list_history
 from app.services.followups import CLOSED_STATUSES, save_followup
 from app.services.search import Page
-from app.utils.timeutil import utc_now
+from app.utils.timeutil import local_today, utc_now
 
 router = APIRouter()
 PAGE_SIZE = 25
@@ -46,7 +47,11 @@ def _can_edit(ctx: PageContext, followup: FailureFollowUp) -> bool:
     owners = {followup.created_by_id, followup.review_owner_id, followup.action_owner_id}
     if ctx.access.scope("followup.update") == "own":
         return ctx.actor.id in owners
-    return ctx.access.can_on_entry("followup.update", followup.daily_entry) or (
+    if followup.daily_entry is not None and ctx.access.can_on_entry(
+        "followup.update", followup.daily_entry
+    ):
+        return True
+    return ctx.access.can_on_project("project.view", followup.project_id) or (
         ctx.access.can("followup.update") and ctx.actor.id in owners
     )
 
@@ -125,11 +130,39 @@ def _form_page(
     *,
     form: dict[str, Any],
     followup: FailureFollowUp | None,
-    work: ProjectWorkEntry,
+    work: ProjectWorkEntry | None,
     metric: TestMetricEntry | None,
     errors: dict[str, Any] | None = None,
     status_code: int = 200,
 ) -> Response:
+    projects = list(
+        ctx.session.scalars(
+            select(Project)
+            .where(
+                Project.status.in_(("onboarding", "active", "on_hold")),
+                Project.archived_at.is_(None),
+            )
+            .order_by(Project.code)
+        ).all()
+    )
+    entries = list(
+        ctx.session.scalars(
+            select(DailyEntry)
+            .options(selectinload(DailyEntry.user))
+            .where(DailyEntry.archived_at.is_(None))
+            .order_by(DailyEntry.work_date.desc(), DailyEntry.id.desc())
+            .limit(100)
+        ).all()
+    )
+    works = list(
+        ctx.session.scalars(
+            select(ProjectWorkEntry)
+            .join(DailyEntry, DailyEntry.id == ProjectWorkEntry.daily_entry_id)
+            .where(DailyEntry.archived_at.is_(None))
+            .order_by(ProjectWorkEntry.id.desc())
+            .limit(100)
+        ).all()
+    )
     return render(
         ctx,
         "followup_form.html",
@@ -138,8 +171,16 @@ def _form_page(
             "followup": followup,
             "work": work,
             "metric": metric,
+            "projects": projects,
+            "entries": entries,
+            "works": works,
             "users": _users(ctx),
             "can_close": ctx.access.can("followup.review"),
+            "can_comment": ctx.access.can("comment.create"),
+            "item_comments": list_comments(ctx.session, "followup", followup.id)
+            if followup
+            else [],
+            "history": list_history("failure_followup", followup.id) if followup else [],
             "form_token": issue_form_token(ctx.session, ctx.actor, "followup")
             if not followup
             else "",
@@ -156,27 +197,52 @@ def _form_page(
 @router.get("/followups/new", name="followup_new")
 def followup_new(ctx: PageContext = Depends(page_context)) -> Response:
     ctx.access.require("followup.create")
-    metric_id = ctx.request.query_params.get("metric_id", "")
+    params = ctx.request.query_params
+    metric_id = params.get("metric_id", "")
+    work_id = params.get("work_entry_id", "")
+    entry_id = params.get("daily_entry_id", "")
+    project_id = params.get("project_id", "")
+
     metric = ctx.session.get(TestMetricEntry, int(metric_id)) if metric_id.isdigit() else None
-    if metric is None:
-        raise DomainError("not_found", "Metric group not found.", status_code=404)
-    work = metric.work_entry
-    if not ctx.access.can_on_entry("followup.create", work.daily_entry):
-        raise DomainError("forbidden", "You cannot add follow-ups to this entry.", status_code=403)
-    project = work.project
+    work = (
+        metric.work_entry
+        if metric is not None
+        else (ctx.session.get(ProjectWorkEntry, int(work_id)) if work_id.isdigit() else None)
+    )
     settings = app_settings.load(ctx.session)
+    if work is not None:
+        project = work.project
+        form: dict[str, Any] = {
+            "project_id": project.id,
+            "daily_entry_id": work.daily_entry_id,
+            "work_entry_id": work.id,
+            "metric_id": metric.id if metric else "",
+            "affected_tests": (metric.failed or 1) if metric else 1,
+            "review_owner_id": project.validation_lead_id or ctx.actor.id,
+            "action_owner_id": work.daily_entry.user_id,
+            "target_review_date": work.daily_entry.work_date.isoformat(),
+            "target_review_time": settings.end_of_day.strftime("%H:%M"),
+            "review_status": "open",
+            "priority": "medium",
+        }
+        return _form_page(ctx, form=form, followup=None, work=work, metric=metric)
+
+    selected_project = ctx.session.get(Project, int(project_id)) if project_id.isdigit() else None
     form = {
-        "work_entry_id": work.id,
-        "metric_id": metric.id,
-        "affected_tests": metric.failed or 1,
-        "review_owner_id": project.validation_lead_id,
-        "action_owner_id": work.daily_entry.user_id,
-        "target_review_date": work.daily_entry.work_date.isoformat(),
+        "project_id": selected_project.id if selected_project else "",
+        "daily_entry_id": int(entry_id) if entry_id.isdigit() else "",
+        "work_entry_id": "",
+        "metric_id": "",
+        "affected_tests": 1,
+        "review_owner_id": (selected_project.validation_lead_id if selected_project else None)
+        or ctx.actor.id,
+        "action_owner_id": ctx.actor.id,
+        "target_review_date": local_today().isoformat(),
         "target_review_time": settings.end_of_day.strftime("%H:%M"),
-        "review_status": "pending_validation_lead_review",
+        "review_status": "open",
         "priority": "medium",
     }
-    return _form_page(ctx, form=form, followup=None, work=work, metric=metric)
+    return _form_page(ctx, form=form, followup=None, work=None, metric=None)
 
 
 @router.post("/followups", name="followup_create")
@@ -184,11 +250,8 @@ async def followup_create(ctx: PageContext = Depends(form_context)) -> Response:
     ctx.access.require("followup.create")
     raw = await ctx.request.form()
     form = form_dict(raw)
-    work = ctx.session.get(ProjectWorkEntry, int(form.get("work_entry_id") or 0))
-    if work is None:
-        raise DomainError("not_found", "Project work not found.", status_code=404)
-    if not ctx.access.can_on_entry("followup.create", work.daily_entry):
-        raise DomainError("forbidden", "You cannot add follow-ups to this entry.", status_code=403)
+    work_id = str(form.get("work_entry_id") or "").strip()
+    work = ctx.session.get(ProjectWorkEntry, int(work_id)) if work_id.isdigit() else None
     metric = (
         ctx.session.get(TestMetricEntry, int(form["metric_id"]))
         if str(form.get("metric_id") or "").isdigit()
@@ -205,7 +268,7 @@ async def followup_create(ctx: PageContext = Depends(form_context)) -> Response:
         ctx.session.rollback()
         if error.code == "duplicate_submission":
             flash(ctx.request, error.message, "warning")
-            return redirect(f"/entries/{work.daily_entry_id}")
+            return redirect(f"/entries/{work.daily_entry_id}" if work else "/followups")
         return _form_page(
             ctx,
             form=form,
@@ -224,15 +287,23 @@ def _load(ctx: PageContext, followup_id: int) -> FailureFollowUp:
     if followup is None:
         raise DomainError("not_found", "Follow-up not found.", status_code=404)
     owners = {followup.created_by_id, followup.review_owner_id, followup.action_owner_id}
-    if ctx.actor.id not in owners and not ctx.access.can_on_entry(
-        "entry.view", followup.daily_entry
-    ):
+    can_view = (
+        ctx.actor.id in owners
+        or (
+            followup.daily_entry is not None
+            and ctx.access.can_on_entry("entry.view", followup.daily_entry)
+        )
+        or ctx.access.can_on_project("project.view", followup.project_id)
+    )
+    if not can_view:
         raise DomainError("forbidden", "You cannot view this follow-up.", status_code=403)
     return followup
 
 
 def _values(followup: FailureFollowUp) -> dict[str, Any]:
     names = (
+        "project_id",
+        "daily_entry_id",
         "work_entry_id",
         "metric_id",
         "failure_summary",
@@ -263,6 +334,9 @@ def followup_detail(followup_id: int, ctx: PageContext = Depends(page_context)) 
             "followup_view.html",
             {
                 "followup": followup,
+                "can_comment": ctx.access.can("comment.create"),
+                "item_comments": list_comments(ctx.session, "followup", followup.id),
+                "history": list_history("failure_followup", followup.id),
                 "breadcrumbs": [("Follow-ups", "/followups"), (f"Follow-up #{followup.id}", None)],
             },
         )
@@ -281,7 +355,10 @@ async def followup_update(followup_id: int, ctx: PageContext = Depends(form_cont
     if not _can_edit(ctx, followup):
         raise DomainError("forbidden", "You cannot edit this follow-up.", status_code=403)
     form = form_dict(await ctx.request.form())
-    form["work_entry_id"] = followup.work_entry_id
+    if followup.work_entry_id is not None:
+        form["work_entry_id"] = followup.work_entry_id
+    if "project_id" not in form or not form.get("project_id"):
+        form["project_id"] = followup.project_id
     try:
         data = parse(FollowUpInput, form)
         if data.review_status in CLOSED_STATUSES and followup.review_status != data.review_status:

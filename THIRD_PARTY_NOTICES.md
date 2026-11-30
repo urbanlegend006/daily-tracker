@@ -11,6 +11,7 @@ headers of the vendored browser assets under `app/static/vendor`.
 | FastAPI | 0.115.12 | MIT |
 | Starlette (FastAPI dependency) | 0.46.2 | BSD-3-Clause |
 | Uvicorn | 0.34.0 | BSD-3-Clause |
+| structlog | 25.1.0 | MIT / Apache-2.0 |
 | Pydantic / pydantic-core | 2.11.3 / 2.33.1 | MIT |
 | pydantic-settings | 2.8.1 | MIT |
 | python-dotenv (pydantic-settings dependency) | 1.2.4 | BSD-3-Clause |
@@ -42,6 +43,8 @@ headers of the vendored browser assets under `app/static/vendor`.
 |---|---|---|
 | pytest | 8.3.5 | MIT |
 | pytest-cov / coverage | 6.1.1 / 7.x | MIT / Apache-2.0 |
+| pytest-timeout | 2.3.1 | MIT |
+| pytest-xdist | 3.6.1 | MIT |
 | HTTPX | 0.28.1 | BSD-3-Clause |
 | Ruff | 0.11.6 | MIT |
 | mypy | 1.15.0 | MIT |

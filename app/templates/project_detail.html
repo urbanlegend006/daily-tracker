@@ -1,6 +1,8 @@
 {% extends "base.html" %}
 {% from "_macros.html" import badge, empty, overdue_badge, error_summary %}
 {% from "_project_forms.html" import assignment_form, phase_form, milestone_form, deliverable_form with context %}
+{% from "partials/comments_section.html" import comments_section %}
+{% from "partials/history_tab.html" import history_tab %}
 {% block title %}{{ project.code }}{% endblock %}
 
 {% block content %}
@@ -156,6 +158,30 @@
 {% include "partials/raid_tables.html" %}
 {% endif %}
 
+{% if tab == 'followups' %}
+<section class="card shadow-sm">
+  <div class="card-header bg-white d-flex justify-content-between align-items-center">
+    <h2 class="h5 mb-0">Follow-ups</h2>
+    {% if can_followup %}<a class="btn btn-sm btn-primary" href="/followups/new?project_id={{ project.id }}"><i class="bi bi-flag" aria-hidden="true"></i> New follow-up</a>{% endif %}
+  </div>
+  {% if followups %}
+  <div class="table-responsive"><table class="table align-middle mb-0">
+    <thead><tr><th scope="col">Summary</th><th scope="col">Phase</th><th scope="col">Owner</th><th scope="col">Due</th></tr></thead>
+    <tbody>{% for f in followups %}<tr>
+      <td><a href="/followups/{{ f.id }}">{{ f.failure_summary }}</a></td>
+      <td>{{ badge('review_status', f.review_status) }}</td>
+      <td>{{ user_names.get(f.review_owner_id, '—') }}</td>
+      <td>{{ f.due_at|datetime }}</td>
+    </tr>{% endfor %}</tbody>
+  </table></div>
+  {% else %}<div class="card-body">{{ empty('No follow-ups linked to this project yet.', 'flag') }}</div>{% endif %}
+</section>
+{% endif %}
+
+{% if tab == 'history' %}
+{{ history_tab(history, 'Project Change History') }}
+{% endif %}
+
 {% if tab == 'activity' %}
 <section class="card shadow-sm"><div class="card-header bg-white"><h2 class="h5 mb-0">Recent daily activity</h2></div>
   {% if activity %}
@@ -166,5 +192,6 @@
   {% else %}<div class="card-body">{{ empty('No activity visible to you for this project.', 'calendar') }}</div>{% endif %}
 </section>
 {% endif %}
+{{ comments_section('project', project.id, project_comments, '/projects/' ~ project.id ~ '?tab=' ~ tab, csrf_token, can_comment, heading='Project comments') }}
 {% endblock %}
 

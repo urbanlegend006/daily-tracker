@@ -5,12 +5,13 @@ from typing import Any
 
 from fastapi import APIRouter, Depends, Form, Request
 from fastapi.responses import Response
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.auth import service as accounts
 from app.database import get_session
 from app.domain.errors import DomainError, FieldError
-from app.models import User
+from app.models import PasswordResetRequest, User
 from app.permissions.catalog import ASSIGNABLE_ROLES, ROLE_NAMES
 from app.permissions.policy import SESSION_USER, SESSION_VERSION, current_actor
 from app.routes.common import (
@@ -280,6 +281,79 @@ def change_password_submit(
     ctx.request.session[SESSION_VERSION] = credential.session_version
     flash(ctx.request, "Password changed.")
     return redirect("/")
+
+
+@router.get("/forgot-password", name="forgot_password_page")
+def forgot_password_page(request: Request, session: Session = Depends(get_session)) -> Response:
+    if _signed_in(request, session) is not None:
+        return redirect("/")
+    return render(
+        request,
+        "forgot_password.html",
+        {"form": {}, "submitted": False, **_context(None)},
+    )
+
+
+@router.post("/forgot-password", name="forgot_password_submit")
+def forgot_password_submit(
+    request: Request,
+    session: Session = Depends(get_session),
+    csrf: str = Form(default="", alias="csrf_token"),
+    identifier: str = Form(default=""),
+) -> Response:
+    if not _csrf_ok(request, csrf):
+        return render(
+            request,
+            "forgot_password.html",
+            {"form": {"identifier": identifier}, "submitted": False, **_context(PAGE_EXPIRED)},
+            status_code=403,
+        )
+    cleaned = identifier.strip()
+    if not cleaned:
+        err = DomainError(
+            "identifier_required", "Enter your email or username.", field="identifier"
+        )
+        return render(
+            request,
+            "forgot_password.html",
+            {"form": {"identifier": identifier}, "submitted": False, **_context(err)},
+            status_code=422,
+        )
+    user = accounts.find_account(session, cleaned)
+    if (
+        user is not None
+        and user.is_active
+        and not user.is_system
+        and user.account_status == "active"
+    ):
+        existing = session.scalar(
+            select(PasswordResetRequest.id).where(
+                PasswordResetRequest.user_id == user.id,
+                PasswordResetRequest.status == "pending",
+            )
+        )
+        if existing is None:
+            session.add(
+                PasswordResetRequest(
+                    user_id=user.id,
+                    status="pending",
+                    client_ip=request.client.host if request.client else None,
+                )
+            )
+            record(
+                session,
+                request,
+                actor=user,
+                entity_type="user",
+                entity_id=user.id,
+                action="password_reset_requested",
+            )
+            session.commit()
+    return render(
+        request,
+        "forgot_password.html",
+        {"form": {}, "submitted": True, **_context(None)},
+    )
 
 
 @router.post("/logout", name="logout")

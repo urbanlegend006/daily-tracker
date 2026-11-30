@@ -1,5 +1,4 @@
 import ipaddress
-import logging
 from collections.abc import AsyncIterator, Iterator
 from contextlib import asynccontextmanager, contextmanager
 from datetime import date
@@ -9,6 +8,7 @@ from typing import Any
 from urllib.parse import quote
 from uuid import uuid4
 
+import structlog
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse, RedirectResponse
@@ -28,19 +28,18 @@ from app.auth.service import admin_usernames, development_admin_was_seeded
 from app.config import get_settings
 from app.database import SessionLocal, engine, foreign_keys_enabled, get_session, set_write_intent
 from app.domain.errors import DomainError, FieldError
+from app.logging_config import configure_logging
 from app.models import RequestLog
 from app.models.base import utc_now
 from app.permissions.catalog import ADMIN_ACCESS_HELP, ROLE_ACCESS_HELP, SCOPE_ACCESS_HELP
-from app.routes import admin, auth, dashboard, entries, followups, projects, raid, search
+from app.routes import admin, auth, comments, dashboard, entries, followups, projects, raid, search
 from app.routes.common import PasswordChangeRequired, SignInRequired, render, wants_html
 from app.services.retention import prune_activity
 
 settings = get_settings()
 ROOT = Path(__file__).resolve().parent.parent
-logging.basicConfig(
-    level=settings.log_level.upper(), format="%(asctime)s %(levelname)s %(name)s %(message)s"
-)
-logger = logging.getLogger("daily_tracker")
+configure_logging(settings.log_level)
+logger = structlog.get_logger("daily_tracker")
 
 ERROR_MESSAGES: dict[str, str] = {
     "sign_in_required": "Sign in to continue.",
@@ -154,26 +153,32 @@ app.add_middleware(
 async def request_controls(request: Request, call_next: RequestResponseEndpoint) -> Response:
     request_id = str(uuid4())
     request.state.request_id = request_id
-    set_write_intent(request.method not in SAFE_METHODS)
-    if _last_prune != date.today() and not request.url.path.startswith("/static/"):
-        await run_in_threadpool(_prune_activity_log)
-    started = perf_counter()
-    response = await _controlled_response(request, call_next, request_id)
-    elapsed_ms = (perf_counter() - started) * 1000
-    logger.info(
-        "request_id=%s method=%s path=%s status=%s duration_ms=%.1f",
-        request_id,
-        request.method,
-        request.url.path,
-        response.status_code,
-        elapsed_ms,
-    )
-    if not request.url.path.startswith("/static/") and request.url.path != "/health":
-        logged = await run_in_threadpool(_log_request, request, response.status_code, elapsed_ms)
-        if not logged:
-            response.headers["X-Activity-Log-Error"] = "1"
-            response.set_cookie("dt_activity_log_error", "1", max_age=60, samesite="lax")
-    return response
+    structlog.contextvars.clear_contextvars()
+    structlog.contextvars.bind_contextvars(request_id=request_id)
+    try:
+        set_write_intent(request.method not in SAFE_METHODS)
+        if _last_prune != date.today() and not request.url.path.startswith("/static/"):
+            await run_in_threadpool(_prune_activity_log)
+        started = perf_counter()
+        response = await _controlled_response(request, call_next, request_id)
+        elapsed_ms = (perf_counter() - started) * 1000
+        logger.info(
+            "http_request",
+            method=request.method,
+            path=request.url.path,
+            status=response.status_code,
+            duration_ms=round(elapsed_ms, 1),
+        )
+        if not request.url.path.startswith("/static/") and request.url.path != "/health":
+            logged = await run_in_threadpool(
+                _log_request, request, response.status_code, elapsed_ms
+            )
+            if not logged:
+                response.headers["X-Activity-Log-Error"] = "1"
+                response.set_cookie("dt_activity_log_error", "1", max_age=60, samesite="lax")
+        return response
+    finally:
+        structlog.contextvars.clear_contextvars()
 
 
 def _log_request(request: Request, status_code: int, elapsed_ms: float) -> bool:
@@ -489,7 +494,7 @@ async def unhandled_error(request: Request, error: Exception) -> Response:
 
 
 app.mount("/static", StaticFiles(directory=ROOT / "app" / "static"), name="static")
-for module in (auth, dashboard, entries, followups, search, projects, raid, admin):
+for module in (auth, dashboard, entries, followups, search, projects, raid, admin, comments):
     app.include_router(module.router)
 app.include_router(api_router)
 

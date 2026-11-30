@@ -10,42 +10,40 @@
   <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
   <input type="hidden" name="form_token" value="{{ form_token }}">
   {% if project %}<input type="hidden" name="version" value="{{ form.get('version') or project.version }}">{% endif %}
-  <section class="card shadow-sm mb-3" aria-labelledby="s1"><div class="card-header bg-white"><h2 class="h5 mb-0" id="s1">1. Project details</h2></div>
+  <section class="card shadow-sm mb-3" aria-labelledby="s1"><div class="card-header bg-white"><h2 class="h5 mb-0" id="s1">Project essentials</h2></div>
     <div class="card-body"><div class="row g-3">
       {{ input('code', 'Project code', form, field_errors, required=true, col='col-md-3', attrs='maxlength="32" pattern="[A-Za-z0-9_.-]+"', help='Letters, numbers, dot, dash, underscore.') }}
-      {{ input('name', 'Project name', form, field_errors, required=true, col='col-md-9', attrs='maxlength="200"') }}
+      {{ input('name', 'Project name', form, field_errors, required=true, col='col-md-5', attrs='maxlength="200"') }}
+      {{ select('status', 'Status', choices.PROJECT_STATUSES|rejectattr('0', 'equalto', 'archived')|list, form, field_errors, blank=None, col='col-md-2') }}
+      {{ select('priority', 'Priority', choices.PRIORITIES, form, field_errors, blank=None, col='col-md-2') }}
+      {{ input('start_date', 'Start date', form, field_errors, type='date', required=true, col='col-md-3') }}
+      {{ input('planned_end_date', 'Planned end date', form, field_errors, type='date', required=true, col='col-md-3') }}
+      {{ select('project_manager_id', 'Project manager', people, form, field_errors, blank='Not set', col='col-md-2') }}
+      {{ select('validation_lead_id', 'Validation lead', people, form, field_errors, blank='Not set', col='col-md-2') }}
+      {{ select('engineering_lead_id', 'Engineering lead', people, form, field_errors, blank='Not set', col='col-md-2') }}
       {{ input('description', 'Description', form, field_errors, type='textarea', col='col-12') }}
-      {{ input('business_unit', 'Business unit', form, field_errors, col='col-md-4', attrs='maxlength="120"') }}
-      {{ input('customer', 'Customer (if applicable)', form, field_errors, col='col-md-4', attrs='maxlength="200"') }}
-      {{ select('priority', 'Priority', choices.PRIORITIES, form, field_errors, blank=None, col='col-md-4') }}
-      {{ select('status', 'Project status', choices.PROJECT_STATUSES|rejectattr('0', 'equalto', 'archived')|list, form, field_errors, blank=None, col='col-md-4') }}
-      {{ input('current_phase', 'Current phase', form, field_errors, col='col-md-4', attrs='maxlength="120"') }}
-      {{ select('reporting_frequency', 'Reporting frequency', choices.REPORTING_FREQUENCIES, form, field_errors, blank=None, col='col-md-4') }}
+      {% if not project %}{{ checkbox('create_default_phases', 'Create standard project phases (editable later)', form.get('create_default_phases'), col='col-12') }}{% endif %}
     </div></div></section>
-  <section class="card shadow-sm mb-3" aria-labelledby="s2"><div class="card-header bg-white"><h2 class="h5 mb-0" id="s2">2. People and dates</h2></div>
+  <section class="card shadow-sm mb-3"><details {% if field_errors %}open{% endif %}>
+    <summary class="card-header bg-white"><span class="h6 mb-0">Additional metadata &amp; targets (optional)</span></summary>
     <div class="card-body"><div class="row g-3">
-      {{ select('project_manager_id', 'Project manager', people, form, field_errors, blank='Not set', col='col-md-4') }}
-      {{ select('validation_lead_id', 'Validation lead', people, form, field_errors, blank='Not set', col='col-md-4') }}
-      {{ select('engineering_lead_id', 'Engineering lead', people, form, field_errors, blank='Not set', col='col-md-4') }}
-      {{ input('start_date', 'Start date', form, field_errors, type='date', required=true, col='col-md-4') }}
-      {{ input('planned_end_date', 'Planned end date', form, field_errors, type='date', required=true, col='col-md-4') }}
-      {{ input('actual_end_date', 'Actual end date', form, field_errors, type='date', col='col-md-4') }}
-    </div></div></section>
-  <section class="card shadow-sm mb-3" aria-labelledby="s3"><div class="card-header bg-white"><h2 class="h5 mb-0" id="s3">3. Plan and targets</h2></div>
-    <div class="card-body"><div class="row g-3">
-      {{ input('planned_effort_hours', 'Total planned effort (h)', form, field_errors, type='number', col='col-md-3', attrs='min="0" step="0.25"') }}
-      {{ input('planned_capacity_hours', 'Total planned capacity (h)', form, field_errors, type='number', col='col-md-3', attrs='min="0" step="0.25"') }}
+      {{ input('business_unit', 'Business unit', form, field_errors, col='col-md-3', attrs='maxlength="120"') }}
+      {{ input('customer', 'Customer', form, field_errors, col='col-md-3', attrs='maxlength="200"') }}
+      {{ input('current_phase', 'Current phase', form, field_errors, col='col-md-2', attrs='maxlength="120"') }}
+      {{ select('reporting_frequency', 'Reporting', choices.REPORTING_FREQUENCIES, form, field_errors, blank=None, col='col-md-2') }}
+      {{ input('actual_end_date', 'Actual end date', form, field_errors, type='date', col='col-md-2') }}
+      {{ input('planned_effort_hours', 'Planned effort (h)', form, field_errors, type='number', col='col-md-3', attrs='min="0" step="0.25"') }}
+      {{ input('planned_capacity_hours', 'Planned capacity (h)', form, field_errors, type='number', col='col-md-3', attrs='min="0" step="0.25"') }}
       {{ input('planned_team_size', 'Planned team size', form, field_errors, type='number', col='col-md-3', attrs='min="0" step="1"') }}
       {{ input('baseline_completion_pct', 'Baseline completion (%)', form, field_errors, type='number', col='col-md-3', attrs='min="0" max="100" step="0.01"') }}
       {{ input('planned_test_cases', 'Planned test cases (total)', form, field_errors, type='number', col='col-md-3', attrs='min="0" step="1"') }}
       {{ input('planned_ui_test_cases', 'Planned UI test cases', form, field_errors, type='number', col='col-md-3', attrs='min="0" step="1"') }}
       {{ input('planned_api_test_cases', 'Planned API test cases', form, field_errors, type='number', col='col-md-3', attrs='min="0" step="1"') }}
       {{ input('planned_integration_test_cases', 'Planned integration test cases', form, field_errors, type='number', col='col-md-3', attrs='min="0" step="1"') }}
-      {{ input('planned_automation_candidates', 'Planned automation candidates', form, field_errors, type='number', col='col-md-3', attrs='min="0" step="1"') }}
-      {{ input('initial_scope', 'Initial scope', form, field_errors, type='textarea', col='col-md-6') }}
-      {{ input('success_criteria', 'Success criteria', form, field_errors, type='textarea', col='col-md-6') }}
-      {% if not project %}{{ checkbox('create_default_phases', 'Create the standard project phases (editable later)', form.get('create_default_phases'), col='col-12') }}{% endif %}
-    </div></div></section>
+      {{ input('planned_automation_candidates', 'Planned automation candidates', form, field_errors, type='number', col='col-md-4', attrs='min="0" step="1"') }}
+      {{ input('initial_scope', 'Initial scope', form, field_errors, type='textarea', col='col-md-4') }}
+      {{ input('success_criteria', 'Success criteria', form, field_errors, type='textarea', col='col-md-4') }}
+    </div></div></details></section>
   <div class="d-flex gap-2">
     <button class="btn btn-primary" type="submit">{{ 'Save changes' if project else 'Onboard project' }}</button>
     <a class="btn btn-link text-secondary" href="{{ '/projects/' ~ project.id if project else '/projects' }}">Cancel</a>

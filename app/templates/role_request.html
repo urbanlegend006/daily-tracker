@@ -1,0 +1,64 @@
+{% extends "base.html" %}
+{% from "_macros.html" import input, error_summary %}
+{% block title %}Request New Role{% endblock %}
+{% block content %}
+<h1 class="h2 mb-1">Request New Role</h1>
+<p class="text-secondary">Propose a new role and its permissions. The Admin reviews and approves role requests before they can be assigned to users.</p>
+{{ error_summary(errors) }}
+<form class="card shadow-sm mb-4" method="post" action="/roles/request">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+  <div class="card-body">
+    <div class="row g-3 mb-3">
+      {{ input('name', 'Role name', form, field_errors, required=true, col='col-md-5', attrs='maxlength="80" placeholder="e.g. QA Reviewer"') }}
+      {{ input('code', 'Role code (optional)', form, field_errors, col='col-md-3', attrs='maxlength="32" placeholder="auto-generated"', help='Lowercase letters, numbers, underscores.') }}
+      {{ input('description', 'Description', form, field_errors, col='col-md-4', attrs='maxlength="500"') }}
+    </div>
+    <h2 class="h6 mb-2">Permissions</h2>
+    <div class="table-responsive">
+      <table class="table table-sm mb-0">
+        <thead><tr><th scope="col">Permission</th><th scope="col">Scope</th></tr></thead>
+        <tbody>
+        {% for code, description in permissions.items() %}
+          {% set current = form.get('scope_' ~ code, '') %}
+          <tr>
+            <td><label for="req-{{ code }}"><code>{{ code }}</code><span class="d-block small text-secondary">{{ description }}</span></label></td>
+            <td>
+              <select class="form-select form-select-sm" id="req-{{ code }}" name="scope_{{ code }}">
+                <option value="">Not granted</option>
+                {% for s in scopes %}
+                  <option value="{{ s }}" {% if current == s %}selected{% endif %}>{{ s }}</option>
+                {% endfor %}
+              </select>
+            </td>
+          </tr>
+        {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+  <div class="card-footer bg-white">
+    <button class="btn btn-primary" type="submit">Submit role request for Admin approval</button>
+  </div>
+</form>
+
+{% if role_requests %}
+<section class="card shadow-sm">
+  <div class="card-header bg-white"><h2 class="h5 mb-0">Submitted Role Requests</h2></div>
+  <div class="table-responsive">
+    <table class="table table-sm align-middle mb-0">
+      <thead><tr><th scope="col">Role</th><th scope="col">Permissions</th><th scope="col">Status</th><th scope="col">Review</th></tr></thead>
+      <tbody>
+      {% for req in role_requests %}
+        <tr>
+          <td><strong>{{ req.name }}</strong> <code class="ms-1">{{ req.code }}</code>{% if req.description %}<div class="small text-secondary">{{ req.description }}</div>{% endif %}</td>
+          <td class="small">{% for pcode, pscope in req.requested_permissions.items() %}<span class="badge bg-light text-dark border me-1 mb-1">{{ pcode }}: {{ pscope }}</span>{% endfor %}</td>
+          <td><span class="badge bg-{{ 'warning text-dark' if req.status == 'pending' else ('success' if req.status == 'approved' else 'secondary') }}">{{ req.status|capitalize }}</span></td>
+          <td class="small text-secondary">{% if req.reviewed_by %}{{ req.reviewed_by.display_name }}{% if req.review_notes %} · {{ req.review_notes }}{% endif %}{% else %}Waiting for Admin{% endif %}</td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+{% endif %}
+{% endblock %}

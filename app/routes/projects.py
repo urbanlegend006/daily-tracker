@@ -12,6 +12,7 @@ from app.models import (
     Blocker,
     DailyEntry,
     Dependency,
+    FailureFollowUp,
     Project,
     ProjectAssignment,
     ProjectDeliverable,
@@ -50,13 +51,24 @@ from app.schemas.projects import (
 from app.services import health as health_service
 from app.services import progress as progress_service
 from app.services import projects as project_service
+from app.services.comments_history import list_comments, list_history
 from app.services.progress import DIMENSIONS, MANUAL_DIMENSIONS, configuration_for
 from app.services.project_report import project_report
 from app.services.search import Page
 
 router = APIRouter()
 PAGE_SIZE = 25
-TABS = ("overview", "team", "plan", "progress", "health", "raid", "activity")
+TABS = (
+    "overview",
+    "team",
+    "plan",
+    "progress",
+    "health",
+    "raid",
+    "followups",
+    "activity",
+    "history",
+)
 SORTS = {
     "code": Project.code,
     "name": Project.name,
@@ -313,6 +325,9 @@ def _detail(
         "can_override_progress": ctx.access.can("progress.override"),
         "can_override_health": ctx.access.can("health.override"),
         "can_archive": ctx.access.can("project.archive"),
+        "can_comment": ctx.access.can("comment.create"),
+        "can_followup": ctx.access.can("followup.create"),
+        "project_comments": list_comments(session, "project", project.id),
     }
     context["assignments"] = session.scalars(
         select(ProjectAssignment)
@@ -381,6 +396,14 @@ def _detail(
             .where(ActionItem.project_id == project.id, ActionItem.archived_at.is_(None))
             .order_by(ActionItem.due_date)
         ).all()
+    if tab == "followups":
+        context["followups"] = session.scalars(
+            select(FailureFollowUp)
+            .where(FailureFollowUp.project_id == project.id, FailureFollowUp.archived_at.is_(None))
+            .order_by(FailureFollowUp.due_at.asc())
+        ).all()
+    if tab == "history":
+        context["history"] = list_history("project", project.id)
     if tab == "activity":
         context["activity"] = session.execute(
             select(ProjectWorkEntry, DailyEntry)

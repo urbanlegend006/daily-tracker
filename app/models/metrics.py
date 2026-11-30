@@ -58,13 +58,9 @@ ROOT_CAUSE_STATUSES = (
 )
 
 REVIEW_STATUSES = (
-    "not_required",
-    "pending_engineer_review",
-    "pending_validation_lead_review",
-    "pending_project_team_review",
-    "under_investigation",
-    "action_identified",
-    "resolved",
+    "open",
+    "review",
+    "in_progress",
     "closed",
 )
 
@@ -135,18 +131,18 @@ class FailureFollowUp(TimestampMixin, VersionMixin, Base):
         ),
         CheckConstraint("priority IN ('low','medium','high','critical')", name="followup_priority"),
         CheckConstraint(
-            "review_status NOT IN ('resolved','closed') OR resolution IS NOT NULL",
+            "review_status <> 'closed' OR resolution IS NOT NULL",
             name="followup_resolution_required",
         ),
     )
 
     id: Mapped[int] = mapped_column(primary_key=True)
     project_id: Mapped[int] = mapped_column(ForeignKey("projects.id"), nullable=False, index=True)
-    daily_entry_id: Mapped[int] = mapped_column(
-        ForeignKey("daily_entries.id"), nullable=False, index=True
+    daily_entry_id: Mapped[int | None] = mapped_column(
+        ForeignKey("daily_entries.id"), nullable=True, index=True
     )
-    work_entry_id: Mapped[int] = mapped_column(
-        ForeignKey("project_work_entries.id"), nullable=False
+    work_entry_id: Mapped[int | None] = mapped_column(
+        ForeignKey("project_work_entries.id"), nullable=True
     )
     metric_id: Mapped[int | None] = mapped_column(ForeignKey("test_metric_entries.id"))
     failure_summary: Mapped[str] = mapped_column(String(1000), nullable=False)
@@ -156,7 +152,7 @@ class FailureFollowUp(TimestampMixin, VersionMixin, Base):
         String(32), default="not_started", nullable=False
     )
     review_status: Mapped[str] = mapped_column(
-        String(40), default="pending_validation_lead_review", nullable=False, index=True
+        String(40), default="open", nullable=False, index=True
     )
     review_owner_id: Mapped[int] = mapped_column(ForeignKey("users.id"), nullable=False)
     action_owner_id: Mapped[int | None] = mapped_column(ForeignKey("users.id"))
@@ -172,7 +168,7 @@ class FailureFollowUp(TimestampMixin, VersionMixin, Base):
     archived_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     metric: Mapped[TestMetricEntry | None] = relationship(back_populates="followups")
     project: Mapped["Project"] = relationship()
-    daily_entry: Mapped["DailyEntry"] = relationship()
-    work_entry: Mapped["ProjectWorkEntry"] = relationship()
+    daily_entry: Mapped["DailyEntry | None"] = relationship()
+    work_entry: Mapped["ProjectWorkEntry | None"] = relationship()
     review_owner: Mapped["User"] = relationship(foreign_keys=[review_owner_id])
     action_owner: Mapped["User | None"] = relationship(foreign_keys=[action_owner_id])

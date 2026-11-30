@@ -137,7 +137,7 @@ def test_john_acceptance_scenario(clean_env: Env) -> None:
             "affected_tests": "1",
             "failure_category": "product_defect_suspected",
             "root_cause_status": "under_investigation",
-            "review_status": "pending_validation_lead_review",
+            "review_status": "review",
             "review_owner_id": env.user_id("validation-lead"),
             "action_owner_id": john,
             "target_review_date": DATE,
@@ -184,7 +184,7 @@ def test_john_acceptance_scenario(clean_env: Env) -> None:
     assert 'data-total="utilization">100%' in page
     assert 'data-total="allocation">100%' in page
     assert 'data-total="tests">29 / 13 / 16' in page
-    assert 'data-followup="pending_validation_lead_review"' in page
+    assert 'data-followup="review"' in page
 
     # 17-18. Project progress views show the recorded effort.
     for project_id in (p1, p2):

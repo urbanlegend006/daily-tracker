@@ -89,6 +89,7 @@ NAVIGATION: tuple[tuple[str, str, str, str | None], ...] = (
     ("Risks and Actions", "/raid", "exclamation-triangle", "raid.create"),
     ("Follow-ups", "/followups", "flag", "entry.view"),
     ("Reports", "/reports", "file-earmark-spreadsheet", "report.view"),
+    ("Request Role", "/roles/request", "shield-plus", "role.request"),
     ("Administration", "/admin", "gear", "admin.users"),
     ("Audit History", "/audit", "clock-history", "audit.view"),
 )

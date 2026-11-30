@@ -37,14 +37,14 @@ diverge. The Admin can change non-🛡 grants for the three Automation roles on 
 | Permission | Description | Automation Engineer | Automation Lead | Automation Manager | Admin |
 |---|---|---|---|---|---|
 | `entry.create` | Create or copy own daily entries | own | own | own | all |
-| `entry.edit` | Edit own Draft or Returned entries | own | own | own | all |
+| `entry.edit` | Edit own Draft or Returned entries | own | team | team | all |
 | `entry.submit` | Submit own entries | own | own | own | all |
 | `entry.discard` | Discard never-submitted own drafts | own | own | own | all |
 | `entry.view` | View daily entries in scope | own | team | team | all |
 | `entry.review` | Review, return and comment on entries | — | team | team | all |
 | `entry.lock` | Lock reviewed entries | — | team | team | all |
 | `entry.unlock` | Return Reviewed or Locked entries | — | — | — | all 🛡 |
-| `followup.create` | Create failed-test follow-ups | own | team | team | all |
+| `followup.create` | Create failed-test follow-ups | all | team | team | all |
 | `followup.update` | Update failed-test follow-ups | own | team | team | all |
 | `followup.review` | Resolve or close follow-ups | — | team | team | all |
 | `project.view` | View projects | project | all | all | all |
@@ -65,6 +65,8 @@ diverge. The Admin can change non-🛡 grants for the three Automation roles on 
 | `report.view` | View reports and project progress | own | team | team | all |
 | `report.export` | Export filtered data to CSV | own | team | team | all |
 | `audit.view` | View audit history | — | — | team | all |
+| `comment.create` | Comment on entries, tasks, projects, follow-ups, and RAID items | all | all | all | all |
+| `role.request` | Request new roles for Admin approval | — | — | all | all |
 | `admin.users` | Manage users and role membership | — | — | — | all 🛡 |
 | `admin.teams` | Manage teams and memberships | — | — | — | all 🛡 |
 | `admin.roles` | Manage role permission grants | — | — | — | all 🛡 |

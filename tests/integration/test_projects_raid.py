@@ -367,7 +367,7 @@ def test_followups_from_failed_metrics(env: Env) -> None:
         "review_owner_id": env.user_id("validation-lead"),
         "target_review_date": "2026-11-17",
         "target_review_time": "22:00",
-        "review_status": "pending_validation_lead_review",
+        "review_status": "review",
         "priority": "medium",
     }
     too_many = env.post("/followups", form)
@@ -384,10 +384,10 @@ def test_followups_from_failed_metrics(env: Env) -> None:
     assert "Overdue" in listing.text
     env.login("validation-lead")
     url = created.headers["location"]
-    missing = env.post(url, {**form, "review_status": "resolved", "version": "1"})
+    missing = env.post(url, {**form, "review_status": "closed", "version": "1"})
     assert missing.status_code == 422 and "Record the resolution" in missing.text
     resolved = env.post(
-        url, {**form, "review_status": "resolved", "resolution": "Script fixed", "version": "1"}
+        url, {**form, "review_status": "closed", "resolution": "Script fixed", "version": "1"}
     )
     assert resolved.status_code == 303
     with env.sessions() as session:

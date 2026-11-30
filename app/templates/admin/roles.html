@@ -3,6 +3,43 @@
 {% block content %}
 <h1 class="h2 mb-1">Roles and permissions</h1>
 <p class="text-secondary">Choose a scope per permission: own &lt; project &lt; team &lt; all. 🛡 permissions are reserved for the Admin role. The Admin role is fixed.</p>
+{% if role_requests %}
+<section class="card shadow-sm mb-4">
+  <div class="card-header bg-white"><h2 class="h5 mb-0">Role Creation Requests</h2></div>
+  <div class="table-responsive">
+    <table class="table table-sm align-middle mb-0">
+      <thead><tr><th scope="col">Role</th><th scope="col">Requested Permissions</th><th scope="col">Requested By</th><th scope="col">Status</th><th scope="col">Action</th></tr></thead>
+      <tbody>
+      {% for req in role_requests %}
+        <tr>
+          <td><strong>{{ req.name }}</strong> <code class="ms-1">{{ req.code }}</code>{% if req.description %}<div class="small text-secondary">{{ req.description }}</div>{% endif %}</td>
+          <td class="small">{% for pcode, pscope in req.requested_permissions.items() %}<span class="badge bg-light text-dark border me-1 mb-1">{{ pcode }}: {{ pscope }}</span>{% endfor %}</td>
+          <td class="small">{{ req.requested_by.display_name }}</td>
+          <td><span class="badge bg-{{ 'warning text-dark' if req.status == 'pending' else ('success' if req.status == 'approved' else 'secondary') }}">{{ req.status|capitalize }}</span></td>
+          <td>
+            {% if req.status == 'pending' %}
+            <div class="d-flex flex-wrap gap-1">
+              <form method="post" action="/admin/role-requests/{{ req.id }}/approve" class="d-flex gap-1">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                <input type="text" name="review_notes" class="form-control form-control-sm" placeholder="Notes (optional)">
+                <button class="btn btn-sm btn-success" type="submit">Approve</button>
+              </form>
+              <form method="post" action="/admin/role-requests/{{ req.id }}/reject" class="d-inline">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                <button class="btn btn-sm btn-outline-danger" type="submit">Reject</button>
+              </form>
+            </div>
+            {% else %}
+              <span class="small text-secondary">{{ req.reviewed_by.display_name if req.reviewed_by else '—' }}{% if req.review_notes %} · {{ req.review_notes }}{% endif %}</span>
+            {% endif %}
+          </td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+{% endif %}
 <div class="row g-3">
 {% for role in roles %}
 <div class="col-12 col-xl-6">

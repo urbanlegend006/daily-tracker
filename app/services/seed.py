@@ -38,7 +38,7 @@ from app.services.lookups import activity_type_by_code, ensure_defaults, testing
 from app.services.progress import DEFAULT_WEIGHTS
 
 # Bump when ROLE_GRANTS changes so existing databases receive the new default matrix once.
-PERMISSION_CATALOG_VERSION = 4
+PERMISSION_CATALOG_VERSION = 5
 CATALOG_MARKER = "_permission_catalog_version"
 
 # Sample data for automated tests; `app.cli remove-sample-data` removes it from a live database.
@@ -451,7 +451,7 @@ def _seed_acceptance(
             affected_tests=1,
             failure_category="product_defect_suspected",
             root_cause_status="under_investigation",
-            review_status="pending_validation_lead_review",
+            review_status="review",
             review_owner_id=lead.id,
             action_owner_id=john.id,
             target_review_date=date(2026, 11, 16),

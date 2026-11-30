@@ -1,5 +1,7 @@
 {% extends "base.html" %}
 {% from "_macros.html" import badge %}
+{% from "partials/comments_section.html" import comments_section %}
+{% from "partials/history_tab.html" import history_tab %}
 {% block title %}{{ meta.singular|capitalize }} #{{ item.id }}{% endblock %}
 {% block content %}
 <h1 class="h2 mb-1">{{ meta.singular|capitalize }} #{{ item.id }}</h1>
@@ -11,5 +13,7 @@
   <dd class="col-sm-8">{% if column.name.endswith('owner_id') or column.name == 'created_by_id' %}{{ user_names.get(value, '—') }}{% elif value is sameas true %}Yes{% elif value is sameas false %}No{% else %}{{ value|text }}{% endif %}</dd>
   {% endfor %}
 </dl>
-<p class="small text-secondary">You can view this item but not edit it.</p>
+<p class="small text-secondary">You can view this item and post comments, but not edit it.</p>
+{{ comments_section(meta.entity, item.id, item_comments, '/raid/' ~ kind ~ '/' ~ item.id, csrf_token, can_comment) }}
+{{ history_tab(history, meta.singular|capitalize ~ ' Change History') }}
 {% endblock %}

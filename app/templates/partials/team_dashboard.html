@@ -59,6 +59,14 @@
     {% set progress_summary %}{% if t.snapshots %}{% for project in t.projects if project.id in t.snapshots %}{{ project.code }}: planned {{ t.snapshots[project.id].planned_bp|bp_pct }}, actual {{ t.snapshots[project.id].approved_bp|bp_pct }}{% if not loop.last %}; {% endif %}{% endfor %}.{% else %}No progress snapshots recorded.{% endif %}{% endset %}
     {{ chart('chart-progress', t.charts.progress, progress_summary) }}
   </div></section></div>
+  <div class="col-12 col-xl-6"><section class="card h-100"><div class="card-body">
+    {% set progress_trend_summary %}Planned vs actual portfolio progress (%) over snapshot dates in this period.{% endset %}
+    {{ chart('chart-progress-trend', t.charts.progress_trend, progress_trend_summary) }}
+  </div></section></div>
+  <div class="col-12 col-xl-6"><section class="card h-100"><div class="card-body">
+    {% set velocity_summary %}Team automated test executions, scripts created, and scripts updated over this period.{% endset %}
+    {{ chart('chart-automation-velocity', t.charts.automation_velocity, velocity_summary) }}
+  </div></section></div>
   <div class="col-12 col-xl-6">
     <section class="card h-100"><div class="card-header bg-white"><h3 class="h6 mb-0">At-risk projects</h3></div>
       <ul class="list-group list-group-flush">{% for project in t.at_risk %}<li class="list-group-item d-flex justify-content-between align-items-center"><a href="/projects/{{ project.id }}">{{ project.code }} — {{ project.name }}</a>{{ badge('health', project.current_health) }}</li>{% else %}<li class="list-group-item text-secondary">No amber or red projects.</li>{% endfor %}</ul>

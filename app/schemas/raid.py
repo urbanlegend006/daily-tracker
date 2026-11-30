@@ -111,9 +111,11 @@ class FollowUpInput(BaseModel):
     model_config = ConfigDict(extra="ignore", str_strip_whitespace=True)
 
     metric_id: int | None = None
-    work_entry_id: int = Field(gt=0)
+    project_id: int | None = None
+    daily_entry_id: int | None = None
+    work_entry_id: int | None = None
     failure_summary: str = Field(min_length=10, max_length=1000)
-    affected_tests: int = Field(ge=1)
+    affected_tests: int = Field(default=1, ge=1)
     failure_category: Literal[
         "product_defect_suspected",
         "script_failure",
@@ -138,15 +140,11 @@ class FollowUpInput(BaseModel):
         "resolved",
     ] = "not_started"
     review_status: Literal[
-        "not_required",
-        "pending_engineer_review",
-        "pending_validation_lead_review",
-        "pending_project_team_review",
-        "under_investigation",
-        "action_identified",
-        "resolved",
+        "open",
+        "review",
+        "in_progress",
         "closed",
-    ] = "pending_validation_lead_review"
+    ] = "open"
     review_owner_id: int = Field(gt=0)
     action_owner_id: int | None = None
     target_review_date: date
@@ -159,8 +157,10 @@ class FollowUpInput(BaseModel):
 
     @model_validator(mode="after")
     def check(self) -> "FollowUpInput":
-        if self.review_status in {"resolved", "closed"} and not self.resolution:
-            raise ValueError("Record the resolution before resolving or closing a follow-up.")
+        if not self.project_id and not self.work_entry_id:
+            raise ValueError("Choose a project or project work entry.")
+        if self.review_status == "closed" and not self.resolution:
+            raise ValueError("Record the resolution before closing a follow-up.")
         if self.reference_link and not self.reference_link.lower().startswith(
             ("http://", "https://", "\\\\", "file:")
         ):
