@@ -20,6 +20,9 @@ pinned version recorded, licence recorded, and not an AI or machine-learning lib
 | tzdata | 2025.2 | IANA time-zone data on Windows | PyPI | Apache-2.0 |
 | argon2-cffi | 25.1.0 | Argon2id password hashing for sign-in | PyPI | MIT |
 | structlog | 25.1.0 | Structured request-scoped logging | PyPI | MIT / Apache-2.0 |
+| slowapi | 0.1.9 | Per-IP rate limiting for auth endpoints | PyPI | MIT |
+| typer | 0.15.2 | CLI command framework (`app/cli.py`) | PyPI | MIT |
+| rich | 13.9.4 | Formatted terminal output for CLI | PyPI | MIT |
 
 ## Browser assets (`app/static/vendor`, downloaded once at install time, served locally)
 
@@ -41,8 +44,12 @@ pinned version recorded, licence recorded, and not an AI or machine-learning lib
 | httpx | 0.28.1 | FastAPI TestClient transport | BSD-3-Clause |
 | ruff | 0.11.6 | Formatting and linting | MIT |
 | mypy | 1.15.0 | Static type checking (strict) | MIT |
+| hypothesis | 6.130.5 | Property-based testing for pure calculations | MPL-2.0 |
+| bandit | 1.8.3 | Static security linter | Apache-2.0 |
+| pip-audit | 2.9.0 | Optional online dependency vulnerability audit | Apache-2.0 |
 | playwright | 1.51.0 | Browser tests (Chromium headless) | Apache-2.0 |
 | pytest-playwright | 0.7.0 | Playwright pytest fixtures | Apache-2.0 |
+| axe-playwright-python | 0.1.5 | WCAG accessibility auditing in Playwright | MIT |
 
 ## Deliberately not used
 

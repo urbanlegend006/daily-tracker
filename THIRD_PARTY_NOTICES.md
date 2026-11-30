@@ -12,6 +12,9 @@ headers of the vendored browser assets under `app/static/vendor`.
 | Starlette (FastAPI dependency) | 0.46.2 | BSD-3-Clause |
 | Uvicorn | 0.34.0 | BSD-3-Clause |
 | structlog | 25.1.0 | MIT / Apache-2.0 |
+| slowapi / limits | 0.1.9 / 4.x | MIT |
+| Typer | 0.15.2 | MIT |
+| Rich | 13.9.4 | MIT |
 | Pydantic / pydantic-core | 2.11.3 / 2.33.1 | MIT |
 | pydantic-settings | 2.8.1 | MIT |
 | python-dotenv (pydantic-settings dependency) | 1.2.4 | BSD-3-Clause |
@@ -48,7 +51,11 @@ headers of the vendored browser assets under `app/static/vendor`.
 | HTTPX | 0.28.1 | BSD-3-Clause |
 | Ruff | 0.11.6 | MIT |
 | mypy | 1.15.0 | MIT |
+| Hypothesis | 6.130.5 | MPL-2.0 |
+| Bandit | 1.8.3 | Apache-2.0 |
+| pip-audit | 2.9.0 | Apache-2.0 |
 | Playwright for Python | 1.51.0 | Apache-2.0 |
 | pytest-playwright | 0.7.0 | Apache-2.0 |
+| axe-playwright-python | 0.1.5 | MIT |
 
 No component is an AI, machine-learning, LLM, embedding or vector-search library, and none requires a paid edition.

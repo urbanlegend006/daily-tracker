@@ -71,9 +71,18 @@ if (-not $VenvUsable) {
 }
 
 if (-not $DatabaseOnly) {
-    $InstallResult = Invoke-TrackerPython @("-m", "pip", "install", "-r", "requirements.txt")
-    if ($InstallResult.Output) { Write-Output $InstallResult.Output }
-    if ($InstallResult.ExitCode -ne 0) { throw "Dependency installation failed." }
+    $UvCmd = Get-Command uv -ErrorAction SilentlyContinue
+    if ($UvCmd) {
+        Write-Host "Installing dependencies with uv..."
+        $InstallOut = & uv pip install --python ".venv\Scripts\python.exe" -r requirements.txt 2>&1
+        $InstallExit = $LASTEXITCODE
+        if ($InstallOut) { Write-Output $InstallOut }
+        if ($InstallExit -ne 0) { throw "Dependency installation failed." }
+    } else {
+        $InstallResult = Invoke-TrackerPython @("-m", "pip", "install", "-r", "requirements.txt")
+        if ($InstallResult.Output) { Write-Output $InstallResult.Output }
+        if ($InstallResult.ExitCode -ne 0) { throw "Dependency installation failed." }
+    }
 }
 if (-not (Test-Path ".env")) {
     Copy-Item ".env.example" ".env"

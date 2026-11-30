@@ -18,6 +18,8 @@ from tests.conftest import TEST_PASSWORD
 playwright_api = pytest.importorskip("playwright.sync_api")
 Page = playwright_api.Page
 expect = playwright_api.expect
+axe_api = pytest.importorskip("axe_playwright_python.sync_playwright")
+Axe = axe_api.Axe
 
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -824,4 +826,19 @@ def test_admin_configuration_reports_and_audit_ui(
     download = download_info.value
     assert download.suggested_filename.startswith("daily-activity")
     assert download.suggested_filename.endswith(".csv")
+    assert console_errors == []
+
+
+def test_accessibility_axe_login_and_dashboard(
+    page: Page, live_server: str, console_errors: list[str]
+) -> None:
+    axe = Axe()
+    page.goto(f"{live_server}/login")
+    login_results = axe.run(page)
+    assert login_results.violations_count == 0, login_results.generate_report()
+
+    login(page, live_server, "manager")
+    page.goto(f"{live_server}/")
+    dashboard_results = axe.run(page)
+    assert dashboard_results.violations_count == 0, dashboard_results.generate_report()
     assert console_errors == []

@@ -13,6 +13,7 @@ from fastapi import FastAPI, HTTPException, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
+from slowapi.errors import RateLimitExceeded
 from sqlalchemy import Engine, text
 from sqlalchemy.exc import DBAPIError, IntegrityError
 from sqlalchemy.orm import Session
@@ -32,6 +33,7 @@ from app.logging_config import configure_logging
 from app.models import RequestLog
 from app.models.base import utc_now
 from app.permissions.catalog import ADMIN_ACCESS_HELP, ROLE_ACCESS_HELP, SCOPE_ACCESS_HELP
+from app.rate_limit import limiter
 from app.routes import admin, auth, comments, dashboard, entries, followups, projects, raid, search
 from app.routes.common import PasswordChangeRequired, SignInRequired, render, wants_html
 from app.services.retention import prune_activity
@@ -65,7 +67,7 @@ TITLES = {
     404: "Not found",
     409: "Conflict",
     413: "Request too large",
-    429: "Too many sign-in attempts",
+    429: "Too many requests",
     422: "Please check your input",
     423: "Account locked",
     500: "Unexpected error",
@@ -139,6 +141,7 @@ app = FastAPI(
     redoc_url=None,
     openapi_url="/api/openapi.json",
 )
+app.state.limiter = limiter
 app.add_middleware(
     SessionMiddleware,
     secret_key=settings.session_secret,
@@ -355,6 +358,16 @@ async def password_change_required(request: Request, _: PasswordChangeRequired) 
         return RedirectResponse("/account/password", status_code=303)
     return _error_response(
         request, 403, "password_change_required", ERROR_MESSAGES["password_change_required"]
+    )
+
+
+@app.exception_handler(RateLimitExceeded)
+async def rate_limit_exceeded(request: Request, exc: RateLimitExceeded) -> Response:
+    return _error_response(
+        request,
+        429,
+        "rate_limit_exceeded",
+        "Too many requests. Please wait a minute and try again.",
     )
 
 

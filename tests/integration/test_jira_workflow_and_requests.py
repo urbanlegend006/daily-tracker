@@ -290,3 +290,33 @@ def test_structured_logging_binds_request_id(env: Env) -> None:
     response = env.client.get("/login")
     assert response.status_code == 200
     assert response.headers.get("X-Request-ID")
+
+
+def test_rate_limit_forgot_password(env: Env) -> None:
+    from app.rate_limit import limiter
+
+    limiter._storage.reset()
+    try:
+        page = env.client.get("/forgot-password")
+        assert page.status_code == 200
+        csrf = env.token("/forgot-password")
+        statuses = []
+        for _ in range(11):
+            resp = env.client.post(
+                "/forgot-password",
+                data={"csrf_token": csrf, "identifier": "nobody@pfizer.com"},
+            )
+            statuses.append(resp.status_code)
+        assert statuses[:10] == [200] * 10
+        assert statuses[10] == 429
+    finally:
+        limiter._storage.reset()
+
+
+def test_cli_typer_subcommands(env: Env) -> None:
+    from app.cli import main
+
+    assert main(["--help"]) == 0
+    assert main(["remove-sample-data"]) == 2
+    assert main(["restore", "missing.db"]) == 2
+    assert main(["reset-dev"]) == 2

@@ -14,6 +14,7 @@ from app.domain.errors import DomainError, FieldError
 from app.models import PasswordResetRequest, User
 from app.permissions.catalog import ASSIGNABLE_ROLES, ROLE_NAMES
 from app.permissions.policy import SESSION_USER, SESSION_VERSION, current_actor
+from app.rate_limit import limiter
 from app.routes.common import (
     PageContext,
     csrf_token,
@@ -193,6 +194,7 @@ def register_page(request: Request, session: Session = Depends(get_session)) -> 
 
 
 @router.post("/register", name="register_submit")
+@limiter.limit("10/minute")
 def register_submit(
     request: Request,
     csrf_token_value: str = Form("", alias="csrf_token"),
@@ -295,6 +297,7 @@ def forgot_password_page(request: Request, session: Session = Depends(get_sessio
 
 
 @router.post("/forgot-password", name="forgot_password_submit")
+@limiter.limit("10/minute")
 def forgot_password_submit(
     request: Request,
     session: Session = Depends(get_session),

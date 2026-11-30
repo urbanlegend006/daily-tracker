@@ -1,4 +1,3 @@
-import argparse
 import json
 import logging
 import sqlite3
@@ -7,8 +6,12 @@ import tempfile
 from contextlib import closing
 from datetime import datetime, timedelta
 from pathlib import Path
+from typing import Annotated
 from zoneinfo import ZoneInfo
 
+import click
+import typer
+from rich.console import Console
 from sqlalchemy import Engine, inspect, select, text
 
 from alembic import command
@@ -27,6 +30,13 @@ from app.services.seed import CATALOG_MARKER, PERMISSION_CATALOG_VERSION, seed_d
 
 ROOT = Path(__file__).resolve().parent.parent
 logger = logging.getLogger("daily_tracker.cli")
+console = Console()
+cli_app = typer.Typer(
+    name="daily-tracker",
+    help="Daily Tracker maintenance commands.",
+    add_completion=False,
+    no_args_is_help=True,
+)
 
 
 def database_url(database_path: Path | None = None) -> str:
@@ -416,106 +426,157 @@ def reset_development_database() -> None:
     seed_database()
 
 
-def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description="Daily Tracker maintenance commands.")
-    commands = parser.add_subparsers(dest="command", required=True)
-    commands.add_parser("init-db", help="Create or upgrade the configured operational database.")
-    commands.add_parser("check-db", help="Check database readiness without writing.")
-    commands.add_parser("server-bind", help="Print the configured app host and port as JSON.")
-    commands.add_parser(
-        "seed", help="Idempotently create roles, permissions, lookups, settings and the team."
-    )
-    commands.add_parser(
-        "create-admin", help="Create the admin account and print a one-time temporary password."
-    )
-    commands.add_parser(
-        "reset-admin-password", help="Print a new one-time temporary password for admin."
-    )
-    commands.add_parser(
-        "seed-dev-admin", help="Development only: pre-register admin/admin for first setup."
-    )
-    user_parser = commands.add_parser(
-        "create-user", help="Create an active account and print a one-time temporary password."
-    )
-    user_parser.add_argument("--email", required=True)
-    user_parser.add_argument("--name", required=True)
-    user_parser.add_argument("--role", choices=("engineer", "lead", "manager"), default="engineer")
-    unlock_parser = commands.add_parser("unlock-user", help="Unlock an account (email or admin).")
-    unlock_parser.add_argument("account")
-    prune_parser = commands.add_parser(
-        "prune-activity", help="Archive and remove request activity older than the given days."
-    )
-    prune_parser.add_argument("--days", type=int, default=get_settings().activity_retention_days)
-    sample_parser = commands.add_parser(
-        "remove-sample-data", help="Development only: remove the seeded sample users and data."
-    )
-    sample_parser.add_argument("--yes", action="store_true", help="Confirm the removal.")
-    commands.add_parser(
-        "seed-dev-data", help="Development only: create the test account and realistic data."
-    )
-    commands.add_parser(
-        "backup", help="Create an operational database and SQLite audit backup pair."
-    )
-    restore_parser = commands.add_parser(
-        "restore", help="Restore a backup (stop the application first)."
-    )
-    restore_parser.add_argument("file", type=Path)
-    restore_parser.add_argument("--yes", action="store_true", help="Confirm the restore.")
-    reset_parser = commands.add_parser(
-        "reset-dev", help="Delete and recreate the development database with default data."
-    )
-    reset_parser.add_argument("--yes", action="store_true", help="Confirm the reset.")
-    args = parser.parse_args(argv)
+def _exit_code(code: int) -> None:
+    if code != 0:
+        raise typer.Exit(code=code)
 
+
+@cli_app.command("init-db")
+def cmd_init_db() -> None:
+    """Create or upgrade the configured operational database."""
+    initialize_database()
+
+
+@cli_app.command("check-db")
+def cmd_check_db() -> None:
+    """Check database readiness without writing."""
+    reason = database_setup_needed()
+    if reason:
+        logger.info("%s", reason)
+        console.print(f"[yellow]{reason}[/yellow]")
+        raise typer.Exit(code=2)
+    logger.info("Database is ready.")
+    console.print("[green]Database is ready.[/green]")
+
+
+@cli_app.command("server-bind")
+def cmd_server_bind() -> None:
+    """Print the configured app host and port as JSON."""
+    _exit_code(server_bind_settings())
+
+
+@cli_app.command("seed")
+def cmd_seed() -> None:
+    """Idempotently create roles, permissions, lookups, settings and the team."""
+    seed_database()
+
+
+@cli_app.command("create-admin")
+def cmd_create_admin() -> None:
+    """Create the admin account and print a one-time temporary password."""
+    _exit_code(create_admin())
+
+
+@cli_app.command("reset-admin-password")
+def cmd_reset_admin_password() -> None:
+    """Print a new one-time temporary password for admin."""
+    _exit_code(reset_admin_password())
+
+
+@cli_app.command("seed-dev-admin")
+def cmd_seed_dev_admin() -> None:
+    """Development only: pre-register admin/admin for first setup."""
+    _exit_code(seed_dev_admin())
+
+
+@cli_app.command("create-user")
+def cmd_create_user(
+    email: Annotated[str, typer.Option("--email", help="User email address.")],
+    name: Annotated[str, typer.Option("--name", help="User display name.")],
+    role: Annotated[
+        str, typer.Option("--role", help="Account role: engineer, lead, or manager.")
+    ] = "engineer",
+) -> None:
+    """Create an active account and print a one-time temporary password."""
+    if role not in {"engineer", "lead", "manager"}:
+        raise typer.BadParameter("Role must be engineer, lead, or manager.", param_hint="--role")
+    _exit_code(create_user(email, name, role))
+
+
+@cli_app.command("unlock-user")
+def cmd_unlock_user(
+    account: Annotated[str, typer.Argument(help="Account email or admin username.")],
+) -> None:
+    """Unlock an account (email or admin)."""
+    _exit_code(unlock_user(account))
+
+
+@cli_app.command("prune-activity")
+def cmd_prune_activity(
+    days: Annotated[
+        int | None,
+        typer.Option("--days", help="Archive and remove activity older than N days."),
+    ] = None,
+) -> None:
+    """Archive and remove request activity older than the given days."""
+    retention_days = days if days is not None else get_settings().activity_retention_days
+    _exit_code(prune_activity_log(retention_days))
+
+
+@cli_app.command("remove-sample-data")
+def cmd_remove_sample_data(
+    yes: Annotated[bool, typer.Option("--yes", help="Confirm the removal.")] = False,
+) -> None:
+    """Development only: remove the seeded sample users and data."""
+    if not yes:
+        console.print("[red]Refusing to remove sample data without --yes.[/red]")
+        raise typer.Exit(code=2)
+    _exit_code(remove_samples())
+
+
+@cli_app.command("seed-dev-data")
+def cmd_seed_dev_data() -> None:
+    """Development only: create the test account and realistic data."""
+    _exit_code(seed_dev())
+
+
+@cli_app.command("backup")
+def cmd_backup() -> None:
+    """Create an operational database and SQLite audit backup pair."""
+    print(create_backup())
+
+
+@cli_app.command("restore")
+def cmd_restore(
+    file: Annotated[Path, typer.Argument(help="Backup file to restore.")],
+    yes: Annotated[bool, typer.Option("--yes", help="Confirm the restore.")] = False,
+) -> None:
+    """Restore a backup (stop the application first)."""
+    if not yes:
+        console.print("[red]Refusing to restore without --yes. Stop the application first.[/red]")
+        raise typer.Exit(code=2)
+    safety = restore_backup(file)
+    suffix = f" Previous database saved to {safety}." if safety else ""
+    console.print(f"[green]Restored {file}.{suffix}[/green]")
+
+
+@cli_app.command("reset-dev")
+def cmd_reset_dev(
+    yes: Annotated[bool, typer.Option("--yes", help="Confirm the reset.")] = False,
+) -> None:
+    """Delete and recreate the development database with default data."""
+    if not yes:
+        console.print("[red]Refusing to reset without --yes.[/red]")
+        raise typer.Exit(code=2)
+    reset_development_database()
+    console.print(
+        "[green]Development database recreated. "
+        "Run seed-dev-admin, then sign in as admin/admin.[/green]"
+    )
+
+
+def main(argv: list[str] | None = None) -> int:
     logging.basicConfig(level=get_settings().log_level.upper(), format="%(levelname)s %(message)s")
-    if args.command == "init-db":
-        initialize_database()
-    elif args.command == "check-db":
-        reason = database_setup_needed()
-        if reason:
-            logger.info("%s", reason)
-            return 2
-        logger.info("Database is ready.")
-    elif args.command == "server-bind":
-        return server_bind_settings()
-    elif args.command == "seed":
-        seed_database()
-    elif args.command == "create-admin":
-        return create_admin()
-    elif args.command == "reset-admin-password":
-        return reset_admin_password()
-    elif args.command == "seed-dev-admin":
-        return seed_dev_admin()
-    elif args.command == "create-user":
-        return create_user(args.email, args.name, args.role)
-    elif args.command == "unlock-user":
-        return unlock_user(args.account)
-    elif args.command == "prune-activity":
-        return prune_activity_log(args.days)
-    elif args.command == "remove-sample-data":
-        if not args.yes:
-            print("Refusing to remove sample data without --yes.")
-            return 2
-        return remove_samples()
-    elif args.command == "seed-dev-data":
-        return seed_dev()
-    elif args.command == "backup":
-        print(create_backup())
-    elif args.command == "restore":
-        if not args.yes:
-            print("Refusing to restore without --yes. Stop the application first.")
-            return 2
-        safety = restore_backup(args.file)
-        print(
-            f"Restored {args.file}." + (f" Previous database saved to {safety}." if safety else "")
-        )
-    elif args.command == "reset-dev":
-        if not args.yes:
-            print("Refusing to reset without --yes.")
-            return 2
-        reset_development_database()
-        print("Development database recreated. Run seed-dev-admin, then sign in as admin/admin.")
-    return 0
+    try:
+        result = cli_app(args=argv, standalone_mode=False)
+    except click.exceptions.Exit as exc:
+        return int(exc.exit_code)
+    except click.ClickException as exc:
+        exc.show()
+        return int(exc.exit_code)
+    except SystemExit as exc:
+        return int(exc.code) if isinstance(exc.code, int) else 1
+    return int(result) if isinstance(result, int) else 0
 
 
 if __name__ == "__main__":

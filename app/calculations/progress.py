@@ -49,7 +49,8 @@ def forecast_completion_date(
     if actual_bp == 0 or elapsed_days < 1:
         return None
     remaining_days = ceil((10000 - actual_bp) * elapsed_days / actual_bp)
-    return snapshot_date + timedelta(days=remaining_days)
+    max_days = (date.max - snapshot_date).days
+    return snapshot_date + timedelta(days=min(remaining_days, max_days))
 
 
 class HealthRule(TypedDict):

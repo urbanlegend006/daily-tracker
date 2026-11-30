@@ -38,7 +38,7 @@
   /* Text */
   --dt-text-primary: #0f172a;
   --dt-text-secondary: #475569;
-  --dt-text-tertiary: #64748b;
+  --dt-text-tertiary: #5b6b82;
   --dt-text-inverse: #ffffff;
   --dt-text-link: #1d4ed8;
   --dt-text-link-hover: #1e40af;
@@ -108,6 +108,7 @@
   --bs-card-bg: var(--dt-bg-card);
   --bs-card-border-color: var(--dt-border-default);
   --bs-card-cap-bg: var(--dt-bg-card);
+  --bs-code-color: #c2185b;
 }
 
 /* --------------------------------------------------------------------------
@@ -182,6 +183,7 @@
   --bs-card-bg: var(--dt-bg-card);
   --bs-card-border-color: var(--dt-border-default);
   --bs-card-cap-bg: var(--dt-bg-card);
+  --bs-code-color: #e685b5;
 }
 
 /* --------------------------------------------------------------------------
@@ -980,13 +982,13 @@ details > summary {
    11. Animations, Responsive & Print
    -------------------------------------------------------------------------- */
 @keyframes dtFadeIn {
-  from { opacity: 0; transform: translateY(6px); }
-  to   { opacity: 1; transform: translateY(0); }
+  from { transform: translateY(6px); }
+  to   { transform: translateY(0); }
 }
 
 @keyframes dtSlideDown {
-  from { opacity: 0; transform: translateY(-10px); }
-  to   { opacity: 1; transform: translateY(0); }
+  from { transform: translateY(-10px); }
+  to   { transform: translateY(0); }
 }
 
 @keyframes dtShimmer {
