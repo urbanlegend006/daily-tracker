@@ -31,12 +31,12 @@ flowchart TB
 - Header: app name, environment badge, "Signed in as **Name**" with the role, a *Change password* link and a
   *Sign out* button.
 - Sidebar (≥ lg) with the spec §9 navigation items plus Follow-ups, each with icon and text, filtered by permission
-  ([permissions.md §3](./permissions.md#3-navigation-visibility)). Below lg: off-canvas menu opened by a labelled button.
+  ([permissions.md §3](./permissions.md#3-navigation-visibility)). Below lg: off-canvas menu opened by a labeled button.
 - Breadcrumbs and an `<h1>` on every page; skip link; 3 px focus outline.
 - Flash messages in an `aria-live` region; error summary (`role="alert"`, focused on load) for failures.
 - HTMX loading indicator with text; submit buttons disabled after the first click.
-- Status badges: colour + icon + text (green ✓ healthy/completed, amber ! warning, red ✕ critical, blue ↻ in progress,
-  grey – inactive/not assessed).
+- Status badges: color + icon + text (green ✓ healthy/completed, amber ! warning, red ✕ critical, blue ↻ in progress,
+  gray – inactive/not assessed).
 
 ## 3. Sign-in pages
 

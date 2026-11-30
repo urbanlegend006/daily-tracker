@@ -14,8 +14,8 @@ Two route families share the same services and permission checks:
   temporary password that must be changed → `403 password_change_required`.
 - Writes (`POST`, `PUT`) require the `X-CSRF-Token` header (value from the page's `csrf-token` meta tag). They may
   send an `Idempotency-Key` header (up to 128 characters); repeating a key whose first request completed returns
-  `409 already_processed` instead of repeating the change.
-- Pagination: `?page=1&page_size=25` (max 200) → `{"items": [...], "page", "page_size", "total"}`.
+  `409 already_processed` instead of applying the change again.
+- Pagination: `?page=1&page_size=25` (max 200) → `{"items": [...], "page": 1, "page_size": 25, "total": 0}`.
 - Sorting: `?sort=code` / `?sort=-code` on whitelisted fields; Activity Search sorts `date`, `engineer`, `status`,
   `recorded`, `project_hours`.
 - Filtering: typed query parameters per resource; daily entries accept every Activity Search filter.
@@ -27,6 +27,7 @@ Two route families share the same services and permission checks:
   was saved, so it is safe to retry).
 
 ### Error structure
+
 ```json
 {
   "error": {

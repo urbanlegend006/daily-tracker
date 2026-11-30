@@ -82,10 +82,10 @@ erDiagram
   users ||--o{ audit_logs : acts
 ```
 
-## 3. Identity and organisation
+## 3. Identity and organization
 
 ### roles
-Purpose: role catalogue. Seeded: `engineer` (Automation Engineer), `lead` (Automation Lead), `manager`
+Purpose: role catalog. Seeded: `engineer` (Automation Engineer), `lead` (Automation Lead), `manager`
 (Automation Manager), `admin` (Admin).
 | Column | Type | Null | Notes |
 |---|---|---|---|
@@ -102,7 +102,7 @@ Purpose: role catalogue. Seeded: `engineer` (Automation Engineer), `lead` (Autom
 | id | Integer PK | N | |
 | code | String(64) | N | UQ, e.g. `entry.review` |
 | description | String(300) | N | |
-| requires_admin | Boolean | N | default per permission catalogue; effective only through the Admin role |
+| requires_admin | Boolean | N | default per permission catalog; effective only through the Admin role |
 | supports_scope | Boolean | N | whether role grant carries a scope |
 
 ### role_permissions (junction)
@@ -126,9 +126,8 @@ Profile only; passwords live in `user_credentials`.
 
 ### user_roles
 `user_id` FK CASCADE, `role_id` FK RESTRICT, PK(user_id, role_id), `granted_at`, `granted_by_id`.
-Cross-row invariant enforced by the user/role service: exactly two users can have the `admin` role; each must have a
-distinct non-null `windows_principal`. The Admin grant and principal mapping are provisioned by a host-side setup
-command and cannot be granted or changed through ordinary in-app role management.
+Cross-row invariant enforced by the user/role service: exactly one user can have the `admin` role. The Admin grant
+is provisioned by a host-side setup command and cannot be granted or changed through ordinary in-app role management.
 
 ### teams
 `id`, `code` UQ String(32), `name` String(120) N, `description`, `lead_user_id` FK users NULL, `manager_user_id` FK users NULL, `is_active` Boolean IX, M, V, S.
@@ -177,7 +176,7 @@ All lookup tables share: `id`, `code` String(48) UQ, `label` String(120) N, `des
 | actual_end_date | Date | Y | CHECK actual_end_date IS NULL OR >= start_date |
 | current_phase_id | FK project_phases | Y | `use_alter=True` (circular) |
 | status | String(32) | N | CHECK in (`proposed`,`onboarding`,`active`,`on_hold`,`completed`,`cancelled`,`archived`); IX |
-| current_health | String(32) | N | CHECK in (`not_assessed`,`green`,`amber`,`red`,`on_hold`,`completed`); IX; **denormalised** = latest effective health (written only by health service) |
+| current_health | String(32) | N | CHECK in (`not_assessed`,`green`,`amber`,`red`,`on_hold`,`completed`); IX; **denormalized** = latest effective health (written only by health service) |
 | priority | String(16) | N | priority CHECK |
 | total_planned_effort_min | HoursMinutes | N | default 0, CHECK ≥ 0 |
 | total_planned_capacity_min | HoursMinutes | N | CHECK ≥ 0 |
@@ -481,9 +480,9 @@ same transaction as the change.
 | Archived state | `archived_at` indexed on daily_entries, projects, risks, blockers, action_items |
 | Created timestamp | `created_at` on daily_entries, audit_logs (`occurred_at`) |
 
-## 11. Archive / delete behaviour
+## 11. Archive / delete behavior
 
-| Entity | Behaviour |
+| Entity | Behavior |
 |---|---|
 | Daily entry (never submitted, Draft) | Owner may discard → controlled delete (hard delete with CASCADE to children) + audit snapshot of full content. |
 | Daily entry (ever submitted) | No delete; Admin archive only, audited. |

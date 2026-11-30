@@ -4,8 +4,8 @@
 
 ```mermaid
 flowchart TD
-  A[Open app] --> B{Identity cookie?}
-  B -- no --> C[Choose name on /identity] --> D
+  A[Open app] --> B{Signed in?}
+  B -- no --> C[Sign in or register on /login] --> D
   B -- yes --> D[Dashboard: today's entry card]
   D --> E{Entry for date exists?}
   E -- yes --> F[Open existing entry]

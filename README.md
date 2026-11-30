@@ -64,7 +64,7 @@ docs/       design and guides   tools/   check_no_ai.py      scripts/  setup · 
 In PowerShell, change to the project directory and prepare Python dependencies and `.env`:
 
 ```powershell
-Set-Location C:\dev\daily-tracker
+Set-Location <installation folder>
 .\scripts\setup.ps1 -PrepareOnly
 ```
 
@@ -106,7 +106,7 @@ firewall rule or administrator rights are needed here. Whether another VDI can c
 be checked from inside this VDI:
 
 1. **AWS network rules.** The WorkSpaces security group and network ACLs must allow inbound TCP 8000 from other VDIs.
-   Many organisations block VDI-to-VDI traffic; ask the WorkSpaces/network team.
+   Many organizations block VDI-to-VDI traffic; ask the WorkSpaces/network team.
 2. **Corporate segmentation and endpoint policy.** Routing between VDI subnets, or a CrowdStrike firewall policy, can
    block inbound connections.
 3. **Availability.** The app runs in your signed-in session. If the WorkSpace auto-stops, restarts or you sign out,
@@ -115,7 +115,7 @@ be checked from inside this VDI:
    name also resolves to an unreachable WorkSpaces management address (`198.19.x.x`), so share the `10.x` address.
 5. **Policy.** Running a network service on a VDI may need approval under Pfizer IT policy.
 
-To test, ask a colleague on another VDI to open `http://10.117.62.119:8000/health`. A timeout means one of the
+To test, ask a colleague on another VDI to open `http://<host corporate address>:8000/health`. A timeout means one of the
 network blockers applies; a JSON response means sign-in will work. `ALLOWED_CLIENT_NETWORKS` (see below) further
 restricts which addresses the app accepts.
 
@@ -190,7 +190,7 @@ Both commands only run when `APP_ENV=development`.
 
 Temporary passwords are printed once and must be changed at the first sign-in.
 
-In **production**, `seed-dev-admin` is refused. An authorised operator on the production host runs `create-admin` instead; it prints a random one-time password. The service may start so the Admin can visit `/login` and `/account/password`, but that account is restricted to the password-change page until a new password is chosen. Self-registration never creates an Admin, and a second Admin cannot be assigned.
+In **production**, `seed-dev-admin` is refused. An authorized operator on the production host runs `create-admin` instead; it prints a random one-time password. The service may start so the Admin can visit `/login` and `/account/password`, but that account is restricted to the password-change page until a new password is chosen. Self-registration never creates an Admin, and a second Admin cannot be assigned.
 
 ## Database and migrations
 
@@ -266,9 +266,9 @@ show a reference id; stack traces only go to the log. See [docs/security.md](doc
 ## Documentation
 
 [docs/index.md](docs/index.md) lists every design document. Guides: [user](docs/user-guide.md),
-[admin](docs/admin-guide.md). Dependencies and licences: [docs/open-source-dependencies.md](docs/open-source-dependencies.md),
+[admin](docs/admin-guide.md). Dependencies and licenses: [docs/open-source-dependencies.md](docs/open-source-dependencies.md),
 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
-## Licence
+## License
 
-See [LICENSE](LICENSE). Publication and licensing remain subject to the owning organisation's policies.
+See [LICENSE](LICENSE). Publication and licensing remain subject to the owning organization's policies.

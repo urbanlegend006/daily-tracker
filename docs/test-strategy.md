@@ -22,7 +22,7 @@ Run the format, lint, mypy, AI-scan and pytest commands in the [README](../READM
 | Unit | `tests/unit/test_progress_health.py` | Weighted progress, planned progress, forecast, every health rule and precedence |
 | Unit | `tests/unit/test_risk_overdue_summaries.py` | Risk matrix and bands, overdue rules, deterministic summaries (exact spec sentence, plurals, zero values) |
 | Unit | `tests/unit/test_entry_schemas.py` | Test-count validation, negative values, increments, leave limit, field paths |
-| Unit | `tests/unit/test_permissions.py`, `test_entry_transitions.py` | Permission catalogue vs docs, admin-only permissions, role names, self-review, transition table |
+| Unit | `tests/unit/test_permissions.py`, `test_entry_transitions.py` | Permission catalog vs docs, admin-only permissions, role names, self-review, transition table |
 | Unit | `tests/unit/test_exports_settings_ai.py` | CSV escaping and dictionary, settings validation, AI scanner rules and repository scan |
 | Integration | `tests/integration/test_pages.py` | Every page renders for each role with no `None/NaN/undefined` leaks; role-based access; navigation |
 | Integration | `tests/integration/test_entry_workflow.py` | Nested entry creation, separate UI/API metrics, submit/return/resubmit, preserved values on errors, 24 h limit, negative and odd hours, duplicate entry, double submission, archived project, unassigned project, follow-up links kept across edits, concurrent edit (409), copy previous, discard, server totals, overtime explanation, full-day leave |
@@ -41,12 +41,12 @@ Run the format, lint, mypy, AI-scan and pytest commands in the [README](../READM
 | Labels | Every input has a `<label for>`; grouped fields use `<fieldset>`/`<legend>` |
 | Errors | Inline messages, `aria-invalid`, error summary with `role="alert"` that receives focus |
 | Keyboard | Native controls only; visible 3 px focus outline; offcanvas navigation on small screens |
-| Colour | Status = colour + icon + text; status tones meet 4.5:1 contrast; charts use a colour-blind-safe palette with decal patterns |
+| Color | Status = color + icon + text; status tones meet 4.5:1 contrast; charts use a color-blind-safe palette with decal patterns |
 | Dynamic updates | HTMX regions and flash messages use `aria-live="polite"`; loading indicator with text |
 | Charts | Title, axes, legend, tooltips, `role="img"` label and a `<figcaption>` text summary; empty-state text |
 | Tables | `<th scope>`, `aria-sort` on sortable headers, captions where useful |
 
 ## 4. Exit criteria
 
-Ruff and mypy clean, AI check clean, all tests pass, `alembic upgrade head` on a clean database succeeds, the
-application starts and `/health` returns `ok`.
+Ruff, mypy and the AI check are clean; all tests pass; `alembic upgrade head` succeeds on a clean database;
+the application starts and `/health` returns `ok`.

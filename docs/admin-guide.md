@@ -12,7 +12,7 @@ application. Automation Managers handle team capacity (`/capacity`) and can read
 In **development**, run `.\.venv\Scripts\python.exe -m app.cli seed-dev-admin` to pre-register `admin` / `admin`;
 the password must be changed at first sign-in and this command refuses in production.
 
-In **production**, an authorised host operator runs `.\.venv\Scripts\python.exe -m app.cli create-admin`. It prints a
+In **production**, an authorized host operator runs `.\.venv\Scripts\python.exe -m app.cli create-admin`. It prints a
 random one-time temporary password; there is no default password. The service can start in bootstrap mode so the
 Admin can sign in and visit `/account/password`, but every other page and API stays blocked until a permanent
 password is chosen. If the Admin password is lost or the account locks, run `reset-admin-password` or
@@ -40,7 +40,7 @@ password is chosen. If the Admin password is lost or the account locks, run `res
 **Administration → Roles** sets the scope (own, project, team, all) of each non-admin permission for Automation
 Engineer, Automation Lead and Automation Manager. Admin-only permissions and the Admin role are fixed. Default matrix:
 [permissions.md](./permissions.md). Re-running `app.cli seed` doesn't overwrite your role changes, except once when a
-release raises the permission catalogue version.
+release raises the permission catalog version.
 
 ## Lookup values
 
@@ -69,8 +69,8 @@ applying after their review/expiry date at the next snapshot or assessment.
 - Manual: **Administration → Backups → Create backup now**, or `.\.venv\Scripts\python.exe -m app.cli backup`. This uses SQLite's online
   backup API to write a `.db` snapshot and a matching `daily-tracker-audit_YYYYMMDD_HHMMSS.db` snapshot. Backups
   are pruned after `BACKUP_RETENTION_DAYS`.
-- Daily: create a Windows Task Scheduler task running `C:\dev\daily-tracker\.venv\Scripts\python.exe` with
-  arguments `-m app.cli backup` and start-in directory `C:\dev\daily-tracker` once a day, and copy the
+- Daily: create a Windows Task Scheduler task running `<installation folder>\.venv\Scripts\python.exe` with
+  arguments `-m app.cli backup` and start-in directory `<installation folder>` once a day, and copy the
   `backups` folder to separate storage regularly.
 - Restore (application stopped): pass the `.db` backup to
   `.\.venv\Scripts\python.exe -m app.cli restore <backup-file> --yes`.
@@ -84,8 +84,8 @@ Keep `.env`, the backups folder, `archive`, and the SQLite database files readab
 Restrict the operational file and its parent directory, for example:
 
 ```powershell
-icacls C:\dev\daily-tracker\data.db /inheritance:r /grant:r "$env:USERNAME:(F)" "Administrators:(F)"
-icacls C:\dev\daily-tracker\backups /inheritance:r /grant:r "$env:USERNAME:(OI)(CI)(F)" "Administrators:(OI)(CI)(F)"
+icacls <installation folder>\data.db /inheritance:r /grant:r "$env:USERNAME:(F)" "Administrators:(F)"
+icacls <installation folder>\backups /inheritance:r /grant:r "$env:USERNAME:(OI)(CI)(F)" "Administrators:(OI)(CI)(F)"
 ```
 
 Keep `data.db-wal` and `data.db-shm` with `data.db`; never copy a live database file — use the backup

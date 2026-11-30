@@ -36,8 +36,8 @@ floors and activity retention; it also has no downgrade.
 .\.venv\Scripts\python.exe -m app.cli restore <file> --yes     # non-interactive
 ```
 
-Stop the application before restoring. Backups use the SQLite online backup API paired with a
-`daily-tracker-audit_*.db` snapshot and merge audit events by UID on restore. Schedule `app.cli backup` daily with
+Stop the application before restoring. A backup pairs the SQLite online backup API with a
+`daily-tracker-audit_*.db` snapshot; restore merges audit events by UID. Schedule `app.cli backup` daily with
 Windows Task Scheduler; backups older than `BACKUP_RETENTION_DAYS` are pruned automatically.
 
 ## Accounts on the host

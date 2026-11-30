@@ -29,9 +29,9 @@ Scopes (narrow → wide):
 | `team` | Members of teams the actor belongs to, leads or manages (entries); for project-level permissions, as `project`. |
 | `all` | Everything. |
 
-## 2. Permission catalogue and default matrix
+## 2. Permission catalog and default matrix
 
-Generated from `app/permissions/catalog.py`; `tests/unit/test_permissions.py` fails if this table and the catalogue
+Generated from `app/permissions/catalog.py`; `tests/unit/test_permissions.py` fails if this table and the catalog
 diverge. The Admin can change non-🛡 grants for the three Automation roles on **Administration → Roles**.
 
 | Permission | Description | Automation Engineer | Automation Lead | Automation Manager | Admin |
@@ -103,7 +103,7 @@ host. Azure AD will replace this in a later release.
 
 ## 5. Tests
 
-`tests/unit/test_permissions.py` checks catalogue consistency, that admin-only permissions are reserved for the Admin
+`tests/unit/test_permissions.py` checks catalog consistency, that admin-only permissions are reserved for the Admin
 role, the role names, the expected role capabilities, and that this document lists every permission.
 Integration tests (`tests/integration/test_pages.py`, `test_auth.py`, `test_projects_raid.py`, `test_platform.py`)
 verify role-based visibility, scoped search/export results, account management and admin-only actions.

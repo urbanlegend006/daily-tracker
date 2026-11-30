@@ -9,7 +9,7 @@ Maps the planning artifacts required by spec §43 to documents.
 | 3 | Assumptions | [assumptions.md](./assumptions.md) |
 | 4 | Scope and out-of-scope | [requirements-analysis.md §4](./requirements-analysis.md#4-scope) |
 | 5 | User roles | [requirements-analysis.md §5](./requirements-analysis.md#5-actors), [permissions.md](./permissions.md) |
-| 6 | Permission matrix | [permissions.md §2](./permissions.md#2-permission-catalogue-and-default-matrix) |
+| 6 | Permission matrix | [permissions.md §2](./permissions.md#2-permission-catalog-and-default-matrix) |
 | 7 | End-to-end workflows | [workflows.md](./workflows.md) |
 | 8 | Functional requirements | [requirements-analysis.md §6](./requirements-analysis.md#6-functional-requirements-traceable-ids) |
 | 9 | Non-functional requirements | [requirements-analysis.md §7](./requirements-analysis.md#7-non-functional-requirements) |

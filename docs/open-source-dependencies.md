@@ -1,18 +1,18 @@
 # Open-Source Dependencies
 
 Every dependency was checked before use: free and open source, required features available without a paid edition,
-pinned version recorded, licence recorded, and not an AI or machine-learning library. Licence texts are listed in
+pinned version recorded, license recorded, and not an AI or machine-learning library. License texts are listed in
 [THIRD_PARTY_NOTICES.md](../THIRD_PARTY_NOTICES.md).
 
 ## Python runtime (`requirements.txt`, pinned)
 
-| Package | Version | Purpose | Source | Licence |
+| Package | Version | Purpose | Source | License |
 |---|---|---|---|---|
 | fastapi | 0.115.12 | Web framework, routing, dependency injection, OpenAPI | PyPI | MIT |
 | uvicorn | 0.34.0 | ASGI server | PyPI | BSD-3-Clause |
 | pydantic | 2.11.3 | Request/response validation | PyPI | MIT |
 | pydantic-settings | 2.8.1 | Environment configuration | PyPI | MIT |
-| sqlalchemy | 2.0.40 | ORM and parameterised SQL | PyPI | MIT |
+| sqlalchemy | 2.0.40 | ORM and parameterized SQL | PyPI | MIT |
 | alembic | 1.15.2 | Schema migrations | PyPI | MIT |
 | jinja2 | 3.1.6 | Server-side templates (autoescaping) | PyPI | BSD-3-Clause |
 | itsdangerous | 2.2.0 | Signed session cookie | PyPI | BSD-3-Clause |
@@ -26,7 +26,7 @@ pinned version recorded, licence recorded, and not an AI or machine-learning lib
 
 ## Browser assets (`app/static/vendor`, downloaded once at install time, served locally)
 
-| Asset | Version | Purpose | Licence |
+| Asset | Version | Purpose | License |
 |---|---|---|---|
 | Bootstrap | 5.3.3 | Layout, components, offcanvas navigation | MIT |
 | Bootstrap Icons | 1.11.3 | Icons (always paired with text) | MIT |
@@ -35,7 +35,7 @@ pinned version recorded, licence recorded, and not an AI or machine-learning lib
 
 ## Development (`requirements-dev.txt`)
 
-| Package | Version | Purpose | Licence |
+| Package | Version | Purpose | License |
 |---|---|---|---|
 | pytest | 8.3.5 | Test runner | MIT |
 | pytest-cov | 6.1.1 | Coverage | MIT |
@@ -57,5 +57,5 @@ pinned version recorded, licence recorded, and not an AI or machine-learning lib
   `/api/openapi.json` is served.
 - Any AI, LLM, ML, embedding or vector-search package (enforced by `tools/check_no_ai.py`).
 
-Distribution of this application remains subject to the owning organisation's policies regardless of the licences
+Distribution of this application remains subject to the owning organization's policies regardless of the licenses
 above.

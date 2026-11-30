@@ -22,7 +22,7 @@ Open **New Daily Entry** (or **Start today's entry** on the dashboard).
 1. **Day details** — work date, your role for the day, standard capacity (defaults to your configured hours), overall
    day status and notes.
 2. **Time not linked to a project** — leave, holiday, meetings, training, administrative, support and other hours.
-   Use quarter hours (0.25).
+   Enter hours in increments of a quarter hour (0.25 h).
 3. **Project work** — select **Add project work** for every project or activity. Choose the project, phase, activity
    type and title; record hours, status, progress, work completed/pending, next activity and any blocker, risk or
    dependency. Selecting **Blocker** asks for a blocker title; a blocker record is created for the project.
@@ -47,8 +47,9 @@ Tips:
 ## Failed tests
 
 On a saved entry, a metric group with failures shows **Follow-up**. Record a failure summary, number of affected tests
-(not more than failed), failure category, root cause, review owner, action owner, target review date and time and
-priority. **Follow-ups** lists your follow-ups; overdue ones are highlighted. Only leads can resolve or close them.
+(it cannot exceed the failed count), failure category, root cause, review owner, action owner, target review date and
+time, and priority. **Follow-ups** lists your follow-ups; overdue ones are highlighted. Leads, Managers and the Admin
+can resolve or close them.
 
 ## Reviews (Leads and Managers)
 
@@ -79,7 +80,7 @@ health, at-risk projects, active blockers, pending reviews, overdue actions, tes
 actual progress and recent health changes, filterable by date, range, team, engineer, project and health. Summary
 sentences are generated from fixed templates using recorded values only.
 
-## Status colours
+## Status colors
 
-Status is always shown with an icon and text as well as colour: green = healthy/completed, amber = warning/at risk,
-red = critical/off track, blue = in progress, grey = inactive/not assessed.
+Status is always shown with an icon and text as well as color: green = healthy/completed, amber = warning/at risk,
+red = critical/off track, blue = in progress, gray = inactive/not assessed.

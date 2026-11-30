@@ -12,13 +12,13 @@ Implementation homes: `app/calculations/*` (pure functions) and `app/services/*`
 - BR-ID-3: Admin-only permissions are effective only through the Admin role. They can't be granted to other roles.
 - BR-ID-4: There is one Admin account (`admin`). The Admin role can't be requested at registration or assigned in the
   application, and the Admin can't change their own status or role.
-- BR-ID-7: Emails must be in the `@pfizer.com` domain and are unique (case-insensitive). Passwords are 12–128
-  characters and not the email. Ten consecutive failures lock the account for 30 minutes (configurable in `.env`).
 - BR-ID-5: "Override" refers to the project's progress or health value. Daily-entry correction uses the normal
   audited return/unlock workflow, not direct overwrite.
-- BR-ID-6 (scope): `own` = records where user_id is the actor; `team` = users in teams where actor is lead/manager
-  or member with lead/manager role; `project` = projects where actor is PM/validation lead/engineering lead or has an
-  active lead-type assignment; `all` = everything.
+- BR-ID-6 (scope): `own` = records where user_id is the actor; `team` = members of teams the actor leads or manages
+  (or belongs to with a lead/manager role); `project` = projects where actor is PM/validation lead/engineering lead
+  or has an active lead-type assignment; `all` = everything.
+- BR-ID-7: Emails must be in the `@pfizer.com` domain and are unique (case-insensitive). Passwords are 12–128
+  characters and not the email. Ten consecutive failures lock the account for 30 minutes (configurable in `.env`).
 
 ## 2. Daily-entry lifecycle
 
@@ -39,7 +39,7 @@ stateDiagram-v2
 |---|---|
 | BR-DE-1 | One non-archived entry per (engineer, work_date). Creating a duplicate redirects to the existing entry. |
 | BR-DE-2 | Editable only in Draft or Returned, only by the owner (or the Admin, audited). |
-| BR-DE-3 | Work date may not be more than 1 day in the future ⚙ (`max_future_days`=1) and not earlier than the user's account creation minus 90 days ⚙ (back-entry window). |
+| BR-DE-3 | Work date may not be more than 1 day in the future ⚙ (`max_future_days`=1) and not earlier than 90 days before the user's account creation ⚙ (back-entry window). |
 | BR-DE-4 | Draft save accepts incomplete data (only type/range checks). Submit runs full validation (§3, §4). |
 | BR-DE-5 | Engineers cannot review/return/lock their own entry (service + DB CHECK). |
 | BR-DE-6 | Review requires all `assignment_warning` flags confirmed (SD-6). |
@@ -83,7 +83,7 @@ Derived `calc_*` columns are recomputed by `app/calculations/capacity.py::calcul
 
 | Code | Level | Rule |
 |---|---|---|
-| PW-E1 | error (submit) | Project, activity type, title, hours > 0 (hours = 0 allowed only when status is `blocked`/`on_hold`). |
+| PW-E1 | error (submit) | Project, activity type and title are required; hours must be > 0 (0 is allowed only when status is `blocked`/`on_hold`). |
 | PW-E2 | error | Project must not be archived/cancelled/completed; must be `onboarding`/`active`/`on_hold` (on_hold → warning). |
 | PW-E3 | error | Phase, if given, belongs to the project. |
 | PW-W1 | warning + flag | Engineer not actively assigned to the project on work_date → `assignment_warning=1` (SD-6). |
@@ -120,7 +120,7 @@ Each project uses its own configuration or the global default (`project_id IS NU
 | Final validation & sign-off | 5 % | manual | Lead-entered % |
 
 Active weights must sum to exactly 100.00 % (error otherwise). A dimension whose denominator is 0 is *not applicable*
-and excluded; remaining weights are re-normalised:
+and excluded; remaining weights are re-normalized:
 
 `calculated_overall = Σ(wᵢ × pᵢ) / Σ wᵢ` over applicable dimensions. If none applicable → null.
 
@@ -145,7 +145,7 @@ non-archived milestones; active milestone weights must sum to 100 %.
 | Effort remaining | `max(0, total_planned_effort − actual_effort_to_date)` |
 | Effort variance (h) | `actual_effort_to_date − planned_effort_to_date` |
 | Effort variance (%) | `effort_variance / planned_effort_to_date × 100`; planned = 0 → N/A |
-| Forecast completion | If approved_overall = 100 → actual/latest date. If approved_overall > 0 and elapsed ≥ 1: `date + ceil((100 − actual) × elapsed / actual)` days. Else null ("Insufficient data"). |
+| Forecast completion | If approved_overall = 100 → the snapshot date. If approved_overall > 0 and elapsed ≥ 1: `snapshot_date + ceil((100 − actual) × elapsed / actual)` days. Else null ("Insufficient data"). |
 
 ### 5.4 Overrides
 Allowed only for permission `progress.override` (Admin only).
@@ -179,8 +179,8 @@ All triggered rules are stored with observed value and threshold.
 "Active" = status not terminal (risk: open/monitoring/occurred; blocker: open/in_progress).
 Health overrides: permission `health.override` (Admin only),
 reason ≥ 10 chars, expiry date required; effective health =
-override until expiry, then calculated. Every calculation/override writes `project_health_history` only when
-effective health or triggered-rule set changes, or on snapshot/override (always). `projects.current_health` updated.
+override until expiry, then calculated. Every calculation or override writes `project_health_history` only when
+effective health or the triggered-rule set changes, or on every snapshot/override. `projects.current_health` is updated.
 
 ## 7. Risk scoring (spec §26)
 
@@ -232,5 +232,5 @@ terminal-status sets in `app/domain/choices.py::TERMINAL` (the single definition
 Templates in `app/calculations/summaries.py`, inputs are typed values only (never free text). Example output:
 "John recorded 8 project hours across 2 projects on 16 November 2026. A total of 29 tests were executed: 13 passed
 and 16 failed. One failed-test follow-up is pending validation-lead review."
-Rules: number words for 0–10 at sentence start ("One", "No"), pluralisation helper, omit clauses with no data
+Rules: number words for 0–10 at sentence start ("One", "No"), pluralization helper, omit clauses with no data
 ("No tests were executed."), format hours `8` / `7.5`, never output None/null/NaN/undefined/infinity.

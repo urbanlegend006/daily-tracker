@@ -44,9 +44,9 @@ The application uses SQLite 3 (with WAL mode and foreign keys enabled) for opera
 | JSON API | `app/api/v1.py` | Same services and checks with Pydantic responses | Same |
 | Schemas | `app/schemas` | Pydantic input/output models, field-level and cross-field validation | Access the DB |
 | Sign-in | `app/auth` | Email/password authentication, Argon2id hashing, lockout, registration, temporary passwords | Be used outside sign-in and account management (replaceable by Azure AD) |
-| Access policy | `app/permissions` | Permission catalogue, scopes, admin-only permissions, SQL scope filters | Be bypassed by role-name checks elsewhere |
-| Domain | `app/domain` | Constrained value catalogue and labels, `DomainError`, `Validation`, optimistic concurrency check | I/O |
-| Services | `app/services` | Use cases, parameterised queries, transactions, cross-entity validation, review state machine, audit, CSV streaming, search | Render HTML |
+| Access policy | `app/permissions` | Permission catalog, scopes, admin-only permissions, SQL scope filters | Be bypassed by role-name checks elsewhere |
+| Domain | `app/domain` | Constrained value catalog and labels, `DomainError`, `Validation`, optimistic concurrency check | I/O |
+| Services | `app/services` | Use cases, parameterized queries, transactions, cross-entity validation, review state machine, audit, CSV streaming, search | Render HTML |
 | Calculations | `app/calculations` | Pure deterministic functions: capacity, rates, progress, health, risk, overdue, summaries | Import SQLAlchemy |
 | Models | `app/models` | ORM mappings, CHECK/UNIQUE/FK constraints, indexes | Business logic |
 | Utils | `app/utils` | Time-zone conversion and display formatting (never outputs None/NaN) | Domain rules |
@@ -121,7 +121,7 @@ daily-tracker/
 ├─ alembic/             # env.py, versions/
 ├─ tests/               # unit/, integration/, e2e/ (acceptance + Playwright)
 ├─ tools/check_no_ai.py
-├─ scripts/             # legacy PowerShell helpers (not required; see README commands)
+├─ scripts/             # PowerShell convenience helpers (optional; see README commands)
 ├─ docs/
 ├─ .env.example · alembic.ini · pyproject.toml · requirements*.txt · README.md · LICENSE · THIRD_PARTY_NOTICES.md
 ```
@@ -140,7 +140,7 @@ daily-tracker/
 - `entry-form.js` builds project-work sections and metric groups with DOM APIs from JSON blocks, performs
   client-side cross-field checks and maps server field errors back to inputs. `app.js` provides confirmations,
   unsaved-change warning, duplicate-submit guard and CSRF header for HTMX.
-- `charts.js` renders ECharts (SVG, colour-blind-safe palette with decal patterns) from aggregated JSON; every chart
+- `charts.js` renders ECharts (SVG, color-blind-safe palette with decal patterns) from aggregated JSON; every chart
   has a title, axis labels, legend, tooltips, empty state and a text summary (`<figcaption>`).
 - Strict CSP: `script-src 'self'; style-src 'self'` — no inline scripts, styles or event handlers. Browser tests assert
   there are no console errors.

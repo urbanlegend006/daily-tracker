@@ -35,13 +35,13 @@ statement.
 
 | Layer | Choice | Justification |
 |---|---|---|
-| Runtime | Python 3.12+ (3.13.7 verified on host) | Mandated; available locally. |
+| Runtime | Python 3.12+ (3.13 used in development) | Mandated; available locally. |
 | Web framework | FastAPI + Uvicorn | Mandated; typed request handling, OpenAPI for `/api/v1`. |
 | Validation | Pydantic v2 (+ pydantic-settings) | Mandated; shared schemas for forms and JSON. |
 | ORM / migrations | SQLAlchemy 2.x + Alembic | Mandated; portable to PostgreSQL later. |
 | Database | SQLite (`data.db`, WAL mode, FK enforcement) | Mandated; zero-install; adequate for team scale (see §9 risks). |
 | Sign-in | Application-managed passwords, Argon2id (`argon2-cffi`) | IIS unavailable; isolated in `app/auth` so Azure AD can replace it. Uvicorn serves HTTP directly. |
-| UI | Jinja2 + HTMX + Bootstrap 5 + Bootstrap Icons; Alpine.js only for small local state | Mandated; no JS build pipeline, no Node.js required (Node is **not installed** on host — confirmed compatible). |
+| UI | Jinja2 + HTMX + Bootstrap 5 + Bootstrap Icons (no separate JS framework) | Mandated; no JS build pipeline, no Node.js required (Node is **not installed** on host — confirmed compatible). |
 | Charts | Apache ECharts (vendored) | Mandated; Apache-2.0. |
 | Tests / quality | Pytest, pytest-cov, HTTPX/TestClient, Playwright, Ruff, mypy | Mandated. Playwright may use the installed Microsoft Edge channel if Chromium download is blocked by proxy. |
 | Time zones | `zoneinfo` + `tzdata` package | Windows has no IANA tz database; `tzdata` (Apache-2.0) supplies it offline. |
@@ -63,7 +63,8 @@ summaries, CSV exports, audit, settings, seed data, backups, documentation, auto
 ### Out of scope (spec §42 + stakeholder decisions)
 - Any AI/LLM/ML, semantic or natural-language search, predictive indicators.
 - **SSO / Microsoft Entra ID** (planned for production; local email/password sign-in in the meantime).
-- **Git or any Git-dependent tooling** (stakeholder decision: Git unavailable).
+- **Git-dependent runtime tooling** (Git is used only for source control; no Git commands are required to run or
+  distribute the app).
 - Cloud deployment, PostgreSQL deployment (migration path documented only).
 - Jira, Azure DevOps, Teams, email, Power BI integrations; attachment storage; native mobile apps.
 - HTTPS termination (LAN HTTP only; documented risk).
@@ -76,7 +77,7 @@ summaries, CSV exports, audit, settings, seed data, backups, documentation, auto
 | Automation Lead | Reviews entries, owns follow-up reviews, maintains progress/health/RAID for assigned projects. |
 | Automation Manager | Team-wide visibility, dashboards, capacity management, project health review; can update progress and health but cannot override them. |
 | Admin | One account (`admin`); activates registrations, assigns roles, issues temporary passwords, unlocks accounts; system configuration, teams, lookups, settings, unlock, archive and progress/health overrides. |
-| System (scheduler) | Daily automatic backup, daily health recalculation. Deterministic, no AI. |
+| System (scheduled jobs) | Daily health recalculation; database backups are scheduled externally with Windows Task Scheduler (SD-8). Deterministic, no AI. |
 
 ## 6. Functional requirements (traceable IDs)
 
@@ -118,15 +119,15 @@ summaries, CSV exports, audit, settings, seed data, backups, documentation, auto
 | NFR-01 | Offline operation after install; no CDN, telemetry, cloud, or AI service. |
 | NFR-02 | Deterministic: same records + settings ⇒ same results (no randomness, no wall-clock dependence other than explicit "today" in display TZ). |
 | NFR-03 | Free/open-source pinned dependencies with recorded licenses. |
-| NFR-04 | WCAG 2.1 AA practices; status never by colour alone. |
+| NFR-04 | WCAG 2.1 AA practices; status never by color alone. |
 | NFR-05 | p95 page response < 1 s for typical team queries on 3 years of data (12 users); designed for 500 users with indexes + pagination. |
 | NFR-06 | Integrity via DB constraints + application validation; FK enforcement on every connection. |
 | NFR-07 | UTC storage of timestamps; display in configurable TZ (default Asia/Kolkata). |
 | NFR-08 | ≥ 80 % coverage for calculation, service, validation and permission modules. |
-| NFR-09 | Ruff + strict-where-practical mypy clean. |
+| NFR-09 | Ruff clean and mypy (strict where practical) clean. |
 | NFR-10 | No stack traces to users in production mode; structured logs without sensitive data. |
 | NFR-11 | Portable data-access layer (PostgreSQL migration path). |
-| NFR-12 | Direct `python -m app.cli` commands (Command Prompt or interactive PowerShell); no PowerShell scripts required. |
+| NFR-12 | Direct `python -m app.cli` commands (Command Prompt or interactive PowerShell); the PowerShell helper scripts are optional. |
 
 ## 8. Ambiguities and resolutions
 
@@ -155,7 +156,7 @@ summaries, CSV exports, audit, settings, seed data, backups, documentation, auto
 | Network access to data | Data disclosure on network | Sign-in required; store only non-confidential operational data (no PII beyond names, no GxP/patient data); client network allowlist; IT approval recommended. |
 | Plain HTTP on the network | Password and cookie sniffing | Accepted for development: development-only passwords, never the Pfizer network password; HTTPS and Azure AD in production. |
 | SQLite write concurrency | `database is locked` under bursts | WAL mode, `busy_timeout` 5 s, short transactions; scale target 12 users is far below limits; PostgreSQL path documented. |
-| OneDrive sync corrupting SQLite | Data loss | Code and DB in `C:\dev\daily-tracker` (not synced); backups folder configurable. |
+| OneDrive sync corrupting SQLite | Data loss | Code and DB in the installation folder (not synced); backups folder configurable. |
 | Host machine off/asleep | App unavailable | Documented; run script; future: dedicated host. |
 | Corporate proxy blocks Playwright browser download | Browser tests cannot run | Use installed Edge (`channel="msedge"`). |
 | Lost-update on concurrent edits | Overwritten data | Optimistic concurrency `version` column → HTTP 409 with reload prompt. |
@@ -205,4 +206,4 @@ Cross-checked documents for contradictions; resolutions applied:
    business-rules.md and kpi-definitions.md.
 5. **Hours storage** — integer minutes everywhere (schema, CSV export emits decimal hours with 2 dp).
 6. **Overdue** — never stored; computed from due date/timestamp + non-terminal status in all docs.
-7. **Git** — no document references Git commands; README uses folder copy/zip for distribution.
+7. **Git** — used for source control only; no document requires Git commands to run or distribute the app.

@@ -1,6 +1,6 @@
 # KPI Definitions
 
-Single implementation: `app/calculations/capacity.py::ratio_pct(numerator, denominator)` (used by
+All KPIs share one implementation: `app/calculations/capacity.py::ratio_pct(numerator, denominator)` (used by
 `app/calculations/rates.py::metric_rates`, which defines every metric KPI once in `RATE_DEFINITIONS`) returns `Decimal | None`
 (`None` when denominator is 0 or either input is missing). Aggregate KPIs sum numerators and denominators in SQL,
 then call the same helper — formulas are never re-implemented in SQL, JavaScript or templates.
@@ -54,7 +54,7 @@ separately. Expected-entry counts exclude configured shared non-working days as 
 | Planned progress | see business-rules §5.2 | — |
 | Schedule variance (pp) | approved − planned | — |
 | Effort consumed (h) | Σ project_work hours | — |
-| Effort variance (h / %) | actual − planned to date; ÷ planned to date × 100 | % N/A |
+| Effort variance (h / %) | actual − planned to date; % = difference ÷ planned to date × 100 | % N/A |
 | Effort remaining (h) | max(0, planned total − actual) | — |
 | Forecast completion | business-rules §5.3 | "Insufficient data" |
 | Project test failure rate (window) | Σfailed / Σexecuted over last N days × 100 | N/A |

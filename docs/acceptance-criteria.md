@@ -8,7 +8,7 @@ All tests run with `.\.venv\Scripts\python.exe -m pytest`.
 | # | Criterion | Verification |
 |---|---|---|
 | D1 | App starts with documented commands | README commands (`app.cli init-db`, `seed`, `create-admin`, Uvicorn); `/health`; browser tests start Uvicorn (`tests/e2e/test_browser.py`) |
-| D2 | data.db created via migrations | `test_platform.py::test_migrations_create_complete_schema_on_clean_database` (also asserts no model drift); all tests use a migrated template DB |
+| D2 | `data.db` created via migrations | `test_platform.py::test_migrations_create_complete_schema_on_clean_database` (also asserts no model drift); all tests use a migrated template DB |
 | D3 | FK enforcement active | same test (`foreign_keys_enabled`), `test_database_constraints_are_enforced` |
 | D4 | Dependencies free/OSS | [open-source-dependencies.md](./open-source-dependencies.md), [THIRD_PARTY_NOTICES.md](../THIRD_PARTY_NOTICES.md) |
 | D5 | Static assets local | Templates reference only `/static/...`; CSP `default-src 'self'`; browser tests assert no console errors |
@@ -50,7 +50,7 @@ All tests run with `.\.venv\Scripts\python.exe -m pytest`.
 
 ## 3. Edge cases (spec §34)
 
-| Edge case | Expected behaviour | Test |
+| Edge case | Expected behavior | Test |
 |---|---|---|
 | Zero executed / zero planned tests | Rates "Not applicable" | `test_calculations.py::test_all_metric_rates_and_zero_denominators` |
 | Failed > executed | Error in browser, form (422), API and DB CHECK | `test_entry_schemas.py`, `test_entry_workflow.py::test_validation_errors_are_shown_and_values_preserved`, `test_platform.py::test_database_constraints_are_enforced`, browser test |

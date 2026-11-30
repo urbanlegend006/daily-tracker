@@ -27,12 +27,12 @@ defaults**.
 | Large payload DoS | Body size limit 1 MiB; pagination caps; report date-range cap | Low |
 | Data loss | SQLite online backup + paired SQLite audit snapshot; retention; restore takes a pre-restore backup | Host disk failure → copy `backups/` to another location (documented). |
 | Information leakage | Production mode: generic error pages with request id; stack traces only in logs; logs exclude form bodies; passwords never logged, audited or echoed into retry pages | Low |
-| Supply chain | Pinned versions; licences reviewed ([open-source-dependencies.md](./open-source-dependencies.md)); AI-prohibition scanner; vendored static assets with recorded versions; no CDN at runtime (Swagger UI disabled) | Low |
+| Supply chain | Pinned versions; licenses reviewed ([open-source-dependencies.md](./open-source-dependencies.md)); AI-prohibition scanner; vendored static assets with recorded versions; no CDN at runtime (Swagger UI disabled) | Low |
 
 ## 2. Cookies and session
 
 - Starlette `SessionMiddleware` (itsdangerous-signed), cookie `dt_session`: `HttpOnly`, `SameSite=Lax`,
-  `Secure` when `APP_ENV=production`, max-age 12 hours and 60 minutes of inactivity. A separate `dt_signed_in` marker cookie only lets the sign-in
+  `Secure` when `APP_ENV=production`, a 12-hour maximum age and a 60-minute inactivity timeout. A separate `dt_signed_in` marker cookie only lets the sign-in
   page say "Your session expired" rather than a generic prompt.
 - Contents: `user_id`, `session_version`, `csrf_token`, session start time and last-activity time. No secrets, no passwords.
 - Signing in clears the old session and issues a new CSRF token. Each request checks that the account is still active
@@ -48,13 +48,13 @@ defaults**.
 ## 3. Password handling
 
 - Hashing: Argon2id via `argon2-cffi` with the library's default parameters; hashes are upgraded automatically at the
-  next sign-in if the parameters change. Unknown accounts still spend a comparable hash verification.
+  next sign-in if the parameters change. Unknown accounts still incur a comparable hash-verification cost.
 - Rules: 12–128 characters, not equal to the email, and different from the current password when changing it.
 - Temporary passwords (Admin reset, `create-user`, `create-admin`, `reset-admin-password`) are 16 random URL-safe
   characters, shown once, and force a change at the next sign-in. They're never stored in plain text or logged.
 - The explicit development bootstrap (`seed-dev-admin`) uses `admin` / `admin` only under `APP_ENV=development` and
   forces a change at first sign-in. It is Argon2id-hashed, audited as `development_admin_seeded`, idempotent, never overwrites an existing password, and refuses to run in production.
-- A production Admin is created by an authorised host operator running `create-admin`; startup remains in restricted
+- A production Admin is created by an authorized host operator running `create-admin`; startup remains in restricted
   bootstrap mode long enough for that Admin to use `/login` and `/account/password`, while every other page and API remains blocked until the one-time password is changed.
 - Passwords are never written to audit records, request logs or the "Change not saved" retry page.
 - Azure AD migration: keep `users` as the profile table and link each profile to its Azure AD object ID (not only the
@@ -88,16 +88,16 @@ security groups, network ACLs and corporate segmentation (see the README).
 
 ## 8. Policy notice
 
-This development set-up uses application-managed passwords over plain HTTP by stakeholder decision, pending Azure AD
+This development setup uses application-managed passwords over plain HTTP by stakeholder decision, pending Azure AD
 and HTTPS in production. Before wider use, confirm with IT/security that this interim design and its
-non-confidential data scope meet organisational policy. Publication or redistribution is subject to the owning
-organisation's policies.
+non-confidential data scope meet organizational policy. Publication or redistribution is subject to the owning
+organization's policies.
 
 ## 9. Security review checklist
 
 Reviewed for this release: SQL is built only with SQLAlchemy expressions and bound parameters (sort fields are
 whitelisted); `|safe` is used only for escaped JSON script blocks and trusted macro attributes; every unsafe route
 verifies CSRF; every page route calls `Access`; admin-only permissions can't be granted to other roles; no default
-credentials exist; passwords are hashed with Argon2id and never logged; dependency licences reviewed; AI-prohibition
+credentials exist; passwords are hashed with Argon2id and never logged; dependency licenses reviewed; AI-prohibition
 scan clean. Automated evidence: `tests/integration/test_auth.py`, `tests/integration/test_pages.py`,
 `test_platform.py::test_admin_user_role_and_settings_management`, `tests/e2e/test_browser.py` (no CSP violations).
