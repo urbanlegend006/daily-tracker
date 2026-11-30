@@ -14,8 +14,7 @@ import secrets
 from datetime import UTC, datetime, timedelta
 
 from fastapi import Request
-from sqlalchemy import case, delete, func, select
-from sqlalchemy.dialects.mysql import insert as mysql_insert
+from sqlalchemy import delete, func, select
 from sqlalchemy.orm import Session
 
 from app.auth import passwords
@@ -152,18 +151,7 @@ def _client_ip_hash(request: Request | None) -> str:
 def check_ip_failure_limit(session: Session, request: Request | None) -> None:
     settings = get_settings()
     key = _client_ip_hash(request)
-    if session.get_bind().dialect.name == "mysql":
-        statement = mysql_insert(LoginAttemptWindow).values(
-            ip_hash=key,
-            window_started_at=utc_now(),
-            failed_attempts=0,
-        )
-        session.execute(statement.on_duplicate_key_update(ip_hash=statement.inserted.ip_hash))
-        window = session.scalar(
-            select(LoginAttemptWindow).where(LoginAttemptWindow.ip_hash == key).with_for_update()
-        )
-    else:
-        window = session.get(LoginAttemptWindow, key)
+    window = session.get(LoginAttemptWindow, key)
     if window is None:
         return
     started = _aware(window.window_started_at) or utc_now()
@@ -188,38 +176,6 @@ def record_ip_failure(session: Session, request: Request | None) -> None:
     settings = get_settings()
     now = utc_now()
     key = _client_ip_hash(request)
-    if session.get_bind().dialect.name == "mysql":
-        statement = mysql_insert(LoginAttemptWindow).values(
-            ip_hash=key,
-            window_started_at=now,
-            failed_attempts=1,
-        )
-        expired = LoginAttemptWindow.window_started_at <= now - timedelta(
-            minutes=settings.login_ip_window_minutes
-        )
-        session.execute(
-            statement.on_duplicate_key_update(
-                [
-                    (
-                        "failed_attempts",
-                        case((expired, 1), else_=LoginAttemptWindow.failed_attempts + 1),
-                    ),
-                    (
-                        "window_started_at",
-                        case((expired, now), else_=LoginAttemptWindow.window_started_at),
-                    ),
-                ]
-            )
-        )
-        session.execute(
-            delete(LoginAttemptWindow)
-            .where(
-                LoginAttemptWindow.window_started_at < now - timedelta(days=1),
-                LoginAttemptWindow.ip_hash != key,
-            )
-            .execution_options(synchronize_session=False)
-        )
-        return
     window = session.get(LoginAttemptWindow, key)
     if window is None:
         session.add(

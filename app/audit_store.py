@@ -290,7 +290,7 @@ def queue_event(session: Session, row: dict[str, Any]) -> None:
     bind = session.get_bind()
     bound_engine = bind if isinstance(bind, Engine) else bind.engine
     store = get_store()
-    if bind.dialect.name == "sqlite" and bound_engine.url.database:
+    if bound_engine.url.database:
         operational_path = Path(bound_engine.url.database).resolve()
         if operational_path == store.path.resolve():
             session.add(AuditEvent(**row))

@@ -41,8 +41,8 @@ and `tools/check_no_ai.py` (run as part of the test suite) fails the build if an
 ## Architecture
 
 FastAPI + Jinja2 server-rendered pages with HTMX, Bootstrap 5, Bootstrap Icons and Apache ECharts (all served from
-`app/static/vendor`, no CDN); SQLAlchemy 2 + Alembic with MySQL Community for operational, audit, and request-history
-data (SQLite remains available when `DATABASE_URL` is blank). See [docs/architecture.md](docs/architecture.md).
+`app/static/vendor`, no CDN); SQLAlchemy 2 + Alembic with SQLite 3 (WAL mode) for operational, audit, and request-history
+data. See [docs/architecture.md](docs/architecture.md).
 
 ```
 app/        main.py · config.py · database.py · cli.py
@@ -54,38 +54,10 @@ docs/       design and guides   tools/   check_no_ai.py      scripts/  setup · 
 
 ## Prerequisites
 
-- Windows 10/11, Python 3.12 or 3.13, and MySQL Community Server 8.4 LTS for the MySQL setup.
+- Windows 10/11 and Python 3.12 or 3.13 (SQLite ≥ 3.35 is bundled with Python).
 - Internet access only during installation (PyPI). The application runs fully offline afterwards.
 
 ## Local setup
-
-### Install and configure MySQL
-
-Install MySQL Community Server on the same Windows computer as the app. The MySQL 8.4 Windows MSI also installs
-MySQL Configurator; the official [Windows installation guide](https://dev.mysql.com/doc/refman/8.4/en/windows-installation.html)
-describes both. MySQL 8.4 requires the Microsoft Visual C++ 2019 Redistributable.
-
-1. Download the **MySQL Community Server 8.4 MSI** from [MySQL Downloads](https://dev.mysql.com/downloads/mysql/)
-   and run the installer. Use MySQL Configurator to configure a standalone development server.
-2. Enable TCP/IP on port **3306**. Configure it as a Windows service named **MySQL84** and select automatic start
-   with Windows. Set a strong administrator password and finish the configuration.
-3. Create an application account and a separate migration account from MySQL Workbench or the MySQL command-line
-   client. Replace the example passwords before running these statements:
-
-   ```sql
-   CREATE DATABASE daily_tracker
-     CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci;
-   CREATE USER 'daily_tracker_app'@'127.0.0.1' IDENTIFIED BY 'replace-with-a-strong-password';
-   GRANT SELECT, INSERT, UPDATE, DELETE ON daily_tracker.*
-     TO 'daily_tracker_app'@'127.0.0.1';
-   CREATE USER 'daily_tracker_migrator'@'127.0.0.1' IDENTIFIED BY 'replace-with-another-strong-password';
-   GRANT ALL PRIVILEGES ON daily_tracker.*
-     TO 'daily_tracker_migrator'@'127.0.0.1';
-   ```
-
-   The application account is used by the running app. The migration account is used for schema changes and restore.
-   Do not grant the application account DDL privileges. If MySQL Configurator chose another service name, pass it to
-   `run.ps1` as described below.
 
 ### Prepare the app and configure `.env`
 
@@ -98,18 +70,10 @@ Set-Location C:\dev\daily-tracker
 
 If `.env` does not exist, setup copies `.env.example`. Edit `.env` and set:
 
-- `DATABASE_URL` to the `daily_tracker_app` account.
-- `DATABASE_MIGRATION_URL` to the `daily_tracker_migrator` account.
 - A unique `SESSION_SECRET` of at least 32 random bytes.
-- `AUDIT_DATABASE_PATH` if using SQLite fallback mode (normally `./audit.db`).
+- `DATABASE_PATH` (normally `./data.db`) and `AUDIT_DATABASE_PATH` (normally `./audit.db`).
 
-For example, keep the URL structure in `.env.example` and replace each password with its URL-encoded value. Characters
-such as `@`, `:`, `/`, `%`, and `#` must be percent-encoded in a URL password. `.env` is local configuration and must
-not be committed.
-
-`DATABASE_PATH` identifies the SQLite operational file when `DATABASE_URL` is blank, and is also the default source
-path for the one-time SQLite importer. With MySQL configured, operational records, credentials, audit events, and
-request activity live in MySQL; `AUDIT_DATABASE_PATH` is used only in SQLite fallback mode.
+`.env` is local configuration and must not be committed.
 
 ### Start the database and app
 
@@ -119,8 +83,7 @@ Use the launcher rather than starting Uvicorn directly:
 .\scripts\run.ps1
 ```
 
-The launcher checks the MySQL service, attempts to start it if stopped, waits up to 30 seconds for a successful
-database connection, checks schema/default-data readiness, and only then starts the app. On a new empty database it
+The launcher checks schema/default-data readiness and starts the app. On a new empty database it
 applies migrations and seeds the default roles and lookup data. Open the configured `APP_HOST` and `APP_PORT` address
 (the default is http://127.0.0.1:8000). Stop the app with Ctrl+C.
 
@@ -133,44 +96,8 @@ For a new development database, create the convenient Admin account after the fi
 It creates `admin` / `admin` and requires a password change at first sign-in. Never use that credential outside
 development.
 
-Starting a Windows service can require elevated rights. `run.ps1` does not elevate itself. If it cannot start MySQL,
-open PowerShell as an administrator or use **Services** to start the service, then run the launcher again. To use a
-different service name or wait longer:
-
-```powershell
-.\scripts\run.ps1 -MySqlServiceName "MySQL84" -MySqlStartTimeoutSeconds 60
-```
-
 The app is bound to `127.0.0.1` by default. To allow colleagues to connect, set `APP_HOST` in `.env` to this
 computer's corporate interface address and follow [Reaching the app from other VDIs](#reaching-the-app-from-other-vdis).
-Starting Uvicorn directly bypasses the service and connection preflight.
-
-### Migrate an existing SQLite installation
-
-Stop the app and leave `.env` configured for SQLite for the source-upgrade step. Make a backup before changing the
-database configuration:
-
-```powershell
-.\.venv\Scripts\python.exe -m app.cli backup
-.\.venv\Scripts\python.exe -m app.cli init-db
-```
-
-The SQLite migration command upgrades the source schema to the current revision; the backup includes both the
-operational database and its SQLite audit companion. Install/configure MySQL and create the database and accounts
-above. Then update `DATABASE_URL` and `DATABASE_MIGRATION_URL` in `.env` and run:
-
-```powershell
-.\.venv\Scripts\python.exe -m app.cli check-db-connection
-.\.venv\Scripts\python.exe -m app.cli init-db
-.\.venv\Scripts\python.exe -m app.cli import-sqlite --source .\data.db
-.\.venv\Scripts\python.exe -m app.cli seed
-.\.venv\Scripts\python.exe -m app.cli check-db
-```
-
-`import-sqlite` reads its source without modifying it, preserves operational IDs and password hashes, and refuses a
-MySQL target that already contains operational rows. Run the import before `run.ps1`; otherwise its first-run setup
-will seed the empty target and the importer will correctly refuse to merge into that non-empty database. In MySQL mode,
-audit and request tables live in the MySQL database itself (note that `import-sqlite` imports operational tables only).
 
 ### Reaching the app from other VDIs
 
@@ -193,18 +120,15 @@ network blockers applies; a JSON response means sign-in will work. `ALLOWED_CLIE
 restricts which addresses the app accepts.
 
 > **Plain HTTP on the network.** This development setup does not provide TLS, so passwords travel unencrypted when
-> colleagues connect. Use development-only passwords, never your corporate network password. The MySQL migration
-> does not change the app's local password sign-in.
+> colleagues connect. Use development-only passwords, never your corporate network password.
 
 ### Environment configuration (`.env`)
 
 | Variable | Default | Purpose |
 |---|---|---|
 | `APP_ENV` | `development` | `production` enforces a strong `SESSION_SECRET`, secure cookies, and restricts a one-time Admin password to login/password-change until replaced |
-| `DATABASE_URL` | MySQL Community URL in `.env.example`; blank uses SQLite | Operational database connection; use `mysql+pymysql`, `utf8mb4`, and the least-privilege application account |
-| `DATABASE_MIGRATION_URL` | blank (uses `DATABASE_URL`) | Optional separate MySQL account used for schema migrations and restore; recommended for DDL separation |
-| `DATABASE_PATH` | `./data.db` | SQLite operational database path when `DATABASE_URL` is blank; otherwise the default SQLite source path for `import-sqlite` |
-| `AUDIT_DATABASE_PATH` | `./audit.db` | Local SQLite audit file used only in SQLite fallback mode |
+| `DATABASE_PATH` | `./data.db` | SQLite operational database path |
+| `AUDIT_DATABASE_PATH` | `./audit.db` | Local SQLite audit database path |
 | `BACKUP_DIR`, `BACKUP_RETENTION_DAYS` | `./backups`, `30` | Backup location and pruning |
 | `ARCHIVE_DIR`, `ACTIVITY_RETENTION_DAYS` | `./archive`, `30` | Where old request activity is exported before removal, and how many days to keep |
 | `ALLOWED_EMAIL_DOMAIN` | `pfizer.com` | Only addresses in this domain can register or sign in |
@@ -237,11 +161,10 @@ Business thresholds (capacity, health, risk bands, report limits) are edited in 
 - Passwords are stored only as salted Argon2id hashes in the `user_credentials` table of the operational database. Sign-in is
   isolated in `app/auth` so that Azure AD can replace it in a later release.
 
-Changes, sign-ins and request activity are recorded in `audit_events` and `request_logs` inside the configured
-database (MySQL in the standard setup; `AUDIT_DATABASE_PATH` in SQLite fallback mode) and shown under **Audit History**
-(*Changes* and *Activity log* tabs). Static assets and `/health` are excluded from request activity. In MySQL mode,
-change events commit in the same InnoDB transaction as the operational change. Request activity older than 30 days is
-exported to `ARCHIVE_DIR` and removed daily; change history is kept permanently.
+Changes, sign-ins and request activity are recorded in `audit_events` and `request_logs` inside `AUDIT_DATABASE_PATH`
+and shown under **Audit History** (*Changes* and *Activity log* tabs). Static assets and `/health` are excluded from
+request activity. Request activity older than 30 days is exported to `ARCHIVE_DIR` and removed daily; change history is
+kept permanently.
 
 ### Development test data
 
@@ -272,9 +195,7 @@ In **production**, `seed-dev-admin` is refused. An authorised operator on the pr
 ## Database and migrations
 
 ```text
-.\.venv\Scripts\python.exe -m app.cli check-db-connection        # SELECT 1 against DATABASE_URL
-.\.venv\Scripts\python.exe -m app.cli init-db                     # alembic upgrade head (migration URL if configured)
-.\.venv\Scripts\python.exe -m app.cli import-sqlite --source .\data.db  # one-time operational import to MySQL
+.\.venv\Scripts\python.exe -m app.cli init-db                     # alembic upgrade head
 .\.venv\Scripts\python.exe -m alembic current                     # show revision
 .\.venv\Scripts\python.exe -m app.cli prune-activity --days 30    # archive and remove old request activity
 .\.venv\Scripts\python.exe -m app.cli reset-dev --yes             # development only: recreate with defaults
@@ -305,22 +226,19 @@ that installed browser.
 
 ```text
 .\.venv\Scripts\python.exe -m app.cli backup
-.\.venv\Scripts\python.exe -m app.cli restore .\backups\daily-tracker_YYYYMMDD_HHMMSS.sql --yes
+.\.venv\Scripts\python.exe -m app.cli restore .\backups\daily-tracker_YYYYMMDD_HHMMSS.db --yes
 ```
 
-Stop the application before restoring. For MySQL, `backup` calls `mysqldump` with a single consistent transaction
-to create `daily-tracker_YYYYMMDD_HHMMSS.sql` (which includes operational, audit, and request tables); `restore` calls
-the MySQL client and uses `DATABASE_MIGRATION_URL` when configured. MySQL's `mysqldump.exe` and `mysql.exe` must be on
-`PATH` or in the standard MySQL Server 8.4 `bin` directory. SQLite mode uses SQLite's online backup API with a
-matching `daily-tracker-audit_*.db` snapshot and merges audit records by event UID on restore. Schedule
-`app.cli backup` daily with Windows Task Scheduler.
+Stop the application before restoring. `backup` uses SQLite's online backup API to create
+`daily-tracker_YYYYMMDD_HHMMSS.db` alongside a matching `daily-tracker-audit_*.db` snapshot, and `restore` merges
+audit records by event UID so append-only history is preserved. Schedule `app.cli backup` daily with Windows Task
+Scheduler.
 
 ## Production considerations
 
-The MySQL migration retains local password sign-in; it does not add SSO or MFA. If `APP_ENV=production` is used, set
-a unique `SESSION_SECRET`, serve over HTTPS (secure cookies are enforced), change the Admin's temporary password,
-and restrict access to `.env` (MySQL credentials), `archive`, `backups`, and any SQLite files. Errors show a reference id;
-stack traces only go to the log. See [docs/security.md](docs/security.md) and
+If `APP_ENV=production` is used, set a unique `SESSION_SECRET`, serve over HTTPS (secure cookies are enforced), change
+the Admin's temporary password, and restrict access to `.env`, `archive`, `backups`, and the SQLite `.db` files. Errors
+show a reference id; stack traces only go to the log. See [docs/security.md](docs/security.md) and
 [docs/architecture.md](docs/architecture.md).
 
 ## Troubleshooting
@@ -334,20 +252,14 @@ stack traces only go to the log. See [docs/security.md](docs/security.md) and
 | Admin password lost | Run `reset-admin-password` on the host and sign in with the printed temporary password. |
 | "The page expired" | Reload the page and submit again. |
 | Colleagues can't open the app | See [Reaching the app from other VDIs](#reaching-the-app-from-other-vdis). |
-| MySQL service was not found | Install/configure MySQL Community Server 8.4 as a Windows service or pass `-MySqlServiceName` to `run.ps1`. |
-| MySQL would not start | Start it from **Services** or run `Start-Service -Name MySQL84` in an elevated PowerShell window. Check the MySQL `.err` log if the service stops again. |
-| Database connection fails | Check `DATABASE_URL`, database/user/password, TCP port 3306, and that the MySQL service accepts TCP connections. Do not paste the URL into logs or tickets because it contains credentials. |
-| MySQL migration fails with permission denied | Set `DATABASE_MIGRATION_URL` to the schema-migration account and rerun `init-db`. |
-| `database is locked` | In SQLite mode, stop other processes using the operational or audit `.db` file and retry. |
-| MySQL backup/restore cannot find a client | Add the MySQL Server `bin` folder to `PATH` or install MySQL Community Server 8.4. |
+| `database is locked` | Stop other processes using the operational or audit `.db` file and retry. |
 | Browser tests skipped | Install Playwright and Chromium (see above). |
 
 ## Known limitations
 
 - Sign-in uses local passwords over plain HTTP in development; use HTTPS before production deployment.
 - Self-registration has no email verification; the Admin confirms each registration before activating it.
-- SQLite supports one writer at a time; MySQL is the selected database for operational, audit, and request-history
-  data in this migration (SQLite remains a development fallback).
+- SQLite supports one writer at a time (mitigated with WAL mode and a 5-second busy timeout).
 - The interactive Swagger UI is not served (it would require a CDN); the OpenAPI JSON is available.
 - Daily backups are scheduled outside the application (Windows Task Scheduler).
 

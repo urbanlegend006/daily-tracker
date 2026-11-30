@@ -15,7 +15,6 @@ headers of the vendored browser assets under `app/static/vendor`.
 | pydantic-settings | 2.8.1 | MIT |
 | python-dotenv (pydantic-settings dependency) | 1.2.4 | BSD-3-Clause |
 | SQLAlchemy | 2.0.40 | MIT |
-| PyMySQL | 1.1.1 | MIT |
 | Alembic | 1.15.2 | MIT |
 | Mako (Alembic dependency) | 1.4.3 | MIT |
 | Jinja2 | 3.1.6 | BSD-3-Clause |

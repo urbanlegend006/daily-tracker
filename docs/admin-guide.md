@@ -66,40 +66,34 @@ applying after their review/expiry date at the next snapshot or assessment.
 
 ## Backups and restore
 
-- Manual: **Administration → Backups → Create backup now**, or `.\.venv\Scripts\python.exe -m app.cli backup`. SQLite mode uses SQLite's online
-  backup API to write a `.db` snapshot and a matching `daily-tracker-audit_YYYYMMDD_HHMMSS.db` snapshot. MySQL mode uses
-  `mysqldump` to create `daily-tracker_YYYYMMDD_HHMMSS.sql` (containing operational, audit, and request tables). Backups
+- Manual: **Administration → Backups → Create backup now**, or `.\.venv\Scripts\python.exe -m app.cli backup`. This uses SQLite's online
+  backup API to write a `.db` snapshot and a matching `daily-tracker-audit_YYYYMMDD_HHMMSS.db` snapshot. Backups
   are pruned after `BACKUP_RETENTION_DAYS`.
 - Daily: create a Windows Task Scheduler task running `C:\dev\daily-tracker\.venv\Scripts\python.exe` with
   arguments `-m app.cli backup` and start-in directory `C:\dev\daily-tracker` once a day, and copy the
   `backups` folder to separate storage regularly.
-- Restore (application stopped): pass the `.db` backup in SQLite mode or the `.sql` backup in MySQL mode to
+- Restore (application stopped): pass the `.db` backup to
   `.\.venv\Scripts\python.exe -m app.cli restore <backup-file> --yes`.
-  MySQL restore requires the `mysql` client; SQLite restore merges audit events by UID from any companion audit snapshot.
+  Restore merges audit events by UID from any companion audit snapshot.
   Restore creates a pre-restore backup first.
 - Verify: start the app and open `/health` — it must report `"status": "ok"`.
 
 ## File permissions
 
-Keep `.env`, the backups folder, `archive`, and any SQLite database files readable only by the application account and administrators.
-MySQL passwords belong only in `.env`, never in committed files or command-line arguments. MySQL runtime access is
-granted to the least-privilege app account; schema changes use the separate migration account. In MySQL mode,
-operational access is enforced by MySQL grants. For local SQLite mode, restrict the operational file and its parent
-directory, for example:
+Keep `.env`, the backups folder, `archive`, and the SQLite database files readable only by the application account and administrators.
+Restrict the operational file and its parent directory, for example:
 
 ```powershell
 icacls C:\dev\daily-tracker\data.db /inheritance:r /grant:r "$env:USERNAME:(F)" "Administrators:(F)"
 icacls C:\dev\daily-tracker\backups /inheritance:r /grant:r "$env:USERNAME:(OI)(CI)(F)" "Administrators:(OI)(CI)(F)"
 ```
 
-In SQLite mode, keep `data.db-wal` and `data.db-shm` with `data.db`; never copy a live database file — use the backup
-command instead. For MySQL, protect the MySQL data directory with the service account's ACLs and keep `.sql` backups secure.
+Keep `data.db-wal` and `data.db-shm` with `data.db`; never copy a live database file — use the backup
+command instead.
 
 ## Audit history
 
-In MySQL mode, audit and request records are stored in `audit_events` and `request_logs` inside the operational MySQL
-database and commit in the same InnoDB transaction as operational changes. In SQLite fallback mode, audit records are
-stored in `AUDIT_DATABASE_PATH` with append-only SQLite triggers.
+Audit and request records are stored in `audit_events` and `request_logs` inside `AUDIT_DATABASE_PATH` with append-only SQLite triggers.
 **Audit History → Changes** lists important changes (create, update, submit,
 review, return, lock, unlock, override, archive, restore, controlled delete, status transitions, assignment and
 settings changes) and account events (register, activate, reject, deactivate, reactivate, role change, sign-in,

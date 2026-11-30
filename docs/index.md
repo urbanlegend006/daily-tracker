@@ -40,7 +40,7 @@ Maps the planning artifacts required by spec §43 to documents.
 | 34 | Acceptance-criteria matrix | [acceptance-criteria.md](./acceptance-criteria.md) |
 | 35 | Blocking questions | [requirements-analysis.md §11](./requirements-analysis.md#11-blocking-questions) — none |
 
-Also: [architecture.md](./architecture.md) (high-level diagram, layers, repository structure, MySQL deployment notes).
+Also: [architecture.md](./architecture.md) (high-level diagram, layers, repository structure, deployment notes).
 
 Guides and references: [user-guide.md](./user-guide.md), [admin-guide.md](./admin-guide.md),
 [csv-data-dictionary.md](./csv-data-dictionary.md), [open-source-dependencies.md](./open-source-dependencies.md),

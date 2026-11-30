@@ -1,9 +1,3 @@
-param(
-    [string]$MySqlServiceName = "MySQL84",
-    [ValidateRange(5, 300)]
-    [int]$MySqlStartTimeoutSeconds = 30
-)
-
 $ErrorActionPreference = "Stop"
 
 $ProjectRoot = Split-Path -Parent $PSScriptRoot
@@ -36,58 +30,7 @@ if (-not $PythonReady) {
 }
 if (-not (Test-Path ".env")) {
     Copy-Item ".env.example" ".env"
-    Write-Host "Created .env from .env.example. Review its MySQL connection and secret settings."
-}
-
-# Install newly added database drivers when upgrading an existing virtual environment.
-$DriverReady = $false
-$DriverCheck = Invoke-TrackerPython @("-c", "import pymysql")
-$DriverReady = $DriverCheck.ExitCode -eq 0
-if (-not $DriverReady) {
-    & "$PSScriptRoot\setup.ps1" -PrepareOnly
-    if ($LASTEXITCODE -ne 0) { throw "Dependency setup failed." }
-}
-
-$DialectCheck = Invoke-TrackerPython @("-m", "app.cli", "database-dialect")
-if ($DialectCheck.ExitCode -ne 0) { throw "Could not read the configured database settings. Check .env." }
-$Dialect = $DialectCheck.Output
-
-if ($Dialect -eq "mysql") {
-    try {
-        $Service = Get-Service -Name $MySqlServiceName -ErrorAction Stop
-    } catch {
-        throw "MySQL Windows service '$MySqlServiceName' was not found. Install MySQL Community Server 8.4 as a Windows service, or pass -MySqlServiceName with the installed service name."
-    }
-
-    if ($Service.Status -ne "Running") {
-        Write-Host "Starting MySQL service '$MySqlServiceName'..."
-        try {
-            Start-Service -Name $MySqlServiceName -ErrorAction Stop
-        } catch {
-            throw "Could not start MySQL service '$MySqlServiceName'. Starting a Windows service may require an elevated PowerShell window. Start it from Services or run Start-Service -Name '$MySqlServiceName' as an administrator, then run this script again."
-        }
-    }
-
-    $Deadline = [DateTime]::UtcNow.AddSeconds($MySqlStartTimeoutSeconds)
-    $Connected = $false
-    $ConnectionMessage = "MySQL did not become ready before the timeout."
-    do {
-        $Service = Get-Service -Name $MySqlServiceName
-        if ($Service.Status -eq "Running") {
-            $ConnectionCheck = Invoke-TrackerPython @("-m", "app.cli", "check-db-connection")
-            $ConnectionMessage = $ConnectionCheck.Output
-            if ($ConnectionCheck.ExitCode -eq 0) {
-                $Connected = $true
-                break
-            }
-        }
-        Start-Sleep -Seconds 1
-    } while ([DateTime]::UtcNow -lt $Deadline)
-
-    if (-not $Connected) {
-        throw "MySQL service '$MySqlServiceName' did not accept the configured connection within $MySqlStartTimeoutSeconds seconds. Check the service status, DATABASE_URL host/port/database/user/password, and MySQL error log. Last check: $ConnectionMessage"
-    }
-    Write-Host "MySQL is ready."
+    Write-Host "Created .env from .env.example. Review its secret and configuration settings."
 }
 
 $ReadinessCheck = Invoke-TrackerPython @("-m", "app.cli", "check-db")

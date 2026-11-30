@@ -3,7 +3,7 @@
 {% block title %}Backups{% endblock %}
 {% block content %}
 <h1 class="h2 mb-1">Database backups</h1>
-<p class="text-secondary">Backups are written to <code>{{ directory }}</code>. MySQL databases use a consistent SQL dump; SQLite databases use SQLite's online backup API. Restore with <code>python -m app.cli restore &lt;file&gt; --yes</code> while the application is stopped (see the admin guide).</p>
+<p class="text-secondary">Backups are written to <code>{{ directory }}</code> using SQLite's online backup API. Restore with <code>python -m app.cli restore &lt;file&gt; --yes</code> while the application is stopped (see the admin guide).</p>
 <form method="post" action="/admin/backups" class="mb-3"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><button class="btn btn-primary" type="submit"><i class="bi bi-database-down" aria-hidden="true"></i> Create backup now</button></form>
 <section class="card shadow-sm">
   {% if backups %}<div class="table-responsive"><table class="table mb-0"><thead><tr><th scope="col">File</th><th scope="col" class="num">Size (KB)</th><th scope="col">Created</th></tr></thead>

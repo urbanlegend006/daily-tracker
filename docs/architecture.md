@@ -18,8 +18,8 @@ flowchart TB
     ORM["SQLAlchemy 2 models<br/>app/models"]
     AUD["Audit service"]
   end
-  DB[("MySQL Community<br/>InnoDB · operational + audit data")]
-  BK[("backups/*.sql (MySQL)<br/>or *.db (SQLite fallback)")]
+  DB[("SQLite 3 (WAL)<br/>data.db + audit.db")]
+  BK[("backups/*.db<br/>online snapshots")]
   CLI["python -m app.cli<br/>init-db · seed · create-admin · backup · restore · prune-activity · reset-dev"]
 
   UI -- "HTTP (corporate network)" --> MW --> PR & API
@@ -33,9 +33,7 @@ flowchart TB
   CLI --> BK
 ```
 
-The recommended Windows setup uses MySQL Community 8.4 for operational, audit, and request-history records. Set
-`DATABASE_URL` blank to use SQLite (with an optional separate `AUDIT_DATABASE_PATH`) as a development fallback. The
-app's PowerShell launcher checks or starts the configured local MySQL service before Uvicorn.
+The application uses SQLite 3 (with WAL mode and foreign keys enabled) for operational data (`DATABASE_PATH`) and audit/request history (`AUDIT_DATABASE_PATH`).
 
 ## 2. Layer responsibilities
 
@@ -61,8 +59,8 @@ constraints**. Query helpers live in the service that owns the use case (`search
 
 1. Uvicorn serves HTTP directly, bound to `127.0.0.1` or the host's corporate address, with `--no-proxy-headers` so
    the recorded client address is the real one.
-2. `request_controls` middleware assigns `X-Request-ID`, marks unsafe methods as write requests (SQLite uses
-   `BEGIN IMMEDIATE`; MySQL uses InnoDB transactions), runs daily activity-log retention, enforces `MAX_REQUEST_BYTES` (413) and the
+2. `request_controls` middleware assigns `X-Request-ID`, marks unsafe methods as write requests (`BEGIN IMMEDIATE` in
+   SQLite), runs daily activity-log retention, enforces `MAX_REQUEST_BYTES` (413) and the
    optional client network allowlist, and adds security headers (CSP `default-src 'self'`, no inline script or style).
 3. `SessionMiddleware` (signed, HTTP-only, SameSite=Lax cookie, 12 h) carries `user_id`, `session_version` and
    `csrf_token`.
@@ -81,23 +79,18 @@ constraints**. Query helpers live in the service that owns the use case (`search
 
 ## 4. Data access and transactions
 
-- `app/database.py`: SQLAlchemy selects the configured dialect. SQLite enables foreign keys, WAL, and a busy timeout;
-  MySQL uses connection pre-ping and InnoDB transactions. `/health` verifies connectivity, foreign-key enforcement,
+- `app/database.py`: SQLite enables foreign keys, WAL, and a 5-second busy timeout. `/health` verifies connectivity, foreign-key enforcement,
   and the Alembic revision.
-- SQLite retains its `id_floors` allocator. MySQL uses `AUTO_INCREMENT`; the importer advances each sequence above both
-  the imported maximum and the SQLite historical ID floor.
-- One `Session` per request; multi-table writes (entry + work + metrics + blockers + audit) commit together.
+- `id_floors` allocator: primary keys are never reused after a row is deleted or a backup is restored.
+- One `Session` per request; multi-table writes (entry + work + metrics + blockers) commit together.
 - Optimistic concurrency: business tables have `version`; edit forms submit it; a mismatch raises
   `ConflictError` (409, "changed by someone else") — see `app/domain/errors.py::check_version`.
-- Hours are stored as integer minutes and percentage inputs as integer basis points (exact across SQLite and MySQL).
+- Hours are stored as integer minutes and percentage inputs as integer basis points.
   Statuses are short text codes with CHECK constraints; configurable lists (activity types, testing
   categories) are lookup tables.
-- Alembic owns operational schema changes; the application does not migrate at web startup. Existing SQLite migrations
-  remain in place. A MySQL baseline builds the current operational metadata; future schema changes use Alembic revisions.
+- Alembic owns operational schema changes; the application does not migrate at web startup.
   SQLite table rebuilds use foreign keys disabled and `PRAGMA foreign_key_check`.
-- In MySQL mode, `audit_events`, `request_logs`, `audit_logs`, and `activity_retention` live in the same MySQL
-  database (added in revision `c4e92b17a65d`), so operational writes and audit events share one atomic InnoDB
-  transaction. In SQLite fallback mode, `AUDIT_DATABASE_PATH` can still keep a separate SQLite audit file.
+- `audit_events`, `request_logs`, and `activity_retention` live in `AUDIT_DATABASE_PATH` (or the operational SQLite file when configured identically) with append-only SQLite triggers.
 - Daily entry saves update project-work and metric rows **in place** (matched by id) so follow-ups and blockers keep
   their links; removing a row that a follow-up references is refused.
 
@@ -108,7 +101,7 @@ daily-tracker/
 ├─ app/
 │  ├─ main.py           # FastAPI app, middleware, exception handlers, routers, /health
 │  ├─ config.py         # pydantic-settings (environment / .env)
-│  ├─ database.py       # dialect-aware engine and sessions
+│  ├─ database.py       # SQLite engine, WAL/FK pragmas, and sessions
 │  ├─ cli.py            # init-db, seed, create-admin, create-user, unlock-user, backup, restore,
 │  │                    # prune-activity, remove-sample-data, seed-dev-admin, seed-dev-data, reset-dev
 │  ├─ auth/             # service.py (canonical sign-in), passwords.py, accounts.py (compatibility shim)
@@ -137,7 +130,7 @@ daily-tracker/
 
 | Kind | Where | Examples |
 |---|---|---|
-| Infrastructure (restart required) | `.env` via `app/config.py` | `APP_ENV`, `DATABASE_URL`, `DATABASE_MIGRATION_URL`, `DATABASE_PATH`, `AUDIT_DATABASE_PATH`, `SESSION_SECRET`, `ALLOWED_EMAIL_DOMAIN`, `LOCKOUT_THRESHOLD`, `LOCKOUT_MINUTES`, `ACTIVITY_RETENTION_DAYS`, `ARCHIVE_DIR`, `BACKUP_DIR`, `MAX_REQUEST_BYTES`, `DISPLAY_TIMEZONE` |
+| Infrastructure (restart required) | `.env` via `app/config.py` | `APP_ENV`, `DATABASE_PATH`, `AUDIT_DATABASE_PATH`, `SESSION_SECRET`, `ALLOWED_EMAIL_DOMAIN`, `LOCKOUT_THRESHOLD`, `LOCKOUT_MINUTES`, `ACTIVITY_RETENTION_DAYS`, `ARCHIVE_DIR`, `BACKUP_DIR`, `MAX_REQUEST_BYTES`, `DISPLAY_TIMEZONE` |
 | Business (Administration → Settings, audited) | `app_settings` table via `app/services/app_settings.py` | Workday hours, increment, productive flags, overtime threshold, health thresholds, risk bands, working weekdays, report range |
 
 ## 7. Front-end approach
@@ -152,28 +145,7 @@ daily-tracker/
 - Strict CSP: `script-src 'self'; style-src 'self'` — no inline scripts, styles or event handlers. Browser tests assert
   there are no console errors.
 
-## 8. MySQL Community database path
-
-MySQL Community 8.4 is the operational database target for this release. The Windows MSI/Configurator installs a
-local Windows service (normally `MySQL84`). `scripts/run.ps1` checks or starts it and verifies a connection before
-starting Uvicorn. `DATABASE_URL` uses a least-privilege application account; `DATABASE_MIGRATION_URL` can provide a
-separate schema-migration account.
-
-- InnoDB replaces SQLite's serialized write behavior. Integer primary keys use `AUTO_INCREMENT`; the migration
-  importer preserves existing IDs and advances sequences above SQLite's recorded ID floors.
-- MySQL keeps the one-active-entry-per-user/date rule with a generated active date and unique key. SQLite retains its
-  partial unique index.
-- A one-time CLI import reads the SQLite operational source in foreign-key order, preserves user credential hashes,
-  validates row counts and source relationships, and leaves audit/request history in SQLite. InnoDB foreign keys
-  enforce the imported relationships on the target.
-- MySQL sign-in failures use atomic per-IP counter upserts and row locks so concurrent attempts cannot bypass the
-  configured failure limit. Account credential rows are locked while applying account lockout rules.
-- MySQL backups use `mysqldump` to write a single `.sql` dump covering operational, audit, and request tables;
-  SQLite fallback mode pairs a `.db` snapshot with a SQLite audit snapshot and merges audit records by event UID on
-  restore.
-- App password sign-in and public APIs are unchanged. SSO and MFA are outside this database migration.
-
-## 9. Validation and error-handling strategy
+## 8. Validation and error-handling strategy
 
 | Layer | Mechanism | Example |
 |---|---|---|

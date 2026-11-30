@@ -4,7 +4,6 @@ from typing import TYPE_CHECKING
 from sqlalchemy import (
     Boolean,
     CheckConstraint,
-    Computed,
     Date,
     DateTime,
     ForeignKey,
@@ -54,13 +53,7 @@ class DailyEntry(TimestampMixin, VersionMixin, Base):
             "work_date",
             unique=True,
             sqlite_where=text("archived_at IS NULL"),
-        ).ddl_if(dialect="sqlite"),
-        Index(
-            "uq_daily_user_date_active_mysql",
-            "user_id",
-            "active_work_date",
-            unique=True,
-        ).ddl_if(dialect="mysql"),
+        ),
     )
 
     id: Mapped[int] = mapped_column(primary_key=True)
@@ -91,11 +84,6 @@ class DailyEntry(TimestampMixin, VersionMixin, Base):
     reviewed_by_id: Mapped[int | None] = mapped_column(ForeignKey("users.id"))
     review_comments: Mapped[str | None] = mapped_column(Text)
     archived_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
-    active_work_date: Mapped[date | None] = mapped_column(
-        Date,
-        Computed("CASE WHEN archived_at IS NULL THEN work_date ELSE NULL END", persisted=False),
-        nullable=True,
-    )
     calc_project_min: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
     calc_non_project_min: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
     calc_total_recorded_min: Mapped[int] = mapped_column(Integer, default=0, nullable=False)

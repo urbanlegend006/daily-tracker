@@ -121,8 +121,6 @@ def _existing_columns(table: str) -> set[str]:
 
 
 def upgrade() -> None:
-    if op.get_bind().dialect.name == "mysql":
-        return
     now = datetime.now(UTC).isoformat(sep=" ")
     for name, create, indexes in NEW_TABLES:
         op.execute(create)

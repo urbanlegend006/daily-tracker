@@ -81,7 +81,7 @@ if (-not (Test-Path ".env")) {
 }
 
 if ($PrepareOnly) {
-    Write-Host "Dependencies and .env are ready. Configure MySQL and run .\scripts\run.ps1."
+    Write-Host "Dependencies and .env are ready. Run .\scripts\run.ps1."
     exit 0
 }
 

@@ -1,22 +1,18 @@
 # Local setup and operations
 
-The application is intended to run on a Windows host. Follow the MySQL Community installation and PowerShell setup in
-the [README](../README.md). Once MySQL is configured and `.env` is set, start from the project directory:
+The application is intended to run on a Windows host. Follow the PowerShell setup in
+the [README](../README.md). Once `.env` is set, start from the project directory:
 
 ```powershell
 .\scripts\run.ps1
 ```
 
-The launcher checks or starts the configured local MySQL Windows service and confirms database connectivity before
-starting Uvicorn. It does not elevate itself; service-start permission failures must be resolved in Services or an
-administrator PowerShell window.
+The launcher checks database readiness, initializes and seeds a new database if needed, and starts Uvicorn.
 
 ## Database commands
 
 ```powershell
-.\.venv\Scripts\python.exe -m app.cli check-db-connection     # verify DATABASE_URL
 .\.venv\Scripts\python.exe -m app.cli init-db                 # create or upgrade operational schema
-.\.venv\Scripts\python.exe -m app.cli import-sqlite --source .\data.db # SQLite to MySQL (empty target only)
 .\.venv\Scripts\python.exe -m app.cli seed                    # idempotent: roles, permissions, lookups,
                                                               # settings and the default team (no users)
 .\.venv\Scripts\python.exe -m app.cli create-admin            # Admin account + one-time password
@@ -36,15 +32,13 @@ floors and activity retention; it also has no downgrade.
 
 ```powershell
 .\.venv\Scripts\python.exe -m app.cli backup
-.\.venv\Scripts\python.exe -m app.cli restore .\backups\daily-tracker_YYYYMMDD_HHMMSS.sql --yes
+.\.venv\Scripts\python.exe -m app.cli restore .\backups\daily-tracker_YYYYMMDD_HHMMSS.db --yes
 .\.venv\Scripts\python.exe -m app.cli restore <file> --yes     # non-interactive
 ```
 
-Stop the application before restoring. MySQL backups use `mysqldump` to write a single `.sql` dump covering both
-operational and audit tables, and MySQL restore runs the `mysql` client with `DATABASE_MIGRATION_URL` when configured.
-SQLite fallback mode uses the SQLite online backup API paired with a `daily-tracker-audit_*.db` snapshot and merges
-audit events by UID on restore. Schedule `app.cli backup` daily with Windows Task Scheduler; backups older than
-`BACKUP_RETENTION_DAYS` are pruned automatically.
+Stop the application before restoring. Backups use the SQLite online backup API paired with a
+`daily-tracker-audit_*.db` snapshot and merge audit events by UID on restore. Schedule `app.cli backup` daily with
+Windows Task Scheduler; backups older than `BACKUP_RETENTION_DAYS` are pruned automatically.
 
 ## Accounts on the host
 

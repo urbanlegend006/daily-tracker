@@ -1,15 +1,10 @@
-# Database Schema (MySQL operational + audit DB / SQLite fallback)
+# Database Schema (SQLite operational + audit DB)
 
-Operational, audit, and request-history data use the SQLAlchemy URL in `DATABASE_URL` (MySQL Community 8.4/InnoDB
-for the migration target; SQLite at `DATABASE_PATH` remains a development fallback). In SQLite fallback mode, audit
-events and request activity can also live in `AUDIT_DATABASE_PATH`. Alembic manages the database schema (including
-revision `c4e92b17a65d`, which creates the audit and retention tables in MySQL).
+Operational data lives in SQLite (`DATABASE_PATH`), and audit events and request activity live in `AUDIT_DATABASE_PATH`. Alembic manages the operational database schema.
 
 ## 0. Implemented schema — differences from the original design
 
-The ORM models in `app/models` and Alembic migration chain are authoritative; SQLite migrations are upgraded in place,
-while a clean MySQL database is initialized from current metadata at the baseline migration. The importer preserves
-existing IDs and checks row counts and relationships.
+The ORM models in `app/models` and Alembic migration chain are authoritative; SQLite migrations are upgraded in place.
 Where the design below is broader, the implementation is:
 
 | Design item | Implemented as |
@@ -30,10 +25,10 @@ Where the design below is broader, the implementation is:
 
 | Convention | Rule |
 |---|---|
-| Primary keys | `id INTEGER PRIMARY KEY` (SQLAlchemy `Integer`, autoincrement; MySQL uses `AUTO_INCREMENT`). |
+| Primary keys | `id INTEGER PRIMARY KEY` (SQLAlchemy `Integer`, autoincrement). |
 | Codes | Logic-bearing statuses stored as `VARCHAR(32)` codes with `CHECK (col IN (...))`. |
 | Dates | `Date` → native SQL `DATE` (`YYYY-MM-DD`). |
-| Timestamps | `DateTime(timezone=True)` → UTC timestamps; MySQL `DATETIME` does not retain a timezone marker. |
+| Timestamps | `DateTime(timezone=True)` → UTC timestamps. |
 | Hours | Integer minutes, Python `Decimal` hours. Columns suffixed `_min`. |
 | Percent inputs | Integer 0–10000 (= 0–100.00 %), Python `Decimal`. Columns suffixed `_bp`. |
 | Booleans | SQL `BOOLEAN` (SQLite stores `INTEGER` 0/1). |
@@ -441,16 +436,14 @@ No longer written. Existing rows are copied once to `audit_events` by `app.cli i
 | authenticated_windows_principal | String(200) | Y | historical: set by the former IIS setup |
 
 ### Audit tables (`audit_events`, `request_logs`)
-- In MySQL mode, `audit_events`, `request_logs`, `audit_logs`, and `activity_retention` reside in the operational MySQL
-  database (created by Alembic revision `c4e92b17a65d`). In SQLite fallback mode, they live in `AUDIT_DATABASE_PATH`
+- `audit_events`, `request_logs`, and `activity_retention` reside in `AUDIT_DATABASE_PATH`
   (or the SQLite operational file when configured identically).
 - `audit_events`: the `audit_logs` columns without a foreign key to `users`, plus `actor_name` and `actor_role`
-  snapshots, a unique `event_uid` and `legacy_id`. In MySQL mode, written in the same InnoDB transaction as the
-  operational change.
+  snapshots, a unique `event_uid` and `legacy_id`.
 - `request_logs`: one row per request (except `/static/*` and `/health`): `occurred_at`, `request_id`, actor id, name
   and role, `method`, `path`, `query_string`, `status_code`, `duration_ms`, `client_ip`, `user_agent`,
   `windows_principal` (historical). Request bodies and cookies are never stored.
-- In SQLite mode, triggers `audit_events_no_update/no_delete` and `request_logs_no_update` make both tables append-only,
+- Triggers `audit_events_no_update/no_delete` and `request_logs_no_update` make both tables append-only,
   and `request_logs_no_delete` only allows deleting rows older than `activity_retention.cutoff` (retention export).
 
 ### activity_retention

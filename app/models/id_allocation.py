@@ -35,10 +35,6 @@ def _tracked_table(obj: Any) -> Table | None:
 
 @event.listens_for(Session, "before_flush")
 def _assign_ids(session: Session, _context: object, _instances: object) -> None:
-    # Server databases generate integer primary keys atomically. Keep the historical ID floor
-    # allocator for SQLite compatibility and audit references only.
-    if session.get_bind().dialect.name != "sqlite":
-        return
     pending: dict[Table, list[Any]] = defaultdict(list)
     for obj in session.new:
         table = _tracked_table(obj)

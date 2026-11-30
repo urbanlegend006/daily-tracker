@@ -5,8 +5,8 @@ language models, embeddings or semantic search; that prohibition is permanent (s
 
 | Area | Enhancement | Notes |
 |---|---|---|
-| Deployment | Centralised multi-host MySQL operations | MySQL Community 8.4 is the current operational target; evaluate managed hosting and high availability when needed. |
-| Deployment | Multiple Uvicorn workers | Validate MySQL concurrency, audit-write reliability, and deployment behavior before increasing worker count. |
+| Deployment | Client-server database (e.g. PostgreSQL) | SQLite is used initially; evaluate a client-server database if concurrency grows. |
+| Deployment | Multiple Uvicorn workers | Validate database concurrency, audit-write reliability, and deployment behavior before increasing worker count. |
 | Operations | Built-in scheduled backup and nightly health reassessment | Currently scheduled with Windows Task Scheduler and on-demand recalculation. |
 | Identity | Azure AD (Microsoft Entra ID) single sign-on | Replaces the interim email/password sign-in in `app/auth` if organizational identity becomes available. |
 | API | Locally vendored OpenAPI viewer | Requires approving vendored Swagger UI assets. |

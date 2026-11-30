@@ -31,8 +31,6 @@ UNTRACKED_TABLES = {"audit_events", "request_logs", "audit_logs"}
 
 
 def upgrade() -> None:
-    if op.get_bind().dialect.name == "mysql":
-        return
     op.execute(
         """CREATE TABLE users_new (
 	id INTEGER NOT NULL, 

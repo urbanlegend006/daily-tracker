@@ -647,11 +647,7 @@ def admin_calendar_delete(day_id: int, ctx: PageContext = Depends(form_context))
 def admin_backups(ctx: PageContext = Depends(page_context)) -> Response:
     ctx.access.require("admin.backup")
     directory = Path(get_settings().backup_dir)
-    files = (
-        sorted([*directory.glob("*.db"), *directory.glob("*.sql")], reverse=True)
-        if directory.exists()
-        else []
-    )
+    files = sorted(directory.glob("*.db"), reverse=True) if directory.exists() else []
     backups = [
         {
             "name": f.name,

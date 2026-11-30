@@ -37,7 +37,7 @@ def live_database(template_db: Path, tmp_path_factory: pytest.TempPathFactory) -
 
 @pytest.fixture(scope="module")
 def live_audit_database(live_database: Path) -> Path:
-    # The SQLite fallback keeps operational and audit writes in one transactional file.
+    # SQLite keeps operational and audit writes in one transactional file when configured together.
     return live_database
 
 
@@ -47,8 +47,6 @@ def live_server(live_database: Path, live_audit_database: Path) -> Iterator[str]
     port = _free_port()
     environment = {
         **os.environ,
-        "DATABASE_URL": "",
-        "DATABASE_MIGRATION_URL": "",
         "DATABASE_PATH": str(database),
         "AUDIT_DATABASE_PATH": str(live_audit_database),
         "ARCHIVE_DIR": str(database.with_name("archive")),
