@@ -130,4 +130,58 @@
   document.querySelectorAll("[data-history-back]").forEach((button) => {
     button.addEventListener("click", () => window.history.back());
   });
+
+  // RAID form progressive enhancements (Risk score preview, Dependency owner toggle, auto-open closure).
+  const raidForm = document.querySelector("form[data-raid-form]");
+  if (raidForm) {
+    const kind = raidForm.dataset.raidForm;
+    if (kind === "risks") {
+      const prob = raidForm.querySelector("#f-probability");
+      const imp = raidForm.querySelector("#f-impact");
+      const preview = document.getElementById("risk-score-preview");
+      const updateRiskPreview = () => {
+        if (!prob || !imp || !preview) return;
+        const p = Number(prob.value || 0);
+        const i = Number(imp.value || 0);
+        if (!p || !i) return;
+        const score = p * i;
+        const band = score <= 4 ? "Low" : score <= 9 ? "Medium" : score <= 14 ? "High" : "Critical";
+        const note = (band === "High" || band === "Critical") ? " (Owner & target date required)" : "";
+        preview.textContent = `Score preview: ${p} × ${i} = ${score} · ${band}${note}`;
+      };
+      if (prob && imp) {
+        prob.addEventListener("change", updateRiskPreview);
+        imp.addEventListener("change", updateRiskPreview);
+      }
+    } else if (kind === "dependencies") {
+      const ext = raidForm.querySelector("#f-is_external");
+      const intWrap = raidForm.querySelector(".dep-internal-owner");
+      const extWrap = raidForm.querySelector(".dep-external-owner");
+      const toggleDepOwners = () => {
+        if (!ext || !intWrap || !extWrap) return;
+        extWrap.hidden = !ext.checked;
+        intWrap.hidden = ext.checked;
+      };
+      if (ext) {
+        toggleDepOwners();
+        ext.addEventListener("change", toggleDepOwners);
+      }
+    } else if (kind === "blockers") {
+      const statusSel = raidForm.querySelector("#f-status");
+      const details = document.getElementById("blocker-resolution-details");
+      if (statusSel && details) {
+        statusSel.addEventListener("change", () => {
+          if (statusSel.value === "resolved" || statusSel.value === "closed") details.open = true;
+        });
+      }
+    } else if (kind === "actions") {
+      const statusSel = raidForm.querySelector("#f-status");
+      const details = document.getElementById("action-closure-details");
+      if (statusSel && details) {
+        statusSel.addEventListener("change", () => {
+          if (statusSel.value === "done") details.open = true;
+        });
+      }
+    }
+  }
 })();

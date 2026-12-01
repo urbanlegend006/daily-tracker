@@ -22,7 +22,7 @@ if TYPE_CHECKING:
     from app.models.identity import Team, User
     from app.models.lookups import ActivityType
     from app.models.metrics import TestMetricEntry
-    from app.models.projects import Project, ProjectPhase
+    from app.models.projects import Project, ProjectMilestone, ProjectPhase
 
 
 class DailyEntry(TimestampMixin, VersionMixin, Base):
@@ -125,6 +125,9 @@ class ProjectWorkEntry(TimestampMixin, VersionMixin, Base):
         ForeignKey("projects.id", ondelete="RESTRICT"), nullable=False, index=True
     )
     phase_id: Mapped[int | None] = mapped_column(ForeignKey("project_phases.id"), index=True)
+    milestone_id: Mapped[int | None] = mapped_column(
+        ForeignKey("project_milestones.id"), index=True
+    )
     workstream: Mapped[str | None] = mapped_column(String(120))
     module: Mapped[str | None] = mapped_column(String(120))
     feature_component: Mapped[str | None] = mapped_column(String(120))
@@ -151,6 +154,7 @@ class ProjectWorkEntry(TimestampMixin, VersionMixin, Base):
     daily_entry: Mapped[DailyEntry] = relationship(back_populates="works")
     project: Mapped["Project"] = relationship()
     phase: Mapped["ProjectPhase | None"] = relationship()
+    milestone: Mapped["ProjectMilestone | None"] = relationship()
     activity_type: Mapped["ActivityType"] = relationship()
     metrics: Mapped[list["TestMetricEntry"]] = relationship(
         back_populates="work_entry", cascade="all, delete-orphan", order_by="TestMetricEntry.id"

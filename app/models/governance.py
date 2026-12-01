@@ -30,6 +30,10 @@ class Risk(TimestampMixin, VersionMixin, Base):
 
     id: Mapped[int] = mapped_column(primary_key=True)
     project_id: Mapped[int] = mapped_column(ForeignKey("projects.id"), nullable=False, index=True)
+    daily_entry_id: Mapped[int | None] = mapped_column(ForeignKey("daily_entries.id"))
+    work_entry_id: Mapped[int | None] = mapped_column(
+        ForeignKey("project_work_entries.id", ondelete="SET NULL")
+    )
     title: Mapped[str] = mapped_column(String(200), nullable=False)
     description: Mapped[str | None] = mapped_column(Text)
     category: Mapped[str] = mapped_column(String(40), default="other", nullable=False)
@@ -90,6 +94,10 @@ class Dependency(TimestampMixin, VersionMixin, Base):
 
     id: Mapped[int] = mapped_column(primary_key=True)
     project_id: Mapped[int] = mapped_column(ForeignKey("projects.id"), nullable=False, index=True)
+    daily_entry_id: Mapped[int | None] = mapped_column(ForeignKey("daily_entries.id"))
+    work_entry_id: Mapped[int | None] = mapped_column(
+        ForeignKey("project_work_entries.id", ondelete="SET NULL")
+    )
     dependency_type: Mapped[str] = mapped_column(String(80), nullable=False)
     is_external: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
     owner_id: Mapped[int | None] = mapped_column(ForeignKey("users.id"), index=True)
@@ -124,6 +132,10 @@ class ActionItem(TimestampMixin, VersionMixin, Base):
 
     id: Mapped[int] = mapped_column(primary_key=True)
     project_id: Mapped[int] = mapped_column(ForeignKey("projects.id"), nullable=False, index=True)
+    daily_entry_id: Mapped[int | None] = mapped_column(ForeignKey("daily_entries.id"))
+    work_entry_id: Mapped[int | None] = mapped_column(
+        ForeignKey("project_work_entries.id", ondelete="SET NULL")
+    )
     risk_id: Mapped[int | None] = mapped_column(ForeignKey("risks.id"))
     blocker_id: Mapped[int | None] = mapped_column(ForeignKey("blockers.id"))
     followup_id: Mapped[int | None] = mapped_column(ForeignKey("failure_follow_ups.id"))

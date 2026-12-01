@@ -232,6 +232,21 @@ def _form_page(
     meta = _meta(kind)
     project_id = form.get("project_id")
     project_id = int(project_id) if project_id and str(project_id).isdigit() else None
+    project_obj = (
+        ctx.session.get(Project, item.project_id if item else project_id)
+        if (item or project_id)
+        else None
+    )
+    source_entry = None
+    entry_id = (
+        item.daily_entry_id
+        if item and hasattr(item, "daily_entry_id")
+        else form.get("daily_entry_id")
+    )
+    if entry_id and str(entry_id).isdigit():
+        from app.models import DailyEntry
+
+        source_entry = ctx.session.get(DailyEntry, int(entry_id))
     return render(
         ctx,
         "raid_form.html",
@@ -240,13 +255,22 @@ def _form_page(
             "meta": meta,
             "form": form,
             "item": item,
+            "project_obj": project_obj,
+            "source_entry": source_entry,
             "projects": _visible_projects(ctx),
             "users": _users(ctx),
             "link_options": _link_options(ctx, project_id),
+            "linked_actions": raid.linked_actions(ctx.session, kind=kind, item_id=item.id)
+            if item and kind in {"risks", "blockers", "dependencies"}
+            else [],
+            "parent_link": raid.action_link_summary(ctx.session, item)
+            if item and kind == "actions"
+            else None,
             "form_token": issue_form_token(ctx.session, ctx.actor, f"raid-{kind}")
             if not item
             else "",
             "can_archive": item is not None and _can_manage(ctx, item),
+            "can_create_action": ctx.access.can("raid.create"),
             "can_comment": ctx.access.can("comment.create"),
             "item_comments": list_comments(ctx.session, meta["entity"], item.id) if item else [],
             "history": list_history(meta["entity"], item.id) if item else [],
@@ -257,6 +281,17 @@ def _form_page(
             **(errors or {}),
         },
         status_code=status_code,
+    )
+
+
+@router.get("/raid/partials/action-links", name="raid_action_links")
+def raid_action_links(ctx: PageContext = Depends(page_context)) -> Response:
+    raw_pid = ctx.request.query_params.get("project_id", "")
+    project_id = int(raw_pid) if raw_pid.isdigit() else None
+    return render(
+        ctx,
+        "partials/raid_action_links.html",
+        {"link_options": _link_options(ctx, project_id), "form": {}, "field_errors": {}},
     )
 
 
@@ -287,6 +322,9 @@ def raid_new(ctx: PageContext = Depends(page_context)) -> Response:
     today = local_today().isoformat()
     form: dict[str, Any] = {
         "project_id": params.get("project_id") or "",
+        "daily_entry_id": params.get("daily_entry_id") or "",
+        "work_entry_id": params.get("work_entry_id") or "",
+        "link": params.get("link") or "",
         "identified_date": today,
         "assigned_date": today,
         "owner_id": ctx.actor.id,
@@ -360,6 +398,12 @@ def raid_detail(kind: str, item_id: int, ctx: PageContext = Depends(page_context
     item = _load(ctx, kind, item_id)
     if not _can_manage(ctx, item):
         meta = _meta(kind)
+        project_obj = ctx.session.get(Project, item.project_id)
+        source_entry = None
+        if getattr(item, "daily_entry_id", None):
+            from app.models import DailyEntry
+
+            source_entry = ctx.session.get(DailyEntry, item.daily_entry_id)
         return render(
             ctx,
             "raid_view.html",
@@ -367,7 +411,16 @@ def raid_detail(kind: str, item_id: int, ctx: PageContext = Depends(page_context
                 "kind": kind,
                 "meta": meta,
                 "item": item,
+                "project_obj": project_obj,
+                "source_entry": source_entry,
+                "linked_actions": raid.linked_actions(ctx.session, kind=kind, item_id=item.id)
+                if kind in {"risks", "blockers", "dependencies"}
+                else [],
+                "parent_link": raid.action_link_summary(ctx.session, item)
+                if kind == "actions"
+                else None,
                 "user_names": {u.id: u.display_name for u in _users(ctx)},
+                "can_create_action": ctx.access.can("raid.create"),
                 "can_comment": ctx.access.can("comment.create"),
                 "item_comments": list_comments(ctx.session, meta["entity"], item.id),
                 "history": list_history(meta["entity"], item.id),

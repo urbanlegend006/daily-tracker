@@ -10,6 +10,8 @@ class RiskInput(BaseModel):
     model_config = ConfigDict(extra="ignore", str_strip_whitespace=True)
 
     project_id: int = Field(gt=0)
+    daily_entry_id: int | None = None
+    work_entry_id: int | None = None
     title: str = Field(min_length=1, max_length=200)
     description: str | None = Field(default=None, max_length=8000)
     category: Literal[
@@ -38,6 +40,8 @@ class BlockerInput(BaseModel):
     model_config = ConfigDict(extra="ignore", str_strip_whitespace=True)
 
     project_id: int = Field(gt=0)
+    daily_entry_id: int | None = None
+    work_entry_id: int | None = None
     title: str = Field(min_length=1, max_length=200)
     description: str | None = Field(default=None, max_length=8000)
     severity: Priority = "medium"
@@ -62,6 +66,8 @@ class DependencyInput(BaseModel):
     model_config = ConfigDict(extra="ignore", str_strip_whitespace=True)
 
     project_id: int = Field(gt=0)
+    daily_entry_id: int | None = None
+    work_entry_id: int | None = None
     dependency_type: Literal[
         "environment", "data", "team", "vendor", "approval", "build_release", "other"
     ] = "other"
@@ -86,6 +92,8 @@ class ActionInput(BaseModel):
     model_config = ConfigDict(extra="ignore", str_strip_whitespace=True)
 
     project_id: int = Field(gt=0)
+    daily_entry_id: int | None = None
+    work_entry_id: int | None = None
     link: str | None = None  # "risk:3", "blocker:5", "followup:2", "milestone:1", "dependency:4"
     description: str = Field(min_length=1, max_length=1000)
     owner_id: int = Field(gt=0)
@@ -115,7 +123,7 @@ class FollowUpInput(BaseModel):
     daily_entry_id: int | None = None
     work_entry_id: int | None = None
     failure_summary: str = Field(min_length=10, max_length=1000)
-    affected_tests: int = Field(default=1, ge=1)
+    affected_tests: int = Field(default=0, ge=0)
     failure_category: Literal[
         "product_defect_suspected",
         "script_failure",

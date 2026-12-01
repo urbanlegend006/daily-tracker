@@ -94,6 +94,7 @@ class WorkInput(BaseModel):
     id: int | None = None
     project_id: int = Field(gt=0)
     phase_id: int | None = None
+    milestone_id: int | None = None
     workstream: str | None = Field(default=None, max_length=120)
     module: str | None = Field(default=None, max_length=120)
     feature_component: str | None = Field(default=None, max_length=120)
@@ -112,6 +113,10 @@ class WorkInput(BaseModel):
     has_dependency: bool = False
     blocker_title: str | None = Field(default=None, max_length=200)
     blocker_severity: Severity = "medium"
+    risk_title: str | None = Field(default=None, max_length=200)
+    risk_impact: int = Field(default=3, ge=1, le=5)
+    dependency_title: str | None = Field(default=None, max_length=500)
+    dependency_required_by: date | None = None
     comments: str | None = Field(default=None, max_length=4000)
     metrics: list[MetricInput] = Field(default_factory=list)
 
@@ -125,15 +130,22 @@ class WorkInput(BaseModel):
         "next_planned_activity",
         "progress_made",
         "blocker_title",
+        "risk_title",
+        "dependency_title",
         "comments",
         "title",
         mode="before",
     )(_blank_to_none)
 
-    @field_validator("phase_id", mode="before")
+    @field_validator("phase_id", "milestone_id", mode="before")
     @classmethod
     def _empty_phase(cls, value: Any) -> Any:
         return None if value in ("", None, 0, "0") else value
+
+    @field_validator("dependency_required_by", mode="before")
+    @classmethod
+    def _empty_dep_date(cls, value: Any) -> Any:
+        return None if value in ("", None) else value
 
     @field_validator("work_item_progress_pct", mode="before")
     @classmethod

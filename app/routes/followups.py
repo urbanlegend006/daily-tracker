@@ -22,7 +22,7 @@ from app.routes.common import (
 )
 from app.schemas.common import parse
 from app.schemas.raid import FollowUpInput
-from app.services import app_settings
+from app.services import app_settings, raid
 from app.services.audit import record
 from app.services.comments_history import list_comments, list_history
 from app.services.followups import CLOSED_STATUSES, save_followup
@@ -125,6 +125,40 @@ def followups_page(ctx: PageContext = Depends(page_context)) -> Response:
     )
 
 
+def _project_context_lists(
+    ctx: PageContext, project_id: int | None
+) -> tuple[list[DailyEntry], list[ProjectWorkEntry]]:
+    entry_stmt = (
+        select(DailyEntry)
+        .options(selectinload(DailyEntry.user))
+        .where(DailyEntry.archived_at.is_(None))
+    )
+    work_stmt = (
+        select(ProjectWorkEntry)
+        .options(selectinload(ProjectWorkEntry.project))
+        .join(DailyEntry, DailyEntry.id == ProjectWorkEntry.daily_entry_id)
+        .where(DailyEntry.archived_at.is_(None))
+    )
+    if project_id:
+        entry_stmt = entry_stmt.where(
+            DailyEntry.id.in_(
+                select(ProjectWorkEntry.daily_entry_id).where(
+                    ProjectWorkEntry.project_id == project_id
+                )
+            )
+        )
+        work_stmt = work_stmt.where(ProjectWorkEntry.project_id == project_id)
+    entries = list(
+        ctx.session.scalars(
+            entry_stmt.order_by(DailyEntry.work_date.desc(), DailyEntry.id.desc()).limit(100)
+        ).all()
+    )
+    works = list(
+        ctx.session.scalars(work_stmt.order_by(ProjectWorkEntry.id.desc()).limit(100)).all()
+    )
+    return entries, works
+
+
 def _form_page(
     ctx: PageContext,
     *,
@@ -145,24 +179,9 @@ def _form_page(
             .order_by(Project.code)
         ).all()
     )
-    entries = list(
-        ctx.session.scalars(
-            select(DailyEntry)
-            .options(selectinload(DailyEntry.user))
-            .where(DailyEntry.archived_at.is_(None))
-            .order_by(DailyEntry.work_date.desc(), DailyEntry.id.desc())
-            .limit(100)
-        ).all()
-    )
-    works = list(
-        ctx.session.scalars(
-            select(ProjectWorkEntry)
-            .join(DailyEntry, DailyEntry.id == ProjectWorkEntry.daily_entry_id)
-            .where(DailyEntry.archived_at.is_(None))
-            .order_by(ProjectWorkEntry.id.desc())
-            .limit(100)
-        ).all()
-    )
+    raw_pid = form.get("project_id") or (followup.project_id if followup else None)
+    selected_pid = int(raw_pid) if raw_pid and str(raw_pid).isdigit() else None
+    entries, works = _project_context_lists(ctx, selected_pid)
     return render(
         ctx,
         "followup_form.html",
@@ -176,7 +195,11 @@ def _form_page(
             "works": works,
             "users": _users(ctx),
             "can_close": ctx.access.can("followup.review"),
+            "can_raid": ctx.access.can("raid.create"),
             "can_comment": ctx.access.can("comment.create"),
+            "linked_actions": raid.linked_actions(ctx.session, kind="followup", item_id=followup.id)
+            if followup
+            else [],
             "item_comments": list_comments(ctx.session, "followup", followup.id)
             if followup
             else [],
@@ -191,6 +214,18 @@ def _form_page(
             **(errors or {}),
         },
         status_code=status_code,
+    )
+
+
+@router.get("/followups/partials/project-context", name="followup_project_context")
+def followup_project_context(ctx: PageContext = Depends(page_context)) -> Response:
+    raw_pid = ctx.request.query_params.get("project_id", "")
+    project_id = int(raw_pid) if raw_pid.isdigit() else None
+    entries, works = _project_context_lists(ctx, project_id)
+    return render(
+        ctx,
+        "partials/followup_project_context.html",
+        {"entries": entries, "works": works, "form": {}, "field_errors": {}},
     )
 
 
@@ -377,6 +412,31 @@ async def followup_update(followup_id: int, ctx: PageContext = Depends(form_cont
             status_code=error.status_code,
         )
     flash(ctx.request, "Follow-up updated.")
+    return redirect(f"/followups/{followup_id}")
+
+
+@router.post("/followups/{followup_id}/phase", name="followup_phase")
+async def followup_phase(followup_id: int, ctx: PageContext = Depends(form_context)) -> Response:
+    followup = _load(ctx, followup_id)
+    if not _can_edit(ctx, followup):
+        raise DomainError("forbidden", "You cannot update this follow-up.", status_code=403)
+    form = form_dict(await ctx.request.form())
+    next_status = str(form.get("review_status") or "").strip()
+    if next_status in CLOSED_STATUSES:
+        ctx.access.require("followup.review")
+    payload = _values(followup)
+    payload["review_status"] = next_status
+    if form.get("resolution"):
+        payload["resolution"] = str(form["resolution"])
+    try:
+        data = parse(FollowUpInput, payload)
+        save_followup(ctx.session, ctx.request, ctx.actor, data, followup=followup)
+        ctx.session.commit()
+    except DomainError as error:
+        ctx.session.rollback()
+        flash(ctx.request, error.message, "warning")
+        return redirect(f"/followups/{followup_id}")
+    flash(ctx.request, f"Phase updated to {next_status.replace('_', ' ')}.")
     return redirect(f"/followups/{followup_id}")
 
 

@@ -11,9 +11,14 @@ from app.calculations.rates import metric_rates
 from app.calculations.summaries import DailySummaryInput, daily_summary
 from app.domain.errors import DomainError, FieldError
 from app.models import (
+    ActionItem,
+    Blocker,
     DailyEntry,
+    Dependency,
     Project,
+    ProjectMilestone,
     ProjectPhase,
+    Risk,
     Team,
     User,
 )
@@ -77,14 +82,26 @@ def _form_options(session: Session) -> dict[str, Any]:
             .order_by(Project.code)
         ).all()
     )
+    project_ids = [project.id for project in projects] or [-1]
     phases = session.scalars(
         select(ProjectPhase)
-        .where(ProjectPhase.project_id.in_([project.id for project in projects] or [-1]))
+        .where(ProjectPhase.project_id.in_(project_ids))
         .order_by(ProjectPhase.project_id, ProjectPhase.sequence)
     ).all()
     phase_map: dict[int, list[dict[str, Any]]] = {}
     for phase in phases:
         phase_map.setdefault(phase.project_id, []).append({"id": phase.id, "name": phase.name})
+    milestones = session.scalars(
+        select(ProjectMilestone)
+        .where(
+            ProjectMilestone.project_id.in_(project_ids),
+            ProjectMilestone.archived_at.is_(None),
+        )
+        .order_by(ProjectMilestone.project_id, ProjectMilestone.planned_completion_date)
+    ).all()
+    milestone_map: dict[int, list[dict[str, Any]]] = {}
+    for ms in milestones:
+        milestone_map.setdefault(ms.project_id, []).append({"id": ms.id, "name": ms.name})
     activity_types = active_activity_types(session)
     categories = active_testing_categories(session)
     settings = app_settings.load(session)
@@ -95,6 +112,7 @@ def _form_options(session: Session) -> dict[str, Any]:
                 {"id": p.id, "label": f"{p.code} — {p.name}", "status": p.status} for p in projects
             ],
             "phases": phase_map,
+            "milestones": milestone_map,
             "activityTypes": [
                 {"id": a.id, "label": a.label, "testing": a.is_testing} for a in activity_types
             ],
@@ -381,6 +399,34 @@ def entry_detail(entry_id: int, ctx: PageContext = Depends(page_context)) -> Res
     work_ids = [w.id for w in entry.works]
     entry_comments = list_comments(ctx.session, "daily_entry", entry.id)
     work_comments = list_comments_bulk(ctx.session, "project_work_entry", work_ids)
+    linked_blockers = list(
+        ctx.session.scalars(
+            select(Blocker)
+            .where(Blocker.daily_entry_id == entry.id, Blocker.archived_at.is_(None))
+            .order_by(Blocker.id.desc())
+        ).all()
+    )
+    linked_risks = list(
+        ctx.session.scalars(
+            select(Risk)
+            .where(Risk.daily_entry_id == entry.id, Risk.archived_at.is_(None))
+            .order_by(Risk.id.desc())
+        ).all()
+    )
+    linked_dependencies = list(
+        ctx.session.scalars(
+            select(Dependency)
+            .where(Dependency.daily_entry_id == entry.id, Dependency.archived_at.is_(None))
+            .order_by(Dependency.id.desc())
+        ).all()
+    )
+    linked_actions = list(
+        ctx.session.scalars(
+            select(ActionItem)
+            .where(ActionItem.daily_entry_id == entry.id, ActionItem.archived_at.is_(None))
+            .order_by(ActionItem.id.desc())
+        ).all()
+    )
     history = list_history(
         "daily_entry",
         entry.id,
@@ -394,6 +440,10 @@ def entry_detail(entry_id: int, ctx: PageContext = Depends(page_context)) -> Res
             "tab": tab,
             "summary": summary,
             "followups": followups,
+            "linked_blockers": linked_blockers,
+            "linked_risks": linked_risks,
+            "linked_dependencies": linked_dependencies,
+            "linked_actions": linked_actions,
             "rates": metric_rows,
             "utilization": ratio_pct(entry.calc_productive_min, entry.calc_available_min),
             "allocation": ratio_pct(entry.calc_project_min, entry.calc_available_min),

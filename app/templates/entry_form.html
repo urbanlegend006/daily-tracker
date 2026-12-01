@@ -67,16 +67,16 @@
           </div></div>
         </details>
       </section>
-      <div class="d-flex flex-wrap gap-2 mt-4">
-        <button type="submit" name="intent" value="draft" class="btn btn-outline-primary"><i class="bi bi-save" aria-hidden="true"></i> Save draft</button>
-        <button type="submit" name="intent" value="submit" class="btn btn-primary" data-confirm="Save and submit this daily entry?"><i class="bi bi-send" aria-hidden="true"></i> Submit entry</button>
-        <a href="{{ '/entries/' ~ entry.id if entry else '/entries' }}" class="btn btn-link text-secondary">Cancel</a>
-      </div>
     </div>
     <aside class="col-12 col-xl-4">
       <div class="card shadow-sm summary-card">
         <div class="card-header bg-white"><h2 class="h5 mb-0"><i class="bi bi-calculator text-primary me-1" aria-hidden="true"></i> Calculated totals</h2></div>
         <div id="totals-panel" aria-live="polite"><div class="card-body text-secondary small">Calculating…</div></div>
+        <div class="card-body border-top d-grid gap-2">
+          <button type="submit" name="intent" value="submit" class="btn btn-primary" data-confirm="Save and submit this daily entry?"><i class="bi bi-send" aria-hidden="true"></i> Submit entry</button>
+          <button type="submit" name="intent" value="draft" class="btn btn-outline-primary"><i class="bi bi-save" aria-hidden="true"></i> Save draft</button>
+          <a href="{{ '/entries/' ~ entry.id if entry else '/entries' }}" class="btn btn-sm btn-link text-secondary">Cancel</a>
+        </div>
         <div class="card-footer bg-white small text-secondary">Totals are calculated by the server with the same rules used on submission.</div>
       </div>
     </aside>

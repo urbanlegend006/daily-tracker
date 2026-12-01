@@ -886,3 +886,30 @@ def test_notification_bell_dropdown_and_inbox(
     page.click("button:has-text('Mark all as read')")
     expect(page.locator("#nav-bell-badge")).to_have_class("notification-badge d-none")
     assert console_errors == []
+
+
+def test_daily_entry_quick_hours_capacity_bar_and_risk_preview(
+    page: Page, live_server: str, console_errors: list[str]
+) -> None:
+    login(page, live_server, "john")
+    page.goto(f"{live_server}/entries/new?work_date=2026-11-28")
+    page.click("#add-work")
+    row = page.locator(".work-row").first
+    row.locator('[data-field="project_id"]').select_option(label="P1 — Project 1")
+    row.locator('[data-field="activity_type_id"]').select_option(label="UI automation")
+    row.locator('[data-field="title"]').fill("Quick hours capacity bar test")
+    row.locator(".quick-hours-btn[data-hours='4']").click()
+    expect(row.locator('[data-field="hours"]')).to_have_value("4")
+    expect(page.locator("#totals-panel")).to_contain_text("4.00 / 8.00 h")
+    expect(page.locator("#totals-panel progress.capacity-progress")).to_have_count(1)
+
+    row.locator('[data-field="has_risk"]').check()
+    expect(row.locator(".risk-fields")).to_be_visible()
+    row.locator('[data-field="has_dependency"]').check()
+    expect(row.locator(".dependency-fields")).to_be_visible()
+
+    page.goto(f"{live_server}/raid/new?kind=risks")
+    page.select_option("#f-probability", "5")
+    page.select_option("#f-impact", "4")
+    expect(page.locator("#risk-score-preview")).to_contain_text("20 · Critical")
+    assert console_errors == []

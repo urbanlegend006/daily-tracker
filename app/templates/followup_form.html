@@ -4,19 +4,52 @@
 {% from "partials/history_tab.html" import history_tab %}
 {% block title %}{{ 'Follow-up #' ~ followup.id if followup else 'New follow-up' }}{% endblock %}
 {% block content %}
-<h1 class="h2 mb-1">{{ 'Follow-up #' ~ followup.id if followup else 'New follow-up' }}</h1>
-<p class="text-secondary">
-  {% if work %}
-    <a href="/projects/{{ work.project_id }}?tab=followups">{{ work.project.code }}</a> · <a href="/entries/{{ work.daily_entry_id }}">{{ work.daily_entry.user.display_name }} · {{ work.daily_entry.work_date|date }}</a> · {{ work.title }}
-  {% elif followup %}
-    <a href="/projects/{{ followup.project_id }}?tab=followups">{{ followup.project.code }} — {{ followup.project.name }}</a>
-    {% if followup.daily_entry %} · <a href="/entries/{{ followup.daily_entry_id }}">{{ followup.daily_entry.user.display_name }} · {{ followup.daily_entry.work_date|date }}</a>{% endif %}
-  {% else %}
-    Link this follow-up to a project and optionally a daily entry or task.
+<div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-2">
+  <div>
+    <h1 class="h2 mb-1">{{ 'Follow-up #' ~ followup.id if followup else 'New follow-up' }}</h1>
+    <p class="text-secondary mb-0">
+      {% if work %}
+        <a href="/projects/{{ work.project_id }}?tab=followups">{{ work.project.code }}</a> · <a href="/entries/{{ work.daily_entry_id }}">{{ work.daily_entry.user.display_name }} · {{ work.daily_entry.work_date|date }}</a> · {{ work.title }}
+      {% elif followup %}
+        <a href="/projects/{{ followup.project_id }}?tab=followups">{{ followup.project.code }} — {{ followup.project.name }}</a>
+        {% if followup.daily_entry %} · <a href="/entries/{{ followup.daily_entry_id }}">{{ followup.daily_entry.user.display_name }} · {{ followup.daily_entry.work_date|date }}</a>{% endif %}
+      {% else %}
+        Link this follow-up to a project and optionally a daily entry or task.
+      {% endif %}
+      {% if metric %} · {{ metric.testing_category.label }} metrics: {{ metric.failed }} failed of {{ metric.executed }} executed{% endif %}
+      {% if followup %} · {{ badge('review_status', followup.review_status) }} {{ badge('priority', followup.priority) }} {{ overdue_badge(overdue_at('followup', followup.review_status, followup.due_at)) }}{% endif %}
+    </p>
+  </div>
+  {% if followup %}
+  <div class="d-flex flex-wrap gap-2">
+    <a class="btn btn-sm btn-outline-secondary" href="/projects/{{ followup.project_id }}?tab=followups"><i class="bi bi-kanban" aria-hidden="true"></i> Project</a>
+    {% if followup.daily_entry_id %}
+      <a class="btn btn-sm btn-outline-secondary" href="/entries/{{ followup.daily_entry_id }}"><i class="bi bi-calendar-check" aria-hidden="true"></i> Source entry</a>
+    {% endif %}
+    {% if can_raid %}
+      <a class="btn btn-sm btn-outline-primary" href="/raid/new?kind=actions&project_id={{ followup.project_id }}&link=followup:{{ followup.id }}{% if followup.daily_entry_id %}&daily_entry_id={{ followup.daily_entry_id }}{% endif %}{% if followup.work_entry_id %}&work_entry_id={{ followup.work_entry_id }}{% endif %}"><i class="bi bi-list-check" aria-hidden="true"></i> Create action item</a>
+    {% endif %}
+  </div>
   {% endif %}
-  {% if metric %} · {{ metric.testing_category.label }} metrics: {{ metric.failed }} failed of {{ metric.executed }} executed{% endif %}
-  {% if followup %} · {{ badge('review_status', followup.review_status) }} {{ overdue_badge(overdue_at('followup', followup.review_status, followup.due_at)) }}{% endif %}
-</p>
+</div>
+
+{% if followup %}
+<div class="card card-body py-2 mb-3 d-flex flex-row flex-wrap align-items-center justify-content-between gap-2">
+  <span class="small fw-semibold text-secondary">Quick phase change:</span>
+  <div class="d-flex flex-wrap gap-1">
+    {% for code, text in choices.FOLLOWUP_REVIEW_STATUSES %}
+      {% if code != 'closed' or can_close %}
+      <form method="post" action="/followups/{{ followup.id }}/phase" class="d-inline">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <input type="hidden" name="review_status" value="{{ code }}">
+        <button type="submit" class="btn btn-sm {{ 'btn-primary' if followup.review_status == code else 'btn-outline-secondary' }}" {% if followup.review_status == code %}disabled{% endif %}>{{ text }}</button>
+      </form>
+      {% endif %}
+    {% endfor %}
+  </div>
+</div>
+{% endif %}
+
 {{ error_summary(errors) }}
 {% set users_opts = [] %}{% for u in users %}{% set _ = users_opts.append((u.id, u.display_name)) %}{% endfor %}
 {% set proj_opts = [] %}{% for p in projects %}{% set _ = proj_opts.append((p.id, p.code ~ ' — ' ~ p.name)) %}{% endfor %}
@@ -35,9 +68,21 @@
   {% if followup %}<input type="hidden" name="version" value="{{ form.get('version') or followup.version }}">{% endif %}
   <div class="row g-3">
     {% if not work %}
-      {{ select('project_id', 'Project', proj_opts, form, field_errors, required=true, col='col-md-4') }}
-      {{ select('daily_entry_id', 'Day / Daily entry (optional)', entry_opts, form, field_errors, blank='None', col='col-md-4') }}
-      {{ select('work_entry_id', 'Task (optional)', work_opts, form, field_errors, blank='None', col='col-md-4') }}
+      <div class="col-md-4">
+        <label class="form-label" for="f-project_id">Project <span class="text-danger" aria-hidden="true">*</span></label>
+        <select class="form-select{% if 'project_id' in field_errors %} is-invalid{% endif %}" id="f-project_id" name="project_id" required
+                hx-get="/followups/partials/project-context" hx-target="#followup-project-context" hx-swap="outerHTML">
+          <option value="">Select…</option>
+          {% for code, text in proj_opts %}<option value="{{ code }}" {% if (form.get('project_id')|string) == (code|string) %}selected{% endif %}>{{ text }}</option>{% endfor %}
+        </select>
+        {% for message in field_errors.get('project_id', []) %}<div class="invalid-feedback d-block">{{ message }}</div>{% endfor %}
+      </div>
+      <div class="col-md-8">
+        <div class="row g-3" id="followup-project-context">
+          {{ select('daily_entry_id', 'Day / Daily entry (optional)', entry_opts, form, field_errors, blank='None', col='col-md-6') }}
+          {{ select('work_entry_id', 'Task (optional)', work_opts, form, field_errors, blank='None', col='col-md-6') }}
+        </div>
+      </div>
     {% endif %}
     {{ input('failure_summary', 'Follow-up summary', form, field_errors, type='textarea', required=true, col='col-12', attrs='minlength="10" maxlength="1000"') }}
     {{ select('review_status', 'Phase', choices.FOLLOWUP_REVIEW_STATUSES if can_close else choices.FOLLOWUP_REVIEW_STATUSES|rejectattr('0', 'equalto', 'closed')|list, form, field_errors, blank=None, col='col-md-4', help=None if can_close else 'Closing requires a lead or manager.') }}
@@ -45,9 +90,9 @@
     {{ select('review_owner_id', 'Owner', users_opts, form, field_errors, required=true, col='col-md-4') }}
     {{ input('target_review_date', 'Target date', form, field_errors, type='date', required=true, col='col-md-4') }}
     {{ select('failure_category', 'Category', choices.FAILURE_CATEGORIES, form, field_errors, required=true, col='col-md-4') }}
-    {{ input('affected_tests', 'Affected tests', form, field_errors, type='number', required=true, col='col-md-4', attrs='min="1" step="1"' ~ (' max="' ~ metric.failed ~ '"' if metric else '')) }}
+    {{ input('affected_tests', 'Affected tests', form, field_errors, type='number', required=metric is not none, col='col-md-4', attrs='min="' ~ ('1' if metric else '0') ~ '" step="1"' ~ (' max="' ~ metric.failed ~ '"' if metric else '')) }}
     <div class="col-12">
-      <details>
+      <details {% if field_errors.get('resolution') or (followup and followup.review_status == 'closed') %}open{% endif %}>
         <summary class="small fw-semibold text-primary">More details (root cause, action owner, resolution, link)</summary>
         <div class="row g-3 mt-1">
           {{ select('root_cause_status', 'Root-cause status', choices.ROOT_CAUSE, form, field_errors, blank=None, col='col-md-4') }}
@@ -55,7 +100,7 @@
           {{ input('target_review_time', 'Target time (' ~ settings.display_timezone ~ ')', form, field_errors, type='time', col='col-md-4') }}
           {{ input('reference_link', 'Reference link', form, field_errors, type='url', col='col-md-6', attrs='maxlength="500"') }}
           {{ input('resolution', 'Resolution', form, field_errors, type='textarea', col='col-md-6', help='Required before closing.') }}
-          {{ input('comments', 'Notes', form, field_errors, type='textarea', col='col-12') }}
+          {{ input('comments', 'Additional notes', form, field_errors, type='textarea', col='col-12') }}
         </div>
       </details>
     </div>
@@ -75,6 +120,19 @@
 
 {% if followup %}
 <p class="small text-secondary mt-2">Created {{ followup.created_at|datetime }} · updated {{ followup.updated_at|datetime }}{% if followup.completed_at %} · completed {{ followup.completed_at|datetime }}{% endif %}</p>
+{% if linked_actions %}
+<section class="card shadow-sm mt-3">
+  <div class="card-header bg-white"><h2 class="h6 mb-0">Linked action items ({{ linked_actions|length }})</h2></div>
+  <ul class="list-group list-group-flush">
+    {% for a in linked_actions %}
+    <li class="list-group-item d-flex justify-content-between align-items-center gap-2">
+      <a href="/raid/actions/{{ a.id }}">{{ a.description|truncate(90) }}</a>
+      <span>{{ badge('priority', a.priority) }} {{ badge('action_status', a.status) }}</span>
+    </li>
+    {% endfor %}
+  </ul>
+</section>
+{% endif %}
 {% if can_close %}
 <form method="post" action="/followups/{{ followup.id }}/archive" class="mt-2"><input type="hidden" name="csrf_token" value="{{ csrf_token }}">
   <button class="btn btn-sm btn-outline-secondary" type="submit" data-confirm="Archive this follow-up?"><i class="bi bi-archive" aria-hidden="true"></i> Archive</button></form>

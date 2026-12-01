@@ -49,6 +49,14 @@
     </tr>{% endfor %}</tbody>
   </table></div>
   {{ pagination(page, params, '/raid') }}
-  {% else %}<div class="card-body">{{ empty('No ' ~ meta.title|lower ~ ' match these filters.', 'clipboard-check') }}</div>{% endif %}
+  {% else %}
+  <div class="card-body text-center">
+    {{ empty('No ' ~ meta.title|lower ~ ' match these filters.', 'clipboard-check') }}
+    <div class="d-flex justify-content-center gap-2 pb-2">
+      {% if access.can('raid.create') %}<a class="btn btn-sm btn-primary" href="/raid/new?kind={{ kind }}">New {{ meta.singular }}</a>{% endif %}
+      <a class="btn btn-sm btn-outline-secondary" href="/raid?tab={{ kind }}">Clear filters</a>
+    </div>
+  </div>
+  {% endif %}
 </section>
 {% endblock %}

@@ -73,26 +73,61 @@
   const phaseOptions = (projectId) =>
     ((options.phases || {})[projectId] || []).map((phase) => [phase.id, phase.name]);
 
-  const populatePhases = (select, projectId, selectedId = "") => {
-    if (!projectId) {
-      select.replaceChildren(el("option", { value: "", text: "Select a project first" }));
+  const milestoneOptions = (projectId) =>
+    ((options.milestones || {})[projectId] || []).map((ms) => [ms.id, ms.name]);
+
+  const populateSelect = (select, items, selectedId, emptyProjectMsg, noItemsMsg, blankLabel) => {
+    if (!select) return;
+    if (!items && emptyProjectMsg) {
+      select.replaceChildren(el("option", { value: "", text: emptyProjectMsg }));
       select.disabled = true;
       return;
     }
-    const items = phaseOptions(projectId);
     if (!items.length) {
-      select.replaceChildren(el("option", { value: "", text: "No phases configured for this project" }));
+      select.replaceChildren(el("option", { value: "", text: noItemsMsg }));
       select.disabled = true;
       return;
     }
     select.disabled = false;
-    select.replaceChildren(el("option", { value: "", text: "No phase" }));
+    select.replaceChildren(el("option", { value: "", text: blankLabel }));
     items.forEach(([id, name]) => {
       const option = el("option", { value: id, text: name });
       if (String(selectedId ?? "") === String(id)) option.selected = true;
       select.append(option);
     });
   };
+
+  const populatePhases = (select, projectId, selectedId = "") => {
+    if (!projectId) {
+      populateSelect(select, null, "", "Select a project first", "", "");
+      return;
+    }
+    populateSelect(
+      select,
+      phaseOptions(projectId),
+      selectedId,
+      "",
+      "No phases configured for this project",
+      "No phase"
+    );
+  };
+
+  const populateMilestones = (select, projectId, selectedId = "") => {
+    if (!projectId) {
+      populateSelect(select, null, "", "Select a project first", "", "");
+      return;
+    }
+    populateSelect(
+      select,
+      milestoneOptions(projectId),
+      selectedId,
+      "",
+      "No milestones",
+      "No milestone"
+    );
+  };
+
+  const CORE_COUNTS = ["executed", "passed", "failed", "blocked"];
 
   const buildMetric = (container, data = {}) => {
     const group = el("fieldset", { className: "metric-group border rounded p-3" });
@@ -102,17 +137,34 @@
     row.append(field("Testing category", selectControl("testing_category_id",
       (options.categories || []).map((c) => [c.id, c.label]), data.testing_category_id, "Select…"), "col-sm-4", true));
     row.append(field("Execution type", selectControl("execution_type", options.executionTypes || [], data.execution_type || "manual"), "col-sm-4"));
-    row.append(field("Test suite", inputControl("test_suite", data.test_suite, "text", { maxlength: 120 }), "col-sm-4"));
-    row.append(field("Module", inputControl("module", data.module, "text", { maxlength: 120 }), "col-sm-4"));
-    row.append(field("Feature", inputControl("feature", data.feature, "text", { maxlength: 120 }), "col-sm-4"));
-    row.append(field("Component", inputControl("component", data.component, "text", { maxlength: 120 }), "col-sm-4"));
-    (options.countFields || []).forEach((name) => {
+    row.append(field("Test suite", inputControl("test_suite", data.test_suite, "text", { maxlength: 120, placeholder: "e.g. Smoke / API Regression" }), "col-sm-4"));
+    CORE_COUNTS.forEach((name) => {
       const input = inputControl(name, data[name] ?? 0, "number", { min: 0, step: 1, inputmode: "numeric" });
       input.classList.add("metric-count");
       row.append(field(countLabels[name] || name, input, "col-6 col-md-3"));
     });
-    row.append(field("Variance explanation", inputControl("variance_explanation", data.variance_explanation, "textarea", { maxlength: 1000 }), "col-md-6"));
-    row.append(field("Notes", inputControl("notes", data.notes, "textarea", { maxlength: 4000 }), "col-md-6"));
+
+    const extraFields = (options.countFields || []).filter((name) => !CORE_COUNTS.includes(name));
+    const hasExtended =
+      ["module", "feature", "component", "variance_explanation", "notes"].some((k) => Boolean(data[k]))
+      || extraFields.some((k) => Number(data[k] || 0) > 0);
+    const extraGrid = el("div", { className: "row g-2 mt-1" });
+    extraGrid.append(field("Module", inputControl("module", data.module, "text", { maxlength: 120 }), "col-sm-4"));
+    extraGrid.append(field("Feature", inputControl("feature", data.feature, "text", { maxlength: 120 }), "col-sm-4"));
+    extraGrid.append(field("Component", inputControl("component", data.component, "text", { maxlength: 120 }), "col-sm-4"));
+    extraFields.forEach((name) => {
+      const input = inputControl(name, data[name] ?? 0, "number", { min: 0, step: 1, inputmode: "numeric" });
+      input.classList.add("metric-count");
+      extraGrid.append(field(countLabels[name] || name, input, "col-6 col-md-3"));
+    });
+    extraGrid.append(field("Variance explanation", inputControl("variance_explanation", data.variance_explanation, "textarea", { maxlength: 1000 }), "col-md-6"));
+    extraGrid.append(field("Notes", inputControl("notes", data.notes, "textarea", { maxlength: 4000 }), "col-md-6"));
+    const extraDetails = el("details", { className: "col-12 metric-extra-details mt-1", open: hasExtended }, [
+      el("summary", { className: "small fw-semibold text-primary", text: "Extended design, automation & defect counts (optional)" }),
+      extraGrid,
+    ]);
+    row.append(extraDetails);
+
     const message = el("div", { className: "metric-check small text-danger col-12", role: "status" });
     row.append(message);
     const remove = el("button", { type: "button", className: "btn btn-sm btn-outline-danger remove-metric" }, [
@@ -133,23 +185,32 @@
     const project = selectControl("project_id", (options.projects || []).map((p) => [p.id, p.label]), data.project_id, "Select a project");
     const phase = selectControl("phase_id", [], "", "Select a project first");
     populatePhases(phase, data.project_id, data.phase_id);
+    const milestone = selectControl("milestone_id", [], "", "Select a project first");
+    populateMilestones(milestone, data.project_id, data.milestone_id);
     const activity = selectControl("activity_type_id", (options.activityTypes || []).map((a) => [a.id, a.label]), data.activity_type_id, "Select an activity type");
     grid.append(field("Project", project, "col-md-6", true));
-    grid.append(field("Project phase", phase, "col-md-6"));
+    grid.append(field("Project phase", phase, "col-md-3"));
+    grid.append(field("Milestone", milestone, "col-md-3"));
     grid.append(field("Activity type", activity, "col-md-6", true));
-    grid.append(field("Activity title", inputControl("title", data.title, "text", { maxlength: 200 }), "col-md-6", true));
-    grid.append(field("Hours", inputControl("hours", data.hours ?? "0", "number", { min: 0, max: 24, step: options.step || 0.25 }), "col-6 col-md-3", true));
-    grid.append(field("Status", selectControl("status", options.workStatuses || [], data.status || "in_progress"), "col-6 col-md-3"));
-    grid.append(field("Work-item progress (%)", inputControl("work_item_progress_pct", data.work_item_progress_pct, "number", { min: 0, max: 100, step: 1 }), "col-6 col-md-3"));
-    grid.append(field("Workstream", inputControl("workstream", data.workstream, "text", { maxlength: 120 }), "col-6 col-md-3"));
-    grid.append(field("Module", inputControl("module", data.module, "text", { maxlength: 120 }), "col-md-6"));
-    grid.append(field("Feature or component", inputControl("feature_component", data.feature_component, "text", { maxlength: 120 }), "col-md-6"));
-    grid.append(field("Activity description", inputControl("description", data.description, "textarea"), "col-12"));
-    grid.append(field("Work completed", inputControl("work_completed", data.work_completed, "textarea"), "col-md-6"));
-    grid.append(field("Work pending", inputControl("work_pending", data.work_pending, "textarea"), "col-md-6"));
-    grid.append(field("Next planned activity", inputControl("next_planned_activity", data.next_planned_activity, "textarea"), "col-md-6"));
-    grid.append(field("Progress made today", inputControl("progress_made", data.progress_made, "textarea"), "col-md-6"));
-    grid.append(el("div", { className: "col-12" }, [
+    grid.append(field("Activity title", inputControl("title", data.title, "text", { maxlength: 200, placeholder: "Short task summary" }), "col-md-6", true));
+
+    const hoursInput = inputControl("hours", data.hours ?? "0", "number", { min: 0, max: 24, step: options.step || 0.25 });
+    const quickHours = el("div", { className: "d-flex flex-wrap gap-1 mt-1" },
+      ["1", "2", "4", "8"].map((h) => el("button", {
+        type: "button",
+        className: "btn btn-sm btn-outline-secondary py-0 px-2 quick-hours-btn",
+        "data-hours": h,
+        text: `${h}h`,
+      }))
+    );
+    const hoursCol = field("Hours", hoursInput, "col-6 col-md-4", true);
+    hoursCol.append(quickHours);
+    grid.append(hoursCol);
+    grid.append(field("Status", selectControl("status", options.workStatuses || [], data.status || "in_progress"), "col-6 col-md-4"));
+    grid.append(field("Work-item progress (%)", inputControl("work_item_progress_pct", data.work_item_progress_pct, "number", { min: 0, max: 100, step: 1 }), "col-12 col-md-4"));
+    grid.append(field("Summary / description", inputControl("description", data.description, "textarea", { placeholder: "What was worked on today?" }), "col-12"));
+
+    grid.append(el("div", { className: "col-12 d-flex flex-wrap gap-3" }, [
       checkControl("has_blocker", "Blocker", data.has_blocker),
       checkControl("has_risk", "Risk", data.has_risk),
       checkControl("has_dependency", "Dependency", data.has_dependency),
@@ -158,7 +219,32 @@
     blockerBox.append(field("Blocker title", inputControl("blocker_title", data.blocker_title, "text", { maxlength: 200 }), "col-md-8"));
     blockerBox.append(field("Blocker severity", selectControl("blocker_severity", options.severities || [], data.blocker_severity || "medium"), "col-md-4"));
     grid.append(blockerBox);
-    grid.append(field("Comments", inputControl("comments", data.comments, "textarea"), "col-12"));
+
+    const riskBox = el("div", { className: "col-12 row g-2 risk-fields" });
+    riskBox.append(field("Risk title (creates linked risk)", inputControl("risk_title", data.risk_title, "text", { maxlength: 200, placeholder: "Optional: log a new risk" }), "col-md-8"));
+    riskBox.append(field("Risk impact (1–5)", selectControl("risk_impact", [[1,"1 — Minimal"],[2,"2 — Minor"],[3,"3 — Moderate"],[4,"4 — Major"],[5,"5 — Severe"]], data.risk_impact || "3"), "col-md-4"));
+    grid.append(riskBox);
+
+    const depBox = el("div", { className: "col-12 row g-2 dependency-fields" });
+    depBox.append(field("Dependency description (creates linked item)", inputControl("dependency_title", data.dependency_title, "text", { maxlength: 500, placeholder: "Optional: log a new dependency" }), "col-md-8"));
+    depBox.append(field("Required by", inputControl("dependency_required_by", data.dependency_required_by, "date"), "col-md-4"));
+    grid.append(depBox);
+
+    const hasMoreWork = ["workstream", "module", "feature_component", "work_completed", "work_pending",
+      "next_planned_activity", "progress_made", "comments"].some((k) => Boolean(data[k]));
+    const moreGrid = el("div", { className: "row g-3 mt-1" });
+    moreGrid.append(field("Workstream", inputControl("workstream", data.workstream, "text", { maxlength: 120 }), "col-md-4"));
+    moreGrid.append(field("Module", inputControl("module", data.module, "text", { maxlength: 120 }), "col-md-4"));
+    moreGrid.append(field("Feature or component", inputControl("feature_component", data.feature_component, "text", { maxlength: 120 }), "col-md-4"));
+    moreGrid.append(field("Work completed", inputControl("work_completed", data.work_completed, "textarea"), "col-md-6"));
+    moreGrid.append(field("Work pending", inputControl("work_pending", data.work_pending, "textarea"), "col-md-6"));
+    moreGrid.append(field("Next planned activity", inputControl("next_planned_activity", data.next_planned_activity, "textarea"), "col-md-6"));
+    moreGrid.append(field("Progress made today", inputControl("progress_made", data.progress_made, "textarea"), "col-md-6"));
+    moreGrid.append(field("Task notes", inputControl("comments", data.comments, "textarea"), "col-12"));
+    grid.append(el("details", { className: "col-12 work-extra-details", open: hasMoreWork }, [
+      el("summary", { className: "small fw-semibold text-primary", text: "Detailed breakdown & task notes (optional)" }),
+      moreGrid,
+    ]));
 
     const metrics = el("div", { className: "vstack gap-2 metric-list" });
     const addMetric = el("button", { type: "button", className: "btn btn-sm btn-outline-secondary add-metric" }, [
@@ -186,6 +272,10 @@
     const status = row.querySelector('[data-field="status"]').value;
     const blocker = row.querySelector('[data-field="has_blocker"]').checked || status === "blocked";
     row.querySelector(".blocker-fields").hidden = !blocker;
+    const riskBox = row.querySelector(".risk-fields");
+    if (riskBox) riskBox.hidden = !row.querySelector('[data-field="has_risk"]').checked;
+    const depBox = row.querySelector(".dependency-fields");
+    if (depBox) depBox.hidden = !row.querySelector('[data-field="has_dependency"]').checked;
     const activityId = row.querySelector('[data-field="activity_type_id"]').value;
     const activity = (options.activityTypes || []).find((a) => String(a.id) === activityId);
     const details = row.querySelector(".metric-details");
@@ -222,6 +312,7 @@
       id: toInt(ownValue(row, "id")),
       project_id: toInt(ownValue(row, "project_id")) || 0,
       phase_id: toInt(ownValue(row, "phase_id")),
+      milestone_id: toInt(ownValue(row, "milestone_id")),
       activity_type_id: toInt(ownValue(row, "activity_type_id")) || 0,
       title: ownValue(row, "title"),
       hours: ownValue(row, "hours") || "0",
@@ -231,6 +322,7 @@
       has_risk: ownValue(row, "has_risk"),
       has_dependency: ownValue(row, "has_dependency"),
       blocker_severity: ownValue(row, "blocker_severity"),
+      risk_impact: toInt(ownValue(row, "risk_impact")) || 3,
       metrics: [...row.querySelectorAll(".metric-group")].map((group) => {
         const metric = {
           id: toInt(ownValue(group, "id")),
@@ -248,7 +340,8 @@
       }),
     };
     ["workstream", "module", "feature_component", "description", "work_completed", "work_pending",
-      "next_planned_activity", "progress_made", "comments", "blocker_title"].forEach((name) => {
+      "next_planned_activity", "progress_made", "comments", "blocker_title", "risk_title",
+      "dependency_title", "dependency_required_by"].forEach((name) => {
       work[name] = ownValue(row, name) || null;
     });
     return work;
@@ -309,10 +402,18 @@
   });
 
   list.addEventListener("click", (event) => {
+    const quickHours = event.target.closest(".quick-hours-btn");
     const removeWork = event.target.closest(".remove-work");
     const removeMetric = event.target.closest(".remove-metric");
     const addMetric = event.target.closest(".add-metric");
-    if (removeWork) {
+    if (quickHours) {
+      const row = quickHours.closest(".work-row");
+      const hoursNode = own(row, "hours");
+      if (hoursNode) {
+        hoursNode.value = quickHours.dataset.hours || "0";
+        sync();
+      }
+    } else if (removeWork) {
       const row = removeWork.closest(".work-row");
       const saved = ownValue(row, "id");
       if (saved && !window.confirm("Remove this saved project-work section when you save?")) return;
@@ -335,6 +436,7 @@
     const row = event.target.closest(".work-row");
     if (row && event.target.dataset.field === "project_id") {
       populatePhases(own(row, "phase_id"), event.target.value);
+      populateMilestones(own(row, "milestone_id"), event.target.value);
     }
     if (row) syncWorkRow(row);
   });

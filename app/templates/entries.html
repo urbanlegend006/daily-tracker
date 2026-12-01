@@ -25,7 +25,13 @@
   </table></div>
   {{ pagination(page, params, '/entries') }}
   {% else %}
-  <div class="card-body">{{ empty('No entries match. Create your first daily entry to get started.', 'calendar-plus') }}</div>
+  <div class="card-body text-center">
+    {{ empty('No entries match. Create your first daily entry to get started.', 'calendar-plus') }}
+    <div class="d-flex justify-content-center gap-2 pb-2">
+      <a class="btn btn-sm btn-primary" href="/entries/new">New entry</a>
+      {% if status %}<a class="btn btn-sm btn-outline-secondary" href="/entries">Clear filters</a>{% endif %}
+    </div>
+  </div>
   {% endif %}
 </section>
 {% endblock %}

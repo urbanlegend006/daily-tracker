@@ -38,6 +38,14 @@
       </tr>{% endfor %}</tbody>
   </table></div>
   {{ pagination(page, params, '/followups') }}
-  {% else %}<div class="card-body">{{ empty('No follow-ups match these filters.', 'flag') }}</div>{% endif %}
+  {% else %}
+  <div class="card-body text-center">
+    {{ empty('No follow-ups match these filters.', 'flag') }}
+    <div class="d-flex justify-content-center gap-2 pb-2">
+      {% if access.can('followup.create') %}<a class="btn btn-sm btn-primary" href="/followups/new">New follow-up</a>{% endif %}
+      <a class="btn btn-sm btn-outline-secondary" href="/followups">Clear filters</a>
+    </div>
+  </div>
+  {% endif %}
 </section>
 {% endblock %}

@@ -10,16 +10,19 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session, selectinload
 
 from app.calculations.capacity import CapacityTotals, calculate_capacity
+from app.calculations.risk import risk_score, risk_severity
 from app.domain.errors import DomainError, FieldError, Validation, check_version
 from app.models import (
     ActivityType,
     Blocker,
     DailyEntry,
+    Dependency,
     FailureFollowUp,
     Project,
     ProjectAssignment,
     ProjectPhase,
     ProjectWorkEntry,
+    Risk,
     TestingCategory,
     TestMetricEntry,
     User,
@@ -49,6 +52,7 @@ ENTRY_AUDIT_FIELDS = (
 WORK_FIELDS = (
     "project_id",
     "phase_id",
+    "milestone_id",
     "workstream",
     "module",
     "feature_component",
@@ -575,17 +579,16 @@ def _create_blockers(
     pairs: list[tuple[WorkInput, ProjectWorkEntry]],
     actor: User,
 ) -> None:
+    settings = app_settings.load(session)
     for data, work in pairs:
-        if not data.blocker_title:
-            continue
-        exists = session.scalar(
-            select(Blocker.id).where(
-                Blocker.work_entry_id == work.id, Blocker.title == data.blocker_title
+        if data.blocker_title:
+            exists = session.scalar(
+                select(Blocker.id).where(
+                    Blocker.work_entry_id == work.id, Blocker.title == data.blocker_title
+                )
             )
-        )
-        if exists is None:
-            session.add(
-                Blocker(
+            if exists is None:
+                blocker = Blocker(
                     project_id=work.project_id,
                     daily_entry_id=entry.id,
                     work_entry_id=work.id,
@@ -597,7 +600,67 @@ def _create_blockers(
                     status="open",
                     created_by_id=actor.id,
                 )
+                session.add(blocker)
+                session.flush()
+                notifications.notify_raid(session, actor, "blocker", blocker, created=True)
+
+        if data.has_risk and data.risk_title:
+            risk_exists = session.scalar(
+                select(Risk.id).where(Risk.work_entry_id == work.id, Risk.title == data.risk_title)
             )
+            if risk_exists is None:
+                prob = 3
+                score = risk_score(prob, data.risk_impact)
+                sev = risk_severity(
+                    score,
+                    low_max=int(settings.risk_band_low_max),
+                    medium_max=int(settings.risk_band_medium_max),
+                    high_max=int(settings.risk_band_high_max),
+                )
+                risk = Risk(
+                    project_id=work.project_id,
+                    daily_entry_id=entry.id,
+                    work_entry_id=work.id,
+                    title=data.risk_title,
+                    description=data.description,
+                    category="other",
+                    probability=prob,
+                    impact=data.risk_impact,
+                    risk_score=score,
+                    severity=sev,
+                    owner_id=actor.id,
+                    identified_date=entry.work_date,
+                    target_date=entry.work_date,
+                    status="open",
+                    created_by_id=actor.id,
+                )
+                session.add(risk)
+                session.flush()
+                notifications.notify_raid(session, actor, "risk", risk, created=True)
+
+        if data.has_dependency and data.dependency_title:
+            dep_exists = session.scalar(
+                select(Dependency.id).where(
+                    Dependency.work_entry_id == work.id,
+                    Dependency.description == data.dependency_title,
+                )
+            )
+            if dep_exists is None:
+                dep = Dependency(
+                    project_id=work.project_id,
+                    daily_entry_id=entry.id,
+                    work_entry_id=work.id,
+                    dependency_type="other",
+                    is_external=False,
+                    owner_id=actor.id,
+                    description=data.dependency_title,
+                    required_by_date=data.dependency_required_by or entry.work_date,
+                    status="open",
+                    created_by_id=actor.id,
+                )
+                session.add(dep)
+                session.flush()
+                notifications.notify_raid(session, actor, "dependency", dep, created=True)
 
 
 def load_entry(session: Session, entry_id: int) -> DailyEntry:
@@ -606,6 +669,8 @@ def load_entry(session: Session, entry_id: int) -> DailyEntry:
         .options(
             selectinload(DailyEntry.works).selectinload(ProjectWorkEntry.metrics),
             selectinload(DailyEntry.works).selectinload(ProjectWorkEntry.project),
+            selectinload(DailyEntry.works).selectinload(ProjectWorkEntry.phase),
+            selectinload(DailyEntry.works).selectinload(ProjectWorkEntry.milestone),
             selectinload(DailyEntry.works).selectinload(ProjectWorkEntry.activity_type),
             selectinload(DailyEntry.comments),
         )
@@ -629,6 +694,7 @@ def entry_to_form(entry: DailyEntry, *, copy: bool = False) -> dict[str, Any]:
                 "id": None if copy else work.id,
                 "project_id": work.project_id,
                 "phase_id": work.phase_id,
+                "milestone_id": work.milestone_id,
                 "workstream": work.workstream,
                 "module": work.module,
                 "feature_component": work.feature_component,

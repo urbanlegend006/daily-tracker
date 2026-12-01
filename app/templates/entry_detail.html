@@ -20,7 +20,7 @@
       <a class="btn btn-outline-warning" href="/followups/new?daily_entry_id={{ entry.id }}{% if entry.works %}&project_id={{ entry.works[0].project_id }}{% endif %}"><i class="bi bi-flag" aria-hidden="true"></i> New follow-up</a>
     {% endif %}
     {% if can_raid %}
-      <a class="btn btn-outline-secondary" href="/raid/new?kind=risks"><i class="bi bi-exclamation-triangle" aria-hidden="true"></i> Add RAID</a>
+      <a class="btn btn-outline-secondary" href="/raid/new?kind=risks{% if entry.works %}&project_id={{ entry.works[0].project_id }}{% endif %}&daily_entry_id={{ entry.id }}"><i class="bi bi-exclamation-triangle" aria-hidden="true"></i> Add RAID</a>
     {% endif %}
     {% if is_owner and entry.status == 'draft' and not entry.submitted_at and access.can('entry.discard') %}
       <form method="post" action="/entries/{{ entry.id }}/discard"><input type="hidden" name="csrf_token" value="{{ csrf_token }}">
@@ -54,9 +54,10 @@
             <div class="d-flex align-items-center gap-2">
               <span class="fw-semibold">{{ work.hours_min|hours }} h</span>
               {% if can_followup %}<a class="btn btn-sm btn-outline-warning" href="/followups/new?project_id={{ work.project_id }}&daily_entry_id={{ entry.id }}&work_entry_id={{ work.id }}"><i class="bi bi-flag" aria-hidden="true"></i> Follow-up</a>{% endif %}
+              {% if can_raid %}<a class="btn btn-sm btn-outline-secondary" href="/raid/new?kind=risks&project_id={{ work.project_id }}&daily_entry_id={{ entry.id }}&work_entry_id={{ work.id }}"><i class="bi bi-exclamation-triangle" aria-hidden="true"></i> Log RAID</a>{% endif %}
             </div>
           </div>
-          <p class="small text-secondary mb-2">{{ work.activity_type.label }}{% if work.phase %} · {{ work.phase.name }}{% endif %} · {{ badge('work_status', work.status) }}
+          <p class="small text-secondary mb-2">{{ work.activity_type.label }}{% if work.phase %} · {{ work.phase.name }}{% endif %}{% if work.milestone %} · <span class="badge text-bg-light border">Milestone: {{ work.milestone.name }}</span>{% endif %} · {{ badge('work_status', work.status) }}
             {% if work.work_item_progress_bp is not none %} · {{ work.work_item_progress_bp|bp_pct }} complete{% endif %}
             {% if work.has_blocker %} <span class="status-badge tone-red"><i class="bi bi-sign-stop" aria-hidden="true"></i> Blocker</span>{% endif %}
             {% if work.has_risk %} <span class="status-badge tone-amber"><i class="bi bi-exclamation-diamond" aria-hidden="true"></i> Risk</span>{% endif %}
@@ -64,7 +65,7 @@
             {% if work.assignment_warning %} <span class="status-badge tone-amber"><i class="bi bi-person-exclamation" aria-hidden="true"></i> Not assigned{% if work.assignment_confirmed_by_id %} (confirmed){% endif %}</span>{% endif %}
           </p>
           <dl class="row small mb-2">
-            {% for title, value in [('Workstream', work.workstream), ('Module', work.module), ('Feature / component', work.feature_component), ('Description', work.description), ('Work completed', work.work_completed), ('Work pending', work.work_pending), ('Next planned activity', work.next_planned_activity), ('Progress made', work.progress_made), ('Comments', work.comments)] if value %}
+            {% for title, value in [('Workstream', work.workstream), ('Module', work.module), ('Feature / component', work.feature_component), ('Description', work.description), ('Work completed', work.work_completed), ('Work pending', work.work_pending), ('Next planned activity', work.next_planned_activity), ('Progress made', work.progress_made), ('Task notes', work.comments)] if value %}
             <dt class="col-sm-4">{{ title }}</dt><dd class="col-sm-8">{{ value }}</dd>
             {% endfor %}
           </dl>
@@ -113,6 +114,37 @@
         </li>{% endfor %}</ul>
       {% else %}<div class="card-body">{{ empty('No follow-ups for this entry.', 'flag') }}</div>{% endif %}
     </section>
+    {% if linked_blockers or linked_risks or linked_dependencies or linked_actions %}
+    <section class="card shadow-sm mb-3" aria-labelledby="linked-raid-heading">
+      <div class="card-header bg-white"><h2 class="h5 mb-0" id="linked-raid-heading">Linked RAID items</h2></div>
+      <ul class="list-group list-group-flush">
+        {% for b in linked_blockers %}
+        <li class="list-group-item d-flex justify-content-between align-items-center gap-2">
+          <span><span class="badge text-bg-danger me-1">Blocker</span> <a href="/raid/blockers/{{ b.id }}">{{ b.title }}</a></span>
+          <span>{{ badge('severity', b.severity) }} {{ badge('blocker_status', b.status) }}</span>
+        </li>
+        {% endfor %}
+        {% for r in linked_risks %}
+        <li class="list-group-item d-flex justify-content-between align-items-center gap-2">
+          <span><span class="badge text-bg-warning me-1">Risk</span> <a href="/raid/risks/{{ r.id }}">{{ r.title }}</a></span>
+          <span>{{ badge('severity', r.severity) }} {{ badge('risk_status', r.status) }}</span>
+        </li>
+        {% endfor %}
+        {% for d in linked_dependencies %}
+        <li class="list-group-item d-flex justify-content-between align-items-center gap-2">
+          <span><span class="badge text-bg-info me-1">Dependency</span> <a href="/raid/dependencies/{{ d.id }}">{{ d.description|truncate(80) }}</a></span>
+          <span>{{ badge('dependency_status', d.status) }}</span>
+        </li>
+        {% endfor %}
+        {% for a in linked_actions %}
+        <li class="list-group-item d-flex justify-content-between align-items-center gap-2">
+          <span><span class="badge text-bg-secondary me-1">Action</span> <a href="/raid/actions/{{ a.id }}">{{ a.description|truncate(80) }}</a></span>
+          <span>{{ badge('priority', a.priority) }} {{ badge('action_status', a.status) }}</span>
+        </li>
+        {% endfor %}
+      </ul>
+    </section>
+    {% endif %}
     <section class="card shadow-sm" aria-labelledby="comments-heading">
       <div class="card-header bg-white"><h2 class="h5 mb-0" id="comments-heading">Review history</h2></div>
       {% if entry.comments %}

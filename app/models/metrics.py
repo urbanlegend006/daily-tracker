@@ -124,7 +124,7 @@ class TestMetricEntry(TimestampMixin, VersionMixin, Base):
 class FailureFollowUp(TimestampMixin, VersionMixin, Base):
     __tablename__ = "failure_follow_ups"
     __table_args__ = (
-        CheckConstraint("affected_tests >= 1", name="followup_affected_tests"),
+        CheckConstraint("affected_tests >= 0", name="followup_affected_tests"),
         CheckConstraint(_in("review_status", REVIEW_STATUSES), name="followup_review_status"),
         CheckConstraint(
             _in("root_cause_status", ROOT_CAUSE_STATUSES), name="followup_root_cause_status"
@@ -146,7 +146,7 @@ class FailureFollowUp(TimestampMixin, VersionMixin, Base):
     )
     metric_id: Mapped[int | None] = mapped_column(ForeignKey("test_metric_entries.id"))
     failure_summary: Mapped[str] = mapped_column(String(1000), nullable=False)
-    affected_tests: Mapped[int] = mapped_column(Integer, nullable=False)
+    affected_tests: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
     failure_category: Mapped[str] = mapped_column(String(80), nullable=False)
     root_cause_status: Mapped[str] = mapped_column(
         String(32), default="not_started", nullable=False

@@ -3,6 +3,7 @@
 from typing import Any
 
 from fastapi import Request
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.calculations.risk import risk_score, risk_severity
@@ -214,3 +215,39 @@ def set_archived(
 
 def owners_of(item: Any) -> set[int | None]:
     return {getattr(item, "owner_id", None), getattr(item, "created_by_id", None)}
+
+
+def linked_actions(session: Session, *, kind: str, item_id: int) -> list[ActionItem]:
+    """Return non-archived action items linked to a RAID item, follow-up, or milestone."""
+    column_map = {
+        "risks": ActionItem.risk_id,
+        "blockers": ActionItem.blocker_id,
+        "dependencies": ActionItem.dependency_id,
+        "followup": ActionItem.followup_id,
+        "milestone": ActionItem.milestone_id,
+    }
+    col = column_map.get(kind)
+    if col is None:
+        return []
+    return list(
+        session.scalars(
+            select(ActionItem)
+            .where(col == item_id, ActionItem.archived_at.is_(None))
+            .order_by(ActionItem.due_date.asc(), ActionItem.id.desc())
+        ).all()
+    )
+
+
+def action_link_summary(session: Session, item: ActionItem) -> tuple[str, str] | None:
+    """Resolve human-readable label and target URL for an ActionItem's linked parent."""
+    if item.risk_id and (risk := session.get(Risk, item.risk_id)):
+        return f"Risk #{risk.id}: {risk.title}", f"/raid/risks/{risk.id}"
+    if item.blocker_id and (blocker := session.get(Blocker, item.blocker_id)):
+        return f"Blocker #{blocker.id}: {blocker.title}", f"/raid/blockers/{blocker.id}"
+    if item.dependency_id and (dep := session.get(Dependency, item.dependency_id)):
+        return f"Dependency #{dep.id}: {dep.description[:60]}", f"/raid/dependencies/{dep.id}"
+    if item.followup_id and (fu := session.get(FailureFollowUp, item.followup_id)):
+        return f"Follow-up #{fu.id}: {fu.failure_summary[:60]}", f"/followups/{fu.id}"
+    if item.milestone_id and (ms := session.get(ProjectMilestone, item.milestone_id)):
+        return f"Milestone: {ms.name}", f"/projects/{ms.project_id}?tab=plan"
+    return None

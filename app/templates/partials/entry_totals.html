@@ -1,18 +1,39 @@
 {% if totals %}
+{% set pct_val = ((totals.total_recorded_min * 100 / totals.available_min)|round(0, 'floor')|int) if totals.available_min > 0 else (100 if totals.total_recorded_min > 0 else 0) %}
+{% set bar_width = 100 if pct_val > 100 else pct_val %}
+{% set bar_tone = 'bg-danger' if totals.overtime_min > 0 else ('bg-success' if totals.unaccounted_min == 0 and totals.available_min > 0 else 'bg-primary') %}
+<div class="px-3 pt-3 pb-2 border-bottom">
+  <div class="d-flex justify-content-between align-items-baseline small mb-1">
+    <span class="fw-semibold">Capacity logged</span>
+    <span class="mono-num">{{ totals.total_recorded_min|hours }} / {{ totals.available_min|hours }} h</span>
+  </div>
+  <progress class="capacity-progress {{ bar_tone }}" value="{{ bar_width }}" max="100" aria-label="Logged capacity"></progress>
+  <div class="small text-secondary mt-1">
+    {% if totals.overtime_min > 0 %}<span class="text-danger fw-semibold">+{{ totals.overtime_min|hours }} h overtime</span>
+    {% elif totals.unaccounted_min > 0 %}{{ totals.unaccounted_min|hours }} h remaining
+    {% elif totals.available_min > 0 %}<span class="text-success fw-semibold">Full capacity logged</span>
+    {% else %}On leave / zero capacity{% endif %}
+  </div>
+</div>
 <dl class="card-body summary-list mb-0">
   <div><dt>Project hours</dt><dd data-total="project">{{ totals.project_min|hours }}</dd></div>
   <div><dt>Non-project hours</dt><dd>{{ totals.non_project_min|hours }}</dd></div>
   <div><dt>Total recorded</dt><dd data-total="recorded">{{ totals.total_recorded_min|hours }}</dd></div>
   <div><dt>Available capacity</dt><dd data-total="available">{{ totals.available_min|hours }}</dd></div>
-  <div><dt>Productive hours</dt><dd>{{ totals.productive_min|hours }}</dd></div>
   <div><dt>Capacity utilization</dt><dd data-total="utilization">{{ utilization|pct }}</dd></div>
-  <div><dt>Project allocation utilization</dt><dd data-total="allocation">{{ allocation|pct }}</dd></div>
-  <div><dt>Overtime</dt><dd>{{ totals.overtime_min|hours }}</dd></div>
-  <div><dt>Unaccounted time</dt><dd>{{ totals.unaccounted_min|hours }}</dd></div>
   {% if tests and tests.executed %}
   <div><dt>Tests executed</dt><dd>{{ tests.executed }} ({{ tests.passed }} passed, {{ tests.failed }} failed)</dd></div>
   {% endif %}
 </dl>
+<details class="px-3 pb-2 small">
+  <summary class="text-primary fw-semibold">More totals &amp; allocation</summary>
+  <dl class="summary-list mb-0 mt-1">
+    <div><dt>Productive hours</dt><dd>{{ totals.productive_min|hours }}</dd></div>
+    <div><dt>Project allocation utilization</dt><dd data-total="allocation">{{ allocation|pct }}</dd></div>
+    <div><dt>Overtime</dt><dd>{{ totals.overtime_min|hours }}</dd></div>
+    <div><dt>Unaccounted time</dt><dd>{{ totals.unaccounted_min|hours }}</dd></div>
+  </dl>
+</details>
 {% if groups %}
 <div class="px-3 pb-2">
   <h3 class="h6">Test-metric rates</h3>

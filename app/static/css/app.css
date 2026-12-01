@@ -1218,3 +1218,30 @@ details > summary {
   --bs-btn-hover-bg: var(--dt-accent);
   --bs-btn-hover-border-color: var(--dt-accent);
 }
+
+.capacity-progress {
+  display: block;
+  height: 0.55rem;
+  border-radius: var(--dt-radius-full);
+  overflow: hidden;
+  appearance: none;
+  background: var(--dt-gray-bg);
+}
+
+.capacity-progress::-webkit-progress-bar {
+  background: var(--dt-gray-bg);
+  border-radius: var(--dt-radius-full);
+}
+
+.capacity-progress.bg-primary::-webkit-progress-value { background: var(--dt-accent); }
+.capacity-progress.bg-success::-webkit-progress-value { background: var(--dt-green); }
+.capacity-progress.bg-danger::-webkit-progress-value { background: var(--dt-red); }
+.capacity-progress.bg-primary { accent-color: var(--dt-accent); }
+.capacity-progress.bg-success { accent-color: var(--dt-green); }
+.capacity-progress.bg-danger { accent-color: var(--dt-red); }
+
+.checkbox-list {
+  max-height: 7.5rem;
+  overflow-y: auto;
+  background: var(--dt-bg-input);
+}

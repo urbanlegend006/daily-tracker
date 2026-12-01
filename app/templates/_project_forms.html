@@ -2,75 +2,118 @@
 {% macro csrf_fields(item) -%}<input type="hidden" name="csrf_token" value="{{ csrf_token }}">{% if item %}<input type="hidden" name="version" value="{{ item.version }}">{% endif %}{%- endmacro %}
 
 {% macro assignment_form(project, people, f, fe, item) -%}
+{% set uid = 'a-' ~ (item.id if item else 'new') %}
 <form class="row g-2 mt-1" method="post" action="/projects/{{ project.id }}/assignments{{ '/' ~ item.id if item else '' }}">
   {{ csrf_fields(item) }}
   {{ select('user_id', 'Engineer', people, f, fe, required=true, col='col-md-4') }}
   {{ select('project_role', 'Project role', choices.PROJECT_ROLES, f, fe, blank=None, col='col-md-4') }}
   {{ input('allocation_pct', 'Allocation (%)', f, fe, type='number', col='col-md-2', attrs='min="0" max="100" step="0.01"') }}
   {{ input('planned_allocation_hours', 'Planned hours', f, fe, type='number', col='col-md-2', attrs='min="0" step="0.25"') }}
-  {{ input('start_date', 'Start date', f, fe, type='date', required=true, col='col-md-3') }}
-  {{ input('end_date', 'End date', f, fe, type='date', col='col-md-3') }}
-  {{ checkbox('is_active', 'Active', f.get('is_active') in [True, 'on', 'true'], col='col-md-2') }}
-  {{ input('notes', 'Notes', f, fe, col='col-md-4', attrs='maxlength="1000"') }}
+  {{ input('start_date', 'Start date', f, fe, type='date', required=true, col='col-md-4') }}
+  {{ input('end_date', 'End date', f, fe, type='date', col='col-md-4') }}
+  {{ checkbox('is_active', 'Active', f.get('is_active') in [True, 'on', 'true'], col='col-md-4') }}
+  <div class="col-12">
+    <a class="small text-primary text-decoration-none" data-bs-toggle="collapse" href="#extra-{{ uid }}" role="button" aria-expanded="{{ 'true' if f.get('notes') else 'false' }}">Notes (optional)</a>
+    <div class="collapse {% if f.get('notes') %}show{% endif %} mt-1" id="extra-{{ uid }}">
+      <div class="row g-2">{{ input('notes', 'Notes', f, fe, col='col-12', attrs='maxlength="1000"') }}</div>
+    </div>
+  </div>
   <div class="col-12"><button class="btn btn-sm btn-primary" type="submit">Save assignment</button></div>
 </form>
 {%- endmacro %}
 
 {% macro phase_form(project, f, fe, item) -%}
+{% set uid = 'ph-' ~ (item.id if item else 'new') %}
 <form class="row g-2 mt-1" method="post" action="/projects/{{ project.id }}/phases{{ '/' ~ item.id if item else '' }}">
   {{ csrf_fields(item) }}
   {{ input('name', 'Phase name', f, fe, required=true, col='col-md-5', attrs='maxlength="120"') }}
   {{ input('sequence', 'Order', f, fe, type='number', required=true, col='col-md-2', attrs='min="1" step="1"') }}
   {{ select('status', 'Status', choices.PHASE_STATUSES, f, fe, blank=None, col='col-md-3') }}
   {{ input('progress_pct', 'Progress (%)', f, fe, type='number', col='col-md-2', attrs='min="0" max="100" step="0.01"') }}
-  {{ input('planned_start_date', 'Planned start', f, fe, type='date', col='col-md-3') }}
-  {{ input('planned_end_date', 'Planned end', f, fe, type='date', col='col-md-3') }}
-  {{ input('actual_start_date', 'Actual start', f, fe, type='date', col='col-md-3') }}
-  {{ input('actual_end_date', 'Actual end', f, fe, type='date', col='col-md-3') }}
+  {{ input('planned_start_date', 'Planned start', f, fe, type='date', col='col-md-6') }}
+  {{ input('planned_end_date', 'Planned end', f, fe, type='date', col='col-md-6') }}
+  <div class="col-12">
+    <a class="small text-primary text-decoration-none" data-bs-toggle="collapse" href="#extra-{{ uid }}" role="button" aria-expanded="{{ 'true' if (f.get('actual_start_date') or f.get('actual_end_date')) else 'false' }}">Actual dates (optional)</a>
+    <div class="collapse {% if f.get('actual_start_date') or f.get('actual_end_date') %}show{% endif %} mt-1" id="extra-{{ uid }}">
+      <div class="row g-2">
+        {{ input('actual_start_date', 'Actual start', f, fe, type='date', col='col-md-6') }}
+        {{ input('actual_end_date', 'Actual end', f, fe, type='date', col='col-md-6') }}
+      </div>
+    </div>
+  </div>
   <div class="col-12"><button class="btn btn-sm btn-primary" type="submit">Save phase</button></div>
 </form>
 {%- endmacro %}
 
 {% macro milestone_form(project, phases, milestones, people, f, fe, item) -%}
 {% set phase_opts = [] %}{% for ph in phases %}{% set _ = phase_opts.append((ph.id, ph.name)) %}{% endfor %}
+{% set uid = 'ms-' ~ (item.id if item else 'new') %}
+{% set has_extra = f.get('planned_start_date') or f.get('actual_completion_date') or f.get('progress_pct') or f.get('depends_on_ids') or f.get('description') or f.get('comments') %}
 <form class="row g-2 mt-1" method="post" action="/projects/{{ project.id }}/milestones{{ '/' ~ item.id if item else '' }}">
   {{ csrf_fields(item) }}
-  {{ input('name', 'Milestone name', f, fe, required=true, col='col-md-5', attrs='maxlength="200"') }}
+  {{ input('name', 'Milestone name', f, fe, required=true, col='col-md-6', attrs='maxlength="200"') }}
   {{ select('phase_id', 'Phase', phase_opts, f, fe, blank='Not set', col='col-md-3') }}
-  {{ select('status', 'Status', choices.MILESTONE_STATUSES, f, fe, blank=None, col='col-md-2') }}
-  {{ select('priority', 'Priority', choices.PRIORITIES, f, fe, blank=None, col='col-md-2') }}
-  {{ input('planned_start_date', 'Planned start', f, fe, type='date', col='col-md-3') }}
-  {{ input('planned_completion_date', 'Planned completion', f, fe, type='date', required=true, col='col-md-3') }}
-  {{ input('actual_completion_date', 'Actual completion', f, fe, type='date', col='col-md-3') }}
   {{ select('owner_id', 'Owner', people, f, fe, blank='Not set', col='col-md-3') }}
+  {{ input('planned_completion_date', 'Planned completion', f, fe, type='date', required=true, col='col-md-3') }}
+  {{ select('status', 'Status', choices.MILESTONE_STATUSES, f, fe, blank=None, col='col-md-3') }}
+  {{ select('priority', 'Priority', choices.PRIORITIES, f, fe, blank=None, col='col-md-3') }}
   {{ input('weight_pct', 'Planned weight (%)', f, fe, type='number', col='col-md-3', attrs='min="0" max="100" step="0.01"') }}
-  {{ input('progress_pct', 'Progress (%)', f, fe, type='number', col='col-md-3', attrs='min="0" max="100" step="0.01"') }}
-  <div class="col-md-6"><label class="form-label" for="dep-{{ item.id if item else 'new' }}">Depends on</label>
-    {% set chosen = f.get('depends_on_ids') or [] %}
-    <select class="form-select" id="dep-{{ item.id if item else 'new' }}" name="depends_on_ids" multiple size="3">
-      {% for m in milestones if not item or m.id != item.id %}<option value="{{ m.id }}" {% if m.id in chosen or m.id|string in chosen %}selected{% endif %}>{{ m.name }}</option>{% endfor %}
-    </select>{% for message in fe.get('depends_on_ids', []) %}<div class="invalid-feedback d-block">{{ message }}</div>{% endfor %}</div>
-  {{ input('description', 'Description', f, fe, type='textarea', col='col-md-6') }}
-  {{ input('comments', 'Comments', f, fe, type='textarea', col='col-md-6') }}
+  <div class="col-12">
+    <a class="small text-primary text-decoration-none" data-bs-toggle="collapse" href="#extra-{{ uid }}" role="button" aria-expanded="{{ 'true' if has_extra else 'false' }}">Dates, dependencies &amp; notes (optional)</a>
+    <div class="collapse {% if has_extra %}show{% endif %} mt-1" id="extra-{{ uid }}">
+      <div class="row g-2">
+        {{ input('planned_start_date', 'Planned start', f, fe, type='date', col='col-md-4') }}
+        {{ input('actual_completion_date', 'Actual completion', f, fe, type='date', col='col-md-4') }}
+        {{ input('progress_pct', 'Progress (%)', f, fe, type='number', col='col-md-4', attrs='min="0" max="100" step="0.01"') }}
+        {% set other_ms = milestones|rejectattr('id', 'equalto', item.id if item else -1)|list %}
+        {% if other_ms %}
+        <div class="col-12">
+          <span class="form-label d-block">Depends on milestones</span>
+          {% set chosen = f.get('depends_on_ids') or [] %}
+          <div class="border rounded p-2 checkbox-list d-flex flex-wrap gap-3">
+            {% for m in other_ms %}
+            <div class="form-check">
+              <input class="form-check-input" type="checkbox" id="dep-{{ item.id if item else 'new' }}-{{ m.id }}" name="depends_on_ids" value="{{ m.id }}" {% if m.id in chosen or m.id|string in chosen %}checked{% endif %}>
+              <label class="form-check-label small" for="dep-{{ item.id if item else 'new' }}-{{ m.id }}">{{ m.name }}</label>
+            </div>
+            {% endfor %}
+          </div>
+          {% for message in fe.get('depends_on_ids', []) %}<div class="invalid-feedback d-block">{{ message }}</div>{% endfor %}
+        </div>
+        {% endif %}
+        {{ input('description', 'Description', f, fe, type='textarea', col='col-md-6') }}
+        {{ input('comments', 'Additional notes', f, fe, type='textarea', col='col-md-6') }}
+      </div>
+    </div>
+  </div>
   <div class="col-12"><button class="btn btn-sm btn-primary" type="submit">Save milestone</button></div>
 </form>
 {%- endmacro %}
 
 {% macro deliverable_form(project, milestones, people, f, fe, item) -%}
 {% set ms_opts = [] %}{% for m in milestones %}{% set _ = ms_opts.append((m.id, m.name)) %}{% endfor %}
+{% set uid = 'dl-' ~ (item.id if item else 'new') %}
+{% set has_extra = f.get('actual_date') or f.get('completion_pct') or f.get('acceptance_criteria') or f.get('description') or f.get('comments') %}
 <form class="row g-2 mt-1" method="post" action="/projects/{{ project.id }}/deliverables{{ '/' ~ item.id if item else '' }}">
   {{ csrf_fields(item) }}
-  {{ input('name', 'Deliverable name', f, fe, required=true, col='col-md-5', attrs='maxlength="200"') }}
-  {{ select('milestone_id', 'Milestone', ms_opts, f, fe, blank='Not set', col='col-md-4') }}
+  {{ input('name', 'Deliverable name', f, fe, required=true, col='col-md-6', attrs='maxlength="200"') }}
+  {{ select('milestone_id', 'Milestone', ms_opts, f, fe, blank='Not set', col='col-md-3') }}
   {{ select('owner_id', 'Owner', people, f, fe, blank='Not set', col='col-md-3') }}
-  {{ input('planned_date', 'Planned date', f, fe, type='date', required=true, col='col-md-3') }}
-  {{ input('actual_date', 'Actual date', f, fe, type='date', col='col-md-3') }}
-  {{ select('status', 'Status', choices.DELIVERABLE_STATUSES, f, fe, blank=None, col='col-md-3') }}
-  {{ input('completion_pct', 'Completion (%)', f, fe, type='number', col='col-md-3', attrs='min="0" max="100" step="0.01"') }}
-  {{ select('acceptance_status', 'Acceptance status', choices.ACCEPTANCE_STATUSES, f, fe, blank=None, col='col-md-3') }}
-  {{ input('acceptance_criteria', 'Acceptance criteria', f, fe, type='textarea', col='col-md-9') }}
-  {{ input('description', 'Description', f, fe, type='textarea', col='col-md-6') }}
-  {{ input('comments', 'Comments', f, fe, type='textarea', col='col-md-6') }}
+  {{ input('planned_date', 'Planned date', f, fe, type='date', required=true, col='col-md-4') }}
+  {{ select('status', 'Status', choices.DELIVERABLE_STATUSES, f, fe, blank=None, col='col-md-4') }}
+  {{ select('acceptance_status', 'Acceptance status', choices.ACCEPTANCE_STATUSES, f, fe, blank=None, col='col-md-4') }}
+  <div class="col-12">
+    <a class="small text-primary text-decoration-none" data-bs-toggle="collapse" href="#extra-{{ uid }}" role="button" aria-expanded="{{ 'true' if has_extra else 'false' }}">Actuals, acceptance criteria &amp; notes (optional)</a>
+    <div class="collapse {% if has_extra %}show{% endif %} mt-1" id="extra-{{ uid }}">
+      <div class="row g-2">
+        {{ input('actual_date', 'Actual date', f, fe, type='date', col='col-md-4') }}
+        {{ input('completion_pct', 'Completion (%)', f, fe, type='number', col='col-md-4', attrs='min="0" max="100" step="0.01"') }}
+        {{ input('acceptance_criteria', 'Acceptance criteria', f, fe, type='textarea', col='col-md-12') }}
+        {{ input('description', 'Description', f, fe, type='textarea', col='col-md-6') }}
+        {{ input('comments', 'Additional notes', f, fe, type='textarea', col='col-md-6') }}
+      </div>
+    </div>
+  </div>
   <div class="col-12"><button class="btn btn-sm btn-primary" type="submit">Save deliverable</button></div>
 </form>
 {%- endmacro %}

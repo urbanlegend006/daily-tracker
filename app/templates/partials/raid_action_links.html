@@ -1,0 +1,4 @@
+{% from "_macros.html" import select %}
+<div id="raid-action-link-wrap">
+  {{ select('link', 'Related item', link_options, form, field_errors, blank='Not set', col='col-12', help='Optional: link to a risk, blocker, follow-up, milestone, or dependency in this project.') }}
+</div>
