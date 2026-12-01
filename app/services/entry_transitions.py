@@ -6,6 +6,7 @@ from sqlalchemy.orm import Session
 from app.domain.errors import DomainError
 from app.models import DailyEntry, ReviewComment
 from app.permissions.policy import Access
+from app.services import notifications
 from app.services.audit import record
 from app.utils.timeutil import utc_now
 
@@ -134,4 +135,5 @@ def transition_entry(
         previous_values={"status": previous_status},
         new_values={"status": entry.status},
     )
+    notifications.notify_entry_transition(session, actor, entry, action=action, reason=reason)
     session.flush()

@@ -18,7 +18,7 @@ from app.models import (
     User,
 )
 from app.schemas.raid import ActionInput, BlockerInput, DependencyInput, RiskInput
-from app.services import app_settings
+from app.services import app_settings, notifications
 from app.services.audit import capture, record
 from app.utils.timeutil import local_today, utc_now
 
@@ -77,6 +77,7 @@ def _save(
     for key, value in values.items():
         setattr(item, key, value)
     session.flush()
+    notifications.notify_raid(session, actor, entity_type, item, created=before is None)
     record(
         session,
         request,

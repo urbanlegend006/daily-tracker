@@ -34,7 +34,18 @@ from app.models import RequestLog
 from app.models.base import utc_now
 from app.permissions.catalog import ADMIN_ACCESS_HELP, ROLE_ACCESS_HELP, SCOPE_ACCESS_HELP
 from app.rate_limit import limiter
-from app.routes import admin, auth, comments, dashboard, entries, followups, projects, raid, search
+from app.routes import (
+    admin,
+    auth,
+    comments,
+    dashboard,
+    entries,
+    followups,
+    notifications,
+    projects,
+    raid,
+    search,
+)
 from app.routes.common import PasswordChangeRequired, SignInRequired, render, wants_html
 from app.services.retention import prune_activity
 
@@ -507,7 +518,18 @@ async def unhandled_error(request: Request, error: Exception) -> Response:
 
 
 app.mount("/static", StaticFiles(directory=ROOT / "app" / "static"), name="static")
-for module in (auth, dashboard, entries, followups, search, projects, raid, admin, comments):
+for module in (
+    auth,
+    dashboard,
+    entries,
+    followups,
+    search,
+    projects,
+    raid,
+    admin,
+    comments,
+    notifications,
+):
     app.include_router(module.router)
 app.include_router(api_router)
 

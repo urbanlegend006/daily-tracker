@@ -842,3 +842,47 @@ def test_accessibility_axe_login_and_dashboard(
     dashboard_results = axe.run(page)
     assert dashboard_results.violations_count == 0, dashboard_results.generate_report()
     assert console_errors == []
+
+
+def test_notification_bell_dropdown_and_inbox(
+    page: Page, live_server: str, live_database: Path, console_errors: list[str]
+) -> None:
+    with sqlite3.connect(live_database) as connection:
+        row = connection.execute(
+            "SELECT d.id FROM daily_entries d JOIN users u ON u.id = d.user_id "
+            "WHERE u.username = 'john' ORDER BY d.id ASC LIMIT 1"
+        ).fetchone()
+        assert row is not None
+        entry_id = int(row[0])
+
+    # Manager posts a comment on John's daily entry.
+    login(page, live_server, "manager")
+    page.goto(f"{live_server}/entries/{entry_id}")
+    page.locator("#comments textarea[name='body']").fill(
+        "Notification bell Playwright comment check."
+    )
+    page.locator("#comments button:has-text('Post comment')").click()
+    expect(page.locator("#comments")).to_contain_text("Notification bell Playwright comment check.")
+
+    # John signs in and inspects the notification bell beside the username.
+    page.click("button:has-text('Sign out')")
+    login(page, live_server, "john")
+    bell = page.locator("#notification-bell-btn")
+    expect(bell).to_be_visible()
+    expect(page.locator("#nav-bell-badge")).not_to_have_class("notification-badge d-none")
+
+    bell.click()
+    dropdown = page.locator("#notifications-dropdown-body")
+    expect(dropdown).to_be_visible()
+    expect(dropdown).to_contain_text("Notification bell Playwright comment check.")
+
+    dropdown.locator("a:has-text('View all notifications')").click()
+    expect(page.locator("h1")).to_contain_text("Notifications")
+    expect(page.locator("main")).to_contain_text("Notification bell Playwright comment check.")
+
+    axe_results = Axe().run(page)
+    assert axe_results.violations_count == 0, axe_results.generate_report()
+
+    page.click("button:has-text('Mark all as read')")
+    expect(page.locator("#nav-bell-badge")).to_have_class("notification-badge d-none")
+    assert console_errors == []

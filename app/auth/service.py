@@ -30,6 +30,7 @@ from app.models import (
     UserTeamAssignment,
 )
 from app.permissions.catalog import ASSIGNABLE_ROLES, DEFAULT_ROLE, PRIVILEGED_ROLE, ROLE_NAMES
+from app.services import notifications
 from app.services.audit import record
 from app.utils.timeutil import local_today, to_local, utc_now
 
@@ -395,6 +396,17 @@ def register(
         display_name=display_name,
         email=email,
         requested_role=requested_role,
+    )
+    notifications.notify_users(
+        session,
+        recipients=notifications.active_admin_ids(session),
+        actor=user,
+        category="request",
+        entity_type="user",
+        entity_id=user.id,
+        title=f"New account registration: {display_name}",
+        summary=f"{email} requested role {ROLE_NAMES.get(requested_role, requested_role)}",
+        link_url="/admin/users?status=pending",
     )
     return user
 

@@ -23,6 +23,7 @@ from app.routes.common import (
     redirect,
     render,
 )
+from app.services import notifications
 from app.services.audit import record
 
 router = APIRouter()
@@ -350,6 +351,17 @@ def forgot_password_submit(
                 entity_type="user",
                 entity_id=user.id,
                 action="password_reset_requested",
+            )
+            notifications.notify_users(
+                session,
+                recipients=notifications.active_admin_ids(session),
+                actor=user,
+                category="request",
+                entity_type="user",
+                entity_id=user.id,
+                title=f"Password reset requested by {user.display_name}",
+                summary=user.email or user.username,
+                link_url="/admin/users",
             )
             session.commit()
     return render(

@@ -1,0 +1,77 @@
+<div class="notification-menu-header">
+  <div class="d-flex align-items-center gap-2">
+    <strong class="small">Notifications</strong>
+    {% if unread_notification_count > 0 %}
+    <span class="badge rounded-pill text-bg-primary">{{ unread_notification_count }} unread</span>
+    {% endif %}
+  </div>
+  {% if unread_notification_count > 0 %}
+  <form method="post" action="/notifications/read-all"
+        hx-post="/notifications/read-all"
+        hx-target="#notifications-dropdown-body"
+        hx-swap="innerHTML"
+        class="d-inline">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <button type="submit" class="btn btn-link btn-sm p-0 text-decoration-none">Mark all read</button>
+  </form>
+  {% endif %}
+</div>
+
+{% if oob_badge %}
+{% if unread_notification_count > 0 %}
+<span class="notification-badge" id="nav-bell-badge" hx-swap-oob="outerHTML">{{ '99+' if unread_notification_count > 99 else unread_notification_count }}</span>
+{% else %}
+<span class="notification-badge d-none" id="nav-bell-badge" hx-swap-oob="outerHTML" aria-hidden="true">0</span>
+{% endif %}
+{% endif %}
+
+<div class="notification-menu-list">
+{% if notifications %}
+  {% for n in notifications %}
+  <div class="notification-item{% if not n.is_read %} notification-item-unread{% endif %}">
+    <form method="post" action="/notifications/{{ n.id }}/open" class="notification-item-open">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <button type="submit" class="notification-item-btn">
+        <span class="notification-icon notification-cat-{{ n.category }}" aria-hidden="true">
+          <i class="bi bi-{{ {
+            'comment': 'chat-left-text',
+            'reply': 'reply-fill',
+            'followup': 'flag',
+            'raid': 'exclamation-triangle',
+            'daily_entry': 'calendar-check',
+            'project': 'kanban',
+            'request': 'shield-check',
+          }.get(n.category, 'bell') }}"></i>
+        </span>
+        <span class="notification-item-content">
+          <span class="notification-item-title">{{ n.title }}</span>
+          {% if n.summary %}<span class="notification-item-summary">{{ n.summary }}</span>{% endif %}
+          <span class="notification-item-meta">{{ n.created_at|datetime }}</span>
+        </span>
+      </button>
+    </form>
+    {% if not n.is_read %}
+    <form method="post" action="/notifications/{{ n.id }}/read"
+          hx-post="/notifications/{{ n.id }}/read"
+          hx-target="#notifications-dropdown-body"
+          hx-swap="innerHTML"
+          class="notification-item-mark">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <button type="submit" class="btn btn-sm btn-link text-secondary p-1" title="Mark as read" aria-label="Mark notification as read">
+        <i class="bi bi-check2" aria-hidden="true"></i>
+      </button>
+    </form>
+    {% endif %}
+  </div>
+  {% endfor %}
+{% else %}
+  <div class="notification-empty text-secondary small">
+    <i class="bi bi-bell-slash d-block fs-4 mb-1" aria-hidden="true"></i>
+    No notifications yet. Activity, comments, replies, and feedback will appear here.
+  </div>
+{% endif %}
+</div>
+
+<div class="notification-menu-footer">
+  <a href="/notifications" class="btn btn-sm btn-outline-primary w-100">View all notifications</a>
+</div>

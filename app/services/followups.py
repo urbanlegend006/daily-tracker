@@ -14,7 +14,7 @@ from app.models import (
     User,
 )
 from app.schemas.raid import FollowUpInput
-from app.services import app_settings
+from app.services import app_settings, notifications
 from app.services.audit import capture, record
 from app.utils.timeutil import local_to_utc, utc_now
 
@@ -132,6 +132,7 @@ def save_followup(
     elif data.review_status not in CLOSED_STATUSES:
         followup.completed_at = None
     session.flush()
+    notifications.notify_followup(session, actor, followup, created=before is None)
     record(
         session,
         request,

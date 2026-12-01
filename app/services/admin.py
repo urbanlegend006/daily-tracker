@@ -28,6 +28,7 @@ from app.permissions.catalog import (
     PRIVILEGED_ROLE,
     SCOPE_RANK,
 )
+from app.services import notifications
 from app.services.audit import capture, record
 from app.utils.timeutil import utc_now
 
@@ -530,6 +531,7 @@ def create_role_request(
         action="role_request_create",
         new_values={"code": role_code, "name": clean_name, "grants": cleaned_grants},
     )
+    notifications.notify_role_request(session, actor, role_request, outcome="requested")
     return role_request
 
 
@@ -578,6 +580,7 @@ def approve_role_request(
         action="role_request_approve",
         new_values={"role_id": role.id, "code": role.code, "name": role.name},
     )
+    notifications.notify_role_request(session, actor, role_request, outcome="approved")
     return role
 
 
@@ -606,3 +609,4 @@ def reject_role_request(
         action="role_request_reject",
         new_values={"code": role_request.code, "review_notes": role_request.review_notes},
     )
+    notifications.notify_role_request(session, actor, role_request, outcome="rejected")

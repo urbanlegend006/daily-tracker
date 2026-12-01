@@ -10,6 +10,7 @@ from app.audit_store import get_store
 from app.database import write_intent
 from app.domain.errors import DomainError
 from app.models import AuditEvent, EntityComment, User
+from app.services import notifications
 from app.services.audit import record
 
 COMMENT_ENTITY_TYPES = frozenset(
@@ -107,6 +108,7 @@ def add_comment(
     )
     session.add(comment)
     session.flush()
+    notifications.notify_comment(session, actor, comment)
     record(
         session,
         request,

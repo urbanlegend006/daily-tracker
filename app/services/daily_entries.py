@@ -25,7 +25,7 @@ from app.models import (
     User,
 )
 from app.schemas.entries import COUNT_FIELDS, DailyEntryInput, MetricInput, WorkInput
-from app.services import app_settings
+from app.services import app_settings, notifications
 from app.services.audit import capture, record
 from app.utils.timeutil import local_today, utc_now
 
@@ -486,6 +486,7 @@ def save_entry(
             previous_values={"status": previous_status or "draft"},
             new_values={"status": "submitted", "action": action},
         )
+    notifications.notify_entry_activity(session, actor, entry, action=action)
     session.flush()
     return SaveResult(entry=entry, warnings=check.warnings, totals=totals)
 

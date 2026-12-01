@@ -41,6 +41,35 @@
         <span>Signed in as <strong>{{ actor.display_name }}</strong></span>
         {% if actor.roles %}<span class="header-role-badge">{{ actor.roles|map(attribute='name')|join(', ') }}</span>{% endif %}
       </span>
+      <div class="dropdown header-bell-wrap" id="notification-bell-wrap">
+        <button
+          type="button"
+          class="btn-header btn-bell"
+          id="notification-bell-btn"
+          data-bs-toggle="dropdown"
+          data-bs-auto-close="outside"
+          aria-expanded="false"
+          aria-label="Notifications{% if unread_notification_count %} ({{ unread_notification_count }} unread){% endif %}"
+          title="Notifications"
+          hx-get="/notifications/dropdown"
+          hx-target="#notifications-dropdown-body"
+          hx-trigger="click"
+          hx-swap="innerHTML"
+        >
+          <i class="bi bi-bell-fill" aria-hidden="true"></i>
+          <span hx-get="/notifications/badge" hx-trigger="every 60s" hx-swap="innerHTML">{% include "partials/notifications_badge.html" %}</span>
+        </button>
+        <div
+          class="dropdown-menu dropdown-menu-end notification-dropdown shadow-lg"
+          aria-labelledby="notification-bell-btn"
+          id="notifications-dropdown-body"
+        >
+          <div class="notification-empty text-secondary small">
+            <span class="spinner-border spinner-border-sm me-1" aria-hidden="true"></span>
+            Loading notifications…
+          </div>
+        </div>
+      </div>
       <a class="btn-header" href="/account/password"><i class="bi bi-key" aria-hidden="true"></i> <span class="d-none d-sm-inline">Change password</span></a>
       <form method="post" action="/logout" class="d-inline">
         <input type="hidden" name="csrf_token" value="{{ csrf_token }}">

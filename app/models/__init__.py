@@ -39,6 +39,7 @@ from app.models.system import (
     IdFloor,
     LoginAttemptWindow,
     NonWorkingDay,
+    Notification,
     RequestLog,
 )
 
@@ -60,6 +61,7 @@ __all__ = [
     "IdempotencyKey",
     "LoginAttemptWindow",
     "NonWorkingDay",
+    "Notification",
     "PasswordResetRequest",
     "Permission",
     "Project",

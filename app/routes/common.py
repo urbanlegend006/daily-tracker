@@ -23,6 +23,7 @@ from app.domain.errors import DomainError, FieldError
 from app.models import FormSubmissionToken, IdempotencyKey, User
 from app.permissions.catalog import ROLE_ACCESS_HELP, SCOPE_ACCESS_HELP
 from app.permissions.policy import Access, build_access, current_actor, require_csrf
+from app.services.notifications import unread_count
 from app.utils import formatting
 from app.utils.timeutil import local_today, utc_now
 
@@ -202,14 +203,17 @@ def render(
 ) -> Response:
     if isinstance(ctx, PageContext):
         request, actor, access = ctx.request, ctx.actor, ctx.access
+        unread = unread_count(ctx.session, ctx.actor.id)
     else:
         request, actor, access = ctx, None, None
+        unread = 0
     flashes = request.session.pop("flash", []) if "session" in request.scope else []
     base: dict[str, Any] = {
         "actor": actor,
         "access": access,
         "csrf_token": csrf_token(request) if "session" in request.scope else "",
         "nav": navigation(access),
+        "unread_notification_count": unread,
         "current_path": request.url.path,
         "flashes": flashes,
         "today": local_today(),

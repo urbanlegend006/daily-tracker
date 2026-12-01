@@ -27,6 +27,7 @@ from app.schemas.projects import (
     PhaseInput,
     ProjectInput,
 )
+from app.services import notifications
 from app.services.audit import capture, record
 from app.services.progress import configuration_for, milestone_weight_total
 from app.utils.timeutil import utc_now
@@ -174,6 +175,12 @@ def save_project(
             new_values={"status": project.status},
         )
     configuration_for(session, project.id)
+    notifications.notify_project_change(
+        session,
+        actor,
+        project,
+        action="created" if is_new else "updated",
+    )
     return project
 
 
@@ -219,6 +226,13 @@ def change_status(
         reason=reason,
         previous_values={"status": previous},
         new_values={"status": status},
+    )
+    notifications.notify_project_change(
+        session,
+        actor,
+        project,
+        action=f"moved to {status.replace('_', ' ')}",
+        summary=reason or f"{project.name} ({previous} → {status})",
     )
     session.flush()
 
@@ -357,6 +371,7 @@ def save_assignment(
         previous_values=before,
         new_values={**capture(assignment, fields), "project_id": project.id},
     )
+    notifications.notify_assignment_change(session, actor, project, assignment, created=is_new)
     return AssignmentResult(assignment, warnings)
 
 
