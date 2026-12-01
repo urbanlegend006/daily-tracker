@@ -235,8 +235,8 @@ class EntryOut(Out):
 class FollowUpOut(Out):
     id: int
     project_id: int
-    daily_entry_id: int
-    work_entry_id: int
+    daily_entry_id: int | None
+    work_entry_id: int | None
     metric_id: int | None
     failure_summary: str
     affected_tests: int

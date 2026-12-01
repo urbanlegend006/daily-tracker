@@ -33,6 +33,7 @@ from app.routes.common import (
     page_context,
     redirect,
     render,
+    safe_page_int,
 )
 from app.schemas.entries import COUNT_FIELDS, parse_entry
 from app.services import app_settings
@@ -196,7 +197,7 @@ def _posted_data(form: Any) -> dict[str, Any]:
 def entries_page(ctx: PageContext = Depends(page_context)) -> Response:
     ctx.access.require("entry.create")
     status = ctx.request.query_params.get("status") or None
-    page_number = max(1, int(ctx.request.query_params.get("page", "1") or 1))
+    page_number = safe_page_int(ctx.request.query_params.get("page"))
     statement = select(DailyEntry).where(
         DailyEntry.user_id == ctx.actor.id, DailyEntry.archived_at.is_(None)
     )
@@ -293,8 +294,13 @@ async def entry_create(ctx: PageContext = Depends(form_context)) -> Response:
 async def entry_copy(ctx: PageContext = Depends(form_context)) -> Response:
     ctx.access.require("entry.create")
     raw = await ctx.request.form()
+    source_raw = str(raw.get("source_id") or "").strip()
+    if not source_raw.isdigit():
+        raise DomainError("not_found", "Entry not found.", status_code=404)
+    source = load_entry(ctx.session, int(source_raw))
+    if not ctx.access.can_on_entry("entry.view", source):
+        raise DomainError("forbidden", "You cannot copy this entry.", status_code=403)
     try:
-        source = load_entry(ctx.session, int(str(raw.get("source_id") or 0)))
         team = _team_for(ctx.session, ctx.actor)
         entry = copy_entry(
             ctx.session,
@@ -428,6 +434,7 @@ def entry_detail(entry_id: int, ctx: PageContext = Depends(page_context)) -> Res
         ).all()
     )
     history = list_history(
+        ctx.session,
         "daily_entry",
         entry.id,
         extra_targets=[("project_work_entry", wid) for wid in work_ids],

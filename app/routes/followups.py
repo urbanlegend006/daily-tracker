@@ -19,6 +19,7 @@ from app.routes.common import (
     page_context,
     redirect,
     render,
+    safe_page_int,
 )
 from app.schemas.common import parse
 from app.schemas.raid import FollowUpInput
@@ -64,7 +65,7 @@ def followups_page(ctx: PageContext = Depends(page_context)) -> Response:
     status = params.get("review_status") or None
     overdue = params.get("overdue") == "yes"
     project_id = params.get("project_id")
-    page_number = max(1, int(params.get("page", "1") or 1))
+    page_number = safe_page_int(params.get("page"))
     owners = or_(
         FailureFollowUp.review_owner_id == ctx.actor.id,
         FailureFollowUp.action_owner_id == ctx.actor.id,
@@ -72,8 +73,23 @@ def followups_page(ctx: PageContext = Depends(page_context)) -> Response:
     )
     statement = (
         select(FailureFollowUp)
-        .join(DailyEntry, DailyEntry.id == FailureFollowUp.daily_entry_id)
-        .where(FailureFollowUp.archived_at.is_(None), or_(owners, ctx.access.entry_condition()))
+        .outerjoin(DailyEntry, DailyEntry.id == FailureFollowUp.daily_entry_id)
+        .join(Project, Project.id == FailureFollowUp.project_id)
+        .where(
+            FailureFollowUp.archived_at.is_(None),
+            or_(
+                owners,
+                and_(
+                    DailyEntry.id.is_not(None),
+                    DailyEntry.archived_at.is_(None),
+                    ctx.access.entry_condition(),
+                ),
+                and_(
+                    FailureFollowUp.daily_entry_id.is_(None),
+                    ctx.access.project_condition(),
+                ),
+            ),
+        )
     )
     if mine:
         statement = statement.where(owners)
@@ -111,7 +127,11 @@ def followups_page(ctx: PageContext = Depends(page_context)) -> Response:
         values.update(overrides)
         return {key: value for key, value in values.items() if value not in ("", None)}
 
-    projects = ctx.session.scalars(select(Project).order_by(Project.code)).all()
+    projects = ctx.session.scalars(
+        select(Project)
+        .where(Project.archived_at.is_(None), ctx.access.project_condition())
+        .order_by(Project.code)
+    ).all()
     return render(
         ctx,
         "followups.html",
@@ -131,13 +151,13 @@ def _project_context_lists(
     entry_stmt = (
         select(DailyEntry)
         .options(selectinload(DailyEntry.user))
-        .where(DailyEntry.archived_at.is_(None))
+        .where(DailyEntry.archived_at.is_(None), ctx.access.entry_condition())
     )
     work_stmt = (
         select(ProjectWorkEntry)
         .options(selectinload(ProjectWorkEntry.project))
         .join(DailyEntry, DailyEntry.id == ProjectWorkEntry.daily_entry_id)
-        .where(DailyEntry.archived_at.is_(None))
+        .where(DailyEntry.archived_at.is_(None), ctx.access.entry_condition())
     )
     if project_id:
         entry_stmt = entry_stmt.where(
@@ -175,6 +195,7 @@ def _form_page(
             .where(
                 Project.status.in_(("onboarding", "active", "on_hold")),
                 Project.archived_at.is_(None),
+                ctx.access.project_condition(),
             )
             .order_by(Project.code)
         ).all()
@@ -203,7 +224,9 @@ def _form_page(
             "item_comments": list_comments(ctx.session, "followup", followup.id)
             if followup
             else [],
-            "history": list_history("failure_followup", followup.id) if followup else [],
+            "history": list_history(ctx.session, "failure_followup", followup.id)
+            if followup
+            else [],
             "form_token": issue_form_token(ctx.session, ctx.actor, "followup")
             if not followup
             else "",
@@ -295,6 +318,30 @@ async def followup_create(ctx: PageContext = Depends(form_context)) -> Response:
     try:
         consume_form_token(ctx.session, ctx.actor, raw.get("form_token"), "followup")
         data = parse(FollowUpInput, form)
+        if work is not None and not ctx.access.can_on_entry("followup.create", work.daily_entry):
+            raise DomainError(
+                "forbidden", "You cannot add follow-ups to this entry.", status_code=403
+            )
+        if work is None and data.daily_entry_id is not None:
+            target_entry = ctx.session.get(DailyEntry, data.daily_entry_id)
+            if target_entry is not None and not ctx.access.can_on_entry(
+                "followup.create", target_entry
+            ):
+                raise DomainError(
+                    "forbidden", "You cannot add follow-ups to this entry.", status_code=403
+                )
+        if (
+            work is None
+            and data.daily_entry_id is None
+            and data.project_id is not None
+            and not ctx.access.can_on_project("project.view", data.project_id)
+        ):
+            raise DomainError(
+                "forbidden",
+                "You cannot add follow-ups to this project.",
+                field="project_id",
+                status_code=403,
+            )
         if data.review_status in CLOSED_STATUSES:
             ctx.access.require("followup.review")
         followup = save_followup(ctx.session, ctx.request, ctx.actor, data)
@@ -371,7 +418,7 @@ def followup_detail(followup_id: int, ctx: PageContext = Depends(page_context)) 
                 "followup": followup,
                 "can_comment": ctx.access.can("comment.create"),
                 "item_comments": list_comments(ctx.session, "followup", followup.id),
-                "history": list_history("failure_followup", followup.id),
+                "history": list_history(ctx.session, "failure_followup", followup.id),
                 "breadcrumbs": [("Follow-ups", "/followups"), (f"Follow-up #{followup.id}", None)],
             },
         )

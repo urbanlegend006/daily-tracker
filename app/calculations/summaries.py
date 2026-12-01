@@ -30,8 +30,7 @@ def plural(count: int, singular: str, plural_form: str | None = None) -> str:
 
 def format_hours(minutes: int) -> str:
     hours = (Decimal(minutes) / Decimal(60)).quantize(Decimal("0.01"))
-    text = f"{hours.normalize():f}"
-    return text
+    return f"{hours.normalize():f}"
 
 
 def format_long_date(value: date) -> str:

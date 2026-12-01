@@ -29,6 +29,7 @@ from app.routes.common import (
     page_context,
     redirect,
     render,
+    safe_page_int,
 )
 from app.schemas.common import parse
 from app.schemas.raid import ActionInput, BlockerInput, DependencyInput, RiskInput
@@ -152,7 +153,7 @@ def raid_page(ctx: PageContext = Depends(page_context)) -> Response:
         )
     if params.get("open") != "no":
         statement = statement.where(model.status.not_in(TERMINAL[TERMINAL_KEY[kind]]))
-    page_number = max(1, int(params.get("page", "1") or 1))
+    page_number = safe_page_int(params.get("page"))
     total = ctx.session.scalar(select(func.count()).select_from(statement.subquery())) or 0
     order = model.risk_score.desc() if kind == "risks" else due_column.asc()
     items = ctx.session.scalars(
@@ -164,6 +165,7 @@ def raid_page(ctx: PageContext = Depends(page_context)) -> Response:
         values.update({key: value for key, value in overrides.items()})
         return {key: value for key, value in values.items() if value not in ("", None)}
 
+    visible_projects = _visible_projects(ctx)
     context: dict[str, Any] = {
         "kind": kind,
         "meta": meta,
@@ -171,9 +173,9 @@ def raid_page(ctx: PageContext = Depends(page_context)) -> Response:
         "query": dict(params),
         "page": Page(list(items), int(total), page_number, PAGE_SIZE),
         "params": query,
-        "projects": _visible_projects(ctx),
+        "projects": visible_projects,
         "user_names": {u.id: u.display_name for u in ctx.session.scalars(select(User)).all()},
-        "project_codes": {p.id: p.code for p in ctx.session.scalars(select(Project)).all()},
+        "project_codes": {p.id: p.code for p in visible_projects},
         "breadcrumbs": [("Risks and Actions", None)],
     }
     if kind == "risks":
@@ -273,7 +275,7 @@ def _form_page(
             "can_create_action": ctx.access.can("raid.create"),
             "can_comment": ctx.access.can("comment.create"),
             "item_comments": list_comments(ctx.session, meta["entity"], item.id) if item else [],
-            "history": list_history(meta["entity"], item.id) if item else [],
+            "history": list_history(ctx.session, meta["entity"], item.id) if item else [],
             "breadcrumbs": [
                 ("Risks and Actions", f"/raid?tab={kind}"),
                 (f"Edit {meta['singular']}" if item else f"New {meta['singular']}", None),
@@ -368,9 +370,8 @@ async def raid_create(kind: str, ctx: PageContext = Depends(form_context)) -> Re
 def _load(ctx: PageContext, kind: str, item_id: int) -> Any:
     meta = _meta(kind)
     item = ctx.session.get(meta["model"], item_id)
-    if (
-        item is None
-        or not ctx.access.can_on_project("project.view", item.project_id)
+    if item is None or (
+        not ctx.access.can_on_project("project.view", item.project_id)
         and ctx.actor.id not in raid.owners_of(item)
     ):
         raise DomainError("not_found", "Item not found.", status_code=404)
@@ -423,7 +424,7 @@ def raid_detail(kind: str, item_id: int, ctx: PageContext = Depends(page_context
                 "can_create_action": ctx.access.can("raid.create"),
                 "can_comment": ctx.access.can("comment.create"),
                 "item_comments": list_comments(ctx.session, meta["entity"], item.id),
-                "history": list_history(meta["entity"], item.id),
+                "history": list_history(ctx.session, meta["entity"], item.id),
                 "breadcrumbs": [("Risks and Actions", f"/raid?tab={kind}"), (f"#{item.id}", None)],
             },
         )

@@ -257,6 +257,13 @@ def checkbox(form: dict[str, Any], name: str) -> bool:
     return str(form.get(name, "")).lower() in {"on", "true", "1", "yes"}
 
 
+def safe_page_int(value: Any, *, default: int = 1) -> int:
+    text = str(value or "").strip()
+    if text.isdigit():
+        return max(1, int(text))
+    return default
+
+
 def parse_date(value: Any) -> date | None:
     if value in (None, ""):
         return None

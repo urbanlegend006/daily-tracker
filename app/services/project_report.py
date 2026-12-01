@@ -337,7 +337,6 @@ def project_report(
         "recent": recent,
         "charts": charts,
         "summaries": _summaries(
-            charts,
             snapshots,
             health_history,
             totals,
@@ -380,7 +379,6 @@ def _describe(counts: dict[str, int], kind: str, none: str) -> str:
 
 
 def _summaries(
-    charts: dict[str, Any],
     snapshots: list[ProjectProgressSnapshot],
     health_history: list[ProjectHealthHistory],
     totals: dict[str, int],

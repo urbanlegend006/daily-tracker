@@ -5,7 +5,7 @@ from typing import Any
 
 from fastapi import APIRouter, Depends, Query, Response
 from fastapi.responses import StreamingResponse
-from sqlalchemy import func, select
+from sqlalchemy import and_, func, or_, select
 from sqlalchemy.orm import selectinload
 
 from app.calculations.capacity import ratio_pct
@@ -107,7 +107,11 @@ def list_users(
     page_size: int = Size,
     active: bool | None = None,
 ) -> dict[str, Any]:
-    statement = select(User).options(selectinload(User.roles)).where(User.is_system.is_(False))
+    statement = (
+        select(User)
+        .options(selectinload(User.roles))
+        .where(User.is_system.is_(False), ctx.access.user_condition())
+    )
     if active is not None:
         statement = statement.where(User.is_active.is_(active))
     return _paginate(ctx, statement, page, page_size, [User.display_name])
@@ -116,14 +120,23 @@ def list_users(
 @router.get("/users/{user_id}", response_model=out.UserOut)
 def get_user(user_id: int, ctx: PageContext = Depends(page_context)) -> User:
     user = ctx.session.get(User, user_id)
-    if user is None:
+    if user is None or user.is_system:
         raise DomainError("not_found", "User not found.", status_code=404)
+    allowed = ctx.session.scalar(
+        select(User.id).where(User.id == user_id, ctx.access.user_condition())
+    )
+    if allowed is None:
+        raise DomainError("forbidden", "This user is outside your scope.", status_code=403)
     return user
 
 
 @router.get("/teams", response_model=list[out.TeamOut])
 def list_teams(ctx: PageContext = Depends(page_context)) -> list[Team]:
-    return list(ctx.session.scalars(select(Team).order_by(Team.name)).all())
+    statement = select(Team).order_by(Team.name)
+    if ctx.access.scope("entry.view") != "all":
+        team_ids = ctx.access.team_ids
+        statement = statement.where(Team.id.in_(team_ids) if team_ids else Team.id == -1)
+    return list(ctx.session.scalars(statement).all())
 
 
 @router.get("/roles", response_model=list[out.RoleDetailOut])
@@ -458,6 +471,9 @@ def update_entry(
     if submit:
         ctx.access.require("entry.submit")
     entry = load_entry(ctx.session, entry_id)
+    can_edit = ctx.access.can_on_entry("entry.edit", entry)
+    if not can_edit:
+        raise DomainError("forbidden", "You cannot edit this entry.", status_code=403)
     save_entry(
         ctx.session,
         ctx.request,
@@ -466,6 +482,7 @@ def update_entry(
         parse_entry(body),
         submit=submit,
         entry=entry,
+        allow_non_owner=can_edit,
     )
     ctx.session.commit()
     return _entry_out(load_entry(ctx.session, entry_id))
@@ -522,10 +539,30 @@ def list_followups(
     review_status: str | None = None,
     overdue: bool | None = None,
 ) -> dict[str, Any]:
+    owners = or_(
+        FailureFollowUp.review_owner_id == ctx.actor.id,
+        FailureFollowUp.action_owner_id == ctx.actor.id,
+        FailureFollowUp.created_by_id == ctx.actor.id,
+    )
     statement = (
         select(FailureFollowUp)
-        .join(DailyEntry, DailyEntry.id == FailureFollowUp.daily_entry_id)
-        .where(FailureFollowUp.archived_at.is_(None), ctx.access.entry_condition())
+        .outerjoin(DailyEntry, DailyEntry.id == FailureFollowUp.daily_entry_id)
+        .join(Project, Project.id == FailureFollowUp.project_id)
+        .where(
+            FailureFollowUp.archived_at.is_(None),
+            or_(
+                owners,
+                and_(
+                    DailyEntry.id.is_not(None),
+                    DailyEntry.archived_at.is_(None),
+                    ctx.access.entry_condition(),
+                ),
+                and_(
+                    FailureFollowUp.daily_entry_id.is_(None),
+                    ctx.access.project_condition(),
+                ),
+            ),
+        )
     )
     if review_status:
         statement = statement.where(FailureFollowUp.review_status == review_status)
@@ -543,9 +580,36 @@ def list_followups(
 def create_followup(body: dict[str, Any], ctx: PageContext = Depends(form_context)) -> Any:
     ctx.access.require("followup.create")
     data = parse(FollowUpInput, body)
-    work = ctx.session.get(ProjectWorkEntry, data.work_entry_id)
-    if work is None or not ctx.access.can_on_entry("followup.create", work.daily_entry):
-        raise DomainError("forbidden", "You cannot add follow-ups to this entry.", status_code=403)
+    if data.work_entry_id is not None:
+        work = ctx.session.get(ProjectWorkEntry, data.work_entry_id)
+        if work is None:
+            raise DomainError(
+                "work_not_found", "The project-work entry no longer exists.", status_code=404
+            )
+        if not ctx.access.can_on_entry("followup.create", work.daily_entry):
+            raise DomainError(
+                "forbidden", "You cannot add follow-ups to this entry.", status_code=403
+            )
+    elif data.daily_entry_id is not None:
+        entry = ctx.session.get(DailyEntry, data.daily_entry_id)
+        if entry is None or entry.archived_at is not None:
+            raise DomainError(
+                "entry_not_found", "Choose a valid daily entry.", field="daily_entry_id"
+            )
+        if not ctx.access.can_on_entry("followup.create", entry):
+            raise DomainError(
+                "forbidden", "You cannot add follow-ups to this entry.", status_code=403
+            )
+    else:
+        if not data.project_id:
+            raise DomainError("project_not_found", "Choose an open project.", field="project_id")
+        if not ctx.access.can_on_project("project.view", data.project_id):
+            raise DomainError(
+                "forbidden",
+                "You cannot add follow-ups to this project.",
+                field="project_id",
+                status_code=403,
+            )
     if data.review_status in CLOSED_STATUSES:
         ctx.access.require("followup.review")
     item = save_followup(ctx.session, ctx.request, ctx.actor, data)
@@ -557,18 +621,21 @@ def create_followup(body: dict[str, Any], ctx: PageContext = Depends(form_contex
 def update_followup(
     followup_id: int, body: dict[str, Any], ctx: PageContext = Depends(form_context)
 ) -> Any:
+    ctx.access.require("followup.update")
     item = ctx.session.get(FailureFollowUp, followup_id)
     if item is None:
         raise DomainError("not_found", "Follow-up not found.", status_code=404)
     owners = {item.created_by_id, item.review_owner_id, item.action_owner_id}
-    can_edit = (
-        ctx.actor.id in owners
-        or (
-            item.daily_entry is not None
-            and ctx.access.can_on_entry("followup.update", item.daily_entry)
+    if ctx.access.scope("followup.update") == "own":
+        can_edit = ctx.actor.id in owners
+    elif item.daily_entry is not None and ctx.access.can_on_entry(
+        "followup.update", item.daily_entry
+    ):
+        can_edit = True
+    else:
+        can_edit = ctx.actor.id in owners or ctx.access.can_on_project(
+            "project.view", item.project_id
         )
-        or (item.daily_entry is None and ctx.access.can_on_project("project.view", item.project_id))
-    )
     if not can_edit:
         raise DomainError("forbidden", "You cannot edit this follow-up.", status_code=403)
     if item.work_entry_id is not None:

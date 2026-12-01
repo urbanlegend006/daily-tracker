@@ -39,6 +39,7 @@ from app.routes.common import (
     parse_date,
     redirect,
     render,
+    safe_page_int,
 )
 from app.schemas.common import parse
 from app.schemas.projects import (
@@ -111,7 +112,7 @@ def projects_page(ctx: PageContext = Depends(page_context)) -> Response:
     sort = params.get("sort") or "code"
     if sort.lstrip("-") not in SORTS:
         sort = "code"
-    page_number = max(1, int(params.get("page", "1") or 1))
+    page_number = safe_page_int(params.get("page"))
     statement = select(Project).where(ctx.access.project_condition())
     if not archived:
         statement = statement.where(Project.archived_at.is_(None))
@@ -403,7 +404,7 @@ def _detail(
             .order_by(FailureFollowUp.due_at.asc())
         ).all()
     if tab == "history":
-        context["history"] = list_history("project", project.id)
+        context["history"] = list_history(session, "project", project.id)
     if tab == "activity":
         context["activity"] = session.execute(
             select(ProjectWorkEntry, DailyEntry)

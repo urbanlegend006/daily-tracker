@@ -26,21 +26,35 @@ router = APIRouter()
 
 def _options(ctx: PageContext) -> dict[str, Any]:
     session = ctx.session
+    team_statement = select(Team).order_by(Team.name)
+    if ctx.access.scope("entry.view") != "all":
+        team_ids = ctx.access.team_ids
+        team_statement = team_statement.where(Team.id.in_(team_ids) if team_ids else Team.id == -1)
     return {
         "users": session.scalars(
             select(User)
             .where(User.is_system.is_(False), ctx.access.user_condition())
             .order_by(User.display_name)
         ).all(),
-        "teams": session.scalars(select(Team).order_by(Team.name)).all(),
-        "projects": session.scalars(select(Project).order_by(Project.code)).all(),
+        "teams": session.scalars(team_statement).all(),
+        "projects": session.scalars(
+            select(Project)
+            .where(Project.archived_at.is_(None), ctx.access.project_condition())
+            .order_by(Project.code)
+        ).all(),
         "phases": session.scalars(
-            select(ProjectPhase).order_by(ProjectPhase.project_id, ProjectPhase.sequence)
+            select(ProjectPhase)
+            .join(Project, Project.id == ProjectPhase.project_id)
+            .where(Project.archived_at.is_(None), ctx.access.project_condition())
+            .order_by(ProjectPhase.project_id, ProjectPhase.sequence)
         ).all(),
         "activity_types": active_activity_types(session),
         "categories": active_testing_categories(session),
         "job_functions": session.scalars(
-            select(DailyEntry.job_function).distinct().order_by(DailyEntry.job_function)
+            select(DailyEntry.job_function)
+            .where(DailyEntry.archived_at.is_(None), ctx.access.entry_condition())
+            .distinct()
+            .order_by(DailyEntry.job_function)
         ).all(),
     }
 

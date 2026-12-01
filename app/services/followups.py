@@ -53,7 +53,10 @@ def save_followup(
                 "work_not_found", "The project-work entry no longer exists.", status_code=404
             )
         entry = session.get(DailyEntry, work.daily_entry_id)
-        assert entry is not None
+        if entry is None or entry.archived_at is not None:
+            raise DomainError(
+                "entry_not_found", "The daily entry no longer exists.", status_code=404
+            )
         project_id = work.project_id
         daily_entry_id: int | None = entry.id
         work_entry_id: int | None = work.id
@@ -77,6 +80,14 @@ def save_followup(
         if metric is None or (work is not None and metric.work_entry_id != work.id):
             raise DomainError(
                 "metric_mismatch", "The metric group does not match the work.", field="metric_id"
+            )
+        if work is None and (
+            metric.work_entry is None or metric.work_entry.project_id != project_id
+        ):
+            raise DomainError(
+                "metric_mismatch",
+                "The metric group does not belong to the selected project.",
+                field="metric_id",
             )
         if data.affected_tests > metric.failed:
             raise DomainError(

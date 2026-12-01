@@ -373,7 +373,7 @@ async def password_change_required(request: Request, _: PasswordChangeRequired) 
 
 
 @app.exception_handler(RateLimitExceeded)
-async def rate_limit_exceeded(request: Request, exc: RateLimitExceeded) -> Response:
+async def rate_limit_exceeded(request: Request, _exc: RateLimitExceeded) -> Response:
     return _error_response(
         request,
         429,

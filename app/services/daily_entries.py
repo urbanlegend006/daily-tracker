@@ -20,6 +20,7 @@ from app.models import (
     FailureFollowUp,
     Project,
     ProjectAssignment,
+    ProjectMilestone,
     ProjectPhase,
     ProjectWorkEntry,
     Risk,
@@ -177,6 +178,13 @@ def validate_entry(
             select(ProjectPhase).where(ProjectPhase.id.in_(phase_ids))
         ).all()
     }
+    milestone_ids = {work.milestone_id for work in payload.works if work.milestone_id}
+    milestones = {
+        milestone.id: milestone
+        for milestone in session.scalars(
+            select(ProjectMilestone).where(ProjectMilestone.id.in_(milestone_ids))
+        ).all()
+    }
     activity_ids = {work.activity_type_id for work in payload.works}
     activity_types = {
         item.id: item
@@ -226,6 +234,15 @@ def validate_entry(
         ):
             check.error(
                 "phase_mismatch", "The phase does not belong to the project.", f"{prefix}.phase_id"
+            )
+        if work.milestone_id and (
+            work.milestone_id not in milestones
+            or milestones[work.milestone_id].project_id != project.id
+        ):
+            check.error(
+                "milestone_mismatch",
+                "The milestone does not belong to the project.",
+                f"{prefix}.milestone_id",
             )
         activity_type = activity_types.get(work.activity_type_id)
         if activity_type is None:
@@ -446,7 +463,7 @@ def save_entry(
     entry.day_status = payload.day_status
     entry.general_notes = payload.general_notes
 
-    ordered_works = _sync_works(session, entry, payload.works, actor, check.warnings)
+    ordered_works = _sync_works(session, entry, payload.works, check.warnings)
     entry.assignment_warning = any(work.assignment_warning for work in entry.works)
     entry.calc_project_min = totals.project_min
     entry.calc_non_project_min = totals.non_project_min
@@ -499,7 +516,6 @@ def _sync_works(
     session: Session,
     entry: DailyEntry,
     works: list[WorkInput],
-    actor: User,
     warnings: list[FieldError],
 ) -> list[ProjectWorkEntry]:
     """Update project-work rows in place so follow-ups and blockers keep their links."""

@@ -1,4 +1,5 @@
 from datetime import datetime, time, timedelta
+from decimal import Decimal, InvalidOperation
 from pathlib import Path
 from typing import Any
 
@@ -40,6 +41,7 @@ from app.routes.common import (
     parse_date,
     redirect,
     render,
+    safe_page_int,
 )
 from app.schemas.common import parse
 from app.services import admin as admin_service
@@ -885,8 +887,14 @@ async def capacity_update(user_id: int, ctx: PageContext = Depends(form_context)
     form = form_dict(await ctx.request.form())
     raw = str(form.get("standard_daily_hours") or "").strip()
     try:
-        minutes = None if raw == "" else int(float(raw) * 60)
-    except ValueError as error:
+        if raw == "":
+            minutes = None
+        else:
+            parsed = Decimal(raw)
+            if not parsed.is_finite():
+                raise InvalidOperation("non-finite")
+            minutes = int(parsed * 60)
+    except (ValueError, InvalidOperation) as error:
         raise DomainError("invalid_number", "Enter hours as a number.") from error
     if minutes is not None and not 0 <= minutes <= 1440:
         raise DomainError("invalid_number", "Hours must be between 0 and 24.")
@@ -948,7 +956,7 @@ def audit_page(ctx: PageContext = Depends(page_context)) -> Response:
         statement = statement.where(
             model.occurred_at < datetime.combine(end + timedelta(days=1), time.min, zone)
         )
-    page_number = max(1, int(params.get("page", "1") or 1))
+    page_number = safe_page_int(params.get("page"))
     audit_session = ctx.session
     total = audit_session.scalar(select(func.count()).select_from(statement.subquery())) or 0
     logs = audit_session.scalars(

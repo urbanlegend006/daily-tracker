@@ -6,8 +6,6 @@ from fastapi import Request
 from sqlalchemy import or_, select
 from sqlalchemy.orm import Session, selectinload
 
-from app.audit_store import get_store
-from app.database import write_intent
 from app.domain.errors import DomainError
 from app.models import AuditEvent, EntityComment, User
 from app.services import notifications
@@ -122,24 +120,24 @@ def add_comment(
 
 
 def list_history(
+    session: Session,
     entity_type: str,
     entity_id: int,
     extra_targets: list[tuple[str, int]] | None = None,
 ) -> list[dict[str, Any]]:
-    """Return chronological Jira-style changelog entries from the append-only audit store."""
+    """Return chronological Jira-style changelog entries from the operational audit log."""
     filters = [
         (AuditEvent.entity_type == entity_type) & (AuditEvent.entity_id == entity_id),
     ]
     for etype, eid in extra_targets or []:
         filters.append((AuditEvent.entity_type == etype) & (AuditEvent.entity_id == eid))
 
-    with write_intent(False), get_store().session() as audit_session:
-        events = audit_session.scalars(
-            select(AuditEvent)
-            .where(or_(*filters))
-            .order_by(AuditEvent.occurred_at.desc(), AuditEvent.id.desc())
-            .limit(100)
-        ).all()
+    events = session.scalars(
+        select(AuditEvent)
+        .where(or_(*filters))
+        .order_by(AuditEvent.occurred_at.desc(), AuditEvent.id.desc())
+        .limit(100)
+    ).all()
 
     history: list[dict[str, Any]] = []
     for ev in events:

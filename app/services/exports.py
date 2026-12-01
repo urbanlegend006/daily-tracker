@@ -8,12 +8,13 @@ from datetime import date, datetime, timedelta
 from decimal import Decimal
 from typing import Any
 
-from sqlalchemy import case, func, select
+from sqlalchemy import and_, case, func, or_, select
 from sqlalchemy.orm import Session, aliased
 
 from app.calculations.capacity import ratio_pct
 from app.calculations.overdue import is_overdue_at, is_overdue_date
 from app.calculations.rates import metric_rates
+from app.domain.choices import TERMINAL
 from app.domain.errors import DomainError
 from app.models import (
     ActionItem,
@@ -727,6 +728,62 @@ def _followup_rows(
     now = utc_now()
     reviewer = aliased(User)
     action_owner = aliased(User)
+    owners = or_(
+        FailureFollowUp.review_owner_id == access.actor.id,
+        FailureFollowUp.action_owner_id == access.actor.id,
+        FailureFollowUp.created_by_id == access.actor.id,
+    )
+    linked_filter = and_(
+        FailureFollowUp.daily_entry_id.is_not(None),
+        *entry_conditions(filters, access),
+    )
+    entry_only_active = any(
+        value is not None
+        for value in (
+            filters.work_date,
+            filters.team_id,
+            filters.job_function,
+            filters.entry_status,
+            filters.phase_id,
+            filters.activity_type_id,
+            filters.work_status,
+            filters.testing_category_id,
+            filters.execution_type,
+            filters.has_risk,
+            filters.has_blocker,
+        )
+    )
+    if entry_only_active:
+        scope_filter = linked_filter
+    else:
+        standalone_conditions: list[Any] = [
+            FailureFollowUp.daily_entry_id.is_(None),
+            or_(owners, access.project_condition()),
+        ]
+        if filters.start_date:
+            standalone_conditions.append(FailureFollowUp.target_review_date >= filters.start_date)
+        if filters.end_date:
+            standalone_conditions.append(FailureFollowUp.target_review_date <= filters.end_date)
+        if filters.project_id:
+            standalone_conditions.append(FailureFollowUp.project_id == filters.project_id)
+        if filters.user_id:
+            standalone_conditions.append(
+                or_(
+                    FailureFollowUp.review_owner_id == filters.user_id,
+                    FailureFollowUp.action_owner_id == filters.user_id,
+                    FailureFollowUp.created_by_id == filters.user_id,
+                )
+            )
+        if filters.review_status:
+            standalone_conditions.append(FailureFollowUp.review_status == filters.review_status)
+        if filters.overdue_followup is not None:
+            overdue = and_(
+                FailureFollowUp.due_at < now,
+                FailureFollowUp.review_status.not_in(TERMINAL["followup"]),
+            )
+            standalone_conditions.append(overdue if filters.overdue_followup else ~overdue)
+        scope_filter = or_(linked_filter, and_(*standalone_conditions))
+
     statement = (
         select(
             FailureFollowUp,
@@ -736,12 +793,12 @@ def _followup_rows(
             reviewer.display_name,
             action_owner.display_name,
         )
-        .join(DailyEntry, DailyEntry.id == FailureFollowUp.daily_entry_id)
-        .join(User, User.id == DailyEntry.user_id)
+        .outerjoin(DailyEntry, DailyEntry.id == FailureFollowUp.daily_entry_id)
+        .outerjoin(User, User.id == DailyEntry.user_id)
         .join(Project, Project.id == FailureFollowUp.project_id)
         .join(reviewer, reviewer.id == FailureFollowUp.review_owner_id)
         .outerjoin(action_owner, action_owner.id == FailureFollowUp.action_owner_id)
-        .where(FailureFollowUp.archived_at.is_(None), *entry_conditions(filters, access))
+        .where(FailureFollowUp.archived_at.is_(None), scope_filter)
         .order_by(FailureFollowUp.due_at)
     )
     for item, code, work_date, engineer, review_owner, owner in session.execute(statement):
