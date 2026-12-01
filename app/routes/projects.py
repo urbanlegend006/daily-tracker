@@ -306,7 +306,7 @@ def _detail(
         "tab": tab,
         "tabs": TABS,
         "users": users,
-        "user_names": {u.id: u.display_name for u in session.scalars(select(User)).all()},
+        "user_names": {u.id: u.display_name for u in users},
         "child": child or {},
         "breadcrumbs": [("Projects", "/projects"), (project.code, None)],
         "config": configuration_for(session, project.id),

@@ -510,11 +510,12 @@ def _role_request_page(
     errors: dict[str, Any] | None = None,
     status_code: int = 200,
 ) -> Response:
-    requests = ctx.session.scalars(
-        select(RoleRequest)
-        .options(selectinload(RoleRequest.requested_by), selectinload(RoleRequest.reviewed_by))
-        .order_by(RoleRequest.created_at.desc())
-    ).all()
+    statement = select(RoleRequest).options(
+        selectinload(RoleRequest.requested_by), selectinload(RoleRequest.reviewed_by)
+    )
+    if not ctx.access.can("admin.roles"):
+        statement = statement.where(RoleRequest.requested_by_id == ctx.actor.id)
+    requests = ctx.session.scalars(statement.order_by(RoleRequest.created_at.desc())).all()
     return render(
         ctx,
         "role_request.html",
@@ -964,12 +965,19 @@ def audit_page(ctx: PageContext = Depends(page_context)) -> Response:
         .limit(50)
         .offset((page_number - 1) * 50)
     ).all()
+    audit_scope_filter = ctx.access.audit_condition(AuditEvent.actor_user_id)
     entity_types = audit_session.scalars(
-        select(AuditEvent.entity_type).distinct().order_by(AuditEvent.entity_type)
+        select(AuditEvent.entity_type)
+        .where(audit_scope_filter)
+        .distinct()
+        .order_by(AuditEvent.entity_type)
     ).all()
     actions = audit_session.scalars(
-        select(AuditEvent.action).distinct().order_by(AuditEvent.action)
+        select(AuditEvent.action).where(audit_scope_filter).distinct().order_by(AuditEvent.action)
     ).all()
+    user_stmt = select(User).where(User.is_system.is_(False))
+    if ctx.access.scope("audit.view") != "all":
+        user_stmt = user_stmt.where(ctx.access.user_condition("audit.view"))
 
     def query(**overrides: Any) -> dict[str, Any]:
         values = dict(params)
@@ -986,7 +994,7 @@ def audit_page(ctx: PageContext = Depends(page_context)) -> Response:
             "query": dict(params),
             "entity_types": entity_types,
             "actions": actions,
-            "users": {u.id: u.display_name for u in ctx.session.scalars(select(User)).all()},
+            "users": {u.id: u.display_name for u in ctx.session.scalars(user_stmt).all()},
             "breadcrumbs": [("Audit History", None)],
             **errors,
         },

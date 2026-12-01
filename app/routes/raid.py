@@ -174,7 +174,7 @@ def raid_page(ctx: PageContext = Depends(page_context)) -> Response:
         "page": Page(list(items), int(total), page_number, PAGE_SIZE),
         "params": query,
         "projects": visible_projects,
-        "user_names": {u.id: u.display_name for u in ctx.session.scalars(select(User)).all()},
+        "user_names": {u.id: u.display_name for u in _users(ctx)},
         "project_codes": {p.id: p.code for p in visible_projects},
         "breadcrumbs": [("Risks and Actions", None)],
     }
@@ -205,7 +205,7 @@ def raid_page(ctx: PageContext = Depends(page_context)) -> Response:
 
 
 def _link_options(ctx: PageContext, project_id: int | None) -> list[tuple[str, str]]:
-    if not project_id:
+    if not project_id or not ctx.access.can_on_project("project.view", project_id):
         return []
     options: list[tuple[str, str]] = []
     sources: tuple[tuple[str, Any, Any], ...] = (
@@ -288,8 +288,12 @@ def _form_page(
 
 @router.get("/raid/partials/action-links", name="raid_action_links")
 def raid_action_links(ctx: PageContext = Depends(page_context)) -> Response:
+    if not (ctx.access.can("raid.create") or ctx.access.can("raid.manage")):
+        ctx.access.require("raid.create")
     raw_pid = ctx.request.query_params.get("project_id", "")
     project_id = int(raw_pid) if raw_pid.isdigit() else None
+    if project_id is not None and not ctx.access.can_on_project("project.view", project_id):
+        raise DomainError("forbidden", "You cannot access items for this project.", status_code=403)
     return render(
         ctx,
         "partials/raid_action_links.html",

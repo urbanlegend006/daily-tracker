@@ -72,7 +72,8 @@ def _team_for(session: Session, actor: User) -> Team:
     return team
 
 
-def _form_options(session: Session) -> dict[str, Any]:
+def _form_options(ctx: PageContext) -> dict[str, Any]:
+    session = ctx.session
     projects = list(
         session.scalars(
             select(Project)
@@ -84,9 +85,14 @@ def _form_options(session: Session) -> dict[str, Any]:
         ).all()
     )
     project_ids = [project.id for project in projects] or [-1]
+    visible_project_ids = list(
+        session.scalars(
+            select(Project.id).where(Project.id.in_(project_ids), ctx.access.project_condition())
+        ).all()
+    ) or [-1]
     phases = session.scalars(
         select(ProjectPhase)
-        .where(ProjectPhase.project_id.in_(project_ids))
+        .where(ProjectPhase.project_id.in_(visible_project_ids))
         .order_by(ProjectPhase.project_id, ProjectPhase.sequence)
     ).all()
     phase_map: dict[int, list[dict[str, Any]]] = {}
@@ -95,7 +101,7 @@ def _form_options(session: Session) -> dict[str, Any]:
     milestones = session.scalars(
         select(ProjectMilestone)
         .where(
-            ProjectMilestone.project_id.in_(project_ids),
+            ProjectMilestone.project_id.in_(visible_project_ids),
             ProjectMilestone.archived_at.is_(None),
         )
         .order_by(ProjectMilestone.project_id, ProjectMilestone.planned_completion_date)
@@ -144,7 +150,7 @@ def _form_page(
     status_code: int = 200,
 ) -> Response:
     context = {
-        **_form_options(ctx.session),
+        **_form_options(ctx),
         "form": form,
         "entry": entry,
         "form_token": issue_form_token(ctx.session, ctx.actor, "entry") if entry is None else "",
@@ -329,17 +335,18 @@ async def entry_copy(ctx: PageContext = Depends(form_context)) -> Response:
 
 @router.post("/entries/partials/totals", name="entry_totals")
 async def entry_totals(ctx: PageContext = Depends(form_context)) -> Response:
+    ctx.access.require("entry.create")
     raw = await ctx.request.form()
     settings = app_settings.load(ctx.session)
     context: dict[str, Any] = {"totals": None, "warnings": [], "problems": [], "groups": []}
+    entry = None
+    entry_id = raw.get("entry_id")
+    if entry_id and str(entry_id).isdigit():
+        entry = load_entry(ctx.session, int(str(entry_id)))
+        if entry.user_id != ctx.actor.id and not ctx.access.can_on_entry("entry.edit", entry):
+            raise DomainError("forbidden", "You cannot access this entry.", status_code=403)
     try:
         payload = parse_entry(_posted_data(raw))
-        entry = None
-        entry_id = raw.get("entry_id")
-        if entry_id and str(entry_id).isdigit():
-            entry = load_entry(ctx.session, int(str(entry_id)))
-            if entry.user_id != ctx.actor.id:
-                entry = None
         check, totals = validate_entry(
             ctx.session, ctx.actor, payload, submit=True, settings=settings, entry=entry
         )
@@ -376,10 +383,18 @@ async def entry_totals(ctx: PageContext = Depends(form_context)) -> Response:
 @router.get("/entries/{entry_id}", name="entry_detail")
 def entry_detail(entry_id: int, ctx: PageContext = Depends(page_context)) -> Response:
     entry = load_entry(ctx.session, entry_id)
-    if not (ctx.access.can_on_entry("entry.view", entry) or ctx.access.can("comment.create")):
+    can_view_entry = ctx.access.can_on_entry("entry.view", entry)
+    if not (can_view_entry or ctx.access.can("comment.create")):
         raise DomainError("forbidden", "You cannot view this entry.", status_code=403)
     settings = app_settings.load(ctx.session)
     followups = followups_for_entry(ctx.session, entry.id)
+    if not can_view_entry:
+        followups = [
+            f
+            for f in followups
+            if ctx.actor.id in {f.created_by_id, f.review_owner_id, f.action_owner_id}
+            or ctx.access.can_on_project("project.view", f.project_id)
+        ]
     metric_rows = {
         metric.id: metric_rates({name: getattr(metric, name) for name in COUNT_FIELDS})
         for work in entry.works
@@ -433,11 +448,30 @@ def entry_detail(entry_id: int, ctx: PageContext = Depends(page_context)) -> Res
             .order_by(ActionItem.id.desc())
         ).all()
     )
-    history = list_history(
-        ctx.session,
-        "daily_entry",
-        entry.id,
-        extra_targets=[("project_work_entry", wid) for wid in work_ids],
+    if not can_view_entry:
+        linked_blockers = [
+            b for b in linked_blockers if ctx.access.can_on_project("project.view", b.project_id)
+        ]
+        linked_risks = [
+            r for r in linked_risks if ctx.access.can_on_project("project.view", r.project_id)
+        ]
+        linked_dependencies = [
+            d
+            for d in linked_dependencies
+            if ctx.access.can_on_project("project.view", d.project_id)
+        ]
+        linked_actions = [
+            a for a in linked_actions if ctx.access.can_on_project("project.view", a.project_id)
+        ]
+    history = (
+        list_history(
+            ctx.session,
+            "daily_entry",
+            entry.id,
+            extra_targets=[("project_work_entry", wid) for wid in work_ids],
+        )
+        if can_view_entry
+        else []
     )
     return render(
         ctx,

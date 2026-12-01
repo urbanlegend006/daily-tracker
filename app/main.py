@@ -4,12 +4,12 @@ from contextlib import asynccontextmanager, contextmanager
 from datetime import date
 from pathlib import Path
 from time import perf_counter
-from typing import Any
+from typing import Annotated, Any
 from urllib.parse import quote
 from uuid import uuid4
 
 import structlog
-from fastapi import FastAPI, HTTPException, Request
+from fastapi import Depends, FastAPI, HTTPException, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
@@ -46,7 +46,14 @@ from app.routes import (
     raid,
     search,
 )
-from app.routes.common import PasswordChangeRequired, SignInRequired, render, wants_html
+from app.routes.common import (
+    PageContext,
+    PasswordChangeRequired,
+    SignInRequired,
+    page_context,
+    render,
+    wants_html,
+)
 from app.services.retention import prune_activity
 
 settings = get_settings()
@@ -150,7 +157,7 @@ app = FastAPI(
     # Swagger UI would load from a public CDN, so only the OpenAPI JSON document is served.
     docs_url=None,
     redoc_url=None,
-    openapi_url="/api/openapi.json",
+    openapi_url=None,
 )
 app.state.limiter = limiter
 app.add_middleware(
@@ -532,6 +539,11 @@ for module in (
 ):
     app.include_router(module.router)
 app.include_router(api_router)
+
+
+@app.get("/api/openapi.json", include_in_schema=False)
+def openapi_schema(_ctx: Annotated[PageContext, Depends(page_context)]) -> JSONResponse:
+    return JSONResponse(app.openapi())
 
 
 @app.get("/health", name="health", include_in_schema=False)

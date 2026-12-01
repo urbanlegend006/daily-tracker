@@ -141,6 +141,8 @@ def list_teams(ctx: PageContext = Depends(page_context)) -> list[Team]:
 
 @router.get("/roles", response_model=list[out.RoleDetailOut])
 def list_roles(ctx: PageContext = Depends(page_context)) -> list[dict[str, Any]]:
+    if not (ctx.access.can("admin.roles") or ctx.access.can("role.request")):
+        ctx.access.require("role.request")
     result = []
     for role in ctx.session.scalars(select(Role).order_by(Role.id)).all():
         grants = ctx.session.execute(

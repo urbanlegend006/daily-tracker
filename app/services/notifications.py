@@ -14,11 +14,13 @@ from app.models import (
     EntityComment,
     FailureFollowUp,
     Notification,
+    Permission,
     Project,
     ProjectAssignment,
     ProjectWorkEntry,
     Risk,
     Role,
+    RolePermission,
     RoleRequest,
     Team,
     User,
@@ -229,6 +231,59 @@ def _comment_target(
     return "Item", "/", []
 
 
+def _filter_project_scoped_recipients(
+    session: Session,
+    entity_type: str,
+    entity_id: int,
+    candidate_ids: Iterable[int | None],
+) -> list[int]:
+    """Ensure thread-reply recipients still have access to project-scoped entities."""
+    if entity_type in {"daily_entry", "project_work_entry"}:
+        return [uid for uid in candidate_ids if uid is not None]
+    project_id: int | None = None
+    explicit_owners: set[int | None] = set()
+    if entity_type == "project":
+        project_id = entity_id
+    elif entity_type == "followup":
+        followup = session.get(FailureFollowUp, entity_id)
+        if followup is None:
+            return []
+        project_id = followup.project_id
+        explicit_owners = {
+            followup.review_owner_id,
+            followup.action_owner_id,
+            followup.created_by_id,
+        }
+    elif entity_type in _RAID_MODELS:
+        model = _RAID_MODELS[entity_type][0]
+        item = session.get(model, entity_id)
+        if item is None:
+            return []
+        project_id = getattr(item, "project_id", None)
+        explicit_owners = {
+            getattr(item, "owner_id", None),
+            getattr(item, "created_by_id", None),
+        }
+    if project_id is None:
+        return []
+    global_viewers = set(
+        session.scalars(
+            select(User.id)
+            .join(User.roles)
+            .join(RolePermission, RolePermission.role_id == Role.id)
+            .join(Permission, Permission.id == RolePermission.permission_id)
+            .where(
+                User.is_active.is_(True),
+                User.is_system.is_(False),
+                Permission.code == "project.view",
+                RolePermission.scope == "all",
+            )
+        ).all()
+    )
+    allowed = explicit_owners | set(project_member_ids(session, project_id)) | global_viewers
+    return [uid for uid in candidate_ids if uid is not None and uid in allowed]
+
+
 def notify_comment(session: Session, actor: User, comment: EntityComment) -> int:
     """Notify relevant owners and thread participants when a comment or reply is added."""
     label, link_url, recipients = _comment_target(session, comment.entity_type, comment.entity_id)
@@ -246,9 +301,12 @@ def notify_comment(session: Session, actor: User, comment: EntityComment) -> int
     else:
         title = f"{actor.display_name} commented on {label}"
         category = "comment"
+    filtered = _filter_project_scoped_recipients(
+        session, comment.entity_type, comment.entity_id, recipients
+    )
     return notify_users(
         session,
-        recipients=recipients,
+        recipients=filtered,
         actor=actor,
         category=category,
         entity_type=comment.entity_type,

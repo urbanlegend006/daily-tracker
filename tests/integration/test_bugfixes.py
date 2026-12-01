@@ -11,9 +11,14 @@ from app.models import (
     ActivityType,
     AuditEvent,
     DailyEntry,
+    EntityComment,
     FailureFollowUp,
+    Notification,
     Project,
+    ProjectAssignment,
     ProjectMilestone,
+    ProjectPhase,
+    Risk,
 )
 from tests.conftest import Env
 
@@ -269,3 +274,118 @@ def test_invalid_page_params_capacity_nan_and_milestone_mismatch(env: Env) -> No
     )
     assert bad_entry.status_code == 422
     assert "milestone_mismatch" in bad_entry.text
+
+
+def test_data_leakage_hardening(env: Env) -> None:
+    assert env.client.get("/api/openapi.json").status_code == 401
+
+    john_id = env.login("john")
+    with env.sessions() as session:
+        john_entry = session.scalar(select(DailyEntry).where(DailyEntry.user_id == john_id))
+        assert john_entry is not None
+        john_entry_id = john_entry.id
+        secret_proj = Project(
+            code="SEC",
+            name="Restricted Project",
+            status="active",
+            start_date=date(2026, 1, 1),
+            planned_end_date=date(2026, 12, 31),
+        )
+        session.add(secret_proj)
+        session.flush()
+        session.add(ProjectPhase(project_id=secret_proj.id, name="Secret Phase Secret", sequence=1))
+        session.add(
+            ProjectMilestone(
+                project_id=secret_proj.id,
+                name="Secret Milestone Secret",
+                planned_completion_date=date(2026, 6, 1),
+            )
+        )
+        session.add(
+            Risk(
+                project_id=secret_proj.id,
+                title="Confidential Project Risk",
+                category="technical",
+                probability=3,
+                impact=3,
+                risk_score=9,
+                severity="medium",
+                status="open",
+                identified_date=date(2026, 1, 2),
+                owner_id=john_id,
+                created_by_id=john_id,
+            )
+        )
+        eng2_id = env.user_id("engineer2")
+        session.add(
+            ProjectAssignment(
+                project_id=secret_proj.id,
+                user_id=eng2_id,
+                project_role="engineer",
+                start_date=date(2026, 1, 1),
+                is_active=True,
+            )
+        )
+        session.commit()
+        secret_pid = secret_proj.id
+
+    env.login("engineer2")
+    parent_res = env.post(
+        f"/comments/project/{secret_pid}",
+        {"body": "Initial thread comment", "next": f"/projects/{secret_pid}"},
+    )
+    assert parent_res.status_code == 303
+
+    with env.sessions() as session:
+        assignment = session.scalar(
+            select(ProjectAssignment).where(
+                ProjectAssignment.project_id == secret_pid,
+                ProjectAssignment.user_id == eng2_id,
+            )
+        )
+        assert assignment is not None
+        assignment.is_active = False
+        parent_comment = session.scalar(
+            select(EntityComment).where(
+                EntityComment.entity_type == "project",
+                EntityComment.entity_id == secret_pid,
+            )
+        )
+        assert parent_comment is not None
+        parent_id = parent_comment.id
+        session.commit()
+
+    env.login("admin1")
+    assert env.client.get("/api/openapi.json").status_code == 200
+    assert env.client.get("/api/v1/roles").status_code == 200
+    reply_res = env.post(
+        f"/comments/project/{secret_pid}",
+        {
+            "body": "Private reply after unassignment",
+            "parent_id": str(parent_id),
+            "next": f"/projects/{secret_pid}",
+        },
+    )
+    assert reply_res.status_code == 303
+
+    with env.sessions() as session:
+        leaked = session.scalar(
+            select(Notification).where(
+                Notification.recipient_user_id == eng2_id,
+                Notification.summary.contains("Private reply after unassignment"),
+            )
+        )
+        assert leaked is None
+
+    env.login("engineer2")
+    assert env.client.get("/api/v1/roles").status_code == 403
+    assert env.client.get(f"/raid/partials/action-links?project_id={secret_pid}").status_code == 403
+    entry_form = env.client.get("/entries/new")
+    assert entry_form.status_code == 200
+    assert "Secret Phase Secret" not in entry_form.text
+    assert "Secret Milestone Secret" not in entry_form.text
+    totals_probe = env.post("/entries/partials/totals", {"entry_id": str(john_entry_id)})
+    assert totals_probe.status_code == 403
+    peer_history = env.client.get(f"/entries/{john_entry_id}?tab=history")
+    assert peer_history.status_code == 200
+    assert "No history recorded yet." in peer_history.text or "Daily Entry" in peer_history.text
