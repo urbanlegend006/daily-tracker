@@ -30,7 +30,7 @@
 <div class="row g-3 mb-3">
   {% set metrics = [
     ('Planned progress', s.planned_bp|bp_pct if s else 'No snapshot', 'Expected progress to date from the project baseline schedule.'),
-    ('Actual progress', s.approved_bp|bp_pct if s else 'No snapshot', 'Approved progress from the latest snapshot. Admin overrides persist until changed.'),
+    ('Actual progress', (s.approved_bp|bp_pct ~ ' / ' ~ s.calculated_bp|bp_pct) if s else 'No snapshot', 'Approved progress / calculated progress from the latest snapshot. Admin overrides persist until changed.'),
     ('Progress variance', (s.schedule_variance_bp|bp_plain ~ ' pts') if s and s.schedule_variance_bp is not none else 'Not applicable', 'Approved progress minus planned progress, in percentage points.'),
     ('Effort consumed', r.total_effort_min|hours ~ ' h', 'Recorded effort in the selected period from submitted, reviewed, and locked work.'),
     ('Automation progress', r.automation_progress|pct, 'Automated test cases completed divided by planned automation candidates.'),

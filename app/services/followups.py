@@ -57,6 +57,12 @@ def save_followup(
             raise DomainError(
                 "entry_not_found", "The daily entry no longer exists.", status_code=404
             )
+        if data.daily_entry_id is not None and data.daily_entry_id != entry.id:
+            raise DomainError(
+                "entry_work_mismatch",
+                "The selected task belongs to a different daily entry.",
+                field="daily_entry_id",
+            )
         project_id = work.project_id
         daily_entry_id: int | None = entry.id
         work_entry_id: int | None = work.id

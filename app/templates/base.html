@@ -128,8 +128,8 @@
       {% endif %}
       <div aria-live="polite" class="flash-area">
       {% for item in flashes %}
-        <div class="alert alert-{{ 'danger' if item.level == 'error' else item.level }} alert-dismissible fade show" role="{{ 'alert' if item.level in ['error', 'warning'] else 'status' }}">
-          <i class="bi bi-{{ {'success': 'check-circle', 'warning': 'exclamation-triangle', 'error': 'x-octagon', 'info': 'info-circle'}.get(item.level, 'info-circle') }}" aria-hidden="true"></i>
+        <div class="alert alert-{{ 'danger' if item.level in ['error', 'danger'] else item.level }} alert-dismissible fade show" role="{{ 'alert' if item.level in ['error', 'danger', 'warning'] else 'status' }}">
+          <i class="bi bi-{{ {'success': 'check-circle', 'warning': 'exclamation-triangle', 'error': 'x-octagon', 'danger': 'x-octagon', 'info': 'info-circle'}.get(item.level, 'info-circle') }}" aria-hidden="true"></i>
           {{ item.message }}
           <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Dismiss"></button>
         </div>

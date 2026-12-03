@@ -59,7 +59,7 @@
     {{ chart('chart-health', t.charts.health, health_summary) }}
   </div></section></div>
   <div class="col-12 col-xl-6"><section class="card h-100"><div class="card-body">
-    {% set progress_summary %}{% if t.snapshots %}{% for project in t.projects if project.id in t.snapshots %}{{ project.code }}: planned {{ t.snapshots[project.id].planned_bp|bp_pct }}, actual {{ t.snapshots[project.id].approved_bp|bp_pct }}{% if not loop.last %}; {% endif %}{% endfor %}.{% else %}No progress snapshots recorded.{% endif %}{% endset %}
+    {% set progress_summary %}{% if t.snapshots %}{% for project in t.projects if project.id in t.snapshots %}{{ project.code }}: planned {{ t.snapshots[project.id].planned_bp|bp_pct }}; calculated {{ t.snapshots[project.id].calculated_bp|bp_pct }}; approved {{ t.snapshots[project.id].approved_bp|bp_pct }}{% if not loop.last %}; {% endif %}{% endfor %}.{% else %}No progress snapshots recorded.{% endif %}{% endset %}
     {{ chart('chart-progress', t.charts.progress, progress_summary) }}
   </div></section></div>
   <div class="col-12 col-xl-6"><section class="card h-100"><div class="card-body">

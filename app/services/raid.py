@@ -146,12 +146,15 @@ def save_dependency(
 ) -> Dependency:
     _open_project(session, data.project_id)
     _active_user(session, data.owner_id, "owner_id")
+    values = data.model_dump(exclude={"version"})
+    if data.is_external:
+        values["owner_id"] = None
     result: Dependency = _save(
         session,
         request,
         actor,
         Dependency,
-        data.model_dump(exclude={"version"}),
+        values,
         item,
         data.version,
         "dependency",

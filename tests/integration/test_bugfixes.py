@@ -45,7 +45,7 @@ def test_list_history_reads_from_operational_session(env: Env, tmp_path: Path) -
             )
             session.commit()
             rows = list_history(session, "project", project.id)
-        assert any(row["action"] == "update" for row in rows)
+        assert any(row["action"] == "Updated" for row in rows)
     finally:
         audit_store.set_store(previous)
         other_store.dispose()

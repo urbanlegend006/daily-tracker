@@ -240,4 +240,4 @@ def test_history_unpacks_changed_fields_shape(env: Env) -> None:
     with env.sessions() as session:
         history = list_history(session, "project", 77)
     assert history
-    assert history[0]["changes"] == [{"field": "name", "old": "Old", "new": "New"}]
+    assert history[0]["changes"] == [{"field": "Name", "old": "Old", "new": "New"}]

@@ -607,13 +607,13 @@ def _create_blockers(
 ) -> None:
     settings = app_settings.load(session)
     for data, work in pairs:
+        blocker = session.scalar(
+            select(Blocker)
+            .where(Blocker.work_entry_id == work.id, Blocker.archived_at.is_(None))
+            .order_by(Blocker.id)
+        )
         if data.blocker_title:
-            exists = session.scalar(
-                select(Blocker.id).where(
-                    Blocker.work_entry_id == work.id, Blocker.title == data.blocker_title
-                )
-            )
-            if exists is None:
+            if blocker is None:
                 blocker = Blocker(
                     project_id=work.project_id,
                     daily_entry_id=entry.id,
@@ -629,20 +629,32 @@ def _create_blockers(
                 session.add(blocker)
                 session.flush()
                 notifications.notify_raid(session, actor, "blocker", blocker, created=True)
+            else:
+                blocker.title = data.blocker_title
+                blocker.description = data.description
+                blocker.severity = data.blocker_severity
+                if blocker.status in {"resolved", "closed"}:
+                    blocker.status = "open"
+                    blocker.actual_resolution_date = None
+        elif blocker is not None and blocker.status not in {"resolved", "closed"}:
+            blocker.status = "resolved"
+            blocker.actual_resolution_date = entry.work_date
 
+        risk = session.scalar(
+            select(Risk)
+            .where(Risk.work_entry_id == work.id, Risk.archived_at.is_(None))
+            .order_by(Risk.id)
+        )
         if data.has_risk and data.risk_title:
-            risk_exists = session.scalar(
-                select(Risk.id).where(Risk.work_entry_id == work.id, Risk.title == data.risk_title)
+            probability = 3
+            score = risk_score(probability, data.risk_impact)
+            severity = risk_severity(
+                score,
+                low_max=int(settings.risk_band_low_max),
+                medium_max=int(settings.risk_band_medium_max),
+                high_max=int(settings.risk_band_high_max),
             )
-            if risk_exists is None:
-                prob = 3
-                score = risk_score(prob, data.risk_impact)
-                sev = risk_severity(
-                    score,
-                    low_max=int(settings.risk_band_low_max),
-                    medium_max=int(settings.risk_band_medium_max),
-                    high_max=int(settings.risk_band_high_max),
-                )
+            if risk is None:
                 risk = Risk(
                     project_id=work.project_id,
                     daily_entry_id=entry.id,
@@ -650,29 +662,40 @@ def _create_blockers(
                     title=data.risk_title,
                     description=data.description,
                     category="other",
-                    probability=prob,
+                    probability=probability,
                     impact=data.risk_impact,
                     risk_score=score,
-                    severity=sev,
+                    severity=severity,
                     owner_id=actor.id,
                     identified_date=entry.work_date,
-                    target_date=entry.work_date,
+                    target_date=entry.work_date + timedelta(days=7),
                     status="open",
                     created_by_id=actor.id,
                 )
                 session.add(risk)
                 session.flush()
                 notifications.notify_raid(session, actor, "risk", risk, created=True)
+            else:
+                risk.title = data.risk_title
+                risk.description = data.description
+                risk.impact = data.risk_impact
+                risk.risk_score = score
+                risk.severity = severity
+                if risk.status in {"mitigated", "closed"}:
+                    risk.status = "open"
+                    risk.closed_date = None
+        elif risk is not None and risk.status not in {"mitigated", "closed"}:
+            risk.status = "mitigated"
+            risk.closed_date = entry.work_date
 
+        dependency = session.scalar(
+            select(Dependency)
+            .where(Dependency.work_entry_id == work.id, Dependency.archived_at.is_(None))
+            .order_by(Dependency.id)
+        )
         if data.has_dependency and data.dependency_title:
-            dep_exists = session.scalar(
-                select(Dependency.id).where(
-                    Dependency.work_entry_id == work.id,
-                    Dependency.description == data.dependency_title,
-                )
-            )
-            if dep_exists is None:
-                dep = Dependency(
+            if dependency is None:
+                dependency = Dependency(
                     project_id=work.project_id,
                     daily_entry_id=entry.id,
                     work_entry_id=work.id,
@@ -684,9 +707,17 @@ def _create_blockers(
                     status="open",
                     created_by_id=actor.id,
                 )
-                session.add(dep)
+                session.add(dependency)
                 session.flush()
-                notifications.notify_raid(session, actor, "dependency", dep, created=True)
+                notifications.notify_raid(session, actor, "dependency", dependency, created=True)
+            else:
+                dependency.description = data.dependency_title
+                if data.dependency_required_by:
+                    dependency.required_by_date = data.dependency_required_by
+                if dependency.status in {"met", "cancelled"}:
+                    dependency.status = "open"
+        elif dependency is not None and dependency.status not in {"met", "cancelled"}:
+            dependency.status = "met"
 
 
 def load_entry(session: Session, entry_id: int) -> DailyEntry:

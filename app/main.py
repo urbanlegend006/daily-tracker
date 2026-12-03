@@ -33,6 +33,7 @@ from app.logging_config import configure_logging
 from app.models import RequestLog
 from app.models.base import utc_now
 from app.permissions.catalog import ADMIN_ACCESS_HELP, ROLE_ACCESS_HELP, SCOPE_ACCESS_HELP
+from app.permissions.policy import build_access, current_actor
 from app.rate_limit import limiter
 from app.routes import (
     admin,
@@ -50,10 +51,12 @@ from app.routes.common import (
     PageContext,
     PasswordChangeRequired,
     SignInRequired,
+    navigation,
     page_context,
     render,
     wants_html,
 )
+from app.services.notifications import unread_count
 from app.services.retention import prune_activity
 
 settings = get_settings()
@@ -191,6 +194,7 @@ async def request_controls(request: Request, call_next: RequestResponseEndpoint)
             duration_ms=round(elapsed_ms, 1),
         )
         if not request.url.path.startswith("/static/") and request.url.path != "/health":
+            set_write_intent(False)
             logged = await run_in_threadpool(
                 _log_request, request, response.status_code, elapsed_ms
             )
@@ -206,6 +210,7 @@ def _log_request(request: Request, status_code: int, elapsed_ms: float) -> bool:
     actor_id, actor_name, actor_role = getattr(request.state, "audit_actor", (None, None, None))
     try:
         with _session_scope() as session:
+            session.execute(text("PRAGMA busy_timeout=300"))
             session.add(
                 RequestLog(
                     occurred_at=utc_now(),
@@ -322,6 +327,40 @@ def _error_response(
     if not resolution and status_code == 403 and code not in {"csrf_missing", "csrf_invalid"}:
         resolution = ROLE_ACCESS_HELP
     if wants_html(request):
+        shell: dict[str, Any] = {}
+        try:
+            with _session_scope() as session:
+                actor = current_actor(request, session)
+                if actor is not None:
+                    access = build_access(request, session, actor)
+                    shell = {
+                        "actor": actor,
+                        "access": access,
+                        "nav": navigation(access),
+                        "unread_notification_count": unread_count(session, actor.id),
+                        "password_change_required": bool(
+                            actor.credential and actor.credential.must_change_password
+                        ),
+                    }
+                return render(
+                    request,
+                    "error.html",
+                    {
+                        "title": TITLES.get(status_code, "Error"),
+                        "message": message,
+                        "code": code,
+                        "details": details or [],
+                        "request_id": request_id,
+                        "icon": (
+                            "exclamation-octagon" if status_code >= 500 else "exclamation-triangle"
+                        ),
+                        "resolution": resolution,
+                        **shell,
+                    },
+                    status_code=status_code,
+                )
+        except Exception:
+            logger.exception("Could not build signed-in shell for error page")
         return render(
             request,
             "error.html",

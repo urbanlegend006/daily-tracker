@@ -24,6 +24,63 @@ COMMENT_ENTITY_TYPES = frozenset(
     }
 )
 
+ENTITY_LABELS = {
+    "daily_entry": "Daily entry",
+    "project_work_entry": "Project work",
+    "project": "Project",
+    "project_phase": "Project phase",
+    "project_milestone": "Milestone",
+    "followup": "Follow-up",
+    "risk": "Risk",
+    "blocker": "Blocker",
+    "dependency": "Dependency",
+    "action_item": "Action item",
+    "user": "User",
+    "app_setting": "Application setting",
+    "non_working_day": "Non-working day",
+    "team": "Team",
+    "team_membership": "Team membership",
+    "progress_snapshot": "Progress snapshot",
+    "project_health_history": "Project health",
+}
+
+ACTION_LABELS = {
+    "create": "Created",
+    "update": "Updated",
+    "submit": "Submitted",
+    "resubmit": "Resubmitted",
+    "status_transition": "Status changed",
+    "override": "Override recorded",
+    "settings_change": "Setting changed",
+    "password_reset_requested": "Password reset requested",
+    "development_admin_seeded": "Development Admin seeded",
+    "sign_in": "Signed in",
+    "sign_in_failed": "Sign-in failed",
+    "lockout": "Account locked",
+    "password_change": "Password changed",
+    "password_reset": "Password reset",
+    "unlock": "Account unlocked",
+    "copy": "Copied",
+    "discard": "Discarded",
+    "calendar_day_create": "Calendar day created",
+    "calendar_day_delete": "Calendar day removed",
+}
+
+
+def humanize_key(key: str) -> str:
+    """Turn a stored/audit field key into a readable label without changing stored data."""
+    parts = [part.replace("_", " ").strip() for part in key.split(".")]
+    text = " · ".join(part.capitalize() for part in parts if part)
+    return text or key
+
+
+def humanize_entity(value: str) -> str:
+    return ENTITY_LABELS.get(value, value.replace("_", " ").capitalize())
+
+
+def humanize_action(value: str) -> str:
+    return ACTION_LABELS.get(value, value.replace("_", " ").capitalize())
+
 
 def list_comments(session: Session, entity_type: str, entity_id: int) -> list[EntityComment]:
     """Return top-level comments with author and nested replies for an entity."""
@@ -158,7 +215,7 @@ def list_history(
             keys = sorted(set(prev) | set(curr))
         changes = [
             {
-                "field": key.replace("_", " "),
+                "field": humanize_key(key),
                 "old": prev.get(key),
                 "new": curr.get(key),
             }
@@ -170,8 +227,8 @@ def list_history(
                 "occurred_at": ev.occurred_at,
                 "actor_name": ev.actor_name or "System",
                 "actor_role": ev.actor_role,
-                "action": ev.action.replace("_", " "),
-                "entity_type": ev.entity_type.replace("_", " "),
+                "action": humanize_action(ev.action),
+                "entity_type": humanize_entity(ev.entity_type),
                 "reason": ev.reason,
                 "changes": changes,
             }

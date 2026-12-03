@@ -23,6 +23,7 @@ from app.domain.errors import DomainError, FieldError
 from app.models import FormSubmissionToken, IdempotencyKey, User
 from app.permissions.catalog import ROLE_ACCESS_HELP, SCOPE_ACCESS_HELP
 from app.permissions.policy import Access, build_access, current_actor, require_csrf
+from app.services.comments_history import humanize_action, humanize_entity, humanize_key
 from app.services.notifications import unread_count
 from app.utils import formatting
 from app.utils.timeutil import local_today, utc_now
@@ -50,6 +51,9 @@ def _json_script(value: Any) -> Markup:
 
 
 env.filters["json_script"] = _json_script
+env.filters["humanize_action"] = humanize_action
+env.filters["humanize_entity"] = humanize_entity
+env.filters["humanize_key"] = humanize_key
 
 
 def _overdue_at(kind: str, status: str, due_at: Any) -> bool:

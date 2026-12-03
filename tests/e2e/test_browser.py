@@ -1,6 +1,7 @@
 """Browser tests (Playwright). Skipped automatically when Playwright or its browser is missing."""
 
 import os
+import re
 import shutil
 import socket
 import sqlite3
@@ -674,6 +675,10 @@ def test_project_onboarding_full_tabs_progress_health_and_archive_ui(
     page.fill("#f-name", "E2E UI Project")
     page.fill("#f-start_date", "2026-01-01")
     page.fill("#f-planned_end_date", "2026-12-31")
+    page.select_option("#f-status", "completed")
+    expect(page.locator("#actual-end-wrapper")).to_be_visible()
+    page.select_option("#f-status", "active")
+    expect(page.locator("#actual-end-wrapper")).to_be_hidden()
     page.click("button:has-text('Onboard project')")
     expect(page.locator("h1")).to_contain_text("E2E-UI — E2E UI Project")
     project_url = page.url.split("?")[0]
@@ -847,7 +852,7 @@ def test_admin_configuration_reports_and_audit_ui(
 
     # Audit history (Changes + Activity log tabs)
     page.goto(f"{live_server}/audit")
-    expect(page.locator("main")).to_contain_text("calendar_day_create")
+    expect(page.locator("main")).to_contain_text("Calendar day created")
     page.click(".nav-tabs a:has-text('Activity log')")
     expect(page.locator("table tbody tr").first).to_be_visible()
 
@@ -894,6 +899,7 @@ def test_notification_bell_dropdown_and_inbox(
         "Notification bell Playwright comment check."
     )
     page.locator("#comments button:has-text('Post comment')").click()
+    expect(page).to_have_url(re.compile(r"#comments$"))
     expect(page.locator("#comments")).to_contain_text("Notification bell Playwright comment check.")
 
     # John signs in and inspects the notification bell beside the username.
@@ -941,6 +947,7 @@ def test_daily_entry_quick_hours_capacity_bar_and_risk_preview(
     expect(row.locator(".dependency-fields")).to_be_visible()
 
     page.goto(f"{live_server}/raid/new?kind=risks")
+    assert page.locator("form[data-raid-form='risks']").get_attribute("data-risk-low-max") == "4"
     page.select_option("#f-probability", "5")
     page.select_option("#f-impact", "4")
     expect(page.locator("#risk-score-preview")).to_contain_text("20 · Critical")

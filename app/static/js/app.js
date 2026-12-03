@@ -164,6 +164,10 @@
         if (!ext || !intWrap || !extWrap) return;
         extWrap.hidden = !ext.checked;
         intWrap.hidden = ext.checked;
+        if (ext.checked) {
+          const internal = intWrap.querySelector("select");
+          if (internal) internal.value = "";
+        }
       };
       if (ext) {
         toggleDepOwners();

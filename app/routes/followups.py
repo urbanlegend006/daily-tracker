@@ -146,7 +146,7 @@ def followups_page(ctx: PageContext = Depends(page_context)) -> Response:
 
 
 def _project_context_lists(
-    ctx: PageContext, project_id: int | None
+    ctx: PageContext, project_id: int | None, entry_id: int | None = None
 ) -> tuple[list[DailyEntry], list[ProjectWorkEntry]]:
     entry_stmt = (
         select(DailyEntry)
@@ -168,6 +168,8 @@ def _project_context_lists(
             )
         )
         work_stmt = work_stmt.where(ProjectWorkEntry.project_id == project_id)
+    if entry_id:
+        work_stmt = work_stmt.where(ProjectWorkEntry.daily_entry_id == entry_id)
     entries = list(
         ctx.session.scalars(
             entry_stmt.order_by(DailyEntry.work_date.desc(), DailyEntry.id.desc()).limit(100)
@@ -202,7 +204,9 @@ def _form_page(
     )
     raw_pid = form.get("project_id") or (followup.project_id if followup else None)
     selected_pid = int(raw_pid) if raw_pid and str(raw_pid).isdigit() else None
-    entries, works = _project_context_lists(ctx, selected_pid)
+    raw_entry = form.get("daily_entry_id") or (followup.daily_entry_id if followup else None)
+    selected_entry = int(raw_entry) if raw_entry and str(raw_entry).isdigit() else None
+    entries, works = _project_context_lists(ctx, selected_pid, selected_entry)
     return render(
         ctx,
         "followup_form.html",
@@ -244,11 +248,20 @@ def _form_page(
 def followup_project_context(ctx: PageContext = Depends(page_context)) -> Response:
     raw_pid = ctx.request.query_params.get("project_id", "")
     project_id = int(raw_pid) if raw_pid.isdigit() else None
-    entries, works = _project_context_lists(ctx, project_id)
+    raw_entry = ctx.request.query_params.get("daily_entry_id", "")
+    entry_id = int(raw_entry) if raw_entry.isdigit() else None
+    raw_work = ctx.request.query_params.get("work_entry_id", "")
+    work_id = int(raw_work) if raw_work.isdigit() else None
+    entries, works = _project_context_lists(ctx, project_id, entry_id)
     return render(
         ctx,
         "partials/followup_project_context.html",
-        {"entries": entries, "works": works, "form": {}, "field_errors": {}},
+        {
+            "entries": entries,
+            "works": works,
+            "form": {"daily_entry_id": entry_id, "work_entry_id": work_id},
+            "field_errors": {},
+        },
     )
 
 

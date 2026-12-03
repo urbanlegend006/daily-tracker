@@ -71,7 +71,8 @@
       <div class="col-md-4">
         <label class="form-label" for="f-project_id">Project <span class="text-danger" aria-hidden="true">*</span></label>
         <select class="form-select{% if 'project_id' in field_errors %} is-invalid{% endif %}" id="f-project_id" name="project_id" required
-                hx-get="/followups/partials/project-context" hx-target="#followup-project-context" hx-swap="outerHTML">
+                hx-get="/followups/partials/project-context" hx-target="#followup-project-context" hx-swap="outerHTML"
+                hx-include="#f-daily_entry_id, #f-work_entry_id">
           <option value="">Select…</option>
           {% for code, text in proj_opts %}<option value="{{ code }}" {% if (form.get('project_id')|string) == (code|string) %}selected{% endif %}>{{ text }}</option>{% endfor %}
         </select>

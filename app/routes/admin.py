@@ -748,6 +748,7 @@ async def admin_backup_create(ctx: PageContext = Depends(form_context)) -> Respo
     ctx.access.require("admin.backup")
     from app.cli import create_backup
 
+    ctx.session.rollback()
     destination = create_backup()
     record(
         ctx.session,

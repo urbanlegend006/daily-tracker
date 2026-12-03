@@ -20,7 +20,7 @@
   <dt class="col-sm-3">Action owner</dt><dd class="col-sm-9">{{ followup.action_owner.display_name if followup.action_owner else '—' }}</dd>
   <dt class="col-sm-3">Due</dt><dd class="col-sm-9">{{ followup.due_at|datetime }}</dd>
   <dt class="col-sm-3">Resolution</dt><dd class="col-sm-9">{{ followup.resolution|text }}</dd>
-  <dt class="col-sm-3">Reference</dt><dd class="col-sm-9">{% if followup.reference_link %}<a href="{{ followup.reference_link }}" rel="noopener noreferrer">{{ followup.reference_link }}</a>{% else %}—{% endif %}</dd>
+  <dt class="col-sm-3">Reference</dt><dd class="col-sm-9">{% if followup.reference_link %}{% if followup.reference_link.startswith('http://') or followup.reference_link.startswith('https://') %}<a href="{{ followup.reference_link }}" rel="noopener noreferrer">{{ followup.reference_link }}</a>{% else %}<code class="user-select-all">{{ followup.reference_link }}</code><div class="small text-secondary">Local or network path — copy it into your file browser. HTTP pages cannot open <code>file:</code> or UNC links.</div>{% endif %}{% else %}—{% endif %}</dd>
   <dt class="col-sm-3">Notes</dt><dd class="col-sm-9">{{ followup.comments|text }}</dd>
 </dl>
 {{ comments_section('followup', followup.id, item_comments, '/followups/' ~ followup.id, csrf_token, can_comment) }}

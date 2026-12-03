@@ -13,9 +13,9 @@
   {% if tab == 'requests' %}<input type="hidden" name="tab" value="requests">{% endif %}
   <div class="row g-2 align-items-end">
     {% if tab == 'changes' %}
-    <div class="col-6 col-md-2"><label class="form-label small" for="a-type">Entity</label><select class="form-select form-select-sm" id="a-type" name="entity_type"><option value="">All</option>{% for t in entity_types %}<option value="{{ t }}" {% if query.get('entity_type') == t %}selected{% endif %}>{{ t }}</option>{% endfor %}</select></div>
+    <div class="col-6 col-md-2"><label class="form-label small" for="a-type">Entity</label><select class="form-select form-select-sm" id="a-type" name="entity_type"><option value="">All</option>{% for t in entity_types %}<option value="{{ t }}" {% if query.get('entity_type') == t %}selected{% endif %}>{{ t|humanize_entity }}</option>{% endfor %}</select></div>
     <div class="col-6 col-md-1"><label class="form-label small" for="a-id">Entity ID</label><input class="form-control form-control-sm" id="a-id" name="entity_id" inputmode="numeric" value="{{ query.get('entity_id', '') }}"></div>
-    <div class="col-6 col-md-2"><label class="form-label small" for="a-action">Action</label><select class="form-select form-select-sm" id="a-action" name="action"><option value="">All</option>{% for a in actions %}<option value="{{ a }}" {% if query.get('action') == a %}selected{% endif %}>{{ a }}</option>{% endfor %}</select></div>
+    <div class="col-6 col-md-2"><label class="form-label small" for="a-action">Action</label><select class="form-select form-select-sm" id="a-action" name="action"><option value="">All</option>{% for a in actions %}<option value="{{ a }}" {% if query.get('action') == a %}selected{% endif %}>{{ a|humanize_action }}</option>{% endfor %}</select></div>
     {% else %}
     <div class="col-6 col-md-2"><label class="form-label small" for="a-path">Path contains</label><input class="form-control form-control-sm" id="a-path" name="path" value="{{ query.get('path', '') }}"></div>
     <div class="col-6 col-md-1"><label class="form-label small" for="a-status">Status</label><input class="form-control form-control-sm" id="a-status" name="status" inputmode="numeric" value="{{ query.get('status', '') }}"></div>
@@ -35,12 +35,12 @@
     <tbody>{% for log in page.items %}<tr>
       <td class="small">{{ log.occurred_at|datetime }}</td>
       <td class="small">{{ log.actor_name or users.get(log.actor_user_id, 'System') }}{% if log.actor_role %}<div class="text-secondary">{{ log.actor_role }}</div>{% endif %}{% if log.authenticated_windows_principal %}<div class="text-secondary">🛡 {{ log.authenticated_windows_principal }}</div>{% endif %}</td>
-      <td class="small">{{ log.entity_type }}{% if log.entity_id %} #{{ log.entity_id }}{% endif %}</td>
-      <td><code>{{ log.action }}</code></td>
+      <td class="small">{{ log.entity_type|humanize_entity }}{% if log.entity_id %} #{{ log.entity_id }}{% endif %}</td>
+      <td>{{ log.action|humanize_action }}</td>
       <td class="small">
         {% set changed = (log.changed_fields or {}).get('fields') %}
         {% if log.previous_values or log.new_values %}<details><summary>{{ (changed|join(', ')) if changed else 'Values' }}</summary>
-          <dl class="mb-0">{% for key in ((log.new_values or {}).keys()|list + (log.previous_values or {}).keys()|list)|unique %}<dt>{{ key }}</dt><dd>{{ (log.previous_values or {}).get(key)|text }} → {{ (log.new_values or {}).get(key)|text }}</dd>{% endfor %}</dl>
+          <dl class="mb-0">{% for key in ((log.new_values or {}).keys()|list + (log.previous_values or {}).keys()|list)|unique %}<dt>{{ key|humanize_key }}</dt><dd>{{ (log.previous_values or {}).get(key)|text }} → {{ (log.new_values or {}).get(key)|text }}</dd>{% endfor %}</dl>
         </details>{% else %}—{% endif %}
       </td>
       <td class="small">{{ log.reason|text }}<div class="text-secondary">req {{ log.correlation_id[:8] }}</div></td>
