@@ -145,7 +145,10 @@
         const i = Number(imp.value || 0);
         if (!p || !i) return;
         const score = p * i;
-        const band = score <= 4 ? "Low" : score <= 9 ? "Medium" : score <= 14 ? "High" : "Critical";
+        const lowMax = Number(raidForm.dataset.riskLowMax || 4);
+        const mediumMax = Number(raidForm.dataset.riskMediumMax || 9);
+        const highMax = Number(raidForm.dataset.riskHighMax || 14);
+        const band = score <= lowMax ? "Low" : score <= mediumMax ? "Medium" : score <= highMax ? "High" : "Critical";
         const note = (band === "High" || band === "Critical") ? " (Owner & target date required)" : "";
         preview.textContent = `Score preview: ${p} × ${i} = ${score} · ${band}${note}`;
       };
@@ -184,6 +187,29 @@
       }
     }
   }
+  // Reveal collapsed server-side validation errors and clear stale messages as users edit.
+  const openErrorContainers = (root) => {
+    (root || document).querySelectorAll("details").forEach((details) => {
+      if (details.querySelector(".is-invalid, .invalid-feedback")) details.open = true;
+    });
+    (root || document).querySelectorAll(".collapse").forEach((panel) => {
+      if (!panel.querySelector(".is-invalid, .invalid-feedback")) return;
+      panel.classList.add("show");
+      const trigger = document.querySelector(`[aria-controls="${panel.id}"]`);
+      if (trigger) trigger.setAttribute("aria-expanded", "true");
+    });
+  };
+  openErrorContainers(document);
+  document.addEventListener("input", (event) => {
+    const field = event.target;
+    if (!field || !field.classList || !field.classList.contains("is-invalid")) return;
+    field.classList.remove("is-invalid");
+    const container = field.closest(".col-md-6, .col-md-4, .col-12, .col-md-3, .col-md-2, .col-md-1");
+    const feedback = container && container.querySelector(".invalid-feedback");
+    if (feedback) feedback.remove();
+  });
+  document.addEventListener("htmx:afterSwap", (event) => openErrorContainers(event.target));
+
   // Sidebar account drawer: click/touch toggle while hover/focus-within also reveals it.
   const sidebarUser = document.querySelector(".sidebar-user");
   const sidebarUserToggle = document.getElementById("sidebar-user-toggle");

@@ -116,8 +116,9 @@ def reports_page(ctx: PageContext = Depends(page_context)) -> Response:
         "reports.html",
         {
             "datasets": exports.DATASETS,
+            "filter_support": exports.DATASET_FILTER_SUPPORT,
             "query": params,
-            "can_export": ctx.access.can("report.export"),
+            "can_export": ctx.access.can("report.export") and not errors,
             "breadcrumbs": [("Reports", None)],
             **_options(ctx),
             **errors,

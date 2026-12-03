@@ -8,12 +8,14 @@
 <form class="card card-body shadow-sm" method="post" action="/admin/settings">
   <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
   <div class="row g-3">
+  {% set editing = form|length > 0 %}
   {% for key, spec in specs.items() %}
     {% set raw = form.get(key) if key in form else (values[key]|join(',') if spec.kind == 'list' else values[key]) %}
     {% set invalid = key in field_errors %}
     <div class="col-md-6 col-xl-4">
       {% if spec.kind == 'boolean' %}
-      <div class="form-check mt-4"><input class="form-check-input" type="checkbox" id="s-{{ key }}" name="{{ key }}" {% if values[key] %}checked{% endif %}><label class="form-check-label" for="s-{{ key }}">{{ spec.description }}</label></div>
+      {% set checked = (key in form) if editing else values[key] %}
+      <div class="form-check mt-4"><input class="form-check-input" type="checkbox" id="s-{{ key }}" name="{{ key }}" {% if checked %}checked{% endif %}><label class="form-check-label" for="s-{{ key }}">{{ spec.description }}</label></div>
       {% else %}
       <label class="form-label small" for="s-{{ key }}">{{ spec.description }}</label>
       <input class="form-control form-control-sm{% if invalid %} is-invalid{% endif %}" id="s-{{ key }}" name="{{ key }}" value="{{ raw }}" {% if spec.kind in ['number', 'integer'] %}type="number" step="{{ '1' if spec.kind == 'integer' else 'any' }}"{% if spec.minimum is not none %} min="{{ spec.minimum }}"{% endif %}{% if spec.maximum is not none %} max="{{ spec.maximum }}"{% endif %}{% elif spec.kind == 'time' %}type="time"{% endif %}>

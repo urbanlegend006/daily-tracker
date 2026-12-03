@@ -535,16 +535,30 @@ def _owner_alias() -> Any:
     return aliased(User)
 
 
+def _scope_dates(filters: ActivityFilters) -> tuple[date | None, date | None]:
+    if filters.work_date:
+        return filters.work_date, filters.work_date
+    return filters.start_date, filters.end_date
+
+
 def _risk_blocker_rows(
     session: Session, access: Access, filters: ActivityFilters
 ) -> Iterator[list[Any]]:
     today = local_today()
     owner = _owner_alias()
+    start, end = _scope_dates(filters)
+    risk_conditions = [Risk.archived_at.is_(None), *_project_scope(access, filters)]
+    if start:
+        risk_conditions.append(Risk.identified_date >= start)
+    if end:
+        risk_conditions.append(Risk.identified_date <= end)
+    if filters.user_id:
+        risk_conditions.append(Risk.owner_id == filters.user_id)
     risks = (
         select(Risk, Project.code, owner.display_name)
         .join(Project, Project.id == Risk.project_id)
         .outerjoin(owner, owner.id == Risk.owner_id)
-        .where(Risk.archived_at.is_(None), *_project_scope(access, filters))
+        .where(*risk_conditions)
         .order_by(Project.code, Risk.id)
     )
     for risk, code, owner_name in session.execute(risks):
@@ -568,11 +582,18 @@ def _risk_blocker_rows(
             risk.mitigation_plan,
         ]
     owner = _owner_alias()
+    blocker_conditions = [Blocker.archived_at.is_(None), *_project_scope(access, filters)]
+    if start:
+        blocker_conditions.append(Blocker.identified_date >= start)
+    if end:
+        blocker_conditions.append(Blocker.identified_date <= end)
+    if filters.user_id:
+        blocker_conditions.append(Blocker.owner_id == filters.user_id)
     blockers = (
         select(Blocker, Project.code, owner.display_name)
         .join(Project, Project.id == Blocker.project_id)
         .outerjoin(owner, owner.id == Blocker.owner_id)
-        .where(Blocker.archived_at.is_(None), *_project_scope(access, filters))
+        .where(*blocker_conditions)
         .order_by(Project.code, Blocker.id)
     )
     for blocker, code, owner_name in session.execute(blockers):
@@ -623,11 +644,19 @@ def _dependency_rows(
 ) -> Iterator[list[Any]]:
     today = local_today()
     owner = _owner_alias()
+    start, end = _scope_dates(filters)
+    conditions = [Dependency.archived_at.is_(None), *_project_scope(access, filters)]
+    if start:
+        conditions.append(Dependency.required_by_date >= start)
+    if end:
+        conditions.append(Dependency.required_by_date <= end)
+    if filters.user_id:
+        conditions.append(Dependency.owner_id == filters.user_id)
     statement = (
         select(Dependency, Project.code, owner.display_name)
         .join(Project, Project.id == Dependency.project_id)
         .outerjoin(owner, owner.id == Dependency.owner_id)
-        .where(Dependency.archived_at.is_(None), *_project_scope(access, filters))
+        .where(*conditions)
         .order_by(Project.code, Dependency.required_by_date)
     )
     for item, code, owner_name in session.execute(statement):
@@ -664,11 +693,19 @@ DEPENDENCY_HEADER = [
 def _action_rows(session: Session, access: Access, filters: ActivityFilters) -> Iterator[list[Any]]:
     today = local_today()
     owner = _owner_alias()
+    start, end = _scope_dates(filters)
+    conditions = [ActionItem.archived_at.is_(None), *_project_scope(access, filters)]
+    if start:
+        conditions.append(ActionItem.due_date >= start)
+    if end:
+        conditions.append(ActionItem.due_date <= end)
+    if filters.user_id:
+        conditions.append(ActionItem.owner_id == filters.user_id)
     statement = (
         select(ActionItem, Project.code, owner.display_name)
         .join(Project, Project.id == ActionItem.project_id)
         .join(owner, owner.id == ActionItem.owner_id)
-        .where(ActionItem.archived_at.is_(None), *_project_scope(access, filters))
+        .where(*conditions)
         .order_by(Project.code, ActionItem.due_date)
     )
     for item, code, owner_name in session.execute(statement):
@@ -891,6 +928,19 @@ DATASETS: dict[str, Dataset] = {
 
 RANGED_DATASETS = frozenset({"engineer-utilization", "project-effort"})
 
+DATASET_FILTER_SUPPORT: dict[str, str] = {
+    "daily-activity": "Date, project, engineer, role, status and linkage filters",
+    "project-work": "Date, project, engineer, activity, phase and work filters",
+    "test-metrics": "Date, project, engineer, testing category and execution filters",
+    "engineer-utilization": "Date range, project and engineer",
+    "project-effort": "Date range, project and engineer",
+    "project-progress": "Project and snapshot date; engineer filters do not apply",
+    "risks-blockers": "Identified date, project and risk/blocker owner",
+    "dependencies": "Required-by date, project and internal owner",
+    "action-items": "Due date, project and action owner",
+    "failure-follow-ups": "Target date, project, entry/engineer and review status",
+}
+
 
 def export(
     session: Session, access: Access, dataset: str, filters: ActivityFilters
@@ -917,4 +967,4 @@ def export(
     return generate()
 
 
-__all__ = ["DATASETS", "export"]
+__all__ = ["DATASETS", "DATASET_FILTER_SUPPORT", "export"]

@@ -1,4 +1,4 @@
-{% from "_macros.html" import badge, chart, empty, error_summary %}
+{% from "_macros.html" import badge, chart, empty, error_summary, metric_help %}
 {% set t = team %}
 {{ error_summary(errors) }}
 {% if team_filter_error %}<div class="alert alert-warning small" role="status">The requested filters are invalid, so the dashboard is showing the default last 7 days. Your filter selections remain above; correct them and apply again.</div>{% endif %}
@@ -6,13 +6,13 @@
 <p class="small text-secondary mb-3">Showing {{ t.filters.start|date }} — {{ t.filters.end|date }}. Historical KPIs use submitted, reviewed, and locked entries; holidays are excluded from expected-entry counts.</p>
 {% if t.filters.project_id %}<p class="small text-secondary mb-3">Project hours, allocation, and automation/test metrics are scoped to the selected project. Capacity and non-project totals still cover the whole day.</p>{% endif %}
 <div class="row g-3 mb-3">
-  <div class="col-6 col-md-4 col-xl-3"><div class="card kpi-card kpi-purple h-100"><div class="card-body"><div class="kpi-label">Team utilization</div><div class="kpi-value">{{ t.utilization|pct('—') }}</div></div></div></div>
-  <div class="col-6 col-md-4 col-xl-3"><div class="card kpi-card kpi-green h-100"><div class="card-body"><div class="kpi-label" title="Reportable entries divided by expected workdays, excluding weekends and holidays.">Submission rate <i class="bi bi-info-circle" aria-hidden="true"></i></div><div class="kpi-value">{{ t.submission_rate|pct('—') }}</div></div></div></div>
-  <div class="col-6 col-md-4 col-xl-3"><div class="card kpi-card kpi-amber h-100"><div class="card-body"><div class="kpi-label">Missing entry days</div><div class="kpi-value">{{ t.missing_entry_count }}</div></div></div></div>
-  <div class="col-6 col-md-4 col-xl-3"><div class="card kpi-card kpi-red h-100"><div class="card-body"><div class="kpi-label">Over capacity</div><div class="kpi-value">{{ t.over|length }}</div></div></div></div>
-  <div class="col-6 col-md-4 col-xl-3"><div class="card kpi-card h-100"><div class="card-body"><div class="kpi-label">Tests executed</div><div class="kpi-value">{{ t.tests.executed }}</div></div></div></div>
-  <div class="col-6 col-md-4 col-xl-3"><div class="card kpi-card kpi-green h-100"><div class="card-body"><div class="kpi-label">Pass rate</div><div class="kpi-value">{{ t.pass_rate|pct('—') }}</div></div></div></div>
-  <div class="col-6 col-md-4 col-xl-3"><div class="card kpi-card kpi-red h-100"><div class="card-body"><div class="kpi-label">Failure rate</div><div class="kpi-value">{{ t.failure_rate|pct('—') }}</div></div></div></div>
+  <div class="col-6 col-md-4 col-xl-3"><div class="card kpi-card kpi-purple h-100"><div class="card-body"><div class="kpi-label">Team utilization {{ metric_help('Team utilization', 'Productive team hours divided by available team capacity for the selected period.') }}</div><div class="kpi-value">{{ t.utilization|pct('—') }}</div></div></div></div>
+  <div class="col-6 col-md-4 col-xl-3"><div class="card kpi-card kpi-green h-100"><div class="card-body"><div class="kpi-label">Submission rate {{ metric_help('Submission rate', 'Reportable entries divided by expected workdays across team members, excluding weekends and holidays.') }}</div><div class="kpi-value">{{ t.submission_rate|pct('—') }}</div></div></div></div>
+  <div class="col-6 col-md-4 col-xl-3"><div class="card kpi-card kpi-amber h-100"><div class="card-body"><div class="kpi-label">Missing entry days {{ metric_help('Missing entry days', 'Expected workdays without a submitted, reviewed, or locked entry for a team member.') }}</div><div class="kpi-value">{{ t.missing_entry_count }}</div></div></div></div>
+  <div class="col-6 col-md-4 col-xl-3"><div class="card kpi-card kpi-red h-100"><div class="card-body"><div class="kpi-label">Over capacity {{ metric_help('Over capacity', 'Reportable entries where recorded hours exceed the available capacity for that day.') }}</div><div class="kpi-value">{{ t.over|length }}</div></div></div></div>
+  <div class="col-6 col-md-4 col-xl-3"><div class="card kpi-card h-100"><div class="card-body"><div class="kpi-label">Tests executed {{ metric_help('Tests executed', 'Tests executed in reportable entries, scoped to the selected project when one is chosen.') }}</div><div class="kpi-value">{{ t.tests.executed }}</div></div></div></div>
+  <div class="col-6 col-md-4 col-xl-3"><div class="card kpi-card kpi-green h-100"><div class="card-body"><div class="kpi-label">Pass rate {{ metric_help('Pass rate', 'Passed tests divided by executed tests in the selected scope.') }}</div><div class="kpi-value">{{ t.pass_rate|pct('—') }}</div></div></div></div>
+  <div class="col-6 col-md-4 col-xl-3"><div class="card kpi-card kpi-red h-100"><div class="card-body"><div class="kpi-label">Failure rate {{ metric_help('Failure rate', 'Failed tests divided by executed tests in the selected scope.') }}</div><div class="kpi-value">{{ t.failure_rate|pct('—') }}</div></div></div></div>
 </div>
 <div class="row g-3">
   <div class="col-12 col-xl-6"><section class="card h-100"><div class="card-body">

@@ -26,7 +26,7 @@
 {{ error_summary(errors) }}
 {% set project_opts = [] %}{% for p in projects %}{% set _ = project_opts.append((p.id, p.code ~ ' — ' ~ p.name)) %}{% endfor %}
 {% set people = [] %}{% for u in users %}{% set _ = people.append((u.id, u.display_name)) %}{% endfor %}
-<form class="card card-body shadow-sm" method="post" action="/raid/{{ kind }}{{ '/' ~ item.id if item else '' }}" data-dirty-warning="true" data-raid-form="{{ kind }}">
+<form class="card card-body shadow-sm" method="post" action="/raid/{{ kind }}{{ '/' ~ item.id if item else '' }}" data-dirty-warning="true" data-raid-form="{{ kind }}" data-risk-low-max="{{ risk_bands.low }}" data-risk-medium-max="{{ risk_bands.medium }}" data-risk-high-max="{{ risk_bands.high }}">
   <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
   <input type="hidden" name="form_token" value="{{ form_token }}">
   <input type="hidden" name="daily_entry_id" value="{{ form.get('daily_entry_id') or '' }}">
@@ -34,7 +34,7 @@
   {% if item %}<input type="hidden" name="version" value="{{ form.get('version') or item.version }}"><input type="hidden" name="project_id" value="{{ item.project_id }}">{% endif %}
   <div class="row g-3">
     {% if item %}
-      <div class="col-md-6"><span class="form-label d-block">Project</span><a class="fw-semibold" href="/projects/{{ item.project_id }}?tab=raid">{{ (projects|selectattr('id', 'equalto', item.project_id)|first or {'code': item.project_id}).code }}</a></div>
+      <div class="col-md-6"><span class="form-label d-block">Project</span>{% if project_obj %}<a class="fw-semibold" href="/projects/{{ project_obj.id }}?tab=raid">{{ project_obj.code }} — {{ project_obj.name }}</a>{% else %}<span class="text-secondary">Not set</span>{% endif %}</div>
     {% elif kind == 'actions' %}
       <div class="col-md-6">
         <label class="form-label" for="f-project_id">Project <span class="text-danger" aria-hidden="true">*</span></label>

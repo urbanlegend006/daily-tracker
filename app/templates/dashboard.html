@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "_macros.html" import badge, chart, empty, error_summary, overdue_badge %}
+{% from "_macros.html" import badge, chart, empty, error_summary, metric_help, overdue_badge %}
 {% block title %}Dashboard{% endblock %}
 {% block content %}
 {% set p = personal %}
@@ -85,7 +85,7 @@
         ('Unaccounted capacity', p.history.unaccounted_min|hours ~ ' h', 'Available capacity not covered by recorded work.', '')
       ] %}
       <div class="col-6 col-xl-2"><div class="card kpi-card {{ tone }} h-100"><div class="card-body">
-        <div class="kpi-label" title="{{ help }}">{{ title }} <i class="bi bi-info-circle" aria-hidden="true"></i></div><div class="kpi-value">{{ value }}</div>
+        <div class="kpi-label">{{ title }} {{ metric_help(title, help) }}</div><div class="kpi-value">{{ value }}</div>
       </div></div></div>
       {% endfor %}
     </div>

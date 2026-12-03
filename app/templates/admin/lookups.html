@@ -10,12 +10,13 @@
   {% for item in items %}
     {% set mine = child.get('item_id') == item.id %}
     {% set f = child.form if mine else {'label': item.label, 'sort_order': item.sort_order, 'is_active': item.is_active, 'is_testing': item.is_testing|default(false)} %}
+    {% set fe = child.field_errors if mine else {} %}
     <li class="list-group-item">
-      <form class="row g-2 align-items-center" method="post" action="/admin/lookups/{{ table }}/{{ item.id }}">
+      <form class="row g-2 align-items-center" method="post" action="/admin/lookups/{{ table }}/{{ item.id }}" novalidate>
         <input type="hidden" name="csrf_token" value="{{ csrf_token }}"><input type="hidden" name="version" value="{{ item.version }}"><input type="hidden" name="code" value="{{ item.code }}">
         <div class="col-md-3"><code>{{ item.code }}</code></div>
-        <div class="col-md-4"><label class="visually-hidden" for="l-{{ item.id }}">Label for {{ item.code }}</label><input class="form-control form-control-sm" id="l-{{ item.id }}" name="label" value="{{ f.label }}" required maxlength="120"></div>
-        <div class="col-md-1"><label class="visually-hidden" for="o-{{ item.id }}">Order</label><input class="form-control form-control-sm" type="number" id="o-{{ item.id }}" name="sort_order" value="{{ f.sort_order }}" min="0"></div>
+        <div class="col-md-4"><label class="visually-hidden" for="l-{{ item.id }}">Label for {{ item.code }}</label><input class="form-control form-control-sm{% if 'label' in fe %} is-invalid{% endif %}" id="l-{{ item.id }}" name="label" value="{{ f.label }}" required maxlength="120">{% for message in fe.get('label', []) %}<div class="invalid-feedback d-block">{{ message }}</div>{% endfor %}</div>
+        <div class="col-md-1"><label class="visually-hidden" for="o-{{ item.id }}">Order</label><input class="form-control form-control-sm{% if 'sort_order' in fe %} is-invalid{% endif %}" type="number" id="o-{{ item.id }}" name="sort_order" value="{{ f.sort_order }}" min="0">{% for message in fe.get('sort_order', []) %}<div class="invalid-feedback d-block">{{ message }}</div>{% endfor %}</div>
         {% if has_testing %}<div class="col-md-1"><div class="form-check"><input class="form-check-input" type="checkbox" name="is_testing" id="t-{{ item.id }}" {% if f.is_testing in [True, 'on'] %}checked{% endif %}><label class="form-check-label small" for="t-{{ item.id }}">Testing</label></div></div>{% endif %}
         <div class="col-md-1"><div class="form-check"><input class="form-check-input" type="checkbox" name="is_active" id="a-{{ item.id }}" {% if f.is_active in [True, 'on'] %}checked{% endif %}><label class="form-check-label small" for="a-{{ item.id }}">Active</label></div></div>
         <div class="col-md-2 text-end"><button class="btn btn-sm btn-outline-primary" type="submit">Save</button></div>

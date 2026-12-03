@@ -247,6 +247,7 @@ def _form_page(
         from app.models import DailyEntry
 
         source_entry = ctx.session.get(DailyEntry, int(entry_id))
+    settings = app_settings.load(ctx.session)
     return render(
         ctx,
         "raid_form.html",
@@ -271,6 +272,11 @@ def _form_page(
             else "",
             "can_archive": item is not None and _can_manage(ctx, item),
             "can_create_action": ctx.access.can("raid.create"),
+            "risk_bands": {
+                "low": int(settings.risk_band_low_max),
+                "medium": int(settings.risk_band_medium_max),
+                "high": int(settings.risk_band_high_max),
+            },
             "can_comment": ctx.access.can("comment.create"),
             "item_comments": list_comments(ctx.session, meta["entity"], item.id) if item else [],
             "history": list_history(ctx.session, meta["entity"], item.id) if item else [],
@@ -422,7 +428,6 @@ def raid_detail(kind: str, item_id: int, ctx: PageContext = Depends(page_context
                 if kind == "actions"
                 else None,
                 "user_names": {u.id: u.display_name for u in _users(ctx)},
-                "can_create_action": ctx.access.can("raid.create"),
                 "can_comment": ctx.access.can("comment.create"),
                 "item_comments": list_comments(ctx.session, meta["entity"], item.id),
                 "history": list_history(ctx.session, meta["entity"], item.id),

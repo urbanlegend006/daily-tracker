@@ -73,7 +73,7 @@
     <tbody>{% for a in assignments %}
       <tr><td>{{ user_names.get(a.user_id) }}</td><td>{{ label('project_role', a.project_role) }}</td><td class="num">{{ a.allocation_bp|bp_pct }}{% if a.planned_allocation_min %} · {{ a.planned_allocation_min|hours }} h{% endif %}</td>
         <td>{{ a.start_date|date }} – {{ a.end_date|date('open') }}</td><td>{{ 'Yes' if a.is_active else 'No' }}</td>
-        <td class="text-end">{% if can['assignment.manage'] %}<a class="btn btn-sm btn-outline-secondary" href="#edit-assignment-{{ a.id }}" data-bs-toggle="collapse" role="button" aria-expanded="false" aria-controls="edit-assignment-{{ a.id }}">Edit</a>{% endif %}</td></tr>
+        <td class="text-end">{% if can['assignment.manage'] %}<a class="btn btn-sm btn-outline-secondary" href="#edit-assignment-{{ a.id }}" data-bs-toggle="collapse" role="button" aria-expanded="{{ 'true' if child.get('kind') == 'assignment' and child.get('item_id') == a.id else 'false' }}" aria-controls="edit-assignment-{{ a.id }}">Edit</a>{% endif %}</td></tr>
       {% if can['assignment.manage'] %}
       {% set mine = child.get('kind') == 'assignment' and child.get('item_id') == a.id %}
       <tr class="collapse {% if mine %}show{% endif %}" id="edit-assignment-{{ a.id }}"><td colspan="6">
@@ -111,7 +111,7 @@
     <thead><tr><th scope="col">Deliverable</th><th scope="col">Owner</th><th scope="col">Planned / actual</th><th scope="col" class="num">Completion</th><th scope="col">Status</th><th scope="col">Acceptance</th><th scope="col"><span class="visually-hidden">Edit</span></th></tr></thead>
     <tbody>{% for d in deliverables %}
       <tr><td>{{ d.name }}</td><td>{{ user_names.get(d.owner_id, '—') }}</td><td>{{ d.planned_date|date }} / {{ d.actual_date|date }} {{ overdue_badge(overdue_date('deliverable', d.status, d.planned_date)) }}</td><td class="num">{{ d.completion_bp|bp_pct }}</td><td>{{ badge('deliverable_status', d.status) }}</td><td>{{ badge('acceptance_status', d.acceptance_status) }}</td>
-        <td class="text-end">{% if can['plan.manage'] %}<a class="btn btn-sm btn-outline-secondary" href="#edit-deliverable-{{ d.id }}" data-bs-toggle="collapse" role="button" aria-expanded="false" aria-controls="edit-deliverable-{{ d.id }}">Edit</a>{% endif %}</td></tr>
+        <td class="text-end">{% if can['plan.manage'] %}<a class="btn btn-sm btn-outline-secondary" href="#edit-deliverable-{{ d.id }}" data-bs-toggle="collapse" role="button" aria-expanded="{{ 'true' if child.get('kind') == 'deliverable' and child.get('item_id') == d.id else 'false' }}" aria-controls="edit-deliverable-{{ d.id }}">Edit</a>{% endif %}</td></tr>
       {% if can['plan.manage'] %}{% set mine = child.get('kind') == 'deliverable' and child.get('item_id') == d.id %}
       <tr class="collapse {% if mine %}show{% endif %}" id="edit-deliverable-{{ d.id }}"><td colspan="7">{{ deliverable_form(project, people, child.form if mine else {'name': d.name, 'description': d.description, 'owner_id': d.owner_id, 'planned_date': d.planned_date, 'actual_date': d.actual_date, 'status': d.status, 'completion_pct': d.completion_bp|bp_plain, 'acceptance_criteria': d.acceptance_criteria, 'acceptance_status': d.acceptance_status, 'comments': d.comments, 'version': d.version}, child.field_errors if mine else {}, d) }}</td></tr>{% endif %}
     {% endfor %}</tbody>
@@ -143,7 +143,7 @@
   </div>
   {% if followups %}
   <div class="table-responsive"><table class="table align-middle mb-0">
-    <thead><tr><th scope="col">Summary</th><th scope="col">Phase</th><th scope="col">Owner</th><th scope="col">Due</th></tr></thead>
+    <thead><tr><th scope="col">Summary</th><th scope="col">Review status</th><th scope="col">Owner</th><th scope="col">Due</th></tr></thead>
     <tbody>{% for f in followups %}<tr>
       <td><a href="/followups/{{ f.id }}">{{ f.failure_summary }}</a></td>
       <td>{{ badge('review_status', f.review_status) }}</td>

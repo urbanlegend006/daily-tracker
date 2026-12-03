@@ -18,6 +18,9 @@
   </div>
 </div>
 
+{% macro row(label, value) -%}
+  {% if value is not none and value != '' %}<dt class="col-sm-4">{{ label }}</dt><dd class="col-sm-8">{{ value }}</dd>{% endif %}
+{%- endmacro %}
 <dl class="row card card-body flex-row shadow-sm">
   <dt class="col-sm-4">Project</dt>
   <dd class="col-sm-8">{% if project_obj %}<a href="/projects/{{ project_obj.id }}?tab=raid">{{ project_obj.code }} — {{ project_obj.name }}</a>{% else %}{{ item.project_id }}{% endif %}</dd>
@@ -29,13 +32,52 @@
   <dt class="col-sm-4">Related item</dt>
   <dd class="col-sm-8"><a href="{{ parent_link[1] }}">{{ parent_link[0] }}</a></dd>
   {% endif %}
-  {% for column in item.__table__.columns if column.name not in ['id', 'version', 'archived_at', 'project_id', 'daily_entry_id', 'work_entry_id', 'risk_id', 'blocker_id', 'followup_id', 'milestone_id', 'dependency_id'] %}
-  {% set value = item[column.name] %}
-  {% if value is not none and value != '' %}
-  <dt class="col-sm-4">{{ column.name|replace('_id', '')|replace('_', ' ')|capitalize }}</dt>
-  <dd class="col-sm-8">{% if column.name.endswith('owner_id') or column.name == 'created_by_id' %}{{ user_names.get(value, '—') }}{% elif value is sameas true %}Yes{% elif value is sameas false %}No{% else %}{{ value|text }}{% endif %}</dd>
+  {% if kind == 'risks' %}
+    {{ row('Description', item.description|text) }}
+    {{ row('Category', label('risk_category', item.category)) }}
+    {{ row('Probability', item.probability) }}
+    {{ row('Impact', item.impact) }}
+    {{ row('Risk score', item.risk_score) }}
+    {{ row('Severity', badge('severity', item.severity)) }}
+    {{ row('Owner', user_names.get(item.owner_id, '—')) }}
+    {{ row('Identified date', item.identified_date|date) }}
+    {{ row('Target date', item.target_date|date) }}
+    {{ row('Closed date', item.closed_date|date) }}
+    {{ row('Status', badge('risk_status', item.status)) }}
+    {{ row('Mitigation plan', item.mitigation_plan|text) }}
+    {{ row('Notes', item.comments|text) }}
+  {% elif kind == 'blockers' %}
+    {{ row('Description', item.description|text) }}
+    {{ row('Severity', badge('severity', item.severity)) }}
+    {{ row('Owner', user_names.get(item.owner_id, '—')) }}
+    {{ row('Identified date', item.identified_date|date) }}
+    {{ row('Target resolution date', item.target_resolution_date|date) }}
+    {{ row('Actual resolution date', item.actual_resolution_date|date) }}
+    {{ row('Status', badge('blocker_status', item.status)) }}
+    {{ row('Resolution', item.resolution|text) }}
+    {{ row('Notes', item.comments|text) }}
+  {% elif kind == 'dependencies' %}
+    {{ row('Description', item.description|text) }}
+    {{ row('Dependency type', label('dependency_type', item.dependency_type)) }}
+    {{ row('External dependency', 'Yes' if item.is_external else 'No') }}
+    {{ row('Owner', user_names.get(item.owner_id) or item.owner_text or '—') }}
+    {{ row('Required by', item.required_by_date|date) }}
+    {{ row('Status', badge('dependency_status', item.status)) }}
+    {{ row('Impact if delayed', item.impact_if_delayed|text) }}
+    {{ row('Notes', item.comments|text) }}
+  {% else %}
+    {{ row('Description', item.description|text) }}
+    {{ row('Owner', user_names.get(item.owner_id, '—')) }}
+    {{ row('Assigned date', item.assigned_date|date) }}
+    {{ row('Due date', item.due_date|date) }}
+    {{ row('Priority', badge('priority', item.priority)) }}
+    {{ row('Status', badge('action_status', item.status)) }}
+    {{ row('Completion date', item.completion_date|date) }}
+    {{ row('Closure evidence', item.closure_evidence|text) }}
+    {{ row('Notes', item.comments|text) }}
   {% endif %}
-  {% endfor %}
+  {{ row('Created', item.created_at|datetime) }}
+  {{ row('Updated', item.updated_at|datetime) }}
 </dl>
 
 {% if linked_actions %}

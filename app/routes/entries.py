@@ -235,8 +235,8 @@ def entry_new(ctx: PageContext = Depends(page_context)) -> Response:
             if ctx.actor.job_title in AUTOMATION_JOB_FUNCTIONS
             else AUTOMATION_JOB_FUNCTIONS[0]
         ),
-        "standard_capacity_hours": f"{(ctx.actor.standard_daily_hours_min or 0) / 60:g}"
-        if ctx.actor.standard_daily_hours_min
+        "standard_capacity_hours": f"{ctx.actor.standard_daily_hours_min / 60:g}"
+        if ctx.actor.standard_daily_hours_min is not None
         else f"{settings.standard_workday_hours:g}",
         "day_status": "completed_as_planned",
         "works": [],

@@ -108,7 +108,9 @@ def _user_form(user: User) -> dict[str, Any]:
         "email": user.email or "",
         "role_code": next((role.code for role in user.roles), ""),
         "standard_daily_hours": (
-            f"{user.standard_daily_hours_min / 60:g}" if user.standard_daily_hours_min else ""
+            f"{user.standard_daily_hours_min / 60:g}"
+            if user.standard_daily_hours_min is not None
+            else ""
         ),
         "version": user.version,
     }

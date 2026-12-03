@@ -16,43 +16,45 @@
 {% if flag %}<span class="status-badge tone-red"><i class="bi bi-alarm" aria-hidden="true"></i> Overdue</span>{% endif %}
 {%- endmacro %}
 
-{% macro errors_for(field_errors, name) -%}
-{% for message in field_errors.get(name, []) %}<div class="invalid-feedback d-block" id="{{ name|replace('.', '-')|replace('[', '-')|replace(']', '') }}-error">{{ message }}</div>{% endfor %}
+{% macro errors_for(field_errors, name, prefix='') -%}
+{% for message in field_errors.get(name, []) %}<div class="invalid-feedback d-block" id="{{ (prefix ~ name)|replace('.', '-')|replace('[', '-')|replace(']', '') }}-error">{{ message }}</div>{% endfor %}
 {%- endmacro %}
 
-{% macro input(name, title, form, field_errors, type='text', required=false, help=None, attrs='', col='col-md-6', value=None) -%}
+{% macro input(name, title, form, field_errors, type='text', required=false, help=None, attrs='', col='col-md-6', value=None, prefix='') -%}
 {%- set current = value if value is not none else form.get(name) -%}
 {%- set invalid = name in field_errors -%}
+{%- set field_id = 'f-' ~ prefix ~ name -%}
 <div class="{{ col }}">
-  <label class="form-label" for="f-{{ name }}">{{ title }}{% if required %} <span class="text-danger" aria-hidden="true">*</span>{% endif %}</label>
+  <label class="form-label" for="{{ field_id }}">{{ title }}{% if required %} <span class="text-danger" aria-hidden="true">*</span>{% endif %}</label>
   {% if type == 'textarea' %}
-  <textarea class="form-control{% if invalid %} is-invalid{% endif %}" id="f-{{ name }}" name="{{ name }}" rows="2" {% if required %}required{% endif %} {% if invalid %}aria-invalid="true" aria-describedby="{{ name }}-error"{% endif %} {{ attrs|safe }}>{{ current if current is not none else '' }}</textarea>
+  <textarea class="form-control{% if invalid %} is-invalid{% endif %}" id="{{ field_id }}" name="{{ name }}" rows="2" {% if required %}required{% endif %} {% if invalid %}aria-invalid="true" aria-describedby="{{ (prefix ~ name)|replace('.', '-')|replace('[', '-')|replace(']', '') }}-error"{% endif %} {{ attrs|safe }}>{{ current if current is not none else '' }}</textarea>
   {% else %}
-  <input class="form-control{% if invalid %} is-invalid{% endif %}" id="f-{{ name }}" name="{{ name }}" type="{{ type }}" value="{{ current if current is not none else '' }}" {% if required %}required{% endif %} {% if invalid %}aria-invalid="true" aria-describedby="{{ name }}-error"{% endif %} {{ attrs|safe }}>
+  <input class="form-control{% if invalid %} is-invalid{% endif %}" id="{{ field_id }}" name="{{ name }}" type="{{ type }}" value="{{ current if current is not none else '' }}" {% if required %}required{% endif %} {% if invalid %}aria-invalid="true" aria-describedby="{{ (prefix ~ name)|replace('.', '-')|replace('[', '-')|replace(']', '') }}-error"{% endif %} {{ attrs|safe }}>
   {% endif %}
   {% if help %}<div class="form-text">{{ help }}</div>{% endif %}
-  {{ errors_for(field_errors, name) }}
+  {{ errors_for(field_errors, name, prefix) }}
 </div>
 {%- endmacro %}
 
-{% macro select(name, title, options, form, field_errors, required=false, blank='Select…', col='col-md-6', value=None, help=None) -%}
+{% macro select(name, title, options, form, field_errors, required=false, blank='Select…', col='col-md-6', value=None, help=None, prefix='') -%}
 {%- set current = (value if value is not none else form.get(name))|string -%}
 {%- set invalid = name in field_errors -%}
+{%- set field_id = 'f-' ~ prefix ~ name -%}
 <div class="{{ col }}">
-  <label class="form-label" for="f-{{ name }}">{{ title }}{% if required %} <span class="text-danger" aria-hidden="true">*</span>{% endif %}</label>
-  <select class="form-select{% if invalid %} is-invalid{% endif %}" id="f-{{ name }}" name="{{ name }}" {% if required %}required{% endif %} {% if invalid %}aria-invalid="true" aria-describedby="{{ name }}-error"{% endif %}>
+  <label class="form-label" for="{{ field_id }}">{{ title }}{% if required %} <span class="text-danger" aria-hidden="true">*</span>{% endif %}</label>
+  <select class="form-select{% if invalid %} is-invalid{% endif %}" id="{{ field_id }}" name="{{ name }}" {% if required %}required{% endif %} {% if invalid %}aria-invalid="true" aria-describedby="{{ (prefix ~ name)|replace('.', '-')|replace('[', '-')|replace(']', '') }}-error"{% endif %}>
     {% if blank is not none %}<option value="">{{ blank }}</option>{% endif %}
     {% for code, text in options %}<option value="{{ code }}" {% if current == code|string %}selected{% endif %}>{{ text }}</option>{% endfor %}
   </select>
   {% if help %}<div class="form-text">{{ help }}</div>{% endif %}
-  {{ errors_for(field_errors, name) }}
+  {{ errors_for(field_errors, name, prefix) }}
 </div>
 {%- endmacro %}
 
-{% macro checkbox(name, title, checked, col='col-md-6') -%}
+{% macro checkbox(name, title, checked, col='col-md-6', prefix='') -%}
 <div class="{{ col }}"><div class="form-check mt-md-4">
-  <input class="form-check-input" type="checkbox" id="f-{{ name }}" name="{{ name }}" value="on" {% if checked %}checked{% endif %}>
-  <label class="form-check-label" for="f-{{ name }}">{{ title }}</label>
+  <input class="form-check-input" type="checkbox" id="f-{{ prefix }}{{ name }}" name="{{ name }}" value="on" {% if checked %}checked{% endif %}>
+  <label class="form-check-label" for="f-{{ prefix }}{{ name }}">{{ title }}</label>
 </div></div>
 {%- endmacro %}
 

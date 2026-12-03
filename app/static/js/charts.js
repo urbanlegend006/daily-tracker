@@ -32,7 +32,7 @@
   const isEmpty = (spec) => {
     if (spec.type === "pie") return !(spec.data || []).some((item) => item.value > 0);
     return !(spec.categories || []).length
-      || !(spec.series || []).some((series) => (series.data || []).some((value) => value !== null && value !== 0));
+      || !(spec.series || []).some((series) => (series.data || []).some((value) => value !== null && value !== undefined));
   };
 
   const optionFor = (spec) => {

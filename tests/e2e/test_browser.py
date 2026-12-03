@@ -251,6 +251,12 @@ def test_search_role_visibility_and_mobile_navigation(
     page.select_option("#d-period", "90")
     expect(page.locator("#d-start")).not_to_have_value("")
     expect(page.locator("#d-end")).not_to_have_value("")
+    page.fill("#d-work_date", "2026-11-16")
+    expect(page.locator("#d-start")).to_have_value("")
+    expect(page.locator("#d-end")).to_have_value("")
+    page.select_option("#d-period", "7")
+    expect(page.locator("#d-work_date")).to_have_value("")
+    expect(page.locator("#d-start")).not_to_have_value("")
     page.click("#sidebar-user-toggle")
     expect(page.locator("#sidebar-user-menu")).to_be_visible()
     expect(page.locator("#sidebar-user-menu")).to_contain_text("Change password")
@@ -322,6 +328,31 @@ def test_dashboard_and_progress_charts_render(
     page.goto(f"{live_server}/projects/progress?project_id=2")
     expect(page.locator("#c-execution svg")).to_have_count(1)
     expect(page.locator("#c-effort svg")).to_have_count(1)
+
+    page.goto(f"{live_server}/")
+    page.evaluate(
+        """() => {
+          const data = document.createElement("script");
+          data.type = "application/json";
+          data.id = "zero-chart-data";
+          data.textContent = JSON.stringify({
+            type: "line",
+            title: "Zero observation",
+            x_label: "Date",
+            y_label: "Value",
+            categories: ["A", "B"],
+            series: [{ name: "Measured", data: [0, 0] }],
+          });
+          document.body.append(data);
+          const node = document.createElement("div");
+          node.id = "zero-chart";
+          node.dataset.chart = "zero-chart";
+          document.body.append(node);
+          window.dispatchEvent(new Event("dt:themechange"));
+        }"""
+    )
+    expect(page.locator("#zero-chart svg")).to_have_count(1)
+    assert "no data" not in page.locator("#zero-chart").inner_text().lower()
     assert console_errors == []
 
 

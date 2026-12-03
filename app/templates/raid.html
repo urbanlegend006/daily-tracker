@@ -6,7 +6,8 @@
   <div><h1 class="h2 mb-1">Risks, blockers, dependencies and actions</h1><p class="text-secondary mb-0">Structured risks and actions for projects in your scope. Overdue status is calculated from dates and status.</p></div>
   {% if access.can('raid.create') %}<a class="btn btn-primary" href="/raid/new?kind={{ kind }}{% if query.get('project_id') %}&project_id={{ query.project_id }}{% endif %}"><i class="bi bi-plus-lg" aria-hidden="true"></i> New {{ meta.singular }}</a>{% endif %}
 </div>
-<ul class="nav nav-tabs mb-3">{% for key, m in kinds.items() %}<li class="nav-item"><a class="nav-link {% if key == kind %}active{% endif %}" {% if key == kind %}aria-current="page"{% endif %} href="/raid?tab={{ key }}{% if query.get('mine') %}&mine=yes{% endif %}">{{ m.title }}</a></li>{% endfor %}</ul>
+<ul class="nav nav-tabs mb-3">{% for key, m in kinds.items() %}<li class="nav-item"><a class="nav-link {% if key == kind %}active{% endif %}" {% if key == kind %}aria-current="page"{% endif %} href="/raid?tab={{ key }}{% if query.get('project_id') %}&project_id={{ query.project_id }}{% endif %}{% if query.get('mine') %}&mine=yes{% endif %}{% if query.get('overdue') %}&overdue=yes{% endif %}{% if query.get('open') == 'no' %}&open=no{% endif %}{% if query.get('archived') %}&archived=yes{% endif %}">{{ m.title }}</a></li>{% endfor %}</ul>
+{% if query.get('status') %}<p class="small text-secondary">Status filters apply to the current item type only and are cleared when you switch tabs.</p>{% endif %}
 <form class="card card-body shadow-sm mb-3" method="get" action="/raid">
   <input type="hidden" name="tab" value="{{ kind }}">
   <div class="row g-2 align-items-end">
