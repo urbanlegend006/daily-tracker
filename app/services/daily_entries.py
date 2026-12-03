@@ -425,6 +425,7 @@ def save_entry(
 
     is_new = entry is None
     before = capture(entry, ENTRY_AUDIT_FIELDS) if entry is not None else None
+    works_before = _nested_snapshot(entry.works) if entry is not None else {}
     previous_status = entry.status if entry is not None else None
     if entry is None:
         entry = DailyEntry(user_id=actor.id, team_id=team_id, status="draft", version=1)
@@ -446,6 +447,7 @@ def save_entry(
     entry.general_notes = payload.general_notes
 
     ordered_works = _sync_works(session, entry, payload.works, check.warnings)
+    works_after = _nested_snapshot(entry.works)
     entry.assignment_warning = any(work.assignment_warning for work in entry.works)
     entry.calc_project_min = totals.project_min
     entry.calc_non_project_min = totals.non_project_min
@@ -475,8 +477,8 @@ def save_entry(
         entity_type="daily_entry",
         entity_id=entry.id,
         action=action if not is_new or not submit else "create",
-        previous_values=before,
-        new_values=capture(entry, ENTRY_AUDIT_FIELDS),
+        previous_values={**before, **works_before} if before is not None else None,
+        new_values={**capture(entry, ENTRY_AUDIT_FIELDS), **works_after},
     )
     if submit:
         record(
@@ -492,6 +494,32 @@ def save_entry(
     notifications.notify_entry_activity(session, actor, entry, action=action)
     session.flush()
     return SaveResult(entry=entry, warnings=check.warnings, totals=totals)
+
+
+def _nested_snapshot(works: list[ProjectWorkEntry]) -> dict[str, Any]:
+    snapshot: dict[str, Any] = {}
+    for work_index, work in enumerate(works, start=1):
+        prefix = f"work {work_index}"
+        for name in (
+            "title",
+            "hours_min",
+            "status",
+            "workstream",
+            "module",
+            "feature_component",
+            "description",
+            "work_completed",
+            "work_pending",
+            "next_planned_activity",
+            "progress_made",
+            "work_item_progress_bp",
+        ):
+            snapshot[f"{prefix}.{name}"] = getattr(work, name, None)
+        for metric_index, metric in enumerate(work.metrics, start=1):
+            metric_prefix = f"{prefix}.metric {metric_index}"
+            for name in METRIC_FIELDS:
+                snapshot[f"{metric_prefix}.{name}"] = getattr(metric, name, None)
+    return snapshot
 
 
 def _sync_works(

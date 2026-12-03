@@ -363,7 +363,10 @@ async def sign_in_required(request: Request, error: SignInRequired) -> Response:
         target = request.url.path + (f"?{request.url.query}" if request.url.query else "")
         notice = {"session_ended": "session_ended", "session_expired": "expired"}.get(reason)
         query = f"next={quote(target, safe='')}" + (f"&reason={notice}" if notice else "")
-        response = RedirectResponse(f"/login?{query}", status_code=303)
+        login_url = f"/login?{query}"
+        if request.headers.get("hx-request") == "true":
+            return Response(status_code=204, headers={"HX-Redirect": login_url})
+        response = RedirectResponse(login_url, status_code=303)
         if reason == "session_expired":
             response.delete_cookie("dt_signed_in")
         return response
@@ -373,6 +376,8 @@ async def sign_in_required(request: Request, error: SignInRequired) -> Response:
 @app.exception_handler(PasswordChangeRequired)
 async def password_change_required(request: Request, _: PasswordChangeRequired) -> Response:
     if _is_page_request(request):
+        if request.headers.get("hx-request") == "true":
+            return Response(status_code=204, headers={"HX-Redirect": "/account/password"})
         return RedirectResponse("/account/password", status_code=303)
     return _error_response(
         request, 403, "password_change_required", ERROR_MESSAGES["password_change_required"]

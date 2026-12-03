@@ -68,7 +68,6 @@ diverge. The Admin can change non-🛡 grants for the three Automation roles on 
 | `comment.create` | Comment on entries, tasks, projects, follow-ups, and RAID items | all | all | all | all |
 | `role.request` | Request new roles for Admin approval | — | — | all | all |
 | `admin.users` | Manage users and role membership | — | — | — | all 🛡 |
-| `admin.teams` | Manage teams and memberships | - | - | - | all only |
 | `admin.roles` | Manage role permission grants | — | — | — | all 🛡 |
 | `admin.lookups` | Manage lookup values | — | — | — | all 🛡 |
 | `admin.settings` | Manage application settings | — | — | — | all 🛡 |

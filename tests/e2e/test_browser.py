@@ -108,6 +108,14 @@ def login(page: Page, base: str, username: str, password: str = TEST_PASSWORD) -
     expect(page.locator("h1")).to_contain_text("Dashboard")
 
 
+def sign_out(page: Page) -> None:
+    sidebar = page.locator("#sidebar")
+    if not sidebar.is_visible():
+        page.click("button[aria-controls='sidebar']")
+    page.click("#sidebar-user-toggle")
+    page.click(".sidebar-user-menu button:has-text('Sign out')")
+
+
 def test_activity_log_failure_warns_without_blocking(
     page: Page, live_server: str, live_audit_database: Path
 ) -> None:
@@ -236,6 +244,17 @@ def test_search_role_visibility_and_mobile_navigation(
     page.click("button:has-text('Search')")
     expect(page.locator("#results")).to_contain_text("No activity matches")
 
+    page.goto(f"{live_server}/")
+    page.select_option("#p-period", "30")
+    expect(page.locator("#p-start")).not_to_have_value("")
+    expect(page.locator("#p-end")).not_to_have_value("")
+    page.select_option("#d-period", "90")
+    expect(page.locator("#d-start")).not_to_have_value("")
+    expect(page.locator("#d-end")).not_to_have_value("")
+    page.click("#sidebar-user-toggle")
+    expect(page.locator("#sidebar-user-menu")).to_be_visible()
+    expect(page.locator("#sidebar-user-menu")).to_contain_text("Change password")
+
     page.set_viewport_size({"width": 390, "height": 800})
     page.goto(f"{live_server}/")
     expect(page.locator("#sidebar")).not_to_be_visible()
@@ -285,7 +304,7 @@ def test_registration_activation_and_forced_password_change(
     page.click("button:has-text('Change password')")
     expect(page.locator("h1")).to_contain_text("Dashboard")
     expect(page.locator(".alert-success")).to_contain_text("Password changed.")
-    expect(page.locator("header")).to_contain_text("Automation Engineer")
+    expect(page.locator("#sidebar-user-toggle")).to_be_visible()
     nav = page.locator("#sidebar")
     expect(nav).to_contain_text("New Daily Entry")
     expect(nav).not_to_contain_text("Project Onboarding")
@@ -398,7 +417,7 @@ def test_entry_blocker_toggle_confirm_cancel_and_review_workflow(
     expect(page.locator(".alert-success")).to_contain_text("submitted")
     entry_url = page.url
 
-    page.click("button:has-text('Sign out')")
+    sign_out(page)
     expect(page.locator("h1")).to_contain_text("Sign in")
 
     login(page, live_server, "validation-lead")
@@ -467,7 +486,7 @@ def test_admin_user_creation_capacity_entry_return_feedback_and_lock_flow(
     expect(page.locator("h1")).to_contain_text("Temporary password for E2E Engineer")
     temp_pw = page.locator("#temporary-password").inner_text().strip()
     assert len(temp_pw) >= 12
-    page.click("button:has-text('Sign out')")
+    sign_out(page)
 
     # 2. Manager updates the engineer's standard daily capacity via /capacity UI.
     login(page, live_server, "manager")
@@ -476,7 +495,7 @@ def test_admin_user_creation_capacity_entry_return_feedback_and_lock_flow(
     cap_row.locator("input[name='standard_daily_hours']").fill("6.5")
     cap_row.locator("button:has-text('Save')").click()
     expect(page.locator(".alert-success")).to_be_visible()
-    page.click("button:has-text('Sign out')")
+    sign_out(page)
 
     # 3. New engineer signs in, replaces temporary password, verifies capacity, and submits entry.
     page.goto(f"{live_server}/login")
@@ -503,7 +522,7 @@ def test_admin_user_creation_capacity_entry_return_feedback_and_lock_flow(
     page.click("button[value='submit']")
     expect(page.locator(".alert-success")).to_contain_text("submitted")
     entry_url = page.url
-    page.click("button:has-text('Sign out')")
+    sign_out(page)
 
     # 4. Manager returns the entry with feedback comment (and adds a standalone comment first).
     login(page, live_server, "manager")
@@ -516,7 +535,7 @@ def test_admin_user_creation_capacity_entry_return_feedback_and_lock_flow(
     page.click("button[value='return']")
     expect(page.locator(".alert-success")).to_contain_text("Entry returned to the engineer.")
     expect(page.locator("h1 + div")).to_contain_text("Returned")
-    page.click("button:has-text('Sign out')")
+    sign_out(page)
 
     # 5. Engineer sees Returned banner, edits entry, and resubmits.
     page.goto(f"{live_server}/login")
@@ -532,7 +551,7 @@ def test_admin_user_creation_capacity_entry_return_feedback_and_lock_flow(
     page.once("dialog", lambda d: d.accept())
     page.click("button[value='submit']")
     expect(page.locator(".alert-success")).to_contain_text("Entry submitted.")
-    page.click("button:has-text('Sign out')")
+    sign_out(page)
 
     # 6. Validation Lead confirms unassigned project work, marks reviewed and locks; Admin unlocks.
     login(page, live_server, "validation-lead")
@@ -544,7 +563,7 @@ def test_admin_user_creation_capacity_entry_return_feedback_and_lock_flow(
     page.click("button[value='lock']")
     expect(page.locator(".alert-success")).to_contain_text("Entry locked.")
     expect(page.locator("h1 + div")).to_contain_text("Locked")
-    page.click("button:has-text('Sign out')")
+    sign_out(page)
 
     login(page, live_server, "admin1")
     page.goto(entry_url)
@@ -552,7 +571,7 @@ def test_admin_user_creation_capacity_entry_return_feedback_and_lock_flow(
     page.once("dialog", lambda d: d.accept())
     page.click("button[value='unlock']")
     expect(page.locator(".alert-success")).to_contain_text("Entry unlocked and returned.")
-    page.click("button:has-text('Sign out')")
+    sign_out(page)
 
     # 7. Engineer copies entry into a new draft and discards that draft.
     page.goto(f"{live_server}/login")
@@ -661,7 +680,7 @@ def test_project_onboarding_full_tabs_progress_health_and_archive_ui(
     page.click(".nav-tabs a:has-text('Health')")
     page.click("button:has-text('Recalculate health')")
     expect(page.locator(".alert-success")).to_be_visible()
-    page.click("button:has-text('Sign out')")
+    sign_out(page)
 
     # Admin: health override + archive / restore project
     login(page, live_server, "admin1")
@@ -698,7 +717,7 @@ def test_failed_test_followup_create_filter_and_resolve_ui(
     page.fill("#f-target_review_date", "2026-12-15")
     page.click("button:has-text('Create follow-up')")
     expect(page.locator(".alert-success")).to_be_visible()
-    page.click("button:has-text('Sign out')")
+    sign_out(page)
 
     login(page, live_server, "validation-lead")
     page.goto(f"{live_server}/followups")
@@ -763,15 +782,7 @@ def test_admin_configuration_reports_and_audit_ui(
     login(page, live_server, "admin1")
     page.goto(f"{live_server}/admin")
     expect(page.locator("main")).to_contain_text("Work calendar")
-
-    # Teams
-    page.goto(f"{live_server}/admin/teams")
-    new_team = page.locator("section", has_text="New team")
-    new_team.locator("input[name='code']").fill("E2E-TM")
-    new_team.locator("input[name='name']").fill("E2E Team")
-    new_team.locator("button:has-text('Create team')").click()
-    expect(page.locator(".alert-success")).to_be_visible()
-    expect(page.locator("main")).to_contain_text("E2E Team")
+    expect(page.locator("main")).not_to_contain_text("Teams")
 
     # Lookups
     page.goto(f"{live_server}/admin/lookups/activity-types")
@@ -855,7 +866,7 @@ def test_notification_bell_dropdown_and_inbox(
     expect(page.locator("#comments")).to_contain_text("Notification bell Playwright comment check.")
 
     # John signs in and inspects the notification bell beside the username.
-    page.click("button:has-text('Sign out')")
+    sign_out(page)
     login(page, live_server, "john")
     bell = page.locator("#notification-bell-btn")
     expect(bell).to_be_visible()

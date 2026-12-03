@@ -184,4 +184,25 @@
       }
     }
   }
+  // Sidebar account drawer: click/touch toggle while hover/focus-within also reveals it.
+  const sidebarUser = document.querySelector(".sidebar-user");
+  const sidebarUserToggle = document.getElementById("sidebar-user-toggle");
+  if (sidebarUser && sidebarUserToggle) {
+    sidebarUserToggle.addEventListener("click", () => {
+      const open = sidebarUser.classList.toggle("open");
+      sidebarUserToggle.setAttribute("aria-expanded", open ? "true" : "false");
+    });
+    document.addEventListener("click", (event) => {
+      if (!sidebarUser.contains(event.target)) {
+        sidebarUser.classList.remove("open");
+        sidebarUserToggle.setAttribute("aria-expanded", "false");
+      }
+    });
+    document.addEventListener("keydown", (event) => {
+      if (event.key === "Escape") {
+        sidebarUser.classList.remove("open");
+        sidebarUserToggle.setAttribute("aria-expanded", "false");
+      }
+    });
+  }
 })();

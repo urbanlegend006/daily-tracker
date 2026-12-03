@@ -36,11 +36,7 @@
       <button type="button" class="btn-header btn-theme-toggle" id="theme-toggle" aria-label="Switch to dark mode" aria-pressed="false" title="Switch to dark mode">
         <i class="bi bi-moon-stars-fill" aria-hidden="true"></i>
       </button>
-      {% if actor %}
-      <span class="header-user-pill d-none d-md-inline-flex">
-        <span>Signed in as <strong>{{ actor.display_name }}</strong></span>
-        {% if actor.roles %}<span class="header-role-badge">{{ actor.roles|map(attribute='name')|join(', ') }}</span>{% endif %}
-      </span>
+      {% if actor and not password_change_required %}
       <div class="dropdown header-bell-wrap" id="notification-bell-wrap">
         <button
           type="button"
@@ -70,16 +66,11 @@
           </div>
         </div>
       </div>
-      <a class="btn-header" href="/account/password"><i class="bi bi-key" aria-hidden="true"></i> <span class="d-none d-sm-inline">Change password</span></a>
-      <form method="post" action="/logout" class="d-inline">
-        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-        <button class="btn-header" type="submit"><i class="bi bi-box-arrow-right" aria-hidden="true"></i> <span class="d-none d-sm-inline">Sign out</span></button>
-      </form>
       {% endif %}
     </div>
   </header>
   <div class="app-shell">
-    {% if actor %}
+    {% if actor and not password_change_required %}
     <nav class="offcanvas-lg offcanvas-start app-sidebar" tabindex="-1" id="sidebar" aria-label="Main navigation">
       <div class="offcanvas-header d-lg-none border-bottom">
         <h2 class="offcanvas-title h5 mb-0">Navigation</h2>
@@ -87,10 +78,10 @@
       </div>
       {% set groups = [
         ('Daily Work', ['/', '/entries', '/entries/new', '/search/activity']),
-        ('Projects & RAID', ['/projects', '/projects/onboard', '/projects/progress', '/raid', '/followups']),
+        ('Projects & Risks & Actions', ['/projects', '/projects/onboard', '/projects/progress', '/raid', '/followups']),
         ('Reports & Admin', ['/reports', '/roles/request', '/admin', '/audit'])
       ] %}
-      <div class="p-2">
+      <div class="p-2 sidebar-nav">
         {% for group_title, hrefs in groups %}
           {% set group_items = nav|selectattr('href', 'in', hrefs)|list %}
           {% if group_items %}
@@ -108,6 +99,20 @@
           </ul>
           {% endif %}
         {% endfor %}
+      </div>
+      <div class="sidebar-user">
+        <button type="button" class="sidebar-user-toggle" id="sidebar-user-toggle" aria-expanded="false" aria-controls="sidebar-user-menu" title="Account actions for {{ actor.username }}">
+          <i class="bi bi-person-circle" aria-hidden="true"></i>
+          <span class="sidebar-user-name">{{ actor.username }}</span>
+          <i class="bi bi-chevron-up sidebar-user-chevron" aria-hidden="true"></i>
+        </button>
+        <div class="sidebar-user-menu" id="sidebar-user-menu">
+          <a class="sidebar-user-action" href="/account/password"><i class="bi bi-key" aria-hidden="true"></i> Change password</a>
+          <form method="post" action="/logout">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+            <button class="sidebar-user-action" type="submit"><i class="bi bi-box-arrow-right" aria-hidden="true"></i> Sign out</button>
+          </form>
+        </div>
       </div>
     </nav>
     {% endif %}

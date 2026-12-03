@@ -81,12 +81,12 @@ def _parse_filter_date(params: Any, name: str) -> date | None:
 class PersonalFilters:
     start: date
     end: date
-    period: str = "30"
+    period: str = "7"
 
     @classmethod
     def from_params(cls, params: Any, session: Session) -> "PersonalFilters":
         today = local_today()
-        period = str(params.get("personal_period") or "30")
+        period = str(params.get("personal_period") or "7")
         if period == "custom":
             start = _parse_filter_date(params, "personal_start_date")
             end = _parse_filter_date(params, "personal_end_date")
@@ -561,7 +561,7 @@ def personal(
 class TeamFilters:
     start: date
     end: date
-    period: str = "30"
+    period: str = "7"
     team_id: int | None = None
     user_id: int | None = None
     project_id: int | None = None
@@ -587,7 +587,7 @@ class TeamFilters:
         end = parse_date("end_date")
         today = local_today()
         raw_period = params.get("team_period")
-        period = str(raw_period or ("custom" if start or end else "30"))
+        period = str(raw_period or ("custom" if start or end else "7"))
         if exact:
             start = end = exact
             period = "exact"
@@ -695,6 +695,17 @@ def team(session: Session, access: Access, filters: TeamFilters) -> dict[str, An
     available = sum(entry.calc_available_min for entry in reportable)
     productive = sum(entry.calc_productive_min for entry in reportable)
     project_minutes_total = sum(entry.calc_project_min for entry in reportable)
+    if filters.project_id:
+        scoped_statement = (
+            select(func.coalesce(func.sum(ProjectWorkEntry.hours_min), 0))
+            .join(DailyEntry, DailyEntry.id == ProjectWorkEntry.daily_entry_id)
+            .where(ProjectWorkEntry.project_id == filters.project_id)
+        )
+        if reportable:
+            scoped_statement = scoped_statement.where(
+                DailyEntry.id.in_([entry.id for entry in reportable])
+            )
+        project_minutes_total = int(session.scalar(scoped_statement) or 0)
     nonproject_minutes_total = sum(entry.calc_non_project_min for entry in reportable)
     over = [
         entry for entry in reportable if entry.calc_total_recorded_min > entry.calc_available_min
@@ -719,11 +730,14 @@ def team(session: Session, access: Access, filters: TeamFilters) -> dict[str, An
         visible_project_condition = access.project_condition("project.view")
     else:
         visible_project_condition = access.project_condition("report.view")
+    allocation_conditions = [*reportable_conditions, visible_project_condition]
+    if filters.project_id:
+        allocation_conditions.append(ProjectWorkEntry.project_id == filters.project_id)
     allocation = session.execute(
         select(Project.code, func.sum(ProjectWorkEntry.hours_min))
         .join(ProjectWorkEntry, ProjectWorkEntry.project_id == Project.id)
         .join(DailyEntry, DailyEntry.id == ProjectWorkEntry.daily_entry_id)
-        .where(*reportable_conditions, visible_project_condition)
+        .where(*allocation_conditions)
         .group_by(Project.code)
         .order_by(Project.code)
     ).all()

@@ -186,7 +186,7 @@ def navigation(access: Access | None) -> list[dict[str, str]]:
             or (
                 permission == "admin.users"
                 and any(
-                    access.can(code) for code in ("admin.teams", "admin.settings", "admin.lookups")
+                    access.can(code) for code in ("admin.roles", "admin.settings", "admin.lookups")
                 )
             )
         ):
@@ -211,6 +211,9 @@ def render(
     base: dict[str, Any] = {
         "actor": actor,
         "access": access,
+        "password_change_required": bool(
+            actor is not None and actor.credential and actor.credential.must_change_password
+        ),
         "csrf_token": csrf_token(request) if "session" in request.scope else "",
         "nav": navigation(access),
         "unread_notification_count": unread,

@@ -11,7 +11,6 @@ from app.domain.errors import DomainError
 from app.models import (
     Project,
     ProjectPhase,
-    Team,
     User,
 )
 from app.routes.common import PageContext, error_context, page_context, render
@@ -26,17 +25,12 @@ router = APIRouter()
 
 def _options(ctx: PageContext) -> dict[str, Any]:
     session = ctx.session
-    team_statement = select(Team).order_by(Team.name)
-    if ctx.access.scope("entry.view") != "all":
-        team_ids = ctx.access.team_ids
-        team_statement = team_statement.where(Team.id.in_(team_ids) if team_ids else Team.id == -1)
     return {
         "users": session.scalars(
             select(User)
             .where(User.is_system.is_(False), ctx.access.user_condition())
             .order_by(User.display_name)
         ).all(),
-        "teams": session.scalars(team_statement).all(),
         "projects": session.scalars(
             select(Project)
             .where(Project.archived_at.is_(None), ctx.access.project_condition())

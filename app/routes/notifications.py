@@ -21,7 +21,7 @@ FILTER_LABELS: dict[str, str] = {
     "all": "All",
     "unread": "Unread",
     "comments": "Comments & replies",
-    "feedback": "Follow-ups & RAID",
+    "feedback": "Follow-ups & risks/actions",
     "activity": "Entries, projects & requests",
 }
 

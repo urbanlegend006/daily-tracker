@@ -168,7 +168,6 @@ def test_admin_pages_are_for_the_admin_role_only(env: Env) -> None:
         "/admin",
         "/admin/users",
         "/admin/users/new",
-        "/admin/teams",
         "/admin/roles",
         "/admin/lookups/activity-types",
         "/admin/lookups/testing-categories",
@@ -179,6 +178,7 @@ def test_admin_pages_are_for_the_admin_role_only(env: Env) -> None:
     env.login("admin1")
     for path in (*admin_pages, "/audit"):
         _check(env, path)
+    assert env.client.get("/admin/teams").status_code == 404
     env.login("manager")
     for path in admin_pages:
         response = env.client.get(path, headers={"accept": "text/html"})
@@ -262,7 +262,7 @@ def test_static_design_assets_and_head_links(env: Env) -> None:
 def test_grouped_sidebar_navigation_sections(env: Env) -> None:
     env.login("john")
     home = env.client.get("/", headers={"accept": "text/html"}).text
-    for group in ("Daily Work", "Projects &amp; RAID", "Reports &amp; Admin"):
+    for group in ("Daily Work", "Projects &amp; Risks &amp; Actions", "Reports &amp; Admin"):
         assert group in home
     projects_page = env.client.get("/projects", headers={"accept": "text/html"}).text
     assert 'href="/projects" aria-current="page"' in projects_page

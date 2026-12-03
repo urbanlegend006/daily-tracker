@@ -254,6 +254,13 @@ def authenticate(session: Session, request: Request | None, identifier: str, pas
         passwords.burn_time(password)
         _audit_user(session, request, None, None, "sign_in_failed", email=value, reason="unknown")
         if "@" not in value:
+            if value == ADMIN_USERNAME:
+                raise DomainError(
+                    "admin_not_initialized",
+                    "No Admin account exists yet. Run the database setup command first.",
+                    field="email",
+                    status_code=401,
+                )
             raise DomainError("email_domain", f"Use your @{domain} email address.", field="email")
         raise DomainError(
             "unknown_account",

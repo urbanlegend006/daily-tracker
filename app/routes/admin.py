@@ -20,9 +20,7 @@ from app.models import (
     Role,
     RolePermission,
     RoleRequest,
-    Team,
     User,
-    UserTeamAssignment,
 )
 from app.permissions.catalog import (
     PERMISSIONS,
@@ -49,7 +47,7 @@ from app.services import app_settings
 from app.services.audit import record
 from app.services.lookups import LOOKUP_MODELS
 from app.services.search import Page
-from app.utils.timeutil import display_zone, local_today, utc_now
+from app.utils.timeutil import display_zone, utc_now
 
 router = APIRouter()
 
@@ -62,7 +60,6 @@ def _crumbs(*items: tuple[str, str | None]) -> list[tuple[str, str | None]]:
 def admin_index(ctx: PageContext = Depends(page_context)) -> Response:
     codes = (
         "admin.users",
-        "admin.teams",
         "admin.roles",
         "admin.lookups",
         "admin.settings",
@@ -96,9 +93,6 @@ def _user_page(
             and any(role.code == PRIVILEGED_ROLE for role in user.roles),
             "is_self": user is not None and user.id == ctx.actor.id,
             "locked": bool(user and user.credential and accounts.is_locked(user.credential)),
-            "teams": ctx.session.scalars(
-                select(Team).where(Team.is_active.is_(True)).order_by(Team.name)
-            ).all(),
             "breadcrumbs": _crumbs(
                 ("Users", "/admin/users"), (user.display_name if user else "New user", None)
             ),
@@ -337,92 +331,6 @@ async def admin_user_password(user_id: int, ctx: PageContext = Depends(form_cont
     password = accounts.issue_temporary_password(ctx.session, ctx.request, ctx.actor, user)
     ctx.session.commit()
     return _temporary_password_page(ctx, user, password)
-
-
-# --- teams ----------------------------------------------------------------------------------
-
-
-@router.get("/admin/teams", name="admin_teams")
-def admin_teams(ctx: PageContext = Depends(page_context)) -> Response:
-    ctx.access.require("admin.teams")
-    return _teams_page(ctx)
-
-
-def _teams_page(
-    ctx: PageContext, child: dict[str, Any] | None = None, status_code: int = 200
-) -> Response:
-    teams = ctx.session.scalars(
-        select(Team)
-        .options(selectinload(Team.members).selectinload(UserTeamAssignment.user))
-        .order_by(Team.name)
-    ).all()
-    users = ctx.session.scalars(
-        select(User).where(User.is_system.is_(False)).order_by(User.display_name)
-    ).all()
-    return render(
-        ctx,
-        "admin/teams.html",
-        {
-            "teams": teams,
-            "users": users,
-            "child": child or {},
-            "breadcrumbs": _crumbs(("Teams", None)),
-        },
-        status_code=status_code,
-    )
-
-
-@router.post("/admin/teams", name="admin_team_create")
-@router.post("/admin/teams/{team_id}", name="admin_team_update")
-async def admin_team_save(
-    ctx: PageContext = Depends(form_context), team_id: int | None = None
-) -> Response:
-    ctx.access.require("admin.teams")
-    team = ctx.session.get(Team, team_id) if team_id else None
-    form = form_dict(await ctx.request.form())
-    form["is_active"] = checkbox(form, "is_active")
-    try:
-        admin_service.save_team(
-            ctx.session, ctx.request, ctx.actor, parse(admin_service.TeamInput, form), team
-        )
-        ctx.session.commit()
-    except DomainError as error:
-        ctx.session.rollback()
-        return _teams_page(
-            ctx, {"team_id": team_id, "form": form, **error_context(error)}, error.status_code
-        )
-    flash(ctx.request, "Team saved.")
-    return redirect("/admin/teams")
-
-
-@router.post("/admin/teams/{team_id}/members", name="admin_team_member")
-async def admin_team_member(team_id: int, ctx: PageContext = Depends(form_context)) -> Response:
-    ctx.access.require("admin.teams")
-    form = form_dict(await ctx.request.form())
-    if form.get("membership_id"):
-        admin_service.end_member(
-            ctx.session,
-            ctx.request,
-            ctx.actor,
-            int(form["membership_id"]),
-            parse_date(form.get("end_date")) or local_today(),
-        )
-    else:
-        user_id = form.get("user_id")
-        if not user_id or not str(user_id).isdigit():
-            raise DomainError("user_required", "Choose a user to add.", field="user_id")
-        admin_service.add_member(
-            ctx.session,
-            ctx.request,
-            ctx.actor,
-            team_id,
-            int(user_id),
-            parse_date(form.get("start_date")) or local_today(),
-            primary=checkbox(form, "is_primary"),
-        )
-    ctx.session.commit()
-    flash(ctx.request, "Team membership updated.")
-    return redirect("/admin/teams")
 
 
 # --- roles ----------------------------------------------------------------------------------

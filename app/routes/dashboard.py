@@ -5,7 +5,7 @@ from fastapi.responses import Response
 from sqlalchemy import select
 
 from app.domain.errors import DomainError
-from app.models import Project, Team, User
+from app.models import Project, User
 from app.routes.common import PageContext, error_context, page_context, render
 from app.services import dashboard
 
@@ -28,6 +28,8 @@ def dashboard_page(ctx: PageContext = Depends(page_context)) -> Response:
         "personal": personal,
         "team": None,
         "query": dict(ctx.request.query_params),
+        "personal_filter_error": personal_error is not None,
+        "team_filter_error": False,
     }
     if personal_error is not None:
         context.update(error_context(personal_error))
@@ -37,15 +39,12 @@ def dashboard_page(ctx: PageContext = Depends(page_context)) -> Response:
             context["team"] = dashboard.team(ctx.session, ctx.access, filters)
         except DomainError as error:
             context.update(error_context(error))
+            context["team_filter_error"] = True
             filters = dashboard.TeamFilters(
-                start=personal["today"] - timedelta(days=29),
+                start=personal["today"] - timedelta(days=6),
                 end=personal["today"],
             )
             context["team"] = dashboard.team(ctx.session, ctx.access, filters)
-        team_query = select(Team).where(Team.is_active.is_(True))
-        if ctx.access.scope("dashboard.team") == "team":
-            team_query = team_query.where(Team.id.in_(ctx.access.team_ids or {-1}))
-        context["teams"] = ctx.session.scalars(team_query.order_by(Team.name)).all()
         user_query = select(User).where(User.is_active.is_(True), User.is_system.is_(False))
         if ctx.access.scope("dashboard.team") != "all":
             user_query = user_query.where(ctx.access.user_condition("dashboard.team"))

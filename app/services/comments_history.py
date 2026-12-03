@@ -143,7 +143,19 @@ def list_history(
     for ev in events:
         prev = ev.previous_values or {}
         curr = ev.new_values or {}
-        keys = ev.changed_fields or sorted(set(prev) | set(curr))
+        changed = ev.changed_fields
+        keys: list[str]
+        if isinstance(changed, dict):
+            raw_keys = changed.get("fields")
+            keys = (
+                [str(key) for key in raw_keys]
+                if isinstance(raw_keys, list)
+                else sorted(set(prev) | set(curr))
+            )
+        elif isinstance(changed, list):
+            keys = [str(key) for key in changed]
+        else:
+            keys = sorted(set(prev) | set(curr))
         changes = [
             {
                 "field": key.replace("_", " "),

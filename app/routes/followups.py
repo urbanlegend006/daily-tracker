@@ -483,7 +483,7 @@ async def followup_phase(followup_id: int, ctx: PageContext = Depends(form_conte
         ctx.session.rollback()
         flash(ctx.request, error.message, "warning")
         return redirect(f"/followups/{followup_id}")
-    flash(ctx.request, f"Phase updated to {next_status.replace('_', ' ')}.")
+    flash(ctx.request, f"Review status updated to {next_status.replace('_', ' ')}.")
     return redirect(f"/followups/{followup_id}")
 
 

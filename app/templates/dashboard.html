@@ -16,7 +16,7 @@
   {% endif %}
 </div>
 {{ error_summary(errors) }}
-<form class="card card-body mb-3" method="get" action="/">
+<form class="card card-body mb-3" method="get" action="/" data-dashboard-filters data-today="{{ p.today.isoformat() }}">
   {% for key, value in query.items() if key not in ['personal_period', 'personal_start_date', 'personal_end_date'] %}<input type="hidden" name="{{ key }}" value="{{ value }}">{% endfor %}
   <div class="row g-2 align-items-end">
     <div class="col-6 col-md-3"><label class="form-label small" for="p-period">My analytics period</label>
@@ -179,23 +179,23 @@
 <section aria-labelledby="team-heading">
   <div class="d-flex justify-content-between align-items-center mb-2"><h2 class="h5 mb-0" id="team-heading">Team and projects</h2>
     {% if access.can('capacity.manage') %}<a class="btn btn-sm btn-outline-secondary" href="/capacity"><i class="bi bi-people" aria-hidden="true"></i> Manage team capacity</a>{% endif %}</div>
-  <form class="card card-body mb-3" method="get" action="/" hx-get="/" hx-target="#team-dashboard" hx-push-url="true" hx-indicator="#loading">
+  <form class="card card-body mb-3" method="get" action="/" hx-get="/" hx-target="#team-dashboard" hx-push-url="true" hx-indicator="#loading" data-dashboard-filters data-today="{{ p.today.isoformat() }}">
     <input type="hidden" name="personal_period" value="{{ p.filters.period }}">
     {% if p.filters.period == 'custom' %}<input type="hidden" name="personal_start_date" value="{{ p.filters.start.isoformat() }}"><input type="hidden" name="personal_end_date" value="{{ p.filters.end.isoformat() }}">{% endif %}
     <div class="row g-2 align-items-end">
-      <div class="col-6 col-md-2"><label class="form-label small" for="d-period">Team period</label><select class="form-select form-select-sm" id="d-period" name="team_period"><option value="7" {% if query.get('team_period', '30') == '7' %}selected{% endif %}>Last 7 days</option><option value="30" {% if query.get('team_period', '30') == '30' %}selected{% endif %}>Last 30 days</option><option value="90" {% if query.get('team_period', '30') == '90' %}selected{% endif %}>Last 90 days</option><option value="custom" {% if query.get('team_period') == 'custom' or (not query.get('team_period') and (query.get('start_date') or query.get('end_date'))) %}selected{% endif %}>Custom range</option></select></div>
+      <div class="col-6 col-md-2"><label class="form-label small" for="d-period">Team period</label><select class="form-select form-select-sm" id="d-period" name="team_period"><option value="7" {% if query.get('team_period', '7') == '7' %}selected{% endif %}>Last 7 days</option><option value="30" {% if query.get('team_period', '7') == '30' %}selected{% endif %}>Last 30 days</option><option value="90" {% if query.get('team_period', '7') == '90' %}selected{% endif %}>Last 90 days</option><option value="custom" {% if query.get('team_period') == 'custom' or (not query.get('team_period') and (query.get('start_date') or query.get('end_date'))) %}selected{% endif %}>Custom range</option></select></div>
       <div class="col-6 col-md-2"><label class="form-label small" for="d-work_date">Exact date</label><input class="form-control form-control-sm" type="date" id="d-work_date" name="work_date" value="{{ query.get('work_date', '') }}"></div>
       <div class="col-6 col-md-2"><label class="form-label small" for="d-start">From</label><input class="form-control form-control-sm" type="date" id="d-start" name="start_date" value="{{ query.get('start_date', '') }}"></div>
       <div class="col-6 col-md-2"><label class="form-label small" for="d-end">To</label><input class="form-control form-control-sm" type="date" id="d-end" name="end_date" value="{{ query.get('end_date', '') }}"></div>
-      <div class="col-6 col-md-2"><label class="form-label small" for="d-team">Team</label><select class="form-select form-select-sm" id="d-team" name="team_id"><option value="">All</option>{% for t in teams %}<option value="{{ t.id }}" {% if query.get('team_id') == t.id|string %}selected{% endif %}>{{ t.name }}</option>{% endfor %}</select></div>
       <div class="col-6 col-md-2"><label class="form-label small" for="d-user">Engineer</label><select class="form-select form-select-sm" id="d-user" name="user_id"><option value="">All</option>{% for u in users %}<option value="{{ u.id }}" {% if query.get('user_id') == u.id|string %}selected{% endif %}>{{ u.display_name }}</option>{% endfor %}</select></div>
-      <div class="col-6 col-md-2"><label class="form-label small" for="d-project">Project</label><select class="form-select form-select-sm" id="d-project" name="project_id"><option value="">All</option>{% for pr in projects %}<option value="{{ pr.id }}" {% if query.get('project_id') == pr.id|string %}selected{% endif %}>{{ pr.code }}</option>{% endfor %}</select></div>
+      <div class="col-6 col-md-2"><label class="form-label small" for="d-project">Project</label><select class="form-select form-select-sm" id="d-project" name="project_id"><option value="">All</option>{% for pr in projects %}<option value="{{ pr.id }}" {% if query.get('project_id') == pr.id|string %}selected{% endif %}>{{ pr.code }} — {{ pr.name }}</option>{% endfor %}</select></div>
       <div class="col-6 col-md-2"><label class="form-label small" for="d-health">Project health</label><select class="form-select form-select-sm" id="d-health" name="health"><option value="">All</option>{% for code, text in choices.PROJECT_HEALTH %}<option value="{{ code }}" {% if query.get('health') == code %}selected{% endif %}>{{ text }}</option>{% endfor %}</select></div>
-      <div class="col-12 col-md-4 d-flex gap-2"><button class="btn btn-sm btn-primary" type="submit">Apply filters</button><a class="btn btn-sm btn-outline-secondary" href="/">Clear filters</a></div>
+      <div class="col-12 col-md-4 d-flex gap-2"><button class="btn btn-sm btn-primary" type="submit">Apply filters</button><a class="btn btn-sm btn-outline-secondary" href="/?personal_period={{ p.filters.period }}{% if p.filters.period == 'custom' %}&personal_start_date={{ p.filters.start.isoformat() }}&personal_end_date={{ p.filters.end.isoformat() }}{% endif %}">Clear team filters</a></div>
     </div>
+    <p class="form-text mb-0 mt-2">Choose Last 7/30/90 days or a custom range. Exact date overrides the range and is cleared when a preset is selected.</p>
   </form>
   <div id="team-dashboard" hx-history="false">{% include "partials/team_dashboard.html" %}</div>
 </section>
 {% endif %}
 {% endblock %}
-{% block scripts %}<script src="/static/vendor/echarts/echarts.min.js"></script><script src="/static/js/charts.js"></script>{% endblock %}
+{% block scripts %}<script src="/static/vendor/echarts/echarts.min.js"></script><script src="/static/js/charts.js"></script><script src="/static/js/dashboard.js"></script>{% endblock %}

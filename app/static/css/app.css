@@ -382,6 +382,91 @@ summary:focus-visible,
 .app-sidebar {
   background: var(--dt-bg-sidebar);
   border-right: 1px solid var(--dt-border-default);
+  display: flex;
+  flex-direction: column;
+}
+
+.sidebar-nav {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.sidebar-user {
+  margin-top: auto;
+  border-top: 1px solid var(--dt-border-default);
+  padding: 0.5rem;
+}
+
+.sidebar-user-toggle {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  width: 100%;
+  border: 0;
+  border-radius: var(--dt-radius-sm);
+  padding: 0.55rem 0.65rem;
+  background: transparent;
+  color: var(--dt-text-secondary);
+  font-size: 0.9rem;
+  font-weight: 600;
+  text-align: left;
+}
+
+.sidebar-user-toggle:hover,
+.sidebar-user-toggle:focus-visible {
+  background: var(--dt-bg-card-hover);
+  color: var(--dt-text-primary);
+}
+
+.sidebar-user-name {
+  flex: 1 1 auto;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sidebar-user-chevron {
+  transition: transform 180ms ease;
+}
+
+.sidebar-user.open .sidebar-user-chevron {
+  transform: rotate(180deg);
+}
+
+.sidebar-user-menu {
+  max-height: 0;
+  overflow: hidden;
+  opacity: 0;
+  transition: max-height 200ms ease, opacity 160ms ease;
+}
+
+.sidebar-user:hover .sidebar-user-menu,
+.sidebar-user:focus-within .sidebar-user-menu,
+.sidebar-user.open .sidebar-user-menu {
+  max-height: 8rem;
+  opacity: 1;
+}
+
+.sidebar-user-action {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  width: 100%;
+  border: 0;
+  border-radius: var(--dt-radius-sm);
+  padding: 0.45rem 0.65rem;
+  background: transparent;
+  color: var(--dt-text-secondary);
+  font-size: 0.85rem;
+  text-align: left;
+  text-decoration: none;
+}
+
+.sidebar-user-action:hover,
+.sidebar-user-action:focus-visible {
+  background: var(--dt-accent-subtle);
+  color: var(--dt-text-link);
 }
 
 @media (min-width: 992px) {
@@ -1221,6 +1306,7 @@ details > summary {
 
 .capacity-progress {
   display: block;
+  width: 100%;
   height: 0.55rem;
   border-radius: var(--dt-radius-full);
   overflow: hidden;

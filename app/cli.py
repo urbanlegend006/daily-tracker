@@ -437,8 +437,9 @@ def _exit_code(code: int) -> None:
 
 @cli_app.command("init-db")
 def cmd_init_db() -> None:
-    """Create or upgrade the configured operational database."""
+    """Create or upgrade the configured operational database and seed defaults."""
     initialize_database()
+    seed_database()
 
 
 @cli_app.command("check-db")

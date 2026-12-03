@@ -4,7 +4,7 @@
 <div class="page-header d-flex flex-wrap justify-content-between align-items-center gap-2">
   <div>
     <h1>Notifications</h1>
-    <p class="text-secondary mb-0">Recent comments, replies, follow-ups, RAID items, and team activity.</p>
+    <p class="text-secondary mb-0">Recent comments, replies, follow-ups, risks and actions, and team activity.</p>
   </div>
   {% if unread_notification_count > 0 %}
   <form method="post" action="/notifications/read-all">
@@ -46,7 +46,7 @@
           <div class="d-flex align-items-center gap-2 flex-wrap">
             <span class="fw-semibold">{{ n.title }}</span>
             {% if not n.is_read %}<span class="badge text-bg-primary">Unread</span>{% endif %}
-            <span class="badge text-bg-secondary">{{ n.category|replace('_', ' ')|title }}</span>
+            <span class="badge text-bg-secondary">{{ 'Risks & Actions' if n.category == 'raid' else n.category|replace('_', ' ')|title }}</span>
           </div>
           {% if n.summary %}<p class="mb-1 text-secondary small">{{ n.summary }}</p>{% endif %}
           <div class="small text-secondary">{{ n.created_at|datetime }}</div>
