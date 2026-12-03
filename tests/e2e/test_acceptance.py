@@ -166,7 +166,7 @@ def test_john_acceptance_scenario(clean_env: Env) -> None:
     assert (
         "John recorded 8 project hours across 2 projects on 16 November 2026. A total of 29 "
         "tests were executed: 13 passed and 16 failed. One failed-test follow-up is pending "
-        "validation-lead review."
+        "review."
     ) in detail
 
     # 12-16. The validation lead searches by date and engineer.

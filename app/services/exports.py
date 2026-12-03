@@ -28,7 +28,6 @@ from app.models import (
     ProjectProgressSnapshot,
     ProjectWorkEntry,
     Risk,
-    Team,
     TestingCategory,
     TestMetricEntry,
     User,
@@ -107,21 +106,19 @@ def _range(filters: ActivityFilters, session: Session) -> tuple[date, date]:
 
 def _daily_rows(session: Session, access: Access, filters: ActivityFilters) -> Iterator[list[Any]]:
     statement = (
-        select(DailyEntry, User.username, User.display_name, Team.name)
+        select(DailyEntry, User.username, User.display_name)
         .join(User, User.id == DailyEntry.user_id)
-        .join(Team, Team.id == DailyEntry.team_id)
         .where(*entry_conditions(filters, access))
         .order_by(DailyEntry.work_date, User.display_name)
         .execution_options(yield_per=BATCH)
     )
-    for entry, username, display_name, team in session.execute(statement):
+    for entry, username, display_name in session.execute(statement):
         yield [
             entry.id,
             entry.work_date,
             entry.user_id,
             username,
             display_name,
-            team,
             entry.job_function,
             entry.status,
             entry.day_status,
@@ -153,7 +150,6 @@ DAILY_HEADER = [
     "user_id",
     "username",
     "engineer",
-    "team",
     "job_function",
     "entry_status",
     "day_status",
@@ -852,7 +848,6 @@ def _followup_rows(
             review_owner,
             owner,
             item.target_review_date,
-            item.target_review_time.strftime("%H:%M"),
             item.due_at,
             item.completed_at,
             item.priority,
@@ -877,7 +872,6 @@ FOLLOWUP_HEADER = [
     "review_owner",
     "action_owner",
     "target_review_date",
-    "target_review_time_local",
     "due_at_utc",
     "completed_at_utc",
     "priority",

@@ -52,9 +52,6 @@ SPECS: dict[str, SettingSpec] = {
     "require_followup_for_failures": SettingSpec(
         False, "boolean", "Submitting failed tests requires a linked follow-up."
     ),
-    "followup_end_of_day": SettingSpec(
-        "22:00", "time", "Default target review time for failed-test follow-ups."
-    ),
     "working_weekdays": SettingSpec(
         [0, 1, 2, 3, 4], "list", "Working weekdays (0 = Monday) used for missing-entry checks."
     ),
@@ -82,9 +79,6 @@ SPECS: dict[str, SettingSpec] = {
     "risk_band_low_max": SettingSpec(4, "integer", "Highest risk score rated Low.", 1, 25),
     "risk_band_medium_max": SettingSpec(9, "integer", "Highest risk score rated Medium.", 1, 25),
     "risk_band_high_max": SettingSpec(14, "integer", "Highest risk score rated High.", 1, 25),
-    "override_max_review_days": SettingSpec(
-        90, "integer", "Maximum days ahead for an override review or expiry date.", 1, 365
-    ),
     "max_report_range_days": SettingSpec(
         366, "integer", "Maximum date range for expensive reports and exports.", 1, 3660
     ),
@@ -104,11 +98,6 @@ class RuntimeSettings:
     @property
     def increment_min(self) -> int:
         return int(self.values["hour_increment_minutes"])
-
-    @property
-    def end_of_day(self) -> time:
-        hours, minutes = str(self.values["followup_end_of_day"]).split(":")
-        return time(int(hours), int(minutes))
 
     @property
     def productive_flags(self) -> dict[str, bool]:

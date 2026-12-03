@@ -81,7 +81,7 @@
     </section>
   </div>
   <div class="col-12 col-xl-6">
-    <section class="card h-100"><div class="card-header bg-white"><h3 class="h6 mb-0">Pending validation-lead reviews</h3></div>
+    <section class="card h-100"><div class="card-header bg-white"><h3 class="h6 mb-0">Pending reviews</h3></div>
       <ul class="list-group list-group-flush">
         {% for item in t.pending_followups %}<li class="list-group-item"><a href="/followups/{{ item.id }}">Follow-up: {{ item.failure_summary|truncate(70) }}</a></li>{% endfor %}
         {% for entry in t.awaiting_review %}<li class="list-group-item"><a href="/entries/{{ entry.id }}">Entry awaiting review: {{ t.names.get(entry.user_id, 'Engineer') }} · {{ entry.work_date|date }}</a></li>{% endfor %}

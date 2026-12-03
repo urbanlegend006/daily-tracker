@@ -266,8 +266,6 @@ def _seed_acceptance(
                 planned_end_date=date(2026, 12, 31),
                 status="active",
                 priority="high",
-                project_manager_id=manager.id,
-                validation_lead_id=lead.id,
                 engineering_lead_id=lead.id,
                 planned_test_cases=planned,
                 planned_ui_test_cases=planned if code == "P1" else 20,

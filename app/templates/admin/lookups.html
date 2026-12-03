@@ -27,7 +27,7 @@
 {% set mine = child.get('form') and not child.get('item_id') %}
 {% set f = child.form if mine else {'is_active': True, 'sort_order': items|length} %}{% set fe = child.field_errors if mine else {} %}
 <section class="card shadow-sm"><div class="card-header bg-white"><h2 class="h6 mb-0">Add value</h2></div>
-  <form class="card-body row g-2" method="post" action="/admin/lookups/{{ table }}"><input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+  <form class="card-body row g-2" method="post" action="/admin/lookups/{{ table }}" novalidate><input type="hidden" name="csrf_token" value="{{ csrf_token }}">
     {{ input('code', 'Code (lowercase, underscores)', f, fe, required=true, col='col-md-3', attrs='pattern="[a-z0-9_]+" maxlength="48"') }}
     {{ input('label', 'Label', f, fe, required=true, col='col-md-4', attrs='maxlength="120"') }}
     {{ input('sort_order', 'Order', f, fe, type='number', col='col-md-1', attrs='min="0"') }}

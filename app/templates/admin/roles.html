@@ -48,7 +48,7 @@
   <div class="table-responsive"><table class="table table-sm mb-0">
     <thead><tr><th scope="col">Permission</th><th scope="col">Scope</th></tr></thead>
     <tbody>{% for code, (description, admin_only) in permissions.items() %}{% set current = grants.get((role.id, code)) %}
-      <tr><td><label for="g-{{ role.id }}-{{ code }}"><code>{{ code }}</code>{% if admin_only %} 🛡{% endif %}<span class="d-block small text-secondary">{{ description }}</span></label></td>
+      <tr><td>{% if role.code == privileged or admin_only %}<span id="g-{{ role.id }}-{{ code }}"><code>{{ code }}</code>{% if admin_only %} 🛡{% endif %}<span class="d-block small text-secondary">{{ description }}</span></span>{% else %}<label for="g-{{ role.id }}-{{ code }}"><code>{{ code }}</code>{% if admin_only %} 🛡{% endif %}<span class="d-block small text-secondary">{{ description }}</span></label>{% endif %}</td>
         <td>{% if role.code == privileged or admin_only %}<span class="small">{{ current or '—' }}</span>
           {% else %}<select class="form-select form-select-sm" id="g-{{ role.id }}-{{ code }}" name="scope_{{ code }}"><option value="">Not granted</option>{% for s in scopes %}<option value="{{ s }}" {% if current == s %}selected{% endif %}>{{ s }}</option>{% endfor %}</select>{% endif %}</td></tr>
     {% endfor %}</tbody>

@@ -23,7 +23,7 @@ from app.routes.common import (
 )
 from app.schemas.common import parse
 from app.schemas.raid import FollowUpInput
-from app.services import app_settings, raid
+from app.services import raid
 from app.services.audit import record
 from app.services.comments_history import list_comments, list_history
 from app.services.followups import CLOSED_STATUSES, save_followup
@@ -280,7 +280,6 @@ def followup_new(ctx: PageContext = Depends(page_context)) -> Response:
         if metric is not None
         else (ctx.session.get(ProjectWorkEntry, int(work_id)) if work_id.isdigit() else None)
     )
-    settings = app_settings.load(ctx.session)
     if work is not None:
         project = work.project
         form: dict[str, Any] = {
@@ -289,10 +288,9 @@ def followup_new(ctx: PageContext = Depends(page_context)) -> Response:
             "work_entry_id": work.id,
             "metric_id": metric.id if metric else "",
             "affected_tests": (metric.failed or 1) if metric else 1,
-            "review_owner_id": project.validation_lead_id or ctx.actor.id,
+            "review_owner_id": project.engineering_lead_id or ctx.actor.id,
             "action_owner_id": work.daily_entry.user_id,
             "target_review_date": work.daily_entry.work_date.isoformat(),
-            "target_review_time": settings.end_of_day.strftime("%H:%M"),
             "review_status": "open",
             "priority": "medium",
         }
@@ -305,11 +303,10 @@ def followup_new(ctx: PageContext = Depends(page_context)) -> Response:
         "work_entry_id": "",
         "metric_id": "",
         "affected_tests": 1,
-        "review_owner_id": (selected_project.validation_lead_id if selected_project else None)
+        "review_owner_id": (selected_project.engineering_lead_id if selected_project else None)
         or ctx.actor.id,
         "action_owner_id": ctx.actor.id,
         "target_review_date": local_today().isoformat(),
-        "target_review_time": settings.end_of_day.strftime("%H:%M"),
         "review_status": "open",
         "priority": "medium",
     }
@@ -416,7 +413,6 @@ def _values(followup: FailureFollowUp) -> dict[str, Any]:
         "version",
     )
     values: dict[str, Any] = {name: getattr(followup, name) for name in names}
-    values["target_review_time"] = followup.target_review_time.strftime("%H:%M")
     return values
 
 

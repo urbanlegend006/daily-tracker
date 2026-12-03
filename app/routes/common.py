@@ -190,7 +190,8 @@ def navigation(access: Access | None) -> list[dict[str, str]]:
             or (
                 permission == "admin.users"
                 and any(
-                    access.can(code) for code in ("admin.roles", "admin.settings", "admin.lookups")
+                    access.can(code)
+                    for code in ("admin.roles", "admin.settings", "admin.lookups", "admin.backup")
                 )
             )
         ):

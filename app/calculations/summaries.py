@@ -77,7 +77,7 @@ def daily_summary(data: DailySummaryInput) -> str:
         count = data.pending_lead_followups
         sentences.append(
             f"{number_word(count, capitalize=True)} failed-test "
-            f"{plural(count, 'follow-up is', 'follow-ups are')} pending validation-lead review."
+            f"{plural(count, 'follow-up is', 'follow-ups are')} pending review."
         )
     return " ".join(sentences)
 

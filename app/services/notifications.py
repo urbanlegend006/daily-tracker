@@ -83,15 +83,7 @@ def project_member_ids(session: Session, project_id: int) -> list[int]:
     project = session.get(Project, project_id)
     if project is None:
         return []
-    recipients: list[int] = [
-        uid
-        for uid in (
-            project.project_manager_id,
-            project.validation_lead_id,
-            project.engineering_lead_id,
-        )
-        if uid is not None
-    ]
+    recipients: list[int] = [uid for uid in (project.engineering_lead_id,) if uid is not None]
     assigned = session.scalars(
         select(ProjectAssignment.user_id).where(
             ProjectAssignment.project_id == project_id,
@@ -357,11 +349,7 @@ def notify_raid(
     if project_id is not None:
         project = session.get(Project, project_id)
         if project is not None:
-            for uid in (
-                project.project_manager_id,
-                project.validation_lead_id,
-                project.engineering_lead_id,
-            ):
+            for uid in (project.engineering_lead_id,):
                 if uid is not None:
                     recipients.append(uid)
     verb = "logged" if created else f"updated ({getattr(item, 'status', 'open')})"

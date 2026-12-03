@@ -106,7 +106,8 @@ def test_assignments_validate_overlap_and_allocation(env: Env) -> None:
             start_date=date(2026, 1, 1),
             planned_end_date=date(2026, 12, 31),
             status="active",
-            validation_lead_id=env.user_id("validation-lead"),
+            validation_lead_id=None,
+            engineering_lead_id=env.user_id("validation-lead"),
         )
         session.add(p3)
         session.commit()

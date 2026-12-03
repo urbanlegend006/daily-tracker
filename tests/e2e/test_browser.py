@@ -264,6 +264,17 @@ def test_search_role_visibility_and_mobile_navigation(
 
     page.set_viewport_size({"width": 390, "height": 800})
     page.goto(f"{live_server}/")
+    overflow = page.evaluate("document.documentElement.scrollWidth - window.innerWidth")
+    assert overflow <= 0, page.evaluate(
+        """() => [...document.querySelectorAll('body *')]
+          .map((el) => ({
+            tag: el.tagName,
+            cls: el.className,
+            right: el.getBoundingClientRect().right,
+          }))
+          .filter((item) => item.right > window.innerWidth + 1)
+          .slice(0, 12)"""
+    )
     expect(page.locator("#sidebar")).not_to_be_visible()
     page.click("button[aria-controls='sidebar']")
     expect(page.locator("#sidebar")).to_be_visible()

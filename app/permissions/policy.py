@@ -178,18 +178,12 @@ class Access:
 
     @property
     def project_ids(self) -> set[int]:
-        """Projects the actor leads (PM / validation lead / engineering lead) or is assigned to."""
+        """Projects the actor leads as Automation Lead or is assigned to."""
         if self._project_ids is None:
             actor_id = self.actor.id
             ids = set(
                 self.session.scalars(
-                    select(Project.id).where(
-                        or_(
-                            Project.project_manager_id == actor_id,
-                            Project.validation_lead_id == actor_id,
-                            Project.engineering_lead_id == actor_id,
-                        )
-                    )
+                    select(Project.id).where(Project.engineering_lead_id == actor_id)
                 ).all()
             )
             ids.update(

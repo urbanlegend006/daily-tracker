@@ -39,7 +39,6 @@ def test_dataset_columns_are_documented() -> None:
 def test_setting_coercion_and_cross_checks() -> None:
     assert app_settings.coerce("productive_training", "yes") is True
     assert app_settings.coerce("working_weekdays", "4, 0,1") == [0, 1, 4]
-    assert app_settings.coerce("followup_end_of_day", "9:05") == "09:05"
     with pytest.raises(DomainError):
         app_settings.coerce("max_daily_hours", "30")
     with pytest.raises(DomainError):

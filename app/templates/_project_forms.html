@@ -4,7 +4,7 @@
 {% macro assignment_form(project, people, f, fe, item) -%}
 {% set uid = 'a-' ~ (item.id if item else 'new') %}
 {% set p = uid ~ '-' %}
-<form class="row g-2 mt-1" method="post" action="/projects/{{ project.id }}/assignments{{ '/' ~ item.id if item else '' }}">
+<form class="row g-2 mt-1" method="post" action="/projects/{{ project.id }}/assignments{{ '/' ~ item.id if item else '' }}" novalidate>
   {{ csrf_fields(item) }}
   {{ select('user_id', 'Engineer', people, f, fe, required=true, col='col-md-4', prefix=p) }}
   {{ select('project_role', 'Project role', choices.PROJECT_ROLES, f, fe, blank=None, col='col-md-4', prefix=p) }}
@@ -27,7 +27,7 @@
 {% set uid = 'dl-' ~ (item.id if item else 'new') %}
 {% set p = uid ~ '-' %}
 {% set has_extra = f.get('actual_date') or f.get('completion_pct') or f.get('acceptance_criteria') or f.get('description') or f.get('comments') %}
-<form class="row g-2 mt-1" method="post" action="/projects/{{ project.id }}/deliverables{{ '/' ~ item.id if item else '' }}">
+<form class="row g-2 mt-1" method="post" action="/projects/{{ project.id }}/deliverables{{ '/' ~ item.id if item else '' }}" novalidate>
   {{ csrf_fields(item) }}
   {{ input('name', 'Deliverable name', f, fe, required=true, col='col-md-6', attrs='maxlength="200"', prefix=p) }}
   {{ select('owner_id', 'Owner', people, f, fe, blank='Not set', col='col-md-6', prefix=p) }}

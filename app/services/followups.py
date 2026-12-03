@@ -1,5 +1,7 @@
 """Failed-test follow-ups (spec §14)."""
 
+from datetime import time
+
 from fastapi import Request
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -14,7 +16,7 @@ from app.models import (
     User,
 )
 from app.schemas.raid import FollowUpInput
-from app.services import app_settings, notifications
+from app.services import notifications
 from app.services.audit import capture, record
 from app.utils.timeutil import local_to_utc, utc_now
 
@@ -111,8 +113,7 @@ def save_followup(
         user = session.get(User, user_id)
         if user is None or not user.is_active:
             raise DomainError("user_inactive", "Choose an active owner.", field=field_name)
-    settings = app_settings.load(session)
-    review_time = data.target_review_time or settings.end_of_day
+    review_time = data.target_review_time or time(22, 0)
     before = capture(followup, FIELDS) if followup else None
     if followup is None:
         followup = FailureFollowUp(
