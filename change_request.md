@@ -1,18 +1,34 @@
 1. The login page says to use the username `admin` to sign in as an Admin. However, the error message says I need to use an `@pfizer.com` email address. This is confusing. When I added `@pfizer.com` and used `admin` as the password, the application said the credentials were incorrect. I believe I previously made it clear that the initial Admin should have the username `admin` and password `admin`. A newly initialized database does not have these credentials.
+   - **Impact:** Fresh database initialization does not create the initial `admin` / `admin` account, locking out initial setup and producing a contradictory `@pfizer.com` error when signing in as `admin`.
+   - **Proposed resolution:** Seed `admin` / `admin` (`must_change_password = True`) automatically during fresh DB initialization so Admin signs in cleanly and resets the password on first sign-in, and accept the `admin` username without `@pfizer.com` while retaining `@pfizer.com` validation for regular accounts.
 
 2. When a user registers or changes their password, the request goes to the Admin for approval. This currently works, but the Admin’s notification bell does not show it. No activity is displayed when I click the bell icon.
+   - **Impact:** Admins miss pending user registrations and password-reset requests from the notification bell (and during forced first-login password reset, clicking the bell corrupts `#notifications-dropdown-body` via HTMX redirect).
+   - **Proposed resolution:** Ensure initial Admin exists before self-registrations/reset requests occur so Admin notifications are always created, surface pending registration and password-reset requests cleanly in `#notifications-dropdown-body`, and disable/fix bell HTMX redirects while forced password reset is active.
 
 3. On **Home → Administration → Users**, there is a field called **Add to team (primary)**. What is its purpose? There is only one team, the Automation Engineering team, so I think this field is unnecessary.
+   - **Impact:** Admins see redundant single-team selection controls across user management, team administration, and filter dropdowns.
+   - **Proposed resolution:** Remove team selection and team-management UI everywhere (User forms, **Administration → Teams**, and **Team** filter dropdowns on Dashboard, Activity Search, and Reports), while silently associating active users with `Automation Engineering` internally.
 
 4. On **Home → Administration → Users**, the field **Standard daily hours (blank = default)** should clearly show that the default is 8 hours.
+   - **Impact:** Admins cannot tell from the User form what the default standard capacity is without checking `/capacity` or Application settings.
+   - **Proposed resolution:** Update the field label/help text to clearly state `(blank = default 8 hours)` matching `/capacity`, while preserving explicit `0`-hour values separately from blank/default.
 
 5. On the Dashboard, when I select **Last 30 days** for **My analytics period**, the **From** and **To** fields remain at their default `yyyy-mm-dd` values. They should change based on the selected analytics period. The default period is **Last 7 days**.
+   - **Impact:** Users cannot see the active date window for preset analytics periods, and the personal dashboard defaults to 30 days instead of 7 days.
+   - **Proposed resolution:** Default **My analytics period** to **Last 7 days** and dynamically synchronize **From** and **To** date inputs whenever **Last 7 days**, **Last 30 days**, or **Last 90 days** is selected on Personal and Team filters.
 
 6. Move **Signed in as \<username\>**, **Change password**, and **Sign out** to the bottom of the left-hand pane. Only the username should be displayed initially. When the user hovers over or clicks the username, an animated list should open and display the other options.
+   - **Impact:** Account actions occupy top-bar space instead of sitting cleanly in the navigation sidebar.
+   - **Proposed resolution:** Move the user identity, **Change password**, and **Sign out** controls into a keyboard-accessible, hover/click-expandable animated drawer at the bottom of `.app-sidebar` in `base.html` and `app.css`.
 
 7. On **Home → My Daily Activity → New daily entry**, the right-hand pane displays a colored capacity bar showing the remaining unutilized hours for the day. The bar should stretch across the entire width of the pane.
+   - **Impact:** The capacity progress bar renders at a narrow intrinsic width (`150px` inside a `358px` panel), making utilization harder to read at a glance.
+   - **Proposed resolution:** Set `width: 100%` on `.capacity-progress` in `app/static/css/app.css` so the bar spans the full width of the Totals panel.
 
 8. On **Home → Projects**, change the first filter label from **Code or name** to **Project name**.
+   - **Impact:** The filter label uses internal `"Code"` terminology instead of plain **Project name**.
+   - **Proposed resolution:** Rename the filter label in `projects.html` from **Code or name** to **Project name**.
 
 9. On **Home → Projects → Project Onboarding**:
    - Remove **Project Manager** and **Validation Lead**, and rename **Engineering Lead** to **Automation Lead**.
@@ -26,26 +42,38 @@
      - Test Automation Execution
      - Defect Resolution
      - Final Verification & Sign-off
+   - **Impact:** Onboarding and Edit forms expose unused non-automation roles, optional metadata clutter, a hidden `Actual end date` inside collapsed metadata, and user/admin-editable project phases.
+   - **Proposed resolution:** Remove **Project Manager**, **Validation Lead**, and **Additional metadata & targets (optional)**; rename **Engineering Lead** to **Automation Lead**; move **Actual end date** to the main form and show it only when `status` is `completed` or `cancelled`; and auto-provision and lock the 7 standard automation phases across `DEFAULT_PHASES`, `seed.py`, existing seeded projects, and project plan UI/routes.
 
 10. This daily effort tracker is only for the automation team, so there is no need for roles unrelated to automation. The main automation roles are **Automation Engineer**, **Automation Lead**, and **Automation Manager**. Admin is for administrative activities. The project should have only these three automation roles. On the Team tab of project onboarding, **Project Role** currently includes unnecessary roles.
+    - **Impact:** Project assignments (`PROJECT_ROLES`), user roles, and Daily Entry `Role / job function` currently include legacy/non-automation roles (`engineer`, `validation_lead`, `project_lead`, `manager`, `reviewer`, `other`, or free-text `"Admin"`) rather than the three automation roles.
+    - **Proposed resolution:** Restrict Project Role and Daily Entry **Role / job function** strictly to **Automation Engineer**, **Automation Lead**, and **Automation Manager** (defaulted from the user's profile; keeping **Admin** strictly for administrative tasks), and migrate existing database records off older role codes (`engineer`, `automation_engineer`, `validation_lead`, `project_lead`, `manager`, `reviewer`, `other`).
 
 11. Remove the **Milestones** section. Explicitly label the **Deliverables** section as optional, and remove the milestones dropdown from the deliverables form.
+    - **Impact:** Unused Milestone tables, forms, charts, health rules, and foreign-key dropdowns clutter Project Plan, Project Progress, Daily Entries, Actions, and CSV exports.
+    - **Proposed resolution:** Remove **Milestones** completely (UI tabs/forms, `Milestone progress`, `Milestone status` chart, `Milestone weighted` method, `H-R3`/`H-A3` health rules, daily-entry/action/deliverable milestone links, and CSV columns), and relabel the section **Deliverables (optional)**.
 
 12. Comments and replies behave this way throughout the app: when a new comment or reply is posted, the page refreshes and returns to the top. This is a very poor user experience. The screen should remain at the comments or replies section.
+    - **Impact:** Users lose their scroll position after posting any comment or reply and must scroll back down to verify or continue the thread.
+    - **Proposed resolution:** Redirect comment/reply submissions with unique section fragment anchors (`#comments` and `#comments-work-<id>`) across `comments_section.html` and all callers, and resolve the duplicate `id="comments-heading"` on `entry_detail.html`.
 
 13. On the **Project → Progress** screen:
-   - Rename **Calculated now** to **Project Metrics**.
-   - Add an information icon beside each of the following metrics to explain the mathematical logic behind its calculation: Planned progress, Calculated progress, Approved progress, Requirements and planning (manual, weight 10%), Test design (metric, weight 20%), Environment and data readiness (manual, weight 10%), Test execution (metric, weight 30%), Automation (metric, weight 15%), Defect closure (metric, weight 10%), Final validation and sign-off (manual, weight 5%), Milestone progress, Phase progress, Effort to date (actual / planned), Effort remaining, and Forecast completion.
-   - Remove **Progress method and weights**, since the Milestones section is being removed.
-   - Add an information icon beside the **Forecast** column in the project history table, explaining how the forecast date is calculated.
-   - Make **Override progress** available to the Admin only.
-   - On the Health tab, **Current health** remains **Not Assessed** even after clicking **Recalculate health**, without explaining why. Remove **Expires on** from **Override health**. Once the Admin overrides health, it should remain in that state until the Admin changes it with proper justification.
-   - The daily-entry form presents many optional test-design, automation, and defect fields without explaining when they matter. This creates friction and risks users either entering unnecessary details or omitting work that affects project metrics. Blank counts are currently treated as zero. Keep the basic execution counts prominent and the extended fields collapsed. Clearly explain that users should enter only counts relevant to work performed that day, including how omitted counts affect reporting and progress.
+    - Rename **Calculated now** to **Project Metrics**.
+    - Add an information icon beside each of the following metrics to explain the mathematical logic behind its calculation: Planned progress, Calculated progress, Approved progress, Requirements and planning (manual, weight 10%), Test design (metric, weight 20%), Environment and data readiness (manual, weight 10%), Test execution (metric, weight 30%), Automation (metric, weight 15%), Defect closure (metric, weight 10%), Final validation and sign-off (manual, weight 5%), Milestone progress, Phase progress, Effort to date (actual / planned), Effort remaining, and Forecast completion.
+    - Remove **Progress method and weights**, since the Milestones section is being removed.
+    - Add an information icon beside the **Forecast** column in the project history table, explaining how the forecast date is calculated.
+    - Make **Override progress** available to the Admin only.
+    - On the Health tab, **Current health** remains **Not Assessed** even after clicking **Recalculate health**, without explaining why. Remove **Expires on** from **Override health**. Once the Admin overrides health, it should remain in that state until the Admin changes it with proper justification.
+    - The daily-entry form presents many optional test-design, automation, and defect fields without explaining when they matter. This creates friction and risks users either entering unnecessary details or omitting work that affects project metrics. Blank counts are currently treated as zero. Keep the basic execution counts prominent and the extended fields collapsed. Clearly explain that users should enter only counts relevant to work performed that day, including how omitted counts affect reporting and progress.
+    - **Impact:** Users lack calculation transparency on Progress metrics/forecasts, encounter dead-end `Not Assessed` health messages and expiring overrides, and face unclear optional test-metric fields (with omitted/blank counts silently treated as zero) on Daily Entry.
+    - **Proposed resolution:** Rename **Calculated now** to **Project Metrics**, remove **Progress method and weights** (and **Milestone progress** per Decision #1), add accessible info popovers on all remaining metrics and the **Forecast** history column, keep both **Override progress** and **Override health** strictly Admin-only without **Review date** or **Expires on** (persisting until Admin updates them), explain `Not Assessed` prerequisites on Health, and keep basic execution counts prominent while adding inline guidance on when extended Daily Entry counts apply and how omitted counts affect reporting/progress.
 
 14. **Daily entry screen issues:**
-   - Remove **Target time** from the follow-up screen.
-   - Replace user-facing RAID jargon with **Risks & Actions**, while explaining that it covers risks, blockers, dependencies, and actions.
-   - Daily-entry history currently records entry-level fields but not nested project-work or metric changes. Its change renderer also needs to interpret the existing audit changed-fields shape correctly. Capture and display meaningful old and new values for future edits without changing existing records or inventing unavailable history.
+    - Remove **Target time** from the follow-up screen.
+    - Replace user-facing RAID jargon with **Risks & Actions**, while explaining that it covers risks, blockers, dependencies, and actions.
+    - Daily-entry history currently records entry-level fields but not nested project-work or metric changes. Its change renderer also needs to interpret the existing audit changed-fields shape correctly. Capture and display meaningful old and new values for future edits without changing existing records or inventing unavailable history.
+    - **Impact:** Follow-ups include an unnecessary `Target time`, internal `"RAID"` jargon confuses users, and Daily Entry History hides field diffs (`Update —`) and omits nested work/metric changes.
+    - **Proposed resolution:** Remove **Target time** from `followup_form.html`, replace `"RAID"` wording with **Risks & Actions** and explanatory copy, fix `list_history()` to unpack `{"fields": ...}`, and record structured old/new diffs for nested work and metric changes on future Daily Entry edits.
 
 ## Additional UI/UX and connected-flow findings
 
