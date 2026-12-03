@@ -109,7 +109,7 @@
     {% else %}
       <div class="col-md-6">
         <div id="raid-action-link-wrap">
-          {{ select('link', 'Related item', link_options, form, field_errors, blank='Not set', col='col-12', help='Optional: link to a risk, blocker, follow-up, milestone, or dependency in this project.') }}
+          {{ select('link', 'Related item', link_options, form, field_errors, blank='Not set', col='col-12', help='Optional: link to a risk, blocker, follow-up, or dependency in this project.') }}
         </div>
       </div>
       {{ input('description', 'Action description', form, field_errors, type='textarea', required=true, col='col-12', attrs='maxlength="1000"') }}

@@ -48,7 +48,7 @@ def test_overdue_rules() -> None:
     assert is_overdue_date("action", "open", date(2026, 11, 19), today)
     assert not is_overdue_date("action", "done", date(2026, 11, 1), today)
     assert not is_overdue_date("action", "open", today, today)
-    assert not is_overdue_date("milestone", "in_progress", None, today)
+    assert is_overdue_date("deliverable", "in_progress", date(2026, 11, 19), today)
     now = datetime(2026, 11, 20, 12, 0, tzinfo=UTC)
     assert is_overdue_at("followup", "review", datetime(2026, 11, 16, 16, 30), now)
     assert not is_overdue_at("followup", "closed", datetime(2026, 11, 16, 16, 30), now)

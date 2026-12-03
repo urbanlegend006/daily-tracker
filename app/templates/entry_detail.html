@@ -57,7 +57,7 @@
               {% if can_raid %}<a class="btn btn-sm btn-outline-secondary" href="/raid/new?kind=risks&project_id={{ work.project_id }}&daily_entry_id={{ entry.id }}&work_entry_id={{ work.id }}"><i class="bi bi-exclamation-triangle" aria-hidden="true"></i> Log RAID</a>{% endif %}
             </div>
           </div>
-          <p class="small text-secondary mb-2">{{ work.activity_type.label }}{% if work.phase %} · {{ work.phase.name }}{% endif %}{% if work.milestone %} · <span class="badge text-bg-light border">Milestone: {{ work.milestone.name }}</span>{% endif %} · {{ badge('work_status', work.status) }}
+          <p class="small text-secondary mb-2">{{ work.activity_type.label }}{% if work.phase %} · {{ work.phase.name }}{% endif %} · {{ badge('work_status', work.status) }}
             {% if work.work_item_progress_bp is not none %} · {{ work.work_item_progress_bp|bp_pct }} complete{% endif %}
             {% if work.has_blocker %} <span class="status-badge tone-red"><i class="bi bi-sign-stop" aria-hidden="true"></i> Blocker</span>{% endif %}
             {% if work.has_risk %} <span class="status-badge tone-amber"><i class="bi bi-exclamation-diamond" aria-hidden="true"></i> Risk</span>{% endif %}
@@ -145,8 +145,8 @@
       </ul>
     </section>
     {% endif %}
-    <section class="card shadow-sm" aria-labelledby="comments-heading">
-      <div class="card-header bg-white"><h2 class="h5 mb-0" id="comments-heading">Review history</h2></div>
+ <section class="card shadow-sm" aria-labelledby="review-history-heading">
+ <div class="card-header bg-white"><h2 class="h5 mb-0" id="review-history-heading">Review history</h2></div>
       {% if entry.comments %}
       <ul class="list-group list-group-flush">{% for comment in entry.comments %}
         <li class="list-group-item"><div class="small text-secondary">{{ comment.author.display_name }} · {{ label('review_action', comment.action) }} · {{ comment.created_at|datetime }}</div>{{ comment.body }}</li>

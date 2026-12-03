@@ -18,7 +18,6 @@ from app.models import (
     Permission,
     Project,
     ProjectAssignment,
-    ProjectMilestone,
     ProjectPhase,
     ProjectProgressConfiguration,
     ProjectStatusHistory,
@@ -38,7 +37,7 @@ from app.services.lookups import activity_type_by_code, ensure_defaults, testing
 from app.services.progress import DEFAULT_WEIGHTS
 
 # Bump when ROLE_GRANTS changes so existing databases receive the new default matrix once.
-PERMISSION_CATALOG_VERSION = 5
+PERMISSION_CATALOG_VERSION = 6
 CATALOG_MARKER = "_permission_catalog_version"
 
 # Sample data for automated tests; `app.cli remove-sample-data` removes it from a live database.
@@ -188,7 +187,7 @@ def _ensure_settings(session: Session) -> None:
 def default_team(session: Session) -> Team:
     team = session.scalar(select(Team).where(Team.code == "DEFAULT"))
     if team is None:
-        team = Team(code="DEFAULT", name="Engineering Team")
+        team = Team(code="DEFAULT", name="Automation Engineering")
         session.add(team)
         session.flush()
     return team
@@ -277,7 +276,7 @@ def _seed_acceptance(
                 planned_capacity_min=48000,
                 planned_team_size=4,
                 reporting_frequency="weekly",
-                current_phase="Test Execution",
+                current_phase="Test Automation Execution",
                 created_by_id=manager.id,
             )
             session.add(project)
@@ -306,32 +305,11 @@ def _seed_acceptance(
                         progress_bp=10000 if sequence < 5 else 5000 if sequence == 5 else 0,
                     )
                 )
-            for milestone_name, completion, weight in (
-                ("Test plan approved", date(2026, 3, 31), 2500),
-                ("Test design complete", date(2026, 6, 30), 2500),
-                ("Execution complete", date(2026, 11, 30), 3000),
-                ("Validation sign-off", date(2026, 12, 31), 2000),
-            ):
-                session.add(
-                    ProjectMilestone(
-                        project_id=project.id,
-                        name=milestone_name,
-                        planned_completion_date=completion,
-                        weight_bp=weight,
-                        status="completed" if completion < date(2026, 7, 1) else "in_progress",
-                        progress_bp=10000 if completion < date(2026, 7, 1) else 4000,
-                        actual_completion_date=completion
-                        if completion < date(2026, 7, 1)
-                        else None,
-                        owner_id=lead.id,
-                        priority="high",
-                    )
-                )
             session.flush()
         projects.append(project)
 
     for project in projects:
-        for user, role in ((john, "automation_engineer"), (additional, "engineer")):
+        for user, role in ((john, "engineer"), (additional, "engineer")):
             if (
                 session.scalar(
                     select(ProjectAssignment.id).where(

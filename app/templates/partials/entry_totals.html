@@ -22,7 +22,7 @@
   <div><dt>Available capacity</dt><dd data-total="available">{{ totals.available_min|hours }}</dd></div>
   <div><dt>Capacity utilization</dt><dd data-total="utilization">{{ utilization|pct }}</dd></div>
   {% if tests and tests.executed %}
-  <div><dt>Tests executed</dt><dd>{{ tests.executed }} ({{ tests.passed }} passed, {{ tests.failed }} failed)</dd></div>
+  <div><dt>Tests executed</dt><dd>{{ tests.executed }} ({{ tests.passed }} passed, {{ tests.failed }} failed, {{ tests.blocked }} blocked, {{ tests.skipped }} skipped)</dd></div>
   {% endif %}
 </dl>
 <details class="px-3 pb-2 small">

@@ -4,6 +4,7 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator, model_validator
 
+from app.domain.choices import AUTOMATION_JOB_FUNCTIONS
 from app.domain.errors import DomainError, FieldError
 
 WorkStatus = Literal["not_started", "in_progress", "completed", "blocked", "on_hold", "cancelled"]
@@ -94,7 +95,6 @@ class WorkInput(BaseModel):
     id: int | None = None
     project_id: int = Field(gt=0)
     phase_id: int | None = None
-    milestone_id: int | None = None
     workstream: str | None = Field(default=None, max_length=120)
     module: str | None = Field(default=None, max_length=120)
     feature_component: str | None = Field(default=None, max_length=120)
@@ -137,7 +137,7 @@ class WorkInput(BaseModel):
         mode="before",
     )(_blank_to_none)
 
-    @field_validator("phase_id", "milestone_id", mode="before")
+    @field_validator("phase_id", mode="before")
     @classmethod
     def _empty_phase(cls, value: Any) -> Any:
         return None if value in ("", None, 0, "0") else value
@@ -171,6 +171,17 @@ class DailyEntryInput(BaseModel):
     overtime_explanation: str | None = Field(default=None, max_length=1000)
     version: int | None = None
     works: list[WorkInput] = Field(default_factory=list)
+
+    @field_validator("job_function", mode="before")
+    @classmethod
+    def _automation_role(cls, value: Any) -> Any:
+        text = str(value or "").strip()
+        if text not in AUTOMATION_JOB_FUNCTIONS:
+            raise ValueError(
+                "Choose an automation role: Automation Engineer, Automation Lead, "
+                "or Automation Manager."
+            )
+        return text
 
     _clean = field_validator("general_notes", "overtime_explanation", mode="before")(_blank_to_none)
 

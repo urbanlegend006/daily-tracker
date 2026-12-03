@@ -19,7 +19,6 @@ from app.models import (
     DailyEntry,
     Project,
     ProjectHealthHistory,
-    ProjectMilestone,
     ProjectWorkEntry,
     Risk,
     TestMetricEntry,
@@ -44,12 +43,6 @@ def health_inputs(session: Session, project: Project, as_of: date) -> dict[str, 
         Blocker.project_id == project.id,
         Blocker.archived_at.is_(None),
         Blocker.status.not_in(TERMINAL["blocker"]),
-    )
-    overdue_milestone = select(ProjectMilestone.id).where(
-        ProjectMilestone.project_id == project.id,
-        ProjectMilestone.archived_at.is_(None),
-        ProjectMilestone.status.not_in(TERMINAL["milestone"]),
-        ProjectMilestone.planned_completion_date < as_of,
     )
     overdue_action = select(ActionItem.id).where(
         ActionItem.project_id == project.id,
@@ -88,12 +81,6 @@ def health_inputs(session: Session, project: Project, as_of: date) -> dict[str, 
         "forecast_date": snapshot.forecast_completion_date if snapshot else None,
         "critical_blocker": _exists(session, active_blocker.where(Blocker.severity == "critical")),
         "high_blocker": _exists(session, active_blocker.where(Blocker.severity == "high")),
-        "critical_overdue_milestone": _exists(
-            session, overdue_milestone.where(ProjectMilestone.priority == "critical")
-        ),
-        "high_overdue_milestone": _exists(
-            session, overdue_milestone.where(ProjectMilestone.priority == "high")
-        ),
         "critical_overdue_action": _exists(
             session, overdue_action.where(ActionItem.priority == "critical")
         ),
@@ -142,9 +129,9 @@ def active_override(session: Session, project_id: int, as_of: date) -> ProjectHe
         .order_by(ProjectHealthHistory.id.desc())
         .limit(1)
     )
-    if latest is None or not latest.is_override or latest.override_expires_on is None:
+    if latest is None or not latest.is_override:
         return None
-    return latest if latest.override_expires_on >= as_of else None
+    return latest
 
 
 def assess_health(
@@ -207,9 +194,7 @@ def override_health(
     *,
     health: str,
     reason: str,
-    expires_on: date,
 ) -> ProjectHealthHistory:
-    settings = app_settings.load(session)
     today = local_today()
     check = Validation()
     if health not in codes(PROJECT_HEALTH):
@@ -217,13 +202,6 @@ def override_health(
     if len(reason.strip()) < 10:
         check.error(
             "override_reason_required", "Give a reason of at least 10 characters.", "reason"
-        )
-    max_date = today + timedelta(days=int(settings.override_max_review_days))
-    if not today <= expires_on <= max_date:
-        check.error(
-            "override_expiry_invalid",
-            f"Expiry must be between today and {max_date.isoformat()}.",
-            "expires_on",
         )
     check.raise_if_errors()
     calculated, rules, used = calculate(session, project, today)
@@ -240,7 +218,7 @@ def override_health(
         override_health=health,
         override_reason=reason.strip(),
         override_by_id=actor.id,
-        override_expires_on=expires_on,
+        override_expires_on=None,
         created_by_id=actor.id,
     )
     previous = project.current_health
@@ -256,7 +234,7 @@ def override_health(
         action="override",
         reason=reason.strip(),
         previous_values={"project_id": project.id, "health": previous, "calculated": calculated},
-        new_values={"project_id": project.id, "health": health, "expires_on": expires_on},
+        new_values={"project_id": project.id, "health": health},
     )
     return history
 

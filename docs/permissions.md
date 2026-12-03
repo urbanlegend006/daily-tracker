@@ -68,7 +68,7 @@ diverge. The Admin can change non-🛡 grants for the three Automation roles on 
 | `comment.create` | Comment on entries, tasks, projects, follow-ups, and RAID items | all | all | all | all |
 | `role.request` | Request new roles for Admin approval | — | — | all | all |
 | `admin.users` | Manage users and role membership | — | — | — | all 🛡 |
-| `admin.teams` | Manage teams and memberships | — | — | — | all 🛡 |
+| `admin.teams` | Manage teams and memberships | - | - | - | all only |
 | `admin.roles` | Manage role permission grants | — | — | — | all 🛡 |
 | `admin.lookups` | Manage lookup values | — | — | — | all 🛡 |
 | `admin.settings` | Manage application settings | — | — | — | all 🛡 |
@@ -88,7 +88,7 @@ to the Admin.
 | Project Onboarding | `project.onboard` |
 | Project Search and Progress, Reports | `report.view` |
 | Risks and Actions | `raid.create` or `raid.manage` |
-| Administration | any of `admin.users`, `admin.teams`, `admin.settings`, `admin.lookups` |
+| Administration | any of `admin.users`, `admin.roles`, `admin.settings`, `admin.lookups`, `admin.backup` |
 | Audit History | `audit.view` |
 | Team capacity (`/capacity`) | `capacity.manage` (linked from the admin guide) |
 

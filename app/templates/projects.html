@@ -11,7 +11,7 @@
 </div>
 <form class="card card-body shadow-sm mb-3" method="get" action="/projects">
   <div class="row g-2 align-items-end">
-    <div class="col-md-4"><label class="form-label small" for="p-q">Code or name</label><input class="form-control form-control-sm" id="p-q" name="q" value="{{ query.get('q', '') }}" maxlength="100"></div>
+    <div class="col-md-4"><label class="form-label small" for="p-q">Project name</label><input class="form-control form-control-sm" id="p-q" name="q" value="{{ query.get('q', '') }}" maxlength="100"></div>
     <div class="col-6 col-md-2"><label class="form-label small" for="p-status">Status</label><select class="form-select form-select-sm" id="p-status" name="status"><option value="">All</option>{% for code, text in choices.PROJECT_STATUSES %}<option value="{{ code }}" {% if query.get('status') == code %}selected{% endif %}>{{ text }}</option>{% endfor %}</select></div>
     <div class="col-6 col-md-2"><label class="form-label small" for="p-health">Health</label><select class="form-select form-select-sm" id="p-health" name="health"><option value="">All</option>{% for code, text in choices.PROJECT_HEALTH %}<option value="{{ code }}" {% if query.get('health') == code %}selected{% endif %}>{{ text }}</option>{% endfor %}</select></div>
     <div class="col-6 col-md-2"><div class="form-check"><input class="form-check-input" type="checkbox" id="p-arch" name="archived" value="yes" {% if query.get('archived') == 'yes' %}checked{% endif %}><label class="form-check-label" for="p-arch">Include archived</label></div></div>

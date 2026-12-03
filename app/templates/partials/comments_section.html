@@ -1,4 +1,5 @@
 {% macro comments_section(entity_type, entity_id, comments, next_url, csrf_token, can_comment=true, heading='Comments') %}
+{% set return_url = next_url ~ ('#comments-work-' ~ entity_id if entity_type == 'project_work_entry' else '#comments') %}
 <section class="card shadow-sm mt-3" id="{% if entity_type == 'project_work_entry' %}comments-work-{{ entity_id }}{% else %}comments{% endif %}">
   <div class="card-header bg-white d-flex justify-content-between align-items-center">
     <h2 class="h6 mb-0"><i class="bi bi-chat-left-text me-1" aria-hidden="true"></i> {{ heading }} ({{ comments|length }})</h2>
@@ -31,7 +32,7 @@
             <summary class="text-primary">Reply</summary>
             <form method="post" action="/comments/{{ entity_type }}/{{ entity_id }}" class="mt-2 d-flex gap-2">
               <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-              <input type="hidden" name="next" value="{{ next_url }}">
+              <input type="hidden" name="next" value="{{ return_url }}">
               <input type="hidden" name="parent_id" value="{{ c.id }}">
               <input type="text" name="body" class="form-control form-control-sm" placeholder="Write a reply..." maxlength="4000" required>
               <button class="btn btn-sm btn-outline-primary text-nowrap" type="submit">Reply</button>
@@ -47,7 +48,7 @@
     {% if can_comment %}
     <form method="post" action="/comments/{{ entity_type }}/{{ entity_id }}">
       <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-      <input type="hidden" name="next" value="{{ next_url }}">
+      <input type="hidden" name="next" value="{{ return_url }}">
       <div class="mb-2">
         <label for="comment-{{ entity_type }}-{{ entity_id }}" class="form-label small fw-semibold">Add a comment</label>
         <textarea id="comment-{{ entity_type }}-{{ entity_id }}" name="body" class="form-control form-control-sm" rows="2" maxlength="4000" placeholder="Add a comment or question..." required></textarea>

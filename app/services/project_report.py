@@ -20,7 +20,6 @@ from app.models import (
     Project,
     ProjectAssignment,
     ProjectHealthHistory,
-    ProjectMilestone,
     ProjectProgressSnapshot,
     ProjectWorkEntry,
     Risk,
@@ -193,15 +192,6 @@ def project_report(
             .order_by(ActionItem.due_date)
         ).all()
     )
-    milestones = list(
-        session.scalars(
-            select(ProjectMilestone)
-            .where(
-                ProjectMilestone.project_id == project.id, ProjectMilestone.archived_at.is_(None)
-            )
-            .order_by(ProjectMilestone.planned_completion_date)
-        ).all()
-    )
     recent = session.execute(
         work_query(ProjectWorkEntry, DailyEntry, User.display_name)
         .join(User, User.id == DailyEntry.user_id)
@@ -212,13 +202,7 @@ def project_report(
     active_risks = [r for r in risks if r.status not in TERMINAL["risk"]]
     active_blockers = [b for b in blockers if b.status not in TERMINAL["blocker"]]
     pending_actions = [a for a in actions if a.status not in TERMINAL["action"]]
-    overdue_milestones = [
-        m
-        for m in milestones
-        if m.status not in TERMINAL["milestone"] and m.planned_completion_date < today
-    ]
     risk_counts = _count(active_risks, "severity")
-    milestone_counts = _count(milestones, "status")
     action_counts = _count(actions, "status")
     week_labels = [week.isoformat() for week in weeks]
 
@@ -311,7 +295,6 @@ def project_report(
             ],
         },
         "risks": _pie("Risk distribution (active, by severity)", risk_counts, "severity"),
-        "milestones": _pie("Milestone status", milestone_counts, "milestone_status"),
         "actions": _pie("Action-item status", action_counts, "action_status"),
     }
     automation_progress = ratio_pct(totals["automated"], project.planned_automation_candidates)
@@ -333,7 +316,6 @@ def project_report(
         "blockers": active_blockers,
         "dependencies": [d for d in dependencies if d.status not in TERMINAL["dependency"]],
         "pending_actions": pending_actions,
-        "overdue_milestones": overdue_milestones,
         "recent": recent,
         "charts": charts,
         "summaries": _summaries(
@@ -344,7 +326,6 @@ def project_report(
             weekly_effort,
             by_engineer,
             risk_counts,
-            milestone_counts,
             action_counts,
         ),
     }
@@ -386,7 +367,6 @@ def _summaries(
     weekly_effort: dict[date, int],
     by_engineer: Any,
     risk_counts: dict[str, int],
-    milestone_counts: dict[str, int],
     action_counts: dict[str, int],
 ) -> dict[str, str]:
     latest = snapshots[-1] if snapshots else None
@@ -433,6 +413,5 @@ def _summaries(
             else "No health assessments in this period."
         ),
         "risks": _describe(risk_counts, "severity", "No active risks."),
-        "milestones": _describe(milestone_counts, "milestone_status", "No milestones."),
         "actions": _describe(action_counts, "action_status", "No action items."),
     }

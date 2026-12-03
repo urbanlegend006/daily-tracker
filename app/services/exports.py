@@ -488,7 +488,6 @@ def _progress_rows(
             pct_bp(snap.approved_bp),
             pct_bp(snap.schedule_variance_bp),
             pct_bp(snap.phase_progress_bp),
-            pct_bp(snap.milestone_progress_bp),
             pct_bp(snap.test_planning_bp),
             pct_bp(snap.test_design_bp),
             pct_bp(snap.test_execution_bp),
@@ -516,7 +515,6 @@ PROGRESS_HEADER = [
     "approved_progress_pct",
     "schedule_variance_pct_points",
     "phase_progress_pct",
-    "milestone_progress_pct",
     "test_planning_pct",
     "test_design_pct",
     "test_execution_pct",
@@ -681,7 +679,6 @@ def _action_rows(session: Session, access: Access, filters: ActivityFilters) -> 
                     ("risk", "risk_id"),
                     ("blocker", "blocker_id"),
                     ("followup", "followup_id"),
-                    ("milestone", "milestone_id"),
                     ("dependency", "dependency_id"),
                 )
                 if getattr(item, column)

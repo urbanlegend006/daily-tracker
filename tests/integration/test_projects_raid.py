@@ -4,13 +4,13 @@ from datetime import date, timedelta
 from sqlalchemy import func, select
 
 from app.audit_store import AuditEvent
+from app.domain.choices import DEFAULT_PHASES
 from app.models import (
     ActionItem,
     FailureFollowUp,
     Project,
     ProjectAssignment,
     ProjectHealthHistory,
-    ProjectMilestone,
     ProjectPhase,
     ProjectProgressSnapshot,
     Risk,
@@ -26,10 +26,6 @@ ONBOARD = {
     "status": "active",
     "priority": "high",
     "reporting_frequency": "weekly",
-    "planned_effort_hours": "1000",
-    "planned_test_cases": "100",
-    "planned_automation_candidates": "40",
-    "create_default_phases": "on",
 }
 
 
@@ -40,19 +36,33 @@ def _project(env: Env, code: str) -> Project:
     return project
 
 
-def test_onboarding_creates_project_phases_and_history(env: Env) -> None:
+def test_onboarding_creates_locked_phases_and_history(env: Env) -> None:
     lead = env.login("validation-lead")
-    response = env.post("/projects/onboard", {**ONBOARD, "validation_lead_id": lead})
+    response = env.post(
+        "/projects/onboard",
+        {
+            **ONBOARD,
+            "project_manager_id": lead,
+            "validation_lead_id": lead,
+            "current_phase": "Ignored legacy phase",
+            "planned_effort_hours": "1000",
+            "planned_test_cases": "100",
+            "planned_automation_candidates": "40",
+        },
+    )
     assert response.status_code == 303, response.text
     project = _project(env, "NEW1")
-    assert project.planned_effort_min == 60000 and project.created_by_id == lead
+    assert project.created_by_id == lead
+    assert project.project_manager_id is None and project.validation_lead_id is None
+    assert project.current_phase is None
+    assert project.planned_effort_min == 0 and project.planned_test_cases == 0
     with env.sessions() as session:
-        assert (
-            session.scalar(
-                select(func.count(ProjectPhase.id)).where(ProjectPhase.project_id == project.id)
-            )
-            == 9
-        )
+        phases = session.scalars(
+            select(ProjectPhase)
+            .where(ProjectPhase.project_id == project.id)
+            .order_by(ProjectPhase.sequence)
+        ).all()
+        assert [phase.name for phase in phases] == list(DEFAULT_PHASES)
     with env.audit.session() as audit:
         assert (
             audit.scalar(
@@ -62,16 +72,16 @@ def test_onboarding_creates_project_phases_and_history(env: Env) -> None:
             )
             is not None
         )
-    duplicate = env.post("/projects/onboard", {**ONBOARD, "validation_lead_id": lead})
+    duplicate = env.post("/projects/onboard", ONBOARD)
     assert duplicate.status_code == 409 and "already uses this code" in duplicate.text
     bad_dates = env.post(
         "/projects/onboard",
-        {**ONBOARD, "code": "BAD", "validation_lead_id": lead, "planned_end_date": "2026-01-01"},
+        {**ONBOARD, "code": "BAD", "planned_end_date": "2026-01-01"},
     )
     assert bad_dates.status_code == 422 and "Planned end date" in bad_dates.text
-    # Leads (project scope) may only onboard projects they lead.
+    # Lead enforcement was removed: the actor's project.onboard permission is sufficient.
     not_mine = env.post("/projects/onboard", {**ONBOARD, "code": "X2"})
-    assert not_mine.status_code == 422 and "You must be the project manager" in not_mine.text
+    assert not_mine.status_code == 303
 
 
 def test_assignments_validate_overlap_and_allocation(env: Env) -> None:
@@ -124,10 +134,10 @@ def test_assignments_validate_overlap_and_allocation(env: Env) -> None:
         )
 
 
-def test_milestones_deliverables_and_weight_validation(env: Env) -> None:
+def test_milestones_removed_and_deliverables_optional(env: Env) -> None:
     p1 = _project(env, "P1")
     env.login("validation-lead")
-    added = env.post(
+    removed = env.post(
         f"/projects/{p1.id}/milestones",
         {
             "name": "Extra",
@@ -137,8 +147,7 @@ def test_milestones_deliverables_and_weight_validation(env: Env) -> None:
             "priority": "medium",
         },
     )
-    assert added.status_code == 303
-    assert "must be 100%" in env.client.get(added.headers["location"]).text
+    assert removed.status_code == 404
     method = env.post(
         f"/projects/{p1.id}/progress-config",
         {
@@ -157,23 +166,12 @@ def test_milestones_deliverables_and_weight_validation(env: Env) -> None:
             },
         },
     )
-    assert method.status_code == 422 and "must total 100%" in method.text
+    assert method.status_code == 422 and "weighted dimensions" in method.text
     bad_weights = env.post(
         f"/projects/{p1.id}/progress-config",
         {"method": "weighted_dimensions", "weight_test_design": "50"},
     )
     assert bad_weights.status_code == 422
-    completed = env.post(
-        f"/projects/{p1.id}/milestones",
-        {
-            "name": "Done",
-            "planned_completion_date": "2026-05-01",
-            "status": "completed",
-            "weight_pct": "0",
-            "priority": "low",
-        },
-    )
-    assert completed.status_code == 422 and "actual completion date" in completed.text
     deliverable = env.post(
         f"/projects/{p1.id}/deliverables",
         {
@@ -184,6 +182,10 @@ def test_milestones_deliverables_and_weight_validation(env: Env) -> None:
         },
     )
     assert deliverable.status_code == 422 and "Only delivered" in deliverable.text
+    optional = env.client.get(f"/projects/{p1.id}?tab=plan")
+    assert optional.status_code == 200
+    assert "Deliverables (optional)" in optional.text
+    assert "Milestones" not in optional.text
 
 
 def test_snapshot_health_history_and_overrides(env: Env) -> None:
@@ -217,27 +219,28 @@ def test_snapshot_health_history_and_overrides(env: Env) -> None:
     assert env.post(f"/projects/{p2.id}/health/recalculate", {}).status_code == 303
     forbidden = env.post(
         f"/projects/{p2.id}/health-override",
-        {"health": "green", "reason": "Lead says fine", "expires_on": today},
+        {"health": "green", "reason": "Lead says fine"},
     )
     assert forbidden.status_code == 403 and "Only the Admin" in forbidden.text
 
     env.login("admin1")
-    review = (local_today() + timedelta(days=7)).isoformat()
     short = env.post(
         f"/projects/{p2.id}/progress-override",
-        {"value": "60", "reason": "short", "review_date": review},
+        {"value": "60", "reason": "short"},
     )
     assert short.status_code == 422 and "at least 10 characters" in short.text
     ok = env.post(
         f"/projects/{p2.id}/progress-override",
-        {"value": "60", "reason": "Steering committee approved value", "review_date": review},
+        {"value": "60", "reason": "Steering committee approved value"},
     )
     assert ok.status_code == 303
     health = env.post(
         f"/projects/{p2.id}/health-override",
-        {"health": "amber", "reason": "Vendor delay expected", "expires_on": review},
+        {"health": "amber", "reason": "Vendor delay expected"},
     )
     assert health.status_code == 303
+    assert _project(env, "P2").current_health == "amber"
+    assert env.post(f"/projects/{p2.id}/health/recalculate", {}).status_code == 303
     assert _project(env, "P2").current_health == "amber"
     with env.sessions() as session:
         latest = session.scalars(
@@ -246,7 +249,15 @@ def test_snapshot_health_history_and_overrides(env: Env) -> None:
             .order_by(ProjectProgressSnapshot.id.desc())
         ).first()
         assert latest is not None and latest.is_override and latest.approved_bp == 6000
+        assert latest.override_review_date is None
         assert latest.calculated_bp is not None
+        latest_health = session.scalars(
+            select(ProjectHealthHistory)
+            .where(ProjectHealthHistory.project_id == p2.id)
+            .order_by(ProjectHealthHistory.id.desc())
+        ).first()
+        assert latest_health is not None and latest_health.effective_health == "amber"
+        assert latest_health.override_expires_on is None
     with env.audit.session() as audit:
         overrides = audit.scalars(select(AuditEvent).where(AuditEvent.action == "override")).all()
         assert len(overrides) == 2 and all(o.actor_name == "Administrator 1" for o in overrides)
@@ -395,38 +406,26 @@ def test_followups_from_failed_metrics(env: Env) -> None:
         assert done is not None and done.completed_at is not None
 
 
-def test_milestone_dependencies_reject_cycles(env: Env) -> None:
+def test_standard_phases_are_read_only(env: Env) -> None:
     p1 = _project(env, "P1")
     with env.sessions() as session:
-        first, second = session.scalars(
-            select(ProjectMilestone)
-            .where(ProjectMilestone.project_id == p1.id)
-            .order_by(ProjectMilestone.id)
-            .limit(2)
+        phases = session.scalars(
+            select(ProjectPhase)
+            .where(ProjectPhase.project_id == p1.id)
+            .order_by(ProjectPhase.sequence)
         ).all()
-        first_id, second_id = first.id, second.id
-        values = {
-            "name": second.name,
-            "planned_completion_date": second.planned_completion_date.isoformat(),
-            "weight_pct": "25",
-            "progress_pct": "100",
-            "status": "completed",
-            "priority": "high",
-            "actual_completion_date": second.planned_completion_date.isoformat(),
-        }
-        first_values = {
-            **values,
-            "name": first.name,
-            "planned_completion_date": first.planned_completion_date.isoformat(),
-            "actual_completion_date": first.planned_completion_date.isoformat(),
-        }
+        assert [phase.name for phase in phases] == list(DEFAULT_PHASES)
+        phase_id = phases[0].id
     env.login("validation-lead")
-    ok = env.post(
-        f"/projects/{p1.id}/milestones/{second_id}", {**values, "depends_on_ids": [str(first_id)]}
+    create = env.post(
+        f"/projects/{p1.id}/phases",
+        {"name": "Injected", "sequence": "9", "status": "not_started", "progress_pct": "0"},
     )
-    assert ok.status_code == 303
-    cycle = env.post(
-        f"/projects/{p1.id}/milestones/{first_id}",
-        {**first_values, "depends_on_ids": [str(second_id)]},
+    assert create.status_code in {404, 405}
+    update = env.post(
+        f"/projects/{p1.id}/phases/{phase_id}",
+        {"name": "Renamed", "sequence": "1", "status": "completed", "progress_pct": "100"},
     )
-    assert cycle.status_code == 422 and "cycle" in cycle.text
+    assert update.status_code in {404, 405}
+    with env.sessions() as session:
+        assert session.get(ProjectPhase, phase_id).name == DEFAULT_PHASES[0]

@@ -13,7 +13,6 @@ from app.models import (
     Dependency,
     FailureFollowUp,
     Project,
-    ProjectMilestone,
     Risk,
     User,
 )
@@ -212,7 +211,6 @@ def _link_options(ctx: PageContext, project_id: int | None) -> list[tuple[str, s
         ("risk", Risk, lambda x: x.title),
         ("blocker", Blocker, lambda x: x.title),
         ("dependency", Dependency, lambda x: x.description[:60]),
-        ("milestone", ProjectMilestone, lambda x: x.name),
         ("followup", FailureFollowUp, lambda x: x.failure_summary[:60]),
     )
     for prefix, model, text in sources:
@@ -390,7 +388,6 @@ def _values(item: Any, kind: str) -> dict[str, Any]:
             ("risk", "risk_id"),
             ("blocker", "blocker_id"),
             ("followup", "followup_id"),
-            ("milestone", "milestone_id"),
             ("dependency", "dependency_id"),
         ):
             if getattr(item, column):

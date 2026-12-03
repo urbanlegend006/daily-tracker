@@ -53,7 +53,7 @@ def test_john_acceptance_scenario(clean_env: Env) -> None:
             f"/projects/{project_id}/assignments",
             {
                 "user_id": john,
-                "project_role": "automation_engineer",
+                "project_role": "engineer",
                 "allocation_pct": "50",
                 "start_date": "2026-01-01",
                 "is_active": "on",
@@ -183,13 +183,13 @@ def test_john_acceptance_scenario(clean_env: Env) -> None:
     assert rates == [("ui", "75%", "25%"), ("ui", "25%", "75%"), ("api", "100%", "0%")]
     assert 'data-total="utilization">100%' in page
     assert 'data-total="allocation">100%' in page
-    assert 'data-total="tests">29 / 13 / 16' in page
+    assert 'data-total="tests">29 / 13 / 16 / 0 / 0' in page
     assert 'data-followup="review"' in page
 
     # 17-18. Project progress views show the recorded effort.
     for project_id in (p1, p2):
         view = env.client.get(f"/projects/progress?project_id={project_id}").text
-        assert re.search(r"Effort consumed</div><div class=\"fs-5 fw-semibold\">4.00 h", view)
+        assert re.search(r"Effort consumed.*?4\.00 h", view, re.S)
 
     # 19-20. CSV export of the search returns the same values.
     export = env.client.get(f"/reports/export/test-metrics.csv?work_date={DATE}&user_id={john}")

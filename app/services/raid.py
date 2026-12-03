@@ -14,7 +14,6 @@ from app.models import (
     Dependency,
     FailureFollowUp,
     Project,
-    ProjectMilestone,
     Risk,
     User,
 )
@@ -27,7 +26,6 @@ LINK_TARGETS: dict[str, tuple[str, type[Any]]] = {
     "risk": ("risk_id", Risk),
     "blocker": ("blocker_id", Blocker),
     "followup": ("followup_id", FailureFollowUp),
-    "milestone": ("milestone_id", ProjectMilestone),
     "dependency": ("dependency_id", Dependency),
 }
 
@@ -218,13 +216,12 @@ def owners_of(item: Any) -> set[int | None]:
 
 
 def linked_actions(session: Session, *, kind: str, item_id: int) -> list[ActionItem]:
-    """Return non-archived action items linked to a RAID item, follow-up, or milestone."""
+    """Return non-archived action items linked to a RAID item or follow-up."""
     column_map = {
         "risks": ActionItem.risk_id,
         "blockers": ActionItem.blocker_id,
         "dependencies": ActionItem.dependency_id,
         "followup": ActionItem.followup_id,
-        "milestone": ActionItem.milestone_id,
     }
     col = column_map.get(kind)
     if col is None:
@@ -248,6 +245,4 @@ def action_link_summary(session: Session, item: ActionItem) -> tuple[str, str] |
         return f"Dependency #{dep.id}: {dep.description[:60]}", f"/raid/dependencies/{dep.id}"
     if item.followup_id and (fu := session.get(FailureFollowUp, item.followup_id)):
         return f"Follow-up #{fu.id}: {fu.failure_summary[:60]}", f"/followups/{fu.id}"
-    if item.milestone_id and (ms := session.get(ProjectMilestone, item.milestone_id)):
-        return f"Milestone: {ms.name}", f"/projects/{ms.project_id}?tab=plan"
     return None

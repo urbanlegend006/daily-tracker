@@ -32,22 +32,13 @@ PROJECT_HEALTH: Choices = _labelled(
     ("not_assessed", "green", "amber", "red", "on_hold", "completed")
 )
 REPORTING_FREQUENCIES: Choices = _labelled(("daily", "weekly", "biweekly", "monthly"))
-PROJECT_ROLES: Choices = _labelled(
-    (
-        "engineer",
-        "automation_engineer",
-        "validation_lead",
-        "project_lead",
-        "manager",
-        "reviewer",
-        "other",
-    )
+PROJECT_ROLES: Choices = (
+    ("engineer", "Automation Engineer"),
+    ("lead", "Automation Lead"),
+    ("manager", "Automation Manager"),
 )
 PHASE_STATUSES: Choices = _labelled(
     ("not_started", "in_progress", "completed", "on_hold", "cancelled")
-)
-MILESTONE_STATUSES: Choices = _labelled(
-    ("not_started", "in_progress", "completed", "delayed", "blocked", "on_hold", "cancelled")
 )
 DELIVERABLE_STATUSES: Choices = _labelled(
     ("not_started", "in_progress", "delivered", "accepted", "rejected", "cancelled")
@@ -93,28 +84,27 @@ DEPENDENCY_TYPES: Choices = _labelled(
     {"build_release": "Build / release"},
 )
 ACTION_STATUSES: Choices = _labelled(("open", "in_progress", "done", "cancelled"))
-PROGRESS_METHODS: Choices = (
-    ("weighted_dimensions", "Weighted dimensions"),
-    ("milestone_weighted", "Milestone weighted"),
-)
+PROGRESS_METHODS: Choices = (("weighted_dimensions", "Weighted dimensions"),)
 
 DEFAULT_PHASES: tuple[str, ...] = (
     "Initiation",
     "Requirements & Planning",
-    "Test Design",
     "Environment & Data",
-    "Test Execution",
-    "Automation",
+    "Test Design",
+    "Test Automation Execution",
     "Defect Resolution",
-    "Validation & Sign-off",
-    "Closure",
+    "Final Verification & Sign-off",
 )
+
+AUTOMATION_ROLES: Choices = PROJECT_ROLES
+AUTOMATION_ROLE_CODES: tuple[str, ...] = tuple(code for code, _ in AUTOMATION_ROLES)
+AUTOMATION_ROLE_LABELS: dict[str, str] = dict(AUTOMATION_ROLES)
+AUTOMATION_JOB_FUNCTIONS: tuple[str, ...] = tuple(label for _, label in AUTOMATION_ROLES)
 
 # Items in a terminal status are never overdue and never count as "active".
 TERMINAL = {
     "followup": frozenset({"closed"}),
     "action": frozenset({"done", "cancelled"}),
-    "milestone": frozenset({"completed", "cancelled"}),
     "blocker": frozenset({"resolved", "closed"}),
     "dependency": frozenset({"met", "cancelled"}),
     "deliverable": frozenset({"delivered", "accepted", "cancelled"}),
@@ -133,7 +123,6 @@ ALL_CHOICES: dict[str, Choices] = {
     "reporting_frequency": REPORTING_FREQUENCIES,
     "project_role": PROJECT_ROLES,
     "phase_status": PHASE_STATUSES,
-    "milestone_status": MILESTONE_STATUSES,
     "deliverable_status": DELIVERABLE_STATUSES,
     "acceptance_status": ACCEPTANCE_STATUSES,
     "review_status": FOLLOWUP_REVIEW_STATUSES,

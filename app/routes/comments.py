@@ -94,6 +94,10 @@ async def entity_comment_add(
     _authorize_comment_target(ctx, entity_type, entity_id)
     form = form_dict(await ctx.request.form())
     next_url = _safe_next(str(form.get("next") or ""))
+    if "#" not in next_url:
+        next_url += (
+            f"#comments-work-{entity_id}" if entity_type == "project_work_entry" else "#comments"
+        )
     parent_raw = str(form.get("parent_id") or "").strip()
     parent_id = int(parent_raw) if parent_raw.isdigit() else None
     try:

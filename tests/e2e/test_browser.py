@@ -177,8 +177,8 @@ def test_entry_form_dynamic_sections_validation_and_totals(
     expect(phase).to_contain_text("Select a project first")
     row.locator('[data-field="project_id"]').select_option(label="P1 — Project 1")
     expect(phase).to_be_enabled()
-    expect(phase).to_contain_text("Test Execution")
-    phase.select_option(label="Test Execution")
+    expect(phase).to_contain_text("Test Automation Execution")
+    phase.select_option(label="Test Automation Execution")
     row.locator('[data-field="activity_type_id"]').select_option(label="UI automation")
     expect(row.locator(".metric-details")).to_have_attribute("open", "")
     row.locator('[data-field="title"]').fill("Browser automation run")
@@ -231,7 +231,7 @@ def test_search_role_visibility_and_mobile_navigation(
     page.click("button:has-text('Search')")
     expect(page.locator("[data-entry-id]")).to_have_count(1)
     page.locator("details summary").first.click()
-    expect(page.locator('[data-total="tests"]').first).to_have_text("29 / 13 / 16")
+    expect(page.locator('[data-total="tests"]').first).to_have_text("29 / 13 / 16 / 0 / 0")
     page.fill("#s-work_date", "2020-01-01")
     page.click("button:has-text('Search')")
     expect(page.locator("#results")).to_contain_text("No activity matches")
@@ -424,8 +424,9 @@ def test_project_tabs_collapsible_forms_and_raid_matrix(
     expect(page.locator("h1")).to_contain_text("P1")
     page.click(".nav-tabs a:has-text('Plan')")
     expect(page.locator("#phases")).to_be_visible()
-    page.locator("#phases details summary").click()
-    expect(page.locator("#phases details input[name='name']")).to_be_visible()
+    expect(page.locator("#phases")).to_contain_text("Test Automation Execution")
+    assert page.locator("#phases form").count() == 0
+    expect(page.locator("main")).not_to_contain_text("Milestones")
 
     page.goto(f"{live_server}/raid?tab=risks")
     expect(page.locator(".risk-matrix")).to_be_visible()
@@ -623,9 +624,6 @@ def test_project_onboarding_full_tabs_progress_health_and_archive_ui(
     page.fill("#f-name", "E2E UI Project")
     page.fill("#f-start_date", "2026-01-01")
     page.fill("#f-planned_end_date", "2026-12-31")
-    page.click("summary:has-text('Additional metadata')")
-    page.fill("#f-planned_test_cases", "10")
-    page.check("#f-create_default_phases")
     page.click("button:has-text('Onboard project')")
     expect(page.locator("h1")).to_contain_text("E2E-UI — E2E UI Project")
     project_url = page.url.split("?")[0]
@@ -639,19 +637,12 @@ def test_project_onboarding_full_tabs_progress_health_and_archive_ui(
     expect(page.locator(".alert-success")).to_be_visible()
     expect(page.locator("#assignments")).to_contain_text("Engineer Two")
 
-    # Plan tab: add phase, milestone, deliverable
+    # Plan tab: phases are locked and read-only; deliverables remain optional/editable.
     page.click(".nav-tabs a:has-text('Plan')")
-    page.locator("#phases details summary").click()
-    page.locator("#phases details input[name='name']").fill("E2E Extra Phase")
-    page.locator("#phases details button:has-text('Save phase')").click()
-    expect(page.locator("#phases")).to_contain_text("E2E Extra Phase")
-
-    page.locator("#milestones details summary").click()
-    page.locator("#milestones details input[name='name']").fill("E2E Milestone")
-    page.locator("#milestones details input[name='planned_completion_date']").fill("2026-06-30")
-    page.locator("#milestones details input[name='weight_pct']").fill("100")
-    page.locator("#milestones details button:has-text('Save milestone')").click()
-    expect(page.locator("#milestones")).to_contain_text("E2E Milestone")
+    expect(page.locator("#phases")).to_contain_text("Requirements & Planning")
+    expect(page.locator("#phases")).to_contain_text("Final Verification & Sign-off")
+    assert page.locator("#phases form").count() == 0
+    expect(page.locator("main")).not_to_contain_text("Milestones")
 
     page.locator("#deliverables details summary").click()
     page.locator("#deliverables details input[name='name']").fill("E2E Deliverable")
@@ -676,7 +667,6 @@ def test_project_onboarding_full_tabs_progress_health_and_archive_ui(
     login(page, live_server, "admin1")
     page.goto(f"{project_url}?tab=health")
     page.select_option("#f-health", "amber")
-    page.fill("#f-expires_on", "2026-12-31")
     page.fill("#f-reason", "Manual override during E2E browser verification")
     page.once("dialog", lambda d: d.accept())
     page.click("button:has-text('Record override')")

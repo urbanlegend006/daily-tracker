@@ -98,40 +98,9 @@ class AssignmentOut(Out):
     version: int
 
 
-class PhaseOut(Out):
-    id: int
-    project_id: int
-    name: str
-    sequence: int
-    planned_start_date: date | None
-    planned_end_date: date | None
-    actual_start_date: date | None
-    actual_end_date: date | None
-    progress_bp: int
-    status: str
-    version: int
-
-
-class MilestoneOut(Out):
-    id: int
-    project_id: int
-    phase_id: int | None
-    name: str
-    planned_start_date: date | None
-    planned_completion_date: date
-    actual_completion_date: date | None
-    weight_bp: int
-    progress_bp: int
-    status: str
-    owner_id: int | None
-    priority: str
-    version: int
-
-
 class DeliverableOut(Out):
     id: int
     project_id: int
-    milestone_id: int | None
     name: str
     owner_id: int | None
     planned_date: date

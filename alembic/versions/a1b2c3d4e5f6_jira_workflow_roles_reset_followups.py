@@ -115,11 +115,19 @@ def upgrade() -> None:
 
     # Rebuild failure_follow_ups to make daily_entry_id/work_entry_id nullable and map
     # legacy review_status values to ('open', 'review', 'in_progress', 'closed').
+    # Drop the legacy CHECK constraints FIRST: the data rewrite below writes new status
+    # values that the old constraints reject on populated databases. Recreate them after.
+    with op.batch_alter_table("failure_follow_ups", schema=None) as batch_op:
+        batch_op.alter_column("daily_entry_id", existing_type=sa.Integer(), nullable=True)
+        batch_op.alter_column("work_entry_id", existing_type=sa.Integer(), nullable=True)
+        batch_op.drop_constraint("followup_review_status", type_="check")
+        batch_op.drop_constraint("followup_resolution_required", type_="check")
+
     op.execute(
         """
         UPDATE failure_follow_ups
         SET resolution = COALESCE(resolution, 'Not required')
-        WHERE review_status = 'not_required'
+        WHERE review_status IN ('not_required', 'resolved', 'closed')
         """
     )
     op.execute(
@@ -139,10 +147,6 @@ def upgrade() -> None:
         """
     )
     with op.batch_alter_table("failure_follow_ups", schema=None) as batch_op:
-        batch_op.alter_column("daily_entry_id", existing_type=sa.Integer(), nullable=True)
-        batch_op.alter_column("work_entry_id", existing_type=sa.Integer(), nullable=True)
-        batch_op.drop_constraint("followup_review_status", type_="check")
-        batch_op.drop_constraint("followup_resolution_required", type_="check")
         batch_op.create_check_constraint(
             "followup_review_status",
             "review_status IN ('open','review','in_progress','closed')",

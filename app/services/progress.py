@@ -1,7 +1,7 @@
 """Project progress snapshots, configuration and overrides (business-rules §5)."""
 
 from dataclasses import dataclass
-from datetime import date, timedelta
+from datetime import date
 from decimal import Decimal
 
 from fastapi import Request
@@ -17,7 +17,6 @@ from app.domain.errors import DomainError, Validation
 from app.models import (
     DailyEntry,
     Project,
-    ProjectMilestone,
     ProjectPhase,
     ProjectProgressConfiguration,
     ProjectProgressSnapshot,
@@ -25,7 +24,6 @@ from app.models import (
     TestMetricEntry,
     User,
 )
-from app.services import app_settings
 from app.services.audit import capture, record
 from app.utils.timeutil import local_today, utc_now
 
@@ -102,19 +100,6 @@ def validate_weights(weights: dict[str, int]) -> None:
         )
 
 
-def milestone_weight_total(session: Session, project_id: int) -> int:
-    return int(
-        session.scalar(
-            select(func.coalesce(func.sum(ProjectMilestone.weight_bp), 0)).where(
-                ProjectMilestone.project_id == project_id,
-                ProjectMilestone.archived_at.is_(None),
-                ProjectMilestone.status != "cancelled",
-            )
-        )
-        or 0
-    )
-
-
 def configure(
     session: Session,
     request: Request | None,
@@ -124,15 +109,13 @@ def configure(
     weights: dict[str, int],
     version: int | None = None,
 ) -> ProjectProgressConfiguration:
-    if method not in {"weighted_dimensions", "milestone_weighted"}:
-        raise DomainError("invalid_method", "Choose a valid progress method.", field="method")
-    validate_weights(weights)
-    if method == "milestone_weighted" and milestone_weight_total(session, project.id) != 10000:
+    if method != "weighted_dimensions":
         raise DomainError(
-            "milestone_weights_invalid",
-            "Active milestone weights must total 100% before using the milestone method.",
+            "invalid_method",
+            "Progress uses the weighted dimensions method.",
             field="method",
         )
+    validate_weights(weights)
     config = session.scalar(
         select(ProjectProgressConfiguration).where(
             ProjectProgressConfiguration.project_id == project.id
@@ -215,27 +198,6 @@ def metric_totals(session: Session, project_id: int, as_of: date) -> MetricTotal
     )
 
 
-def milestone_progress(milestones: list[ProjectMilestone]) -> int | None:
-    active = [m for m in milestones if m.status != "cancelled" and m.archived_at is None]
-    return weighted_progress([(m.weight_bp, m.progress_bp) for m in active if m.weight_bp > 0])
-
-
-def milestone_planned(milestones: list[ProjectMilestone], as_of: date) -> int | None:
-    active = [m for m in milestones if m.status != "cancelled" and m.archived_at is None]
-    total = sum(m.weight_bp for m in active)
-    if total <= 0:
-        return None
-    planned = Decimal(0)
-    for milestone in active:
-        if milestone.planned_completion_date <= as_of:
-            planned += milestone.weight_bp
-        elif milestone.planned_start_date and milestone.planned_start_date <= as_of:
-            span = max(1, (milestone.planned_completion_date - milestone.planned_start_date).days)
-            elapsed = (as_of - milestone.planned_start_date).days
-            planned += Decimal(milestone.weight_bp) * elapsed / span
-    return int(planned * 10000 / total)
-
-
 def phase_progress(phases: list[ProjectPhase]) -> int | None:
     active = [phase for phase in phases if phase.status != "cancelled"]
     if not active:
@@ -290,29 +252,19 @@ def compute_snapshot(
         "defect_closure": _capped_bp(totals.defects_closed, totals.defects_raised),
         "final_signoff": manual.get("final_signoff", 0),
     }
-    milestones = list(
-        session.scalars(
-            select(ProjectMilestone).where(ProjectMilestone.project_id == project.id)
-        ).all()
-    )
     phases = list(
         session.scalars(select(ProjectPhase).where(ProjectPhase.project_id == project.id)).all()
     )
     weights = {code: int(config.weights.get(code, 0)) for code in DIMENSION_CODES}
-    ms_progress = milestone_progress(milestones)
-    if config.method == "milestone_weighted":
-        calculated = ms_progress
-        planned = milestone_planned(milestones, snapshot_date)
-    else:
-        calculated = weighted_progress(
-            [(weights[code], values[code]) for code in DIMENSION_CODES if weights[code] > 0]
-        )
-        planned = calculate_planned_progress(
-            start_date=project.start_date,
-            planned_end_date=project.planned_end_date,
-            snapshot_date=snapshot_date,
-            baseline_bp=project.baseline_completion_bp,
-        )
+    calculated = weighted_progress(
+        [(weights[code], values[code]) for code in DIMENSION_CODES if weights[code] > 0]
+    )
+    planned = calculate_planned_progress(
+        start_date=project.start_date,
+        planned_end_date=project.planned_end_date,
+        snapshot_date=snapshot_date,
+        baseline_bp=project.baseline_completion_bp,
+    )
 
     total_days = max(1, (project.planned_end_date - project.start_date).days)
     elapsed = max(0, (snapshot_date - project.start_date).days)
@@ -326,7 +278,7 @@ def compute_snapshot(
         calculated_bp=calculated,
         approved_bp=calculated,
         phase_progress_bp=phase_progress(phases),
-        milestone_progress_bp=ms_progress,
+        milestone_progress_bp=None,
         test_planning_bp=values["requirements_planning"],
         test_design_bp=values["test_design"],
         test_execution_bp=values["test_execution"],
@@ -380,9 +332,9 @@ def active_override(
         .order_by(ProjectProgressSnapshot.snapshot_date.desc(), ProjectProgressSnapshot.id.desc())
         .limit(1)
     )
-    if latest is None or latest.override_review_date is None:
+    if latest is None:
         return None
-    return latest if latest.override_review_date >= as_of else None
+    return latest
 
 
 def create_snapshot(
@@ -444,9 +396,7 @@ def override_progress(
     *,
     value_pct: Decimal,
     reason: str,
-    review_date: date,
 ) -> ProjectProgressSnapshot:
-    settings = app_settings.load(session)
     today = local_today()
     check = Validation()
     if not 0 <= value_pct <= 100:
@@ -454,13 +404,6 @@ def override_progress(
     if len(reason.strip()) < 10:
         check.error(
             "override_reason_required", "Give a reason of at least 10 characters.", "reason"
-        )
-    max_review = today + timedelta(days=int(settings.override_max_review_days))
-    if not today <= review_date <= max_review:
-        check.error(
-            "override_review_date_invalid",
-            f"Review date must be between today and {max_review.isoformat()}.",
-            "review_date",
         )
     check.raise_if_errors()
     snapshot = compute_snapshot(session, project, today)
@@ -470,7 +413,7 @@ def override_progress(
     snapshot.override_reason = reason.strip()
     snapshot.override_by_id = actor.id
     snapshot.overridden_at = utc_now()
-    snapshot.override_review_date = review_date
+    snapshot.override_review_date = None
     snapshot.approved_bp = value_bp
     snapshot.created_by_id = actor.id
     _finish(snapshot, project, today)
@@ -485,7 +428,7 @@ def override_progress(
         action="override",
         reason=reason.strip(),
         previous_values={"calculated_bp": snapshot.calculated_bp},
-        new_values={"approved_bp": value_bp, "review_date": review_date},
+        new_values={"approved_bp": value_bp},
     )
     from app.services.health import assess_health
 

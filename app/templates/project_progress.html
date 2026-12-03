@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "_macros.html" import badge, chart, empty, error_summary, overdue_badge %}
+{% from "_macros.html" import badge, chart, empty, error_summary, metric_help, overdue_badge %}
 {% block title %}Project search and progress{% endblock %}
 {% block content %}
 <h1 class="h2 mb-1">Project search and progress</h1>
@@ -8,7 +8,7 @@
 {% set q = query %}
 <form class="card card-body shadow-sm mb-3" method="get" action="/projects/progress">
   <div class="row g-2 align-items-end">
-    <div class="col-md-3"><label class="form-label small" for="pp-project">Project</label><select class="form-select form-select-sm" id="pp-project" name="project_id" required><option value="">Select a project</option>{% for p in projects %}<option value="{{ p.id }}" {% if q.get('project_id') == p.id|string %}selected{% endif %}>{{ p.code }} — {{ p.name }}</option>{% endfor %}</select></div>
+    <div class="col-md-3"><label class="form-label small" for="pp-project">Project</label><select class="form-select form-select-sm" id="pp-project" name="project_id" required data-phase-map="{{ phase_map|tojson|forceescape }}"><option value="">Select a project</option>{% for p in projects %}<option value="{{ p.id }}" {% if q.get('project_id') == p.id|string %}selected{% endif %}>{{ p.code }} — {{ p.name }}</option>{% endfor %}</select></div>
     <div class="col-6 col-md-2"><label class="form-label small" for="pp-start">Start date (optional)</label><input class="form-control form-control-sm" type="date" id="pp-start" name="start_date" value="{{ q.get('start_date', '') }}"></div>
     <div class="col-6 col-md-2"><label class="form-label small" for="pp-end">End date (optional)</label><input class="form-control form-control-sm" type="date" id="pp-end" name="end_date" value="{{ q.get('end_date', '') }}"></div>
     <div class="col-6 col-md-2"><label class="form-label small" for="pp-phase">Phase</label><select class="form-select form-select-sm" id="pp-phase" name="phase_id"><option value="">All phases</option>{% for ph in phases %}<option value="{{ ph.id }}" {% if q.get('phase_id') == ph.id|string %}selected{% endif %}>{{ ph.name }}</option>{% endfor %}</select></div>
@@ -28,14 +28,22 @@
   <span class="small text-secondary">Period {{ r.start|date }} – {{ r.end|date }}</span>
 </div>
 <div class="row g-3 mb-3">
-  {% for title, value in [('Planned progress', s.planned_bp|bp_pct if s else 'No snapshot'), ('Actual progress', s.approved_bp|bp_pct if s else 'No snapshot'), ('Progress variance', (s.schedule_variance_bp|bp_plain ~ ' pts') if s and s.schedule_variance_bp is not none else 'Not applicable'), ('Effort consumed', r.total_effort_min|hours ~ ' h'), ('Automation progress', r.automation_progress|pct), ('Forecast completion', s.forecast_completion_date|date('Insufficient data') if s else 'Insufficient data')] %}
-  <div class="col-6 col-xl-2"><div class="card kpi-card h-100"><div class="card-body"><div class="small text-secondary">{{ title }}</div><div class="fs-5 fw-semibold">{{ value }}</div></div></div></div>
+  {% set metrics = [
+    ('Planned progress', s.planned_bp|bp_pct if s else 'No snapshot', 'Expected progress to date from the project baseline schedule.'),
+    ('Actual progress', s.approved_bp|bp_pct if s else 'No snapshot', 'Approved progress from the latest snapshot. Admin overrides persist until changed.'),
+    ('Progress variance', (s.schedule_variance_bp|bp_plain ~ ' pts') if s and s.schedule_variance_bp is not none else 'Not applicable', 'Approved progress minus planned progress, in percentage points.'),
+    ('Effort consumed', r.total_effort_min|hours ~ ' h', 'Recorded effort in the selected period from submitted, reviewed, and locked work.'),
+    ('Automation progress', r.automation_progress|pct, 'Automated test cases completed divided by planned automation candidates.'),
+    ('Forecast completion', s.forecast_completion_date|date('Insufficient data') if s else 'Insufficient data', 'Projected completion date from recent progress and effort trends. Insufficient data means no usable trend is available.')
+  ] %}
+  {% for title, value, help_text in metrics %}
+  <div class="col-6 col-xl-2"><div class="card kpi-card h-100"><div class="card-body"><div class="small text-secondary">{{ title }} {{ metric_help(title, help_text) }}</div><div class="fs-5 fw-semibold">{{ value }}</div></div></div></div>
   {% endfor %}
 </div>
 <div class="row g-3">
   <div class="col-12 col-xl-6"><section class="card h-100"><div class="card-header bg-white"><h3 class="h6 mb-0">Onboarding and team</h3></div>
     <div class="card-body small">
-      <p class="mb-2">Start {{ project.start_date|date }} · planned end {{ project.planned_end_date|date }} · current phase {{ project.current_phase|text }} · planned effort {{ project.planned_effort_min|hours }} h · planned tests {{ project.planned_test_cases }}</p>
+      <p class="mb-2">Start {{ project.start_date|date }} · planned end {{ project.planned_end_date|date }}</p>
       <ul class="mb-0">{% for a, name in r.team %}<li>{{ name }} — {{ label('project_role', a.project_role) }}, {{ a.allocation_bp|bp_pct }}</li>{% else %}<li class="text-secondary">No active assignments.</li>{% endfor %}</ul>
     </div></section></div>
   <div class="col-12 col-xl-6"><section class="card h-100"><div class="card-body">{{ chart('c-progress', r.charts.progress, r.summaries.progress) }}</div></section></div>
@@ -57,7 +65,6 @@
   <div class="col-12 col-xl-6"><section class="card h-100"><div class="card-body">{{ chart('c-defects', r.charts.defects, r.summaries.defects) }}</div></section></div>
   <div class="col-12 col-xl-6"><section class="card h-100"><div class="card-body">{{ chart('c-health', r.charts.health, r.summaries.health) }}</div></section></div>
   <div class="col-12 col-xl-4"><section class="card h-100"><div class="card-body">{{ chart('c-risks', r.charts.risks, r.summaries.risks) }}</div></section></div>
-  <div class="col-12 col-xl-4"><section class="card h-100"><div class="card-body">{{ chart('c-milestones', r.charts.milestones, r.summaries.milestones) }}</div></section></div>
   <div class="col-12 col-xl-4"><section class="card h-100"><div class="card-body">{{ chart('c-actions', r.charts.actions, r.summaries.actions) }}</div></section></div>
   <div class="col-12 col-xl-6"><section class="card h-100"><div class="card-header bg-white"><h3 class="h6 mb-0">Current risks and blockers</h3></div>
     <ul class="list-group list-group-flush small">
@@ -65,20 +72,21 @@
       {% for item in r.blockers %}<li class="list-group-item"><a href="/raid/blockers/{{ item.id }}">Blocker: {{ item.title }}</a> {{ badge('severity', item.severity) }}</li>{% endfor %}
       {% if not r.risks and not r.blockers %}<li class="list-group-item text-secondary">No active risks or blockers.</li>{% endif %}
     </ul></section></div>
-  <div class="col-12 col-xl-6"><section class="card h-100"><div class="card-header bg-white"><h3 class="h6 mb-0">Dependencies, pending actions and overdue milestones</h3></div>
+  <div class="col-12 col-xl-6"><section class="card h-100"><div class="card-header bg-white"><h3 class="h6 mb-0">Dependencies and pending actions</h3></div>
     <ul class="list-group list-group-flush small">
       {% for item in r.dependencies %}<li class="list-group-item"><a href="/raid/dependencies/{{ item.id }}">Dependency: {{ item.description|truncate(60) }}</a> · by {{ item.required_by_date|date }} {{ overdue_badge(overdue_date('dependency', item.status, item.required_by_date)) }}</li>{% endfor %}
       {% for item in r.pending_actions %}<li class="list-group-item"><a href="/raid/actions/{{ item.id }}">Action: {{ item.description|truncate(60) }}</a> · due {{ item.due_date|date }} {{ overdue_badge(overdue_date('action', item.status, item.due_date)) }}</li>{% endfor %}
-      {% for item in r.overdue_milestones %}<li class="list-group-item">Milestone overdue: {{ item.name }} (planned {{ item.planned_completion_date|date }}) {{ badge('priority', item.priority) }}</li>{% endfor %}
-      {% if not r.dependencies and not r.pending_actions and not r.overdue_milestones %}<li class="list-group-item text-secondary">Nothing outstanding.</li>{% endif %}
+      {% if not r.dependencies and not r.pending_actions %}<li class="list-group-item text-secondary">Nothing outstanding.</li>{% endif %}
     </ul></section></div>
   <div class="col-12 col-xl-6"><section class="card h-100"><div class="card-header bg-white"><h3 class="h6 mb-0">Historical progress</h3></div>
-    <table class="table table-sm mb-0"><thead><tr><th scope="col">Date</th><th scope="col" class="num">Planned</th><th scope="col" class="num">Actual</th><th scope="col" class="num">Effort (h)</th></tr></thead>
-      <tbody>{% for snap in r.snapshots|reverse %}<tr><td>{{ snap.snapshot_date|date }}</td><td class="num">{{ snap.planned_bp|bp_pct }}</td><td class="num">{{ snap.approved_bp|bp_pct }}</td><td class="num">{{ snap.actual_effort_min|hours }}</td></tr>{% else %}<tr><td colspan="4" class="text-secondary">No snapshots in this period.</td></tr>{% endfor %}</tbody></table></section></div>
+    <table class="table table-sm mb-0"><thead><tr><th scope="col">Date</th><th scope="col" class="num">Planned</th><th scope="col" class="num">Calculated</th><th scope="col" class="num">Actual</th><th scope="col" class="num">Effort (h)</th><th scope="col">Forecast {{ metric_help('Forecast completion', 'Projected completion date from recent progress and effort trends. Insufficient data means no usable trend is available.') }}</th></tr></thead>
+      <tbody>{% for snap in r.snapshots|reverse %}<tr><td>{{ snap.snapshot_date|date }}</td><td class="num">{{ snap.planned_bp|bp_pct }}</td><td class="num">{{ snap.calculated_bp|bp_pct }}</td><td class="num">{{ snap.approved_bp|bp_pct }}</td><td class="num">{{ snap.actual_effort_min|hours }}</td><td>{{ snap.forecast_completion_date|date('Insufficient data') }}</td></tr>{% else %}<tr><td colspan="6" class="text-secondary">No snapshots in this period.</td></tr>{% endfor %}</tbody></table></section></div>
   <div class="col-12 col-xl-6"><section class="card h-100"><div class="card-header bg-white"><h3 class="h6 mb-0">Recent daily activity</h3></div>
     <table class="table table-sm mb-0"><thead><tr><th scope="col">Date</th><th scope="col">Engineer</th><th scope="col">Activity</th><th scope="col" class="num">Hours</th></tr></thead>
       <tbody>{% for work, entry, name in r.recent %}<tr data-recent-work="{{ work.id }}"><td><a href="/entries/{{ entry.id }}">{{ entry.work_date|date }}</a></td><td>{{ name }}</td><td>{{ work.title }}</td><td class="num">{{ work.hours_min|hours }}</td></tr>{% else %}<tr><td colspan="4" class="text-secondary">No recent activity.</td></tr>{% endfor %}</tbody></table></section></div>
 </div>
 {% endif %}
 {% endblock %}
-{% block scripts %}{% if report %}<script src="/static/vendor/echarts/echarts.min.js"></script><script src="/static/js/charts.js"></script>{% endif %}{% endblock %}
+{% block scripts %}{% if report %}<script src="/static/vendor/echarts/echarts.min.js"></script><script src="/static/js/charts.js"></script>{% endif %}
+<script src="/static/js/project-progress.js"></script>
+{% endblock %}

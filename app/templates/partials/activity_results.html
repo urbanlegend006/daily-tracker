@@ -1,4 +1,5 @@
-{% from "_macros.html" import badge, empty, overdue_badge, pagination, sort_header %}
+{% from "_macros.html" import badge, empty, error_summary, overdue_badge, pagination, sort_header %}
+{{ error_summary(errors) }}
 <section class="card shadow-sm" aria-labelledby="results-heading">
   <div class="card-header bg-white d-flex flex-wrap justify-content-between align-items-center gap-2">
     <h2 class="h6 mb-0" id="results-heading">Results <span class="text-secondary">({{ page.total }})</span></h2>
@@ -58,7 +59,7 @@
                 <div><dt>Capacity utilization</dt><dd data-total="utilization">{{ d.utilization|pct }}</dd></div>
                 <div><dt>Project allocation</dt><dd data-total="allocation">{{ d.allocation|pct }}</dd></div>
                 <div><dt>Overtime / unaccounted</dt><dd>{{ entry.calc_overtime_min|hours }} / {{ entry.calc_unaccounted_min|hours }} h</dd></div>
-                <div><dt>Tests executed / passed / failed</dt><dd data-total="tests">{{ d.tests.executed }} / {{ d.tests.passed }} / {{ d.tests.failed }}</dd></div>
+                <div><dt>Tests executed / passed / failed / blocked / skipped</dt><dd data-total="tests">{{ d.tests.executed }} / {{ d.tests.passed }} / {{ d.tests.failed }} / {{ d.tests.blocked }} / {{ d.tests.skipped }}</dd></div>
               </dl>
               {% for f in followups[entry.id] %}
               <div class="mb-1" data-followup="{{ f.review_status }}"><a href="/followups/{{ f.id }}">{{ f.failure_summary|truncate(60) }}</a> {{ badge('review_status', f.review_status) }} {{ overdue_badge(overdue_at('followup', f.review_status, f.due_at)) }}</div>
@@ -73,6 +74,6 @@
   </table></div>
   {{ pagination(page, params, '/search/activity') }}
   {% else %}
-  <div class="card-body">{{ empty('No activity matches these filters. Try widening the date range or clearing filters.', 'search') }}</div>
+  <div class="card-body">{{ empty('Fix the highlighted filters to see results.' if errors else 'No activity matches these filters. Try widening the date range or clearing filters.', 'search') }}</div>
   {% endif %}
 </section>

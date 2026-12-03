@@ -15,7 +15,6 @@ from app.models import (
     Project,
     ProjectAssignment,
     ProjectDeliverable,
-    ProjectMilestone,
     ProjectPhase,
     ProjectStatusHistory,
     User,
@@ -23,38 +22,23 @@ from app.models import (
 from app.schemas.projects import (
     AssignmentInput,
     DeliverableInput,
-    MilestoneInput,
-    PhaseInput,
     ProjectInput,
 )
 from app.services import notifications
 from app.services.audit import capture, record
-from app.services.progress import configuration_for, milestone_weight_total
+from app.services.progress import configuration_for
 from app.utils.timeutil import utc_now
 
 PROJECT_FIELDS = (
     "code",
     "name",
     "description",
-    "business_unit",
-    "customer",
-    "project_manager_id",
-    "validation_lead_id",
     "engineering_lead_id",
     "start_date",
     "planned_end_date",
     "actual_end_date",
-    "current_phase",
     "status",
     "priority",
-    "planned_team_size",
-    "planned_test_cases",
-    "planned_ui_test_cases",
-    "planned_api_test_cases",
-    "planned_integration_test_cases",
-    "planned_automation_candidates",
-    "initial_scope",
-    "success_criteria",
     "reporting_frequency",
 )
 AUDIT_PROJECT_FIELDS = (
@@ -112,8 +96,8 @@ def save_project(
         )
     _require_active_users(
         session,
-        [data.project_manager_id, data.validation_lead_id, data.engineering_lead_id],
-        ["project_manager_id", "validation_lead_id", "engineering_lead_id"],
+        [data.engineering_lead_id],
+        ["engineering_lead_id"],
     )
     is_new = project is None
     before = capture(project, AUDIT_PROJECT_FIELDS) if project is not None else None
@@ -131,14 +115,11 @@ def save_project(
     for name in PROJECT_FIELDS:
         setattr(project, name, getattr(data, name))
     project.code = data.code.upper()
-    project.planned_effort_min = _minutes(data.planned_effort_hours) or 0
-    project.planned_capacity_min = _minutes(data.planned_capacity_hours) or 0
-    project.baseline_completion_bp = _bp(data.baseline_completion_pct)
     project.updated_by_id = actor.id
     if project.status in {"on_hold", "completed"}:
         project.current_health = project.status
     session.flush()
-    if is_new and create_default_phases:
+    if is_new:
         for sequence, name in enumerate(DEFAULT_PHASES, start=1):
             session.add(ProjectPhase(project_id=project.id, name=name, sequence=sequence))
     if previous_status != project.status:
@@ -375,169 +356,7 @@ def save_assignment(
     return AssignmentResult(assignment, warnings)
 
 
-# --- phases, milestones, deliverables ----------------------------------------------------
-
-
-def save_phase(
-    session: Session,
-    request: Request | None,
-    actor: User,
-    project: Project,
-    data: PhaseInput,
-    *,
-    phase: ProjectPhase | None = None,
-) -> ProjectPhase:
-    clash = select(ProjectPhase.id).where(
-        ProjectPhase.project_id == project.id, ProjectPhase.sequence == data.sequence
-    )
-    if phase is not None:
-        clash = clash.where(ProjectPhase.id != phase.id)
-    if session.scalar(clash) is not None:
-        raise DomainError(
-            "phase_sequence_taken",
-            "Another phase already uses this order number.",
-            field="sequence",
-        )
-    fields = (
-        "name",
-        "sequence",
-        "planned_start_date",
-        "planned_end_date",
-        "actual_start_date",
-        "actual_end_date",
-        "progress_bp",
-        "status",
-    )
-    before = capture(phase, fields) if phase else None
-    if phase is None:
-        phase = ProjectPhase(project_id=project.id, version=1)
-        session.add(phase)
-    else:
-        check_version(phase.version, data.version)
-        phase.version += 1
-    phase.name = data.name
-    phase.sequence = data.sequence
-    phase.planned_start_date = data.planned_start_date
-    phase.planned_end_date = data.planned_end_date
-    phase.actual_start_date = data.actual_start_date
-    phase.actual_end_date = data.actual_end_date
-    phase.status = data.status
-    phase.progress_bp = 10000 if data.status == "completed" else _bp(data.progress_pct)
-    session.flush()
-    record(
-        session,
-        request,
-        actor=actor,
-        entity_type="project_phase",
-        entity_id=phase.id,
-        action="update" if before else "create",
-        previous_values=before,
-        new_values=capture(phase, fields),
-    )
-    return phase
-
-
-def save_milestone(
-    session: Session,
-    request: Request | None,
-    actor: User,
-    project: Project,
-    data: MilestoneInput,
-    *,
-    milestone: ProjectMilestone | None = None,
-) -> tuple[ProjectMilestone, list[FieldError]]:
-    if data.phase_id is not None:
-        phase = session.get(ProjectPhase, data.phase_id)
-        if phase is None or phase.project_id != project.id:
-            raise DomainError(
-                "phase_mismatch", "The phase does not belong to this project.", field="phase_id"
-            )
-    _require_active_users(session, [data.owner_id], ["owner_id"])
-    dependencies = []
-    for dependency_id in set(data.depends_on_ids):
-        dependency = session.get(ProjectMilestone, dependency_id)
-        if dependency is None or dependency.project_id != project.id:
-            raise DomainError(
-                "dependency_invalid",
-                "Milestone dependencies must be in the same project.",
-                field="depends_on_ids",
-            )
-        dependencies.append(dependency)
-    if milestone is not None and _creates_cycle(milestone, dependencies):
-        raise DomainError(
-            "dependency_cycle",
-            "Milestone dependencies cannot form a cycle.",
-            field="depends_on_ids",
-        )
-    fields = (
-        "name",
-        "phase_id",
-        "planned_start_date",
-        "planned_completion_date",
-        "actual_completion_date",
-        "weight_bp",
-        "progress_bp",
-        "status",
-        "owner_id",
-        "priority",
-    )
-    before = capture(milestone, fields) if milestone else None
-    if milestone is None:
-        milestone = ProjectMilestone(project_id=project.id, version=1)
-        session.add(milestone)
-    else:
-        check_version(milestone.version, data.version)
-        milestone.version += 1
-    milestone.name = data.name
-    milestone.description = data.description
-    milestone.phase_id = data.phase_id
-    milestone.planned_start_date = data.planned_start_date
-    milestone.planned_completion_date = data.planned_completion_date
-    milestone.actual_completion_date = data.actual_completion_date
-    milestone.weight_bp = _bp(data.weight_pct)
-    milestone.progress_bp = _bp(data.progress_pct)
-    milestone.status = data.status
-    milestone.owner_id = data.owner_id
-    milestone.priority = data.priority
-    milestone.comments = data.comments
-    milestone.depends_on = dependencies
-    session.flush()
-    warnings: list[FieldError] = []
-    total = milestone_weight_total(session, project.id)
-    if total != 10000:
-        config = configuration_for(session, project.id)
-        message = f"Active milestone weights total {Decimal(total) / 100:g}% (must be 100%)."
-        if config.method == "milestone_weighted" and project.status not in {
-            "proposed",
-            "onboarding",
-        }:
-            raise DomainError("milestone_weights_invalid", message, field="weight_pct")
-        warnings.append(FieldError("milestone_weights_incomplete", message, "weight_pct"))
-    record(
-        session,
-        request,
-        actor=actor,
-        entity_type="project_milestone",
-        entity_id=milestone.id,
-        action="update" if before else "create",
-        previous_values=before,
-        new_values=capture(milestone, fields),
-    )
-    return milestone, warnings
-
-
-def _creates_cycle(milestone: ProjectMilestone, dependencies: list[ProjectMilestone]) -> bool:
-    stack = list(dependencies)
-    seen: set[int] = set()
-    while stack:
-        current = stack.pop()
-        if current.id == milestone.id:
-            return True
-        if current.id in seen:
-            continue
-        seen.add(current.id)
-        stack.extend(current.depends_on)
-    return False
+# --- deliverables ------------------------------------------------------------------------
 
 
 def save_deliverable(
@@ -549,18 +368,9 @@ def save_deliverable(
     *,
     deliverable: ProjectDeliverable | None = None,
 ) -> ProjectDeliverable:
-    if data.milestone_id is not None:
-        milestone = session.get(ProjectMilestone, data.milestone_id)
-        if milestone is None or milestone.project_id != project.id:
-            raise DomainError(
-                "milestone_mismatch",
-                "The milestone does not belong to this project.",
-                field="milestone_id",
-            )
     _require_active_users(session, [data.owner_id], ["owner_id"])
     fields = (
         "name",
-        "milestone_id",
         "owner_id",
         "planned_date",
         "actual_date",
@@ -577,7 +387,6 @@ def save_deliverable(
         deliverable.version += 1
     deliverable.name = data.name
     deliverable.description = data.description
-    deliverable.milestone_id = data.milestone_id
     deliverable.owner_id = data.owner_id
     deliverable.planned_date = data.planned_date
     deliverable.actual_date = data.actual_date

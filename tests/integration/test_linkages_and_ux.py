@@ -7,33 +7,26 @@ from app.models import (
     Dependency,
     FailureFollowUp,
     Project,
-    ProjectMilestone,
     Risk,
     User,
 )
 from tests.conftest import Env
 
 
-def test_daily_entry_links_milestone_risk_and_dependency(env: Env) -> None:
+def test_daily_entry_links_risk_and_dependency_without_milestones(env: Env) -> None:
     env.login("john")
     with env.sessions() as session:
         project = session.scalar(select(Project).where(Project.code == "P1"))
         assert project is not None
         project_id = project.id
-        milestone = session.scalar(
-            select(ProjectMilestone).where(ProjectMilestone.project_id == project_id)
-        )
-        assert milestone is not None
-        milestone_id = milestone.id
-        milestone_name = milestone.name
         act_id = session.execute(
             select(__import__("app.models", fromlist=["ActivityType"]).ActivityType.id).limit(1)
         ).scalar_one()
 
     work_date = (date.today() - timedelta(days=10)).isoformat()
     works_json = (
-        f'[{{"project_id": {project_id}, "milestone_id": {milestone_id}, '
-        f'"activity_type_id": {act_id}, "title": "Milestone linked run", "hours": "4", '
+        f'[{{"project_id": {project_id}, '
+        f'"activity_type_id": {act_id}, "title": "Risk linked run", "hours": "4", '
         f'"status": "in_progress", "has_risk": true, "risk_title": "Staging DB contention", '
         f'"risk_impact": 4, "has_dependency": true, '
         f'"dependency_title": "Wait for QA data refresh"}}]'
@@ -55,7 +48,7 @@ def test_daily_entry_links_milestone_risk_and_dependency(env: Env) -> None:
 
     detail = env.client.get(entry_url)
     assert detail.status_code == 200
-    assert milestone_name in detail.text
+    assert "Milestone" not in detail.text
     assert "Staging DB contention" in detail.text
     assert "Wait for QA data refresh" in detail.text
 

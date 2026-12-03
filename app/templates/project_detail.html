@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 {% from "_macros.html" import badge, empty, overdue_badge, error_summary %}
-{% from "_project_forms.html" import assignment_form, phase_form, milestone_form, deliverable_form with context %}
+{% from "_project_forms.html" import assignment_form, deliverable_form with context %}
 {% from "partials/comments_section.html" import comments_section %}
 {% from "partials/history_tab.html" import history_tab %}
 {% block title %}{{ project.code }}{% endblock %}
@@ -32,7 +32,7 @@
   <div class="col-12 col-xl-7">
     <section class="card shadow-sm h-100"><div class="card-header bg-white"><h2 class="h5 mb-0">Onboarding details</h2></div>
       <dl class="card-body row mb-0 small">
-        {% for title, value in [('Description', project.description), ('Business unit', project.business_unit), ('Customer', project.customer), ('Project manager', user_names.get(project.project_manager_id)), ('Validation lead', user_names.get(project.validation_lead_id)), ('Engineering lead', user_names.get(project.engineering_lead_id)), ('Start date', project.start_date|date), ('Planned end date', project.planned_end_date|date), ('Actual end date', project.actual_end_date|date), ('Current phase', project.current_phase), ('Reporting frequency', label('reporting_frequency', project.reporting_frequency)), ('Planned effort', project.planned_effort_min|hours ~ ' h'), ('Planned capacity', project.planned_capacity_min|hours ~ ' h'), ('Planned team size', project.planned_team_size), ('Planned test cases', project.planned_test_cases ~ ' (UI ' ~ project.planned_ui_test_cases ~ ', API ' ~ project.planned_api_test_cases ~ ', integration ' ~ project.planned_integration_test_cases ~ ')'), ('Planned automation candidates', project.planned_automation_candidates), ('Baseline completion', project.baseline_completion_bp|bp_pct), ('Initial scope', project.initial_scope), ('Success criteria', project.success_criteria), ('Created / updated', project.created_at|datetime ~ ' / ' ~ project.updated_at|datetime)] %}
+        {% for title, value in [('Description', project.description), ('Automation lead', user_names.get(project.engineering_lead_id)), ('Start date', project.start_date|date), ('Planned end date', project.planned_end_date|date), ('Actual end date', project.actual_end_date|date), ('Status', label('project_status', project.status)), ('Priority', label('priority', project.priority)), ('Reporting frequency', label('reporting_frequency', project.reporting_frequency)), ('Created / updated', project.created_at|datetime ~ ' / ' ~ project.updated_at|datetime)] %}
         <dt class="col-sm-4">{{ title }}</dt><dd class="col-sm-8">{{ value|text }}</dd>
         {% endfor %}
       </dl>
@@ -94,41 +94,18 @@
 
 {% if tab == 'plan' %}
 <section class="card shadow-sm mb-3" id="phases"><div class="card-header bg-white"><h2 class="h5 mb-0">Phases</h2></div>
+  <div class="card-body pb-0"><p class="text-secondary small">The seven standard automation phases are provisioned automatically and are read-only.</p></div>
   {% if phases %}
   <div class="table-responsive"><table class="table align-middle mb-0">
-    <thead><tr><th scope="col">#</th><th scope="col">Phase</th><th scope="col">Planned</th><th scope="col">Actual</th><th scope="col" class="num">Progress</th><th scope="col">Status</th><th scope="col"><span class="visually-hidden">Edit</span></th></tr></thead>
+    <thead><tr><th scope="col">#</th><th scope="col">Phase</th><th scope="col">Planned</th><th scope="col">Actual</th><th scope="col" class="num">Progress</th><th scope="col">Status</th></tr></thead>
     <tbody>{% for ph in phases %}
-      <tr><td>{{ ph.sequence }}</td><td>{{ ph.name }}</td><td>{{ ph.planned_start_date|date }} – {{ ph.planned_end_date|date }}</td><td>{{ ph.actual_start_date|date }} – {{ ph.actual_end_date|date }}</td><td class="num">{{ ph.progress_bp|bp_pct }}</td><td>{{ badge('phase_status', ph.status) }}</td>
-        <td class="text-end">{% if can['plan.manage'] %}<a class="btn btn-sm btn-outline-secondary" href="#edit-phase-{{ ph.id }}" data-bs-toggle="collapse" role="button" aria-expanded="false" aria-controls="edit-phase-{{ ph.id }}">Edit</a>{% endif %}</td></tr>
-      {% if can['plan.manage'] %}{% set mine = child.get('kind') == 'phase' and child.get('item_id') == ph.id %}
-      <tr class="collapse {% if mine %}show{% endif %}" id="edit-phase-{{ ph.id }}"><td colspan="7">{{ phase_form(project, child.form if mine else {'name': ph.name, 'sequence': ph.sequence, 'planned_start_date': ph.planned_start_date, 'planned_end_date': ph.planned_end_date, 'actual_start_date': ph.actual_start_date, 'actual_end_date': ph.actual_end_date, 'progress_pct': ph.progress_bp|bp_plain, 'status': ph.status, 'version': ph.version}, child.field_errors if mine else {}, ph) }}</td></tr>{% endif %}
+      <tr><td>{{ ph.sequence }}</td><td>{{ ph.name }}</td><td>{{ ph.planned_start_date|date }} – {{ ph.planned_end_date|date }}</td><td>{{ ph.actual_start_date|date }} – {{ ph.actual_end_date|date }}</td><td class="num">{{ ph.progress_bp|bp_pct }}</td><td>{{ badge('phase_status', ph.status) }}</td></tr>
     {% endfor %}</tbody>
   </table></div>
   {% else %}<div class="card-body">{{ empty('No phases defined.', 'diagram-3') }}</div>{% endif %}
-  {% if can['plan.manage'] %}{% set mine = child.get('kind') == 'phase' and not child.get('item_id') %}
-  <div class="card-body border-top"><details {% if mine %}open{% endif %}><summary class="fw-semibold">Add phase</summary>{{ phase_form(project, child.form if mine else {'sequence': (phases|length) + 1, 'status': 'not_started', 'progress_pct': '0'}, child.field_errors if mine else {}, None) }}</details></div>{% endif %}
 </section>
 
-<section class="card shadow-sm mb-3" id="milestones"><div class="card-header bg-white d-flex justify-content-between"><h2 class="h5 mb-0">Milestones</h2>
-  <span class="small {{ 'text-success' if milestone_weight == 10000 else 'text-warning-emphasis' }}">Active weights total {{ milestone_weight|bp_pct }}{% if milestone_weight != 10000 %} (must be 100% for the milestone method){% endif %}</span></div>
-  {% if milestones %}
-  <div class="table-responsive"><table class="table align-middle mb-0">
-    <thead><tr><th scope="col">Milestone</th><th scope="col">Planned</th><th scope="col">Actual</th><th scope="col" class="num">Weight</th><th scope="col" class="num">Progress</th><th scope="col">Status</th><th scope="col">Owner</th><th scope="col"><span class="visually-hidden">Edit</span></th></tr></thead>
-    <tbody>{% for m in milestones %}
-      <tr><td>{{ m.name }} {{ badge('priority', m.priority) }}{% if m.depends_on %}<div class="small text-secondary">Depends on: {{ m.depends_on|map(attribute='name')|join(', ') }}</div>{% endif %}</td>
-        <td>{{ m.planned_start_date|date }} – {{ m.planned_completion_date|date }} {{ overdue_badge(overdue_date('milestone', m.status, m.planned_completion_date)) }}</td><td>{{ m.actual_completion_date|date }}</td>
-        <td class="num">{{ m.weight_bp|bp_pct }}</td><td class="num">{{ m.progress_bp|bp_pct }}</td><td>{{ badge('milestone_status', m.status) }}</td><td>{{ user_names.get(m.owner_id, '—') }}</td>
-        <td class="text-end">{% if can['plan.manage'] %}<a class="btn btn-sm btn-outline-secondary" href="#edit-milestone-{{ m.id }}" data-bs-toggle="collapse" role="button" aria-expanded="false" aria-controls="edit-milestone-{{ m.id }}">Edit</a>{% endif %}</td></tr>
-      {% if can['plan.manage'] %}{% set mine = child.get('kind') == 'milestone' and child.get('item_id') == m.id %}
-      <tr class="collapse {% if mine %}show{% endif %}" id="edit-milestone-{{ m.id }}"><td colspan="8">{{ milestone_form(project, phases, milestones, people, child.form if mine else {'name': m.name, 'description': m.description, 'phase_id': m.phase_id, 'planned_start_date': m.planned_start_date, 'planned_completion_date': m.planned_completion_date, 'actual_completion_date': m.actual_completion_date, 'weight_pct': m.weight_bp|bp_plain, 'progress_pct': m.progress_bp|bp_plain, 'status': m.status, 'owner_id': m.owner_id, 'priority': m.priority, 'depends_on_ids': m.depends_on|map(attribute='id')|list, 'comments': m.comments, 'version': m.version}, child.field_errors if mine else {}, m) }}</td></tr>{% endif %}
-    {% endfor %}</tbody>
-  </table></div>
-  {% else %}<div class="card-body">{{ empty('No milestones defined.', 'flag') }}</div>{% endif %}
-  {% if can['plan.manage'] %}{% set mine = child.get('kind') == 'milestone' and not child.get('item_id') %}
-  <div class="card-body border-top"><details {% if mine %}open{% endif %}><summary class="fw-semibold">Add milestone</summary>{{ milestone_form(project, phases, milestones, people, child.form if mine else {'status': 'not_started', 'priority': 'medium', 'weight_pct': '0', 'progress_pct': '0'}, child.field_errors if mine else {}, None) }}</details></div>{% endif %}
-</section>
-
-<section class="card shadow-sm" id="deliverables"><div class="card-header bg-white"><h2 class="h5 mb-0">Deliverables</h2></div>
+<section class="card shadow-sm" id="deliverables"><div class="card-header bg-white"><h2 class="h5 mb-0">Deliverables (optional)</h2></div>
   {% if deliverables %}
   <div class="table-responsive"><table class="table align-middle mb-0">
     <thead><tr><th scope="col">Deliverable</th><th scope="col">Owner</th><th scope="col">Planned / actual</th><th scope="col" class="num">Completion</th><th scope="col">Status</th><th scope="col">Acceptance</th><th scope="col"><span class="visually-hidden">Edit</span></th></tr></thead>
@@ -136,12 +113,12 @@
       <tr><td>{{ d.name }}</td><td>{{ user_names.get(d.owner_id, '—') }}</td><td>{{ d.planned_date|date }} / {{ d.actual_date|date }} {{ overdue_badge(overdue_date('deliverable', d.status, d.planned_date)) }}</td><td class="num">{{ d.completion_bp|bp_pct }}</td><td>{{ badge('deliverable_status', d.status) }}</td><td>{{ badge('acceptance_status', d.acceptance_status) }}</td>
         <td class="text-end">{% if can['plan.manage'] %}<a class="btn btn-sm btn-outline-secondary" href="#edit-deliverable-{{ d.id }}" data-bs-toggle="collapse" role="button" aria-expanded="false" aria-controls="edit-deliverable-{{ d.id }}">Edit</a>{% endif %}</td></tr>
       {% if can['plan.manage'] %}{% set mine = child.get('kind') == 'deliverable' and child.get('item_id') == d.id %}
-      <tr class="collapse {% if mine %}show{% endif %}" id="edit-deliverable-{{ d.id }}"><td colspan="7">{{ deliverable_form(project, milestones, people, child.form if mine else {'name': d.name, 'description': d.description, 'milestone_id': d.milestone_id, 'owner_id': d.owner_id, 'planned_date': d.planned_date, 'actual_date': d.actual_date, 'status': d.status, 'completion_pct': d.completion_bp|bp_plain, 'acceptance_criteria': d.acceptance_criteria, 'acceptance_status': d.acceptance_status, 'comments': d.comments, 'version': d.version}, child.field_errors if mine else {}, d) }}</td></tr>{% endif %}
+      <tr class="collapse {% if mine %}show{% endif %}" id="edit-deliverable-{{ d.id }}"><td colspan="7">{{ deliverable_form(project, people, child.form if mine else {'name': d.name, 'description': d.description, 'owner_id': d.owner_id, 'planned_date': d.planned_date, 'actual_date': d.actual_date, 'status': d.status, 'completion_pct': d.completion_bp|bp_plain, 'acceptance_criteria': d.acceptance_criteria, 'acceptance_status': d.acceptance_status, 'comments': d.comments, 'version': d.version}, child.field_errors if mine else {}, d) }}</td></tr>{% endif %}
     {% endfor %}</tbody>
   </table></div>
   {% else %}<div class="card-body">{{ empty('No deliverables defined.', 'box-seam') }}</div>{% endif %}
   {% if can['plan.manage'] %}{% set mine = child.get('kind') == 'deliverable' and not child.get('item_id') %}
-  <div class="card-body border-top"><details {% if mine %}open{% endif %}><summary class="fw-semibold">Add deliverable</summary>{{ deliverable_form(project, milestones, people, child.form if mine else {'status': 'not_started', 'acceptance_status': 'pending', 'completion_pct': '0'}, child.field_errors if mine else {}, None) }}</details></div>{% endif %}
+  <div class="card-body border-top"><details {% if mine %}open{% endif %}><summary class="fw-semibold">Add deliverable</summary>{{ deliverable_form(project, people, child.form if mine else {'status': 'not_started', 'acceptance_status': 'pending', 'completion_pct': '0'}, child.field_errors if mine else {}, None) }}</details></div>{% endif %}
 </section>
 {% endif %}
 

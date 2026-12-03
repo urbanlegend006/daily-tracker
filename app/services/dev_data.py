@@ -266,7 +266,7 @@ def _ensure_projects(session: Session, admin: User, user: User, today: date) -> 
                 project,
                 AssignmentInput(
                     user_id=user.id,
-                    project_role="automation_engineer",
+                    project_role="engineer",
                     allocation_pct=Decimal(60 if spec["code"] == "LIMS-UPG" else 40),
                     start_date=start,
                 ),

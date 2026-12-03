@@ -4,7 +4,6 @@ from typing import Any
 from fastapi import APIRouter, Depends
 from fastapi.responses import Response
 from sqlalchemy import func, or_, select
-from sqlalchemy.orm import selectinload
 
 from app.domain.errors import DomainError
 from app.models import (
@@ -17,8 +16,6 @@ from app.models import (
     ProjectAssignment,
     ProjectDeliverable,
     ProjectHealthHistory,
-    ProjectMilestone,
-    ProjectPhase,
     ProjectProgressSnapshot,
     ProjectStatusHistory,
     ProjectWorkEntry,
@@ -45,8 +42,6 @@ from app.schemas.common import parse
 from app.schemas.projects import (
     AssignmentInput,
     DeliverableInput,
-    MilestoneInput,
-    PhaseInput,
     ProjectInput,
 )
 from app.services import health as health_service
@@ -190,17 +185,6 @@ def project_onboard(ctx: PageContext = Depends(page_context)) -> Response:
         "status": "onboarding",
         "priority": "medium",
         "reporting_frequency": "weekly",
-        "validation_lead_id": ctx.actor.id,
-        "create_default_phases": "on",
-        "baseline_completion_pct": "0",
-        "planned_effort_hours": "0",
-        "planned_capacity_hours": "0",
-        "planned_team_size": "0",
-        "planned_test_cases": "0",
-        "planned_ui_test_cases": "0",
-        "planned_api_test_cases": "0",
-        "planned_integration_test_cases": "0",
-        "planned_automation_candidates": "0",
     }
     return _onboard_page(ctx, form)
 
@@ -213,23 +197,12 @@ async def project_create(ctx: PageContext = Depends(form_context)) -> Response:
     try:
         consume_form_token(ctx.session, ctx.actor, raw.get("form_token"), "project")
         data = parse(ProjectInput, form)
-        if ctx.access.scope("project.onboard") != "all" and ctx.actor.id not in {
-            data.project_manager_id,
-            data.validation_lead_id,
-            data.engineering_lead_id,
-        }:
-            raise DomainError(
-                "lead_required",
-                "You must be the project manager, validation lead or engineering lead of "
-                "projects you onboard.",
-                field="validation_lead_id",
-            )
         project = project_service.save_project(
             ctx.session,
             ctx.request,
             ctx.actor,
             data,
-            create_default_phases=checkbox(form, "create_default_phases"),
+            create_default_phases=True,
         )
         ctx.session.commit()
     except DomainError as error:
@@ -240,7 +213,7 @@ async def project_create(ctx: PageContext = Depends(form_context)) -> Response:
         return _onboard_page(ctx, form, error_context(error), status_code=error.status_code)
     flash(
         ctx.request,
-        f"Project {project.code} onboarded. Add the team, milestones and deliverables next.",
+        f"Project {project.code} onboarded. Add the team and deliverables next.",
     )
     return redirect(f"/projects/{project.id}?tab=team")
 
@@ -249,18 +222,23 @@ async def project_create(ctx: PageContext = Depends(form_context)) -> Response:
 def project_progress(ctx: PageContext = Depends(page_context)) -> Response:
     ctx.access.require("report.view")
     params = ctx.request.query_params
-    statement = select(Project).where(ctx.access.project_condition())
+    statement = select(Project).where(Project.archived_at.is_(None), ctx.access.project_condition())
     if params.get("status"):
         statement = statement.where(Project.status == params["status"])
     if params.get("health"):
         statement = statement.where(Project.current_health == params["health"])
     projects = list(ctx.session.scalars(statement.order_by(Project.code)).all())
+    phase_map = {
+        str(project.id): [{"id": phase.id, "name": phase.name} for phase in project.phases]
+        for project in projects
+    }
     context: dict[str, Any] = {
         "projects": projects,
         "query": dict(params),
         "report": None,
         "project": None,
         "phases": [],
+        "phase_map": phase_map,
         "breadcrumbs": [("Project Search and Progress", None)],
     }
     project_id = params.get("project_id")
@@ -336,13 +314,6 @@ def _detail(
         .order_by(ProjectAssignment.is_active.desc(), ProjectAssignment.start_date)
     ).all()
     context["phases"] = project.phases
-    context["milestones"] = session.scalars(
-        select(ProjectMilestone)
-        .options(selectinload(ProjectMilestone.depends_on))
-        .where(ProjectMilestone.project_id == project.id)
-        .order_by(ProjectMilestone.planned_completion_date)
-    ).all()
-    context["milestone_weight"] = progress_service.milestone_weight_total(session, project.id)
     context["deliverables"] = session.scalars(
         select(ProjectDeliverable)
         .where(ProjectDeliverable.project_id == project.id)
@@ -510,28 +481,6 @@ async def _child_save(
                 assignment=_owned(item, project),
             )
             warnings = result.warnings
-        elif kind == "phase":
-            item = ctx.session.get(ProjectPhase, item_id) if item_id else None
-            project_service.save_phase(
-                ctx.session,
-                ctx.request,
-                ctx.actor,
-                project,
-                parse(PhaseInput, form),
-                phase=_owned(item, project),
-            )
-        elif kind == "milestone":
-            item = ctx.session.get(ProjectMilestone, item_id) if item_id else None
-            raw_ids = form.get("depends_on_ids") or []
-            form["depends_on_ids"] = [int(v) for v in raw_ids if str(v).isdigit()]
-            _, warnings = project_service.save_milestone(
-                ctx.session,
-                ctx.request,
-                ctx.actor,
-                project,
-                parse(MilestoneInput, form),
-                milestone=_owned(item, project),
-            )
         else:
             item = ctx.session.get(ProjectDeliverable, item_id) if item_id else None
             project_service.save_deliverable(
@@ -570,24 +519,6 @@ async def assignment_save(
 ) -> Response:
     project = _project(ctx, project_id, "assignment.manage")
     return await _child_save(ctx, project, "assignment", item_id, "team")
-
-
-@router.post("/projects/{project_id}/phases", name="phase_create")
-@router.post("/projects/{project_id}/phases/{item_id}", name="phase_update")
-async def phase_save(
-    project_id: int, ctx: PageContext = Depends(form_context), item_id: int | None = None
-) -> Response:
-    project = _project(ctx, project_id, "plan.manage")
-    return await _child_save(ctx, project, "phase", item_id, "plan")
-
-
-@router.post("/projects/{project_id}/milestones", name="milestone_create")
-@router.post("/projects/{project_id}/milestones/{item_id}", name="milestone_update")
-async def milestone_save(
-    project_id: int, ctx: PageContext = Depends(form_context), item_id: int | None = None
-) -> Response:
-    project = _project(ctx, project_id, "plan.manage")
-    return await _child_save(ctx, project, "milestone", item_id, "plan")
 
 
 @router.post("/projects/{project_id}/deliverables", name="deliverable_create")
@@ -682,11 +613,6 @@ async def progress_override(project_id: int, ctx: PageContext = Depends(form_con
     project = project_service.get_project(ctx.session, project_id)
     form = form_dict(await ctx.request.form())
     try:
-        review = parse_date(form.get("review_date"))
-        if review is None:
-            raise DomainError(
-                "override_review_date_invalid", "A review date is required.", field="review_date"
-            )
         progress_service.override_progress(
             ctx.session,
             ctx.request,
@@ -694,7 +620,6 @@ async def progress_override(project_id: int, ctx: PageContext = Depends(form_con
             project,
             value_pct=Decimal(_pct_to_bp(form.get("value"), "value")) / 100,
             reason=str(form.get("reason") or ""),
-            review_date=review,
         )
         ctx.session.commit()
     except DomainError as error:
@@ -725,11 +650,6 @@ async def health_override(project_id: int, ctx: PageContext = Depends(form_conte
     project = project_service.get_project(ctx.session, project_id)
     form = form_dict(await ctx.request.form())
     try:
-        expires = parse_date(form.get("expires_on"))
-        if expires is None:
-            raise DomainError(
-                "override_expiry_invalid", "An expiry date is required.", field="expires_on"
-            )
         health_service.override_health(
             ctx.session,
             ctx.request,
@@ -737,7 +657,6 @@ async def health_override(project_id: int, ctx: PageContext = Depends(form_conte
             project,
             health=str(form.get("health") or ""),
             reason=str(form.get("reason") or ""),
-            expires_on=expires,
         )
         ctx.session.commit()
     except DomainError as error:

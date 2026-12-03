@@ -6,9 +6,9 @@ from sqlalchemy import select
 
 from app.calculations.capacity import ratio_pct
 from app.calculations.rates import metric_rates
+from app.domain.choices import AUTOMATION_JOB_FUNCTIONS
 from app.domain.errors import DomainError
 from app.models import (
-    DailyEntry,
     Project,
     ProjectPhase,
     Team,
@@ -18,7 +18,7 @@ from app.routes.common import PageContext, error_context, page_context, render
 from app.schemas.entries import COUNT_FIELDS
 from app.services import exports
 from app.services.lookups import active_activity_types, active_testing_categories
-from app.services.search import ActivityFilters, followups_by_entry, search_entries
+from app.services.search import ActivityFilters, Page, followups_by_entry, search_entries
 from app.utils.timeutil import local_today
 
 router = APIRouter()
@@ -50,50 +50,53 @@ def _options(ctx: PageContext) -> dict[str, Any]:
         ).all(),
         "activity_types": active_activity_types(session),
         "categories": active_testing_categories(session),
-        "job_functions": session.scalars(
-            select(DailyEntry.job_function)
-            .where(DailyEntry.archived_at.is_(None), ctx.access.entry_condition())
-            .distinct()
-            .order_by(DailyEntry.job_function)
-        ).all(),
+        "job_functions": AUTOMATION_JOB_FUNCTIONS,
     }
 
 
 @router.get("/search/activity", name="activity_search")
 def activity_search(ctx: PageContext = Depends(page_context)) -> Response:
     ctx.access.require("entry.view")
+    raw_params = dict(ctx.request.query_params)
     errors: dict[str, Any] = {}
     try:
         filters = ActivityFilters.from_params(ctx.request.query_params)
     except DomainError as error:
         errors = error_context(error)
         filters = ActivityFilters()
-    page = search_entries(ctx.session, filters, ctx.access)
-    entry_ids = [entry.id for entry in page.items]
-    details = {
-        entry.id: {
-            "utilization": ratio_pct(entry.calc_productive_min, entry.calc_available_min),
-            "allocation": ratio_pct(entry.calc_project_min, entry.calc_available_min),
-            "rates": {
-                metric.id: metric_rates({name: getattr(metric, name) for name in COUNT_FIELDS})
-                for work in entry.works
-                for metric in work.metrics
-            },
-            "tests": {
-                key: sum(getattr(metric, key) for work in entry.works for metric in work.metrics)
-                for key in ("executed", "passed", "failed")
-            },
+        page = Page([], 0, 1, filters.page_size)
+        details: dict[Any, Any] = {}
+        followups: dict[Any, Any] = {}
+    else:
+        page = search_entries(ctx.session, filters, ctx.access)
+        entry_ids = [entry.id for entry in page.items]
+        details = {
+            entry.id: {
+                "utilization": ratio_pct(entry.calc_productive_min, entry.calc_available_min),
+                "allocation": ratio_pct(entry.calc_project_min, entry.calc_available_min),
+                "rates": {
+                    metric.id: metric_rates({name: getattr(metric, name) for name in COUNT_FIELDS})
+                    for work in entry.works
+                    for metric in work.metrics
+                },
+                "tests": {
+                    key: sum(
+                        getattr(metric, key) for work in entry.works for metric in work.metrics
+                    )
+                    for key in ("executed", "passed", "failed", "blocked", "skipped")
+                },
+            }
+            for entry in page.items
         }
-        for entry in page.items
-    }
+        followups = followups_by_entry(ctx.session, entry_ids)
     context = {
         "filters": filters,
         "page": page,
         "params": filters.as_params,
         "details": details,
-        "followups": followups_by_entry(ctx.session, entry_ids),
-        "query": filters.as_params(),
-        "can_export": ctx.access.can("report.export"),
+        "followups": followups,
+        "query": raw_params,
+        "can_export": ctx.access.can("report.export") and not errors,
         "breadcrumbs": [("Activity Search", None)],
         **errors,
     }

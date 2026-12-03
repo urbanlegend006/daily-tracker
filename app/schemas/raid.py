@@ -94,7 +94,7 @@ class ActionInput(BaseModel):
     project_id: int = Field(gt=0)
     daily_entry_id: int | None = None
     work_entry_id: int | None = None
-    link: str | None = None  # "risk:3", "blocker:5", "followup:2", "milestone:1", "dependency:4"
+    link: str | None = None  # "risk:3", "blocker:5", "followup:2", "dependency:4"
     description: str = Field(min_length=1, max_length=1000)
     owner_id: int = Field(gt=0)
     assigned_date: date

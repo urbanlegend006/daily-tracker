@@ -21,7 +21,7 @@ PERMISSIONS: dict[str, tuple[str, bool]] = {
     "project.onboard": ("Onboard and edit projects", False),
     "project.archive": ("Archive or restore projects", True),
     "assignment.manage": ("Manage project assignments", False),
-    "plan.manage": ("Manage phases, milestones and deliverables", False),
+    "plan.manage": ("Manage phases and deliverables", False),
     "progress.update": ("Record progress snapshots", False),
     "progress.configure": ("Configure progress method and weights", False),
     "progress.override": ("Override project progress", True),
@@ -135,7 +135,7 @@ def roles_granting(code: str) -> list[str]:
 
 ROLE_ACCESS_HELP = "Ask the Admin to change your role if your work needs this feature."
 SCOPE_ACCESS_HELP = (
-    "This record is outside your team or projects. Ask its owner, your Automation Lead or the "
-    "Admin to make the change, or ask the Admin to add you to the project or team."
+    "This record is outside your projects. Ask its owner, your Automation Lead or the "
+    "Admin to make the change, or ask the Admin to add you to the project."
 )
 ADMIN_ACCESS_HELP = "Only the Admin can do this. Ask the Admin to do it for you."

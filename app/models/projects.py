@@ -274,11 +274,7 @@ class ProjectProgressConfiguration(TimestampMixin, VersionMixin, Base):
     """Progress method and dimension weights; the row with project_id NULL is the default."""
 
     __tablename__ = "project_progress_configurations"
-    __table_args__ = (
-        CheckConstraint(
-            "method IN ('weighted_dimensions','milestone_weighted')", name="progress_method"
-        ),
-    )
+    __table_args__ = (CheckConstraint("method IN ('weighted_dimensions')", name="progress_method"),)
 
     id: Mapped[int] = mapped_column(primary_key=True)
     project_id: Mapped[int | None] = mapped_column(
@@ -295,8 +291,7 @@ class ProjectProgressSnapshot(TimestampMixin, Base):
     __table_args__ = (
         CheckConstraint(
             "is_override = 0 OR (override_reason IS NOT NULL "
-            "AND length(trim(override_reason)) >= 10 AND override_review_date IS NOT NULL "
-            "AND override_value_bp IS NOT NULL)",
+            "AND length(trim(override_reason)) >= 10 AND override_value_bp IS NOT NULL)",
             name="snapshot_override_reason",
         ),
         Index("ix_snapshot_project_date", "project_id", "snapshot_date"),
@@ -342,8 +337,7 @@ class ProjectHealthHistory(TimestampMixin, Base):
     __table_args__ = (
         CheckConstraint(
             "is_override = 0 OR (override_reason IS NOT NULL "
-            "AND length(trim(override_reason)) >= 10 AND override_expires_on IS NOT NULL "
-            "AND override_health IS NOT NULL)",
+            "AND length(trim(override_reason)) >= 10 AND override_health IS NOT NULL)",
             name="health_override_reason",
         ),
         CheckConstraint(

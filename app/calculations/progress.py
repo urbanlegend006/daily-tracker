@@ -72,8 +72,6 @@ def evaluate_project_health(
     forecast_date: date | None,
     critical_blocker: bool = False,
     high_blocker: bool = False,
-    critical_overdue_milestone: bool = False,
-    high_overdue_milestone: bool = False,
     critical_overdue_action: bool = False,
     high_overdue_action: bool = False,
     active_high_or_critical_risk: bool = False,
@@ -118,8 +116,6 @@ def evaluate_project_health(
         add("H-R1", "red", "Progress is materially behind plan.", lag_bp, red_lag_bp)
     if critical_blocker:
         add("H-R2", "red", "A critical blocker is active.", 1, 0)
-    if critical_overdue_milestone:
-        add("H-R3", "red", "A critical milestone is overdue.", 1, 0)
     if critical_overdue_action:
         add("H-R4", "red", "A critical action is overdue.", 1, 0)
 
@@ -142,8 +138,6 @@ def evaluate_project_health(
         add("H-A1", "amber", "Progress is behind plan.", lag_bp, amber_lag_bp)
     if active_high_or_critical_risk:
         add("H-A2", "amber", "A high or critical risk is active.", 1, 0)
-    if high_overdue_milestone:
-        add("H-A3", "amber", "A high-priority milestone is overdue.", 1, 0)
     if high_overdue_action:
         add("H-A4", "amber", "A high-priority action is overdue.", 1, 0)
     if (

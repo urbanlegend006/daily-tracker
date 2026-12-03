@@ -113,6 +113,12 @@ class ActivityFilters:
                 "The start date must be on or before the end date.",
                 field="start_date",
             )
+        if filters.work_date and (filters.start_date or filters.end_date):
+            raise DomainError(
+                "exclusive_date_filter",
+                "Choose either Exact date or a Start date / End date range, not both.",
+                field="work_date",
+            )
         return filters
 
     def as_params(self, **overrides: Any) -> dict[str, str]:

@@ -37,7 +37,7 @@
         <div class="card-body"><div class="row g-3">
           {{ input('work_date', 'Work date', form, field_errors, type='date', required=true, col='col-md-3') }}
           {{ select('day_status', 'Day status', choices.DAY_STATUSES, form, field_errors, blank=None, col='col-md-3') }}
-          {{ input('job_function', 'Role / job function', form, field_errors, required=true, col='col-md-4', attrs='maxlength="100"') }}
+          {{ select('job_function', 'Role / job function', job_function_options, form, field_errors, required=true, col='col-md-4') }}
           {{ input('standard_capacity_hours', 'Capacity (h)', form, field_errors, type='number', required=true, col='col-md-2', attrs='min="0" max="24" step="' ~ increment_hours ~ '"', value=form.get('standard_capacity_hours', standard_hours)) }}
         </div></div>
       </section>

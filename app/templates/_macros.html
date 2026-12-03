@@ -93,6 +93,10 @@
 {% endif %}
 {%- endmacro %}
 
+{% macro metric_help(title, text) -%}
+<button type="button" class="metric-help" aria-label="{{ title }}: {{ text }}" data-help="{{ text }}"><i class="bi bi-info-circle" aria-hidden="true"></i></button>
+{%- endmacro %}
+
 {% macro chart(id, spec, summary) -%}
 <figure class="chart-figure mb-0">
   <div class="chart" id="{{ id }}" data-chart="{{ id }}" role="img" aria-label="{{ spec.title }}. {{ summary }}"></div>

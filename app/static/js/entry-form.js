@@ -73,9 +73,6 @@
   const phaseOptions = (projectId) =>
     ((options.phases || {})[projectId] || []).map((phase) => [phase.id, phase.name]);
 
-  const milestoneOptions = (projectId) =>
-    ((options.milestones || {})[projectId] || []).map((ms) => [ms.id, ms.name]);
-
   const populateSelect = (select, items, selectedId, emptyProjectMsg, noItemsMsg, blankLabel) => {
     if (!select) return;
     if (!items && emptyProjectMsg) {
@@ -112,22 +109,7 @@
     );
   };
 
-  const populateMilestones = (select, projectId, selectedId = "") => {
-    if (!projectId) {
-      populateSelect(select, null, "", "Select a project first", "", "");
-      return;
-    }
-    populateSelect(
-      select,
-      milestoneOptions(projectId),
-      selectedId,
-      "",
-      "No milestones",
-      "No milestone"
-    );
-  };
-
-  const CORE_COUNTS = ["executed", "passed", "failed", "blocked"];
+  const CORE_COUNTS = ["planned", "executed", "passed", "failed", "blocked"];
 
   const buildMetric = (container, data = {}) => {
     const group = el("fieldset", { className: "metric-group border rounded p-3" });
@@ -161,6 +143,7 @@
     extraGrid.append(field("Notes", inputControl("notes", data.notes, "textarea", { maxlength: 4000 }), "col-md-6"));
     const extraDetails = el("details", { className: "col-12 metric-extra-details mt-1", open: hasExtended }, [
       el("summary", { className: "small fw-semibold text-primary", text: "Extended design, automation & defect counts (optional)" }),
+      el("p", { className: "form-text mb-1", text: "Use these only when the day's work included design, automation, or defect handling. Omitted counts are treated as zero and therefore do not contribute to those project metrics." }),
       extraGrid,
     ]);
     row.append(extraDetails);
@@ -185,12 +168,9 @@
     const project = selectControl("project_id", (options.projects || []).map((p) => [p.id, p.label]), data.project_id, "Select a project");
     const phase = selectControl("phase_id", [], "", "Select a project first");
     populatePhases(phase, data.project_id, data.phase_id);
-    const milestone = selectControl("milestone_id", [], "", "Select a project first");
-    populateMilestones(milestone, data.project_id, data.milestone_id);
     const activity = selectControl("activity_type_id", (options.activityTypes || []).map((a) => [a.id, a.label]), data.activity_type_id, "Select an activity type");
     grid.append(field("Project", project, "col-md-6", true));
-    grid.append(field("Project phase", phase, "col-md-3"));
-    grid.append(field("Milestone", milestone, "col-md-3"));
+    grid.append(field("Project phase", phase, "col-md-6"));
     grid.append(field("Activity type", activity, "col-md-6", true));
     grid.append(field("Activity title", inputControl("title", data.title, "text", { maxlength: 200, placeholder: "Short task summary" }), "col-md-6", true));
 
@@ -251,8 +231,12 @@
       el("i", { className: "bi bi-plus", "aria-hidden": "true" }), document.createTextNode(" Add test-metric group"),
     ]);
     const details = el("details", { className: "col-12 metric-details" }, [
-      el("summary", { className: "fw-semibold", text: "Test metrics (optional — use separate groups for UI, API, etc.)" }),
-      el("div", { className: "mt-2 vstack gap-2" }, [metrics, el("div", {}, [addMetric])]),
+      el("summary", { className: "fw-semibold", text: "Test metrics (optional - use separate groups for UI, API, etc.)" }),
+      el("div", { className: "mt-2 vstack gap-2" }, [
+        el("p", { className: "form-text mb-0", text: "Enter only counts for testing work performed today. Blank or omitted counts are treated as zero and do not change reported totals or project progress." }),
+        metrics,
+        el("div", {}, [addMetric]),
+      ]),
     ]);
     grid.append(details);
     const remove = el("button", { type: "button", className: "btn btn-sm btn-outline-danger remove-work" }, [
@@ -312,7 +296,6 @@
       id: toInt(ownValue(row, "id")),
       project_id: toInt(ownValue(row, "project_id")) || 0,
       phase_id: toInt(ownValue(row, "phase_id")),
-      milestone_id: toInt(ownValue(row, "milestone_id")),
       activity_type_id: toInt(ownValue(row, "activity_type_id")) || 0,
       title: ownValue(row, "title"),
       hours: ownValue(row, "hours") || "0",
@@ -436,7 +419,6 @@
     const row = event.target.closest(".work-row");
     if (row && event.target.dataset.field === "project_id") {
       populatePhases(own(row, "phase_id"), event.target.value);
-      populateMilestones(own(row, "milestone_id"), event.target.value);
     }
     if (row) syncWorkRow(row);
   });

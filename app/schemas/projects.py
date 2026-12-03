@@ -53,15 +53,7 @@ class AssignmentInput(BaseModel):
     model_config = ConfigDict(extra="ignore", str_strip_whitespace=True)
 
     user_id: int = Field(gt=0)
-    project_role: Literal[
-        "engineer",
-        "automation_engineer",
-        "validation_lead",
-        "project_lead",
-        "manager",
-        "reviewer",
-        "other",
-    ] = "engineer"
+    project_role: Literal["engineer", "lead", "manager"] = "engineer"
     allocation_pct: Decimal = Field(default=Decimal(100), ge=0, le=100)
     planned_allocation_hours: Decimal | None = Field(default=None, ge=0)
     start_date: date
@@ -77,69 +69,11 @@ class AssignmentInput(BaseModel):
         return self
 
 
-class PhaseInput(BaseModel):
-    model_config = ConfigDict(extra="ignore", str_strip_whitespace=True)
-
-    name: str = Field(min_length=1, max_length=120)
-    sequence: int = Field(ge=1, le=1000)
-    planned_start_date: date | None = None
-    planned_end_date: date | None = None
-    actual_start_date: date | None = None
-    actual_end_date: date | None = None
-    progress_pct: Decimal = Field(default=Decimal(0), ge=0, le=100)
-    status: Literal["not_started", "in_progress", "completed", "on_hold", "cancelled"] = (
-        "not_started"
-    )
-    version: int | None = None
-
-    @model_validator(mode="after")
-    def check_dates(self) -> "PhaseInput":
-        for start, end in (
-            (self.planned_start_date, self.planned_end_date),
-            (self.actual_start_date, self.actual_end_date),
-        ):
-            if start and end and end < start:
-                raise ValueError("Phase end dates must be on or after start dates.")
-        return self
-
-
-class MilestoneInput(BaseModel):
-    model_config = ConfigDict(extra="ignore", str_strip_whitespace=True)
-
-    name: str = Field(min_length=1, max_length=200)
-    description: str | None = Field(default=None, max_length=8000)
-    phase_id: int | None = None
-    planned_start_date: date | None = None
-    planned_completion_date: date
-    actual_completion_date: date | None = None
-    weight_pct: Decimal = Field(default=Decimal(0), ge=0, le=100)
-    progress_pct: Decimal = Field(default=Decimal(0), ge=0, le=100)
-    status: Literal[
-        "not_started", "in_progress", "completed", "delayed", "blocked", "on_hold", "cancelled"
-    ] = "not_started"
-    owner_id: int | None = None
-    priority: Priority = "medium"
-    depends_on_ids: list[int] = Field(default_factory=list)
-    comments: str | None = Field(default=None, max_length=8000)
-    version: int | None = None
-
-    @model_validator(mode="after")
-    def check(self) -> "MilestoneInput":
-        if self.planned_start_date and self.planned_completion_date < self.planned_start_date:
-            raise ValueError("Planned completion must be on or after the planned start.")
-        if self.status == "completed":
-            if self.actual_completion_date is None:
-                raise ValueError("A completed milestone needs an actual completion date.")
-            self.progress_pct = Decimal(100)
-        return self
-
-
 class DeliverableInput(BaseModel):
     model_config = ConfigDict(extra="ignore", str_strip_whitespace=True)
 
     name: str = Field(min_length=1, max_length=200)
     description: str | None = Field(default=None, max_length=8000)
-    milestone_id: int | None = None
     owner_id: int | None = None
     planned_date: date
     actual_date: date | None = None

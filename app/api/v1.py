@@ -22,8 +22,6 @@ from app.models import (
     ProjectAssignment,
     ProjectDeliverable,
     ProjectHealthHistory,
-    ProjectMilestone,
-    ProjectPhase,
     ProjectProgressSnapshot,
     ProjectWorkEntry,
     Role,
@@ -40,8 +38,6 @@ from app.schemas.entries import COUNT_FIELDS, parse_entry
 from app.schemas.projects import (
     AssignmentInput,
     DeliverableInput,
-    MilestoneInput,
-    PhaseInput,
     ProjectInput,
 )
 from app.schemas.raid import FollowUpInput
@@ -288,7 +284,6 @@ def override_progress(
         project,
         value_pct=Decimal(str(body.value_pct)),
         reason=body.reason,
-        review_date=body.until,
     )
     ctx.session.commit()
     return snapshot
@@ -334,7 +329,6 @@ def override_health(
         project,
         health=body.health or "",
         reason=body.reason,
-        expires_on=body.until,
     )
     ctx.session.commit()
     return _health_out(history)
@@ -342,8 +336,6 @@ def override_health(
 
 CHILDREN: dict[str, tuple[Any, Any, str, Any]] = {
     "assignments": (ProjectAssignment, AssignmentInput, "assignment.manage", out.AssignmentOut),
-    "phases": (ProjectPhase, PhaseInput, "plan.manage", out.PhaseOut),
-    "milestones": (ProjectMilestone, MilestoneInput, "plan.manage", out.MilestoneOut),
     "deliverables": (ProjectDeliverable, DeliverableInput, "plan.manage", out.DeliverableOut),
 }
 
@@ -357,14 +349,6 @@ def _save_child(
         return project_service.save_assignment(
             ctx.session, ctx.request, ctx.actor, project, data, assignment=item
         ).assignment
-    if kind == "phases":
-        return project_service.save_phase(
-            ctx.session, ctx.request, ctx.actor, project, data, phase=item
-        )
-    if kind == "milestones":
-        return project_service.save_milestone(
-            ctx.session, ctx.request, ctx.actor, project, data, milestone=item
-        )[0]
     return project_service.save_deliverable(
         ctx.session, ctx.request, ctx.actor, project, data, deliverable=item
     )

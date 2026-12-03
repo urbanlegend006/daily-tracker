@@ -128,7 +128,7 @@ def test_api_entry_update_and_user_scoping(env: Env) -> None:
     headers = {"x-csrf-token": env.token()}
     entry_body = {
         "work_date": "2026-11-20",
-        "job_function": "Engineer",
+        "job_function": "Automation Engineer",
         "standard_capacity_hours": "8",
         "works": [
             {
@@ -222,7 +222,7 @@ def test_comment_target_auth_and_entry_copy_idor(env: Env) -> None:
     assert res.status_code == 403
 
 
-def test_invalid_page_params_capacity_nan_and_milestone_mismatch(env: Env) -> None:
+def test_invalid_page_params_capacity_nan_and_milestone_removal(env: Env) -> None:
     env.login("admin1")
     for url in (
         "/entries?page=abc",
@@ -240,17 +240,9 @@ def test_invalid_page_params_capacity_nan_and_milestone_mismatch(env: Env) -> No
 
     with env.sessions() as session:
         p1 = session.scalar(select(Project).where(Project.code == "P1"))
-        p2 = session.scalar(select(Project).where(Project.code == "P2"))
         activity = session.scalar(select(ActivityType).where(ActivityType.is_active.is_(True)))
-        assert p1 is not None and p2 is not None and activity is not None
-        milestone = ProjectMilestone(
-            project_id=p2.id,
-            name="P2 Only Milestone",
-            planned_completion_date=date.today() + timedelta(days=7),
-        )
-        session.add(milestone)
-        session.commit()
-        p1_id, activity_id, milestone_id = p1.id, activity.id, milestone.id
+        assert p1 is not None and activity is not None
+        p1_id, activity_id = p1.id, activity.id
 
     env.login("john")
     headers = {"x-csrf-token": env.token()}
@@ -258,14 +250,14 @@ def test_invalid_page_params_capacity_nan_and_milestone_mismatch(env: Env) -> No
         "/api/v1/daily-entries",
         json={
             "work_date": "2026-11-21",
-            "job_function": "Engineer",
+            "job_function": "Automation Engineer",
             "standard_capacity_hours": "8",
             "works": [
                 {
                     "project_id": p1_id,
-                    "milestone_id": milestone_id,
+                    "milestone_id": 1,
                     "activity_type_id": activity_id,
-                    "title": "Cross-project milestone",
+                    "title": "Milestone link removed",
                     "hours": "8",
                 }
             ],
@@ -273,7 +265,8 @@ def test_invalid_page_params_capacity_nan_and_milestone_mismatch(env: Env) -> No
         headers=headers,
     )
     assert bad_entry.status_code == 422
-    assert "milestone_mismatch" in bad_entry.text
+    assert "milestone_id" in bad_entry.text
+    assert "Extra inputs are not permitted" in bad_entry.text
 
 
 def test_data_leakage_hardening(env: Env) -> None:

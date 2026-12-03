@@ -99,10 +99,14 @@ def initialize_audit_database() -> None:
 
 
 def seed_database() -> None:
-    with SessionLocal() as session:
+    with write_intent(), SessionLocal() as session:
         seed_defaults(session)
+        if get_settings().app_env != "production":
+            accounts.ensure_admin(session, initial_password="admin")
         session.commit()
     logger.info("Default roles, permissions, lookups, settings and the default team are seeded.")
+    if get_settings().app_env != "production":
+        logger.info("Development Admin is ready: username=admin password=admin.")
 
 
 def database_setup_needed() -> str | None:

@@ -9,6 +9,7 @@ from sqlalchemy.orm import Session
 from app.calculations.capacity import ratio_pct
 from app.calculations.rates import metric_rates
 from app.calculations.summaries import DailySummaryInput, daily_summary
+from app.domain.choices import AUTOMATION_JOB_FUNCTIONS
 from app.domain.errors import DomainError, FieldError
 from app.models import (
     ActionItem,
@@ -16,7 +17,6 @@ from app.models import (
     DailyEntry,
     Dependency,
     Project,
-    ProjectMilestone,
     ProjectPhase,
     Risk,
     Team,
@@ -98,17 +98,6 @@ def _form_options(ctx: PageContext) -> dict[str, Any]:
     phase_map: dict[int, list[dict[str, Any]]] = {}
     for phase in phases:
         phase_map.setdefault(phase.project_id, []).append({"id": phase.id, "name": phase.name})
-    milestones = session.scalars(
-        select(ProjectMilestone)
-        .where(
-            ProjectMilestone.project_id.in_(visible_project_ids),
-            ProjectMilestone.archived_at.is_(None),
-        )
-        .order_by(ProjectMilestone.project_id, ProjectMilestone.planned_completion_date)
-    ).all()
-    milestone_map: dict[int, list[dict[str, Any]]] = {}
-    for ms in milestones:
-        milestone_map.setdefault(ms.project_id, []).append({"id": ms.id, "name": ms.name})
     activity_types = active_activity_types(session)
     categories = active_testing_categories(session)
     settings = app_settings.load(session)
@@ -119,7 +108,6 @@ def _form_options(ctx: PageContext) -> dict[str, Any]:
                 {"id": p.id, "label": f"{p.code} — {p.name}", "status": p.status} for p in projects
             ],
             "phases": phase_map,
-            "milestones": milestone_map,
             "activityTypes": [
                 {"id": a.id, "label": a.label, "testing": a.is_testing} for a in activity_types
             ],
@@ -132,6 +120,7 @@ def _form_options(ctx: PageContext) -> dict[str, Any]:
         },
         "increment_hours": settings.increment_min / 60,
         "standard_hours": settings.standard_workday_hours,
+        "job_function_options": [(label, label) for label in AUTOMATION_JOB_FUNCTIONS],
     }
 
 
@@ -241,7 +230,11 @@ def entry_new(ctx: PageContext = Depends(page_context)) -> Response:
     settings = app_settings.load(ctx.session)
     form: dict[str, Any] = {
         "work_date": params.get("work_date") or local_today().isoformat(),
-        "job_function": ctx.actor.job_title or "Engineer",
+        "job_function": (
+            ctx.actor.job_title
+            if ctx.actor.job_title in AUTOMATION_JOB_FUNCTIONS
+            else AUTOMATION_JOB_FUNCTIONS[0]
+        ),
         "standard_capacity_hours": f"{(ctx.actor.standard_daily_hours_min or 0) / 60:g}"
         if ctx.actor.standard_daily_hours_min
         else f"{settings.standard_workday_hours:g}",
@@ -355,13 +348,15 @@ async def entry_totals(ctx: PageContext = Depends(form_context)) -> Response:
         context["allocation"] = ratio_pct(totals.project_min, totals.available_min)
         context["warnings"] = check.warnings
         context["problems"] = check.errors
-        executed = passed = failed = 0
+        executed = passed = failed = blocked = skipped = 0
         for index, work in enumerate(payload.works):
             for m_index, metric in enumerate(work.metrics):
                 counts = {name: getattr(metric, name) for name in COUNT_FIELDS}
                 executed += metric.executed
                 passed += metric.passed
                 failed += metric.failed
+                blocked += metric.blocked
+                skipped += metric.skipped
                 context["groups"].append(
                     {
                         "work": index + 1,
@@ -371,7 +366,13 @@ async def entry_totals(ctx: PageContext = Depends(form_context)) -> Response:
                         "executed": metric.executed,
                     }
                 )
-        context["tests"] = {"executed": executed, "passed": passed, "failed": failed}
+        context["tests"] = {
+            "executed": executed,
+            "passed": passed,
+            "failed": failed,
+            "blocked": blocked,
+            "skipped": skipped,
+        }
     except DomainError as error:
         context["problems"] = error.details or [FieldError(error.code, error.message)]
         context["totals"] = None

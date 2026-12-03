@@ -12,7 +12,7 @@ from app.services.daily_entries import increment_errors
 def test_daily_entry_accepts_quarter_hour_values() -> None:
     payload = DailyEntryInput(
         work_date=date(2026, 11, 16),
-        job_function="Engineer",
+        job_function="Automation Engineer",
         standard_capacity_hours=Decimal("8"),
         meeting_hours=Decimal("0.25"),
     )
@@ -24,7 +24,7 @@ def test_daily_entry_accepts_quarter_hour_values() -> None:
 def test_daily_entry_rejects_non_quarter_hour_values() -> None:
     payload = DailyEntryInput(
         work_date=date(2026, 11, 16),
-        job_function="Engineer",
+        job_function="Automation Engineer",
         standard_capacity_hours=Decimal("8"),
         meeting_hours=Decimal("0.1"),
     )
@@ -50,7 +50,7 @@ def test_negative_counts_and_hours_are_rejected() -> None:
     with pytest.raises(ValidationError):
         DailyEntryInput(
             work_date=date(2026, 11, 16),
-            job_function="Engineer",
+            job_function="Automation Engineer",
             standard_capacity_hours=Decimal(8),
             meeting_hours=Decimal(-1),
         )
@@ -60,7 +60,7 @@ def test_leave_cannot_exceed_standard_capacity() -> None:
     with pytest.raises(ValidationError, match="Leave and holiday"):
         DailyEntryInput(
             work_date=date(2026, 11, 16),
-            job_function="Engineer",
+            job_function="Automation Engineer",
             standard_capacity_hours=Decimal(8),
             leave_hours=Decimal(6),
             holiday_hours=Decimal(3),
@@ -72,7 +72,7 @@ def test_parse_entry_reports_field_paths() -> None:
         parse_entry(
             {
                 "work_date": "2026-11-16",
-                "job_function": "Engineer",
+                "job_function": "Automation Engineer",
                 "standard_capacity_hours": "8",
                 "works": [
                     {

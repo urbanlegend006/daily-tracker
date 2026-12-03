@@ -509,7 +509,7 @@ def test_json_api_end_to_end(env: Env) -> None:
     ids = lookup(env)
     body = {
         "work_date": "2026-11-19",
-        "job_function": "Engineer",
+        "job_function": "Automation Engineer",
         "standard_capacity_hours": "8",
         "works": [
             {
