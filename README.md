@@ -288,9 +288,15 @@ Install the optional development and browser-test dependencies once:
 .\.venv\Scripts\python.exe -m ruff format --check app tests
 .\.venv\Scripts\python.exe -m ruff check app tests
 .\.venv\Scripts\python.exe -m mypy app
-.\.venv\Scripts\python.exe -m pytest  # all tests
+.\.venv\Scripts\python.exe -m pytest --cov=app --cov-report=term-missing --cov-fail-under=100  # all tests
 .\.venv\Scripts\python.exe tools\check_no_ai.py
 ```
+
+The backend suite enforces **100% line coverage for every `app/**/*.py` module**. The Playwright suite covers every
+non-API UI route and records each flow in `tests/e2e/ui_coverage_manifest.json`; `test_ui_manifest_covers_every_ui_route`
+fails if a new UI route is added without a manifest entry, and `test_ui_manifest_pages_load` opens every manifest page in a
+real browser. Run `scripts\test.ps1` for the complete quality gate (lint, format, types, AI-prohibition check, full
+backend coverage and browser tests).
 
 Browser tests use Playwright (`pip install -e ".[dev,e2e]"` and then
 `python -m playwright install chromium`). If Chromium downloads are blocked but Chrome or Edge is installed, run

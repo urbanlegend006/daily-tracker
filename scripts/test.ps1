@@ -18,9 +18,8 @@ if ($LASTEXITCODE -ne 0) { throw "mypy failed" }
 & $Python tools\check_no_ai.py
 if ($LASTEXITCODE -ne 0) { throw "AI-prohibition check failed" }
 
-$PytestArgs = @("--cov=app.calculations", "--cov=app.services", "--cov=app.schemas",
-                "--cov=app.permissions", "--cov=app.domain", "--cov-report=term-missing:skip-covered",
-                "--cov-fail-under=80")
+$PytestArgs = @("--cov=app", "--cov-report=term-missing:skip-covered",
+                "--cov-fail-under=100")
 if ($SkipBrowser) { $PytestArgs += @("--ignore=tests/e2e/test_browser.py") }
 elseif ($BrowserChannel) { $PytestArgs += @("--browser-channel", $BrowserChannel) }
 & $Python -m pytest @PytestArgs

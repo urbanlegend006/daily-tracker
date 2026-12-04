@@ -1,5 +1,6 @@
 """Browser tests (Playwright). Skipped automatically when Playwright or its browser is missing."""
 
+import json
 import os
 import re
 import shutil
@@ -962,4 +963,116 @@ def test_daily_entry_quick_hours_capacity_bar_and_risk_preview(
     page.select_option("#f-probability", "5")
     page.select_option("#f-impact", "4")
     expect(page.locator("#risk-score-preview")).to_contain_text("20 · Critical")
+    assert console_errors == []
+
+
+def test_ui_manifest_covers_every_ui_route() -> None:
+    from app.main import app
+
+    manifest = json.loads(
+        (ROOT / "tests" / "e2e" / "ui_coverage_manifest.json").read_text(encoding="utf-8")
+    )
+    routes = manifest["routes"]
+    assert routes
+    manifest_keys = {(item["method"], item["path"]) for item in routes}
+    excluded = {"/health"}
+    app_keys = {
+        (method, route.path)
+        for route in app.routes
+        for method in sorted(getattr(route, "methods", None) or [])
+        if getattr(route, "path", "").startswith("/")
+        and not getattr(route, "path", "").startswith("/api/")
+        and not getattr(route, "path", "").startswith("/static")
+        and getattr(route, "path", "") not in excluded
+        and method not in {"HEAD", "OPTIONS"}
+    }
+    assert manifest_keys == app_keys
+    missing_tests = {
+        name
+        for item in routes
+        for name in item["covered_by"]
+        if name not in globals() or not name.startswith("test_")
+    }
+    assert not missing_tests
+    for item in routes:
+        assert item["covered_by"], item
+
+
+def test_ui_manifest_pages_load(
+    page: Page, live_server: str, live_database: Path, console_errors: list[str]
+) -> None:
+    with sqlite3.connect(live_database) as connection:
+        john_id = int(
+            connection.execute("SELECT id FROM users WHERE username = 'john'").fetchone()[0]
+        )
+        entry_id = int(
+            connection.execute(
+                "SELECT id FROM daily_entries WHERE user_id = ? ORDER BY id LIMIT 1",
+                (john_id,),
+            ).fetchone()[0]
+        )
+        project_id = int(
+            connection.execute("SELECT id FROM projects ORDER BY id LIMIT 1").fetchone()[0]
+        )
+        followup_id = int(
+            connection.execute("SELECT id FROM failure_follow_ups ORDER BY id LIMIT 1").fetchone()[
+                0
+            ]
+        )
+
+    for path in ("/login", "/register", "/forgot-password"):
+        response = page.goto(f"{live_server}{path}")
+        assert response is not None and response.ok, path
+
+    login(page, live_server, "john")
+    john_pages = [
+        "/",
+        "/identity",
+        "/entries",
+        "/entries/new",
+        f"/entries/{entry_id}",
+        f"/entries/{entry_id}/edit",
+        "/followups",
+        "/followups/new",
+        f"/followups/{followup_id}",
+        "/search/activity",
+        "/reports",
+        "/projects",
+        "/projects/progress",
+        f"/projects/{project_id}",
+        "/raid",
+        "/raid/new?kind=risks",
+        "/notifications",
+        "/notifications/dropdown",
+        "/notifications/badge",
+        "/account/password",
+    ]
+    for path in john_pages:
+        response = page.goto(f"{live_server}{path}")
+        assert response is not None and response.ok, path
+
+    sign_out(page)
+    login(page, live_server, "manager")
+    response = page.goto(f"{live_server}/roles/request")
+    assert response is not None and response.ok, "/roles/request"
+
+    sign_out(page)
+    login(page, live_server, "admin1")
+    admin_pages = [
+        "/admin",
+        "/admin/users",
+        "/admin/users/new",
+        f"/admin/users/{john_id}",
+        "/admin/roles",
+        "/admin/lookups/activity-types",
+        "/admin/settings",
+        "/admin/calendar",
+        "/admin/backups",
+        "/capacity",
+        "/audit",
+        f"/projects/{project_id}/edit",
+    ]
+    for path in admin_pages:
+        response = page.goto(f"{live_server}{path}")
+        assert response is not None and response.ok, path
     assert console_errors == []

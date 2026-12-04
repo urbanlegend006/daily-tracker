@@ -1,7 +1,6 @@
 """Administration services: users, teams, role grants, lookups (spec §8 Administrator)."""
 
 import re
-from datetime import date
 from decimal import Decimal
 from typing import Any
 
@@ -18,9 +17,7 @@ from app.models import (
     Role,
     RolePermission,
     RoleRequest,
-    Team,
     User,
-    UserTeamAssignment,
 )
 from app.permissions.catalog import (
     DEFAULT_ROLE,
@@ -48,19 +45,6 @@ class UserInput(BaseModel):
     email: str | None = Field(default=None, max_length=254)
     role_code: str | None = None
     standard_daily_hours: Decimal | None = Field(default=None, ge=0, le=24)
-    team_id: int | None = None
-    version: int | None = None
-
-
-class TeamInput(BaseModel):
-    model_config = ConfigDict(extra="ignore", str_strip_whitespace=True)
-
-    code: str = Field(min_length=1, max_length=32, pattern=r"^[A-Za-z0-9_.-]+$")
-    name: str = Field(min_length=1, max_length=120)
-    description: str | None = Field(default=None, max_length=1000)
-    lead_user_id: int | None = None
-    manager_user_id: int | None = None
-    is_active: bool = True
     version: int | None = None
 
 
@@ -149,9 +133,7 @@ def save_user(
         int(data.standard_daily_hours * 60) if data.standard_daily_hours is not None else None
     )
     session.flush()
-    if data.team_id is not None:
-        add_member(session, request, actor, data.team_id, user.id, date.today(), primary=True)
-    elif before is None:
+    if before is None:
         accounts.join_default_team(session, user)
         session.flush()
     record(
@@ -256,111 +238,6 @@ def set_role(
             previous_values={"roles": previous},
             new_values={"roles": [role_code]},
         )
-
-
-def save_team(
-    session: Session,
-    request: Request | None,
-    actor: User,
-    data: TeamInput,
-    team: Team | None = None,
-) -> Team:
-    clash = select(Team.id).where(func.lower(Team.code) == data.code.lower())
-    if team is not None:
-        clash = clash.where(Team.id != team.id)
-    if session.scalar(clash) is not None:
-        raise DomainError(
-            "duplicate_code", "That team code is taken.", field="code", status_code=409
-        )
-    fields = ("code", "name", "description", "lead_user_id", "manager_user_id", "is_active")
-    before = capture(team, fields) if team else None
-    if team is None:
-        team = Team(version=1)
-        session.add(team)
-    else:
-        check_version(team.version, data.version)
-        team.version += 1
-    for name in fields:
-        setattr(team, name, getattr(data, name))
-    team.code = data.code.upper()
-    session.flush()
-    record(
-        session,
-        request,
-        actor=actor,
-        entity_type="team",
-        entity_id=team.id,
-        action="update" if before else "create",
-        previous_values=before,
-        new_values=capture(team, fields),
-    )
-    return team
-
-
-def add_member(
-    session: Session,
-    request: Request | None,
-    actor: User,
-    team_id: int,
-    user_id: int,
-    start: date,
-    *,
-    primary: bool = False,
-) -> None:
-    team = session.get(Team, team_id)
-    user = session.get(User, user_id)
-    if team is None or user is None:
-        raise DomainError("not_found", "Team or user not found.", status_code=404)
-    existing = session.scalar(
-        select(UserTeamAssignment).where(
-            UserTeamAssignment.team_id == team_id,
-            UserTeamAssignment.user_id == user_id,
-            UserTeamAssignment.end_date.is_(None),
-        )
-    )
-    if existing is not None:
-        return
-    if primary:
-        for other in session.scalars(
-            select(UserTeamAssignment).where(
-                UserTeamAssignment.user_id == user_id, UserTeamAssignment.end_date.is_(None)
-            )
-        ):
-            other.is_primary = False
-    session.add(
-        UserTeamAssignment(team_id=team_id, user_id=user_id, start_date=start, is_primary=primary)
-    )
-    session.flush()
-    record(
-        session,
-        request,
-        actor=actor,
-        entity_type="team_membership",
-        entity_id=team_id,
-        action="assignment_change",
-        new_values={"user_id": user_id, "start_date": start},
-    )
-
-
-def end_member(
-    session: Session, request: Request | None, actor: User, membership_id: int, end: date
-) -> None:
-    membership = session.get(UserTeamAssignment, membership_id)
-    if membership is None:
-        raise DomainError("not_found", "Membership not found.", status_code=404)
-    if end < membership.start_date:
-        raise DomainError("invalid_date", "End date is before the membership start.")
-    membership.end_date = end
-    session.flush()
-    record(
-        session,
-        request,
-        actor=actor,
-        entity_type="team_membership",
-        entity_id=membership.team_id,
-        action="assignment_change",
-        new_values={"user_id": membership.user_id, "end_date": end},
-    )
 
 
 def set_role_grants(

@@ -1,0 +1,830 @@
+{
+  "version": 1,
+  "description": "UI flow coverage manifest. Every non-API UI route has a Playwright browser flow.",
+  "routes": [
+    {
+      "method": "GET",
+      "path": "/",
+      "covered_by": [
+        "test_dashboard_and_progress_charts_render",
+        "test_dashboard_htmx_team_filters_and_error_back_navigation",
+        "test_search_role_visibility_and_mobile_navigation",
+        "test_ui_manifest_pages_load"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/account/password",
+      "covered_by": [
+        "test_registration_activation_and_forced_password_change",
+        "test_auth_split_layout_and_login_error_feedback",
+        "test_ui_manifest_pages_load"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/account/password",
+      "covered_by": [
+        "test_registration_activation_and_forced_password_change",
+        "test_auth_split_layout_and_login_error_feedback"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/admin",
+      "covered_by": [
+        "test_admin_configuration_reports_and_audit_ui",
+        "test_ui_manifest_pages_load"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/admin/backups",
+      "covered_by": [
+        "test_admin_configuration_reports_and_audit_ui",
+        "test_ui_manifest_pages_load"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/admin/backups",
+      "covered_by": [
+        "test_admin_configuration_reports_and_audit_ui"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/admin/calendar",
+      "covered_by": [
+        "test_admin_configuration_reports_and_audit_ui",
+        "test_ui_manifest_pages_load"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/admin/calendar",
+      "covered_by": [
+        "test_admin_configuration_reports_and_audit_ui"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/admin/calendar/{day_id}/delete",
+      "covered_by": [
+        "test_admin_configuration_reports_and_audit_ui"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/admin/lookups/{table}",
+      "covered_by": [
+        "test_admin_configuration_reports_and_audit_ui",
+        "test_ui_manifest_pages_load"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/admin/lookups/{table}",
+      "covered_by": [
+        "test_admin_configuration_reports_and_audit_ui"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/admin/lookups/{table}/{item_id}",
+      "covered_by": [
+        "test_admin_configuration_reports_and_audit_ui"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/admin/password-resets/{request_id}/approve",
+      "covered_by": [
+        "test_admin_ui_pending_activation_role_temp_password_and_deactivate",
+        "test_admin_user_creation_capacity_entry_return_feedback_and_lock_flow"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/admin/password-resets/{request_id}/reject",
+      "covered_by": [
+        "test_admin_ui_pending_activation_role_temp_password_and_deactivate",
+        "test_admin_user_creation_capacity_entry_return_feedback_and_lock_flow"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/admin/role-requests/{request_id}/approve",
+      "covered_by": [
+        "test_admin_ui_pending_activation_role_temp_password_and_deactivate"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/admin/role-requests/{request_id}/reject",
+      "covered_by": [
+        "test_admin_ui_pending_activation_role_temp_password_and_deactivate"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/admin/roles",
+      "covered_by": [
+        "test_admin_ui_pending_activation_role_temp_password_and_deactivate",
+        "test_ui_manifest_pages_load"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/admin/roles/{role_id}",
+      "covered_by": [
+        "test_admin_ui_pending_activation_role_temp_password_and_deactivate"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/admin/settings",
+      "covered_by": [
+        "test_admin_configuration_reports_and_audit_ui",
+        "test_ui_manifest_pages_load"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/admin/settings",
+      "covered_by": [
+        "test_admin_configuration_reports_and_audit_ui"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/admin/users",
+      "covered_by": [
+        "test_admin_ui_pending_activation_role_temp_password_and_deactivate",
+        "test_admin_user_creation_capacity_entry_return_feedback_and_lock_flow",
+        "test_ui_manifest_pages_load"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/admin/users",
+      "covered_by": [
+        "test_admin_ui_pending_activation_role_temp_password_and_deactivate",
+        "test_admin_user_creation_capacity_entry_return_feedback_and_lock_flow"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/admin/users/new",
+      "covered_by": [
+        "test_admin_ui_pending_activation_role_temp_password_and_deactivate",
+        "test_admin_user_creation_capacity_entry_return_feedback_and_lock_flow",
+        "test_ui_manifest_pages_load"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/admin/users/{user_id}",
+      "covered_by": [
+        "test_admin_ui_pending_activation_role_temp_password_and_deactivate",
+        "test_admin_user_creation_capacity_entry_return_feedback_and_lock_flow",
+        "test_ui_manifest_pages_load"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/admin/users/{user_id}",
+      "covered_by": [
+        "test_admin_ui_pending_activation_role_temp_password_and_deactivate",
+        "test_admin_user_creation_capacity_entry_return_feedback_and_lock_flow"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/admin/users/{user_id}/role",
+      "covered_by": [
+        "test_admin_ui_pending_activation_role_temp_password_and_deactivate",
+        "test_admin_user_creation_capacity_entry_return_feedback_and_lock_flow"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/admin/users/{user_id}/status",
+      "covered_by": [
+        "test_admin_ui_pending_activation_role_temp_password_and_deactivate",
+        "test_admin_user_creation_capacity_entry_return_feedback_and_lock_flow"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/admin/users/{user_id}/temporary-password",
+      "covered_by": [
+        "test_admin_ui_pending_activation_role_temp_password_and_deactivate",
+        "test_admin_user_creation_capacity_entry_return_feedback_and_lock_flow"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/admin/users/{user_id}/unlock",
+      "covered_by": [
+        "test_admin_ui_pending_activation_role_temp_password_and_deactivate",
+        "test_admin_user_creation_capacity_entry_return_feedback_and_lock_flow"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/audit",
+      "covered_by": [
+        "test_admin_configuration_reports_and_audit_ui",
+        "test_ui_manifest_pages_load"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/capacity",
+      "covered_by": [
+        "test_admin_user_creation_capacity_entry_return_feedback_and_lock_flow",
+        "test_ui_manifest_pages_load"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/capacity/{user_id}",
+      "covered_by": [
+        "test_admin_user_creation_capacity_entry_return_feedback_and_lock_flow"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/comments/{entity_type}/{entity_id}",
+      "covered_by": [
+        "test_notification_bell_dropdown_and_inbox"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/entries",
+      "covered_by": [
+        "test_entry_form_dynamic_sections_validation_and_totals",
+        "test_entry_retry_preserves_values_and_submit_intent",
+        "test_entry_blocker_toggle_confirm_cancel_and_review_workflow",
+        "test_admin_user_creation_capacity_entry_return_feedback_and_lock_flow",
+        "test_daily_entry_quick_hours_capacity_bar_and_risk_preview",
+        "test_notification_bell_dropdown_and_inbox",
+        "test_ui_manifest_pages_load"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/entries",
+      "covered_by": [
+        "test_entry_form_dynamic_sections_validation_and_totals",
+        "test_entry_retry_preserves_values_and_submit_intent",
+        "test_entry_blocker_toggle_confirm_cancel_and_review_workflow",
+        "test_admin_user_creation_capacity_entry_return_feedback_and_lock_flow",
+        "test_daily_entry_quick_hours_capacity_bar_and_risk_preview",
+        "test_notification_bell_dropdown_and_inbox"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/entries/copy",
+      "covered_by": [
+        "test_entry_form_dynamic_sections_validation_and_totals",
+        "test_entry_retry_preserves_values_and_submit_intent",
+        "test_entry_blocker_toggle_confirm_cancel_and_review_workflow",
+        "test_admin_user_creation_capacity_entry_return_feedback_and_lock_flow",
+        "test_daily_entry_quick_hours_capacity_bar_and_risk_preview",
+        "test_notification_bell_dropdown_and_inbox"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/entries/new",
+      "covered_by": [
+        "test_entry_form_dynamic_sections_validation_and_totals",
+        "test_entry_retry_preserves_values_and_submit_intent",
+        "test_entry_blocker_toggle_confirm_cancel_and_review_workflow",
+        "test_admin_user_creation_capacity_entry_return_feedback_and_lock_flow",
+        "test_daily_entry_quick_hours_capacity_bar_and_risk_preview",
+        "test_notification_bell_dropdown_and_inbox",
+        "test_ui_manifest_pages_load"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/entries/partials/totals",
+      "covered_by": [
+        "test_entry_form_dynamic_sections_validation_and_totals",
+        "test_entry_retry_preserves_values_and_submit_intent",
+        "test_entry_blocker_toggle_confirm_cancel_and_review_workflow",
+        "test_admin_user_creation_capacity_entry_return_feedback_and_lock_flow",
+        "test_daily_entry_quick_hours_capacity_bar_and_risk_preview",
+        "test_notification_bell_dropdown_and_inbox"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/entries/{entry_id}",
+      "covered_by": [
+        "test_entry_form_dynamic_sections_validation_and_totals",
+        "test_entry_retry_preserves_values_and_submit_intent",
+        "test_entry_blocker_toggle_confirm_cancel_and_review_workflow",
+        "test_admin_user_creation_capacity_entry_return_feedback_and_lock_flow",
+        "test_daily_entry_quick_hours_capacity_bar_and_risk_preview",
+        "test_notification_bell_dropdown_and_inbox",
+        "test_ui_manifest_pages_load"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/entries/{entry_id}",
+      "covered_by": [
+        "test_entry_form_dynamic_sections_validation_and_totals",
+        "test_entry_retry_preserves_values_and_submit_intent",
+        "test_entry_blocker_toggle_confirm_cancel_and_review_workflow",
+        "test_admin_user_creation_capacity_entry_return_feedback_and_lock_flow",
+        "test_daily_entry_quick_hours_capacity_bar_and_risk_preview",
+        "test_notification_bell_dropdown_and_inbox"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/entries/{entry_id}/discard",
+      "covered_by": [
+        "test_entry_form_dynamic_sections_validation_and_totals",
+        "test_entry_retry_preserves_values_and_submit_intent",
+        "test_entry_blocker_toggle_confirm_cancel_and_review_workflow",
+        "test_admin_user_creation_capacity_entry_return_feedback_and_lock_flow",
+        "test_daily_entry_quick_hours_capacity_bar_and_risk_preview",
+        "test_notification_bell_dropdown_and_inbox"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/entries/{entry_id}/edit",
+      "covered_by": [
+        "test_entry_form_dynamic_sections_validation_and_totals",
+        "test_entry_retry_preserves_values_and_submit_intent",
+        "test_entry_blocker_toggle_confirm_cancel_and_review_workflow",
+        "test_admin_user_creation_capacity_entry_return_feedback_and_lock_flow",
+        "test_daily_entry_quick_hours_capacity_bar_and_risk_preview",
+        "test_notification_bell_dropdown_and_inbox",
+        "test_ui_manifest_pages_load"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/entries/{entry_id}/transition",
+      "covered_by": [
+        "test_entry_form_dynamic_sections_validation_and_totals",
+        "test_entry_retry_preserves_values_and_submit_intent",
+        "test_entry_blocker_toggle_confirm_cancel_and_review_workflow",
+        "test_admin_user_creation_capacity_entry_return_feedback_and_lock_flow",
+        "test_daily_entry_quick_hours_capacity_bar_and_risk_preview",
+        "test_notification_bell_dropdown_and_inbox"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/followups",
+      "covered_by": [
+        "test_failed_test_followup_create_filter_and_resolve_ui",
+        "test_ui_manifest_pages_load"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/followups",
+      "covered_by": [
+        "test_failed_test_followup_create_filter_and_resolve_ui"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/followups/new",
+      "covered_by": [
+        "test_failed_test_followup_create_filter_and_resolve_ui",
+        "test_ui_manifest_pages_load"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/followups/partials/project-context",
+      "covered_by": [
+        "test_failed_test_followup_create_filter_and_resolve_ui",
+        "test_ui_manifest_pages_load"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/followups/{followup_id}",
+      "covered_by": [
+        "test_failed_test_followup_create_filter_and_resolve_ui",
+        "test_ui_manifest_pages_load"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/followups/{followup_id}",
+      "covered_by": [
+        "test_failed_test_followup_create_filter_and_resolve_ui"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/followups/{followup_id}/archive",
+      "covered_by": [
+        "test_failed_test_followup_create_filter_and_resolve_ui"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/followups/{followup_id}/phase",
+      "covered_by": [
+        "test_failed_test_followup_create_filter_and_resolve_ui"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/forgot-password",
+      "covered_by": [
+        "test_ui_manifest_pages_load"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/forgot-password",
+      "covered_by": [
+        "test_ui_manifest_pages_load"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/identity",
+      "covered_by": [
+        "test_ui_manifest_pages_load"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/login",
+      "covered_by": [
+        "test_registration_activation_and_forced_password_change",
+        "test_auth_split_layout_and_login_error_feedback",
+        "test_ui_manifest_pages_load"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/login",
+      "covered_by": [
+        "test_registration_activation_and_forced_password_change",
+        "test_auth_split_layout_and_login_error_feedback"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/logout",
+      "covered_by": [
+        "test_registration_activation_and_forced_password_change",
+        "test_auth_split_layout_and_login_error_feedback"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/notifications",
+      "covered_by": [
+        "test_notification_bell_dropdown_and_inbox",
+        "test_ui_manifest_pages_load"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/notifications/badge",
+      "covered_by": [
+        "test_notification_bell_dropdown_and_inbox",
+        "test_ui_manifest_pages_load"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/notifications/dropdown",
+      "covered_by": [
+        "test_notification_bell_dropdown_and_inbox",
+        "test_ui_manifest_pages_load"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/notifications/read-all",
+      "covered_by": [
+        "test_notification_bell_dropdown_and_inbox"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/notifications/{notification_id}/open",
+      "covered_by": [
+        "test_notification_bell_dropdown_and_inbox"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/notifications/{notification_id}/read",
+      "covered_by": [
+        "test_notification_bell_dropdown_and_inbox"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/projects",
+      "covered_by": [
+        "test_project_tabs_collapsible_forms_and_raid_matrix",
+        "test_project_onboarding_full_tabs_progress_health_and_archive_ui",
+        "test_dashboard_and_progress_charts_render",
+        "test_ui_manifest_pages_load"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/projects/onboard",
+      "covered_by": [
+        "test_project_tabs_collapsible_forms_and_raid_matrix",
+        "test_project_onboarding_full_tabs_progress_health_and_archive_ui",
+        "test_dashboard_and_progress_charts_render",
+        "test_ui_manifest_pages_load"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/projects/onboard",
+      "covered_by": [
+        "test_project_tabs_collapsible_forms_and_raid_matrix",
+        "test_project_onboarding_full_tabs_progress_health_and_archive_ui",
+        "test_dashboard_and_progress_charts_render"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/projects/progress",
+      "covered_by": [
+        "test_project_tabs_collapsible_forms_and_raid_matrix",
+        "test_project_onboarding_full_tabs_progress_health_and_archive_ui",
+        "test_dashboard_and_progress_charts_render",
+        "test_ui_manifest_pages_load"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/projects/{project_id}",
+      "covered_by": [
+        "test_project_tabs_collapsible_forms_and_raid_matrix",
+        "test_project_onboarding_full_tabs_progress_health_and_archive_ui",
+        "test_dashboard_and_progress_charts_render",
+        "test_ui_manifest_pages_load"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/projects/{project_id}/archive",
+      "covered_by": [
+        "test_project_tabs_collapsible_forms_and_raid_matrix",
+        "test_project_onboarding_full_tabs_progress_health_and_archive_ui",
+        "test_dashboard_and_progress_charts_render"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/projects/{project_id}/assignments",
+      "covered_by": [
+        "test_project_tabs_collapsible_forms_and_raid_matrix",
+        "test_project_onboarding_full_tabs_progress_health_and_archive_ui",
+        "test_dashboard_and_progress_charts_render"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/projects/{project_id}/assignments/{item_id}",
+      "covered_by": [
+        "test_project_tabs_collapsible_forms_and_raid_matrix",
+        "test_project_onboarding_full_tabs_progress_health_and_archive_ui",
+        "test_dashboard_and_progress_charts_render"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/projects/{project_id}/deliverables",
+      "covered_by": [
+        "test_project_tabs_collapsible_forms_and_raid_matrix",
+        "test_project_onboarding_full_tabs_progress_health_and_archive_ui",
+        "test_dashboard_and_progress_charts_render"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/projects/{project_id}/deliverables/{item_id}",
+      "covered_by": [
+        "test_project_tabs_collapsible_forms_and_raid_matrix",
+        "test_project_onboarding_full_tabs_progress_health_and_archive_ui",
+        "test_dashboard_and_progress_charts_render"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/projects/{project_id}/edit",
+      "covered_by": [
+        "test_project_tabs_collapsible_forms_and_raid_matrix",
+        "test_project_onboarding_full_tabs_progress_health_and_archive_ui",
+        "test_dashboard_and_progress_charts_render",
+        "test_ui_manifest_pages_load"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/projects/{project_id}/edit",
+      "covered_by": [
+        "test_project_tabs_collapsible_forms_and_raid_matrix",
+        "test_project_onboarding_full_tabs_progress_health_and_archive_ui",
+        "test_dashboard_and_progress_charts_render"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/projects/{project_id}/health-override",
+      "covered_by": [
+        "test_project_tabs_collapsible_forms_and_raid_matrix",
+        "test_project_onboarding_full_tabs_progress_health_and_archive_ui",
+        "test_dashboard_and_progress_charts_render"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/projects/{project_id}/health/recalculate",
+      "covered_by": [
+        "test_project_tabs_collapsible_forms_and_raid_matrix",
+        "test_project_onboarding_full_tabs_progress_health_and_archive_ui",
+        "test_dashboard_and_progress_charts_render"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/projects/{project_id}/progress-config",
+      "covered_by": [
+        "test_project_tabs_collapsible_forms_and_raid_matrix",
+        "test_project_onboarding_full_tabs_progress_health_and_archive_ui",
+        "test_dashboard_and_progress_charts_render"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/projects/{project_id}/progress-override",
+      "covered_by": [
+        "test_project_tabs_collapsible_forms_and_raid_matrix",
+        "test_project_onboarding_full_tabs_progress_health_and_archive_ui",
+        "test_dashboard_and_progress_charts_render"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/projects/{project_id}/snapshots",
+      "covered_by": [
+        "test_project_tabs_collapsible_forms_and_raid_matrix",
+        "test_project_onboarding_full_tabs_progress_health_and_archive_ui",
+        "test_dashboard_and_progress_charts_render"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/projects/{project_id}/status",
+      "covered_by": [
+        "test_project_tabs_collapsible_forms_and_raid_matrix",
+        "test_project_onboarding_full_tabs_progress_health_and_archive_ui",
+        "test_dashboard_and_progress_charts_render"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/raid",
+      "covered_by": [
+        "test_project_tabs_collapsible_forms_and_raid_matrix",
+        "test_raid_create_edit_and_archive_all_kinds_ui",
+        "test_daily_entry_quick_hours_capacity_bar_and_risk_preview",
+        "test_ui_manifest_pages_load"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/raid/new",
+      "covered_by": [
+        "test_project_tabs_collapsible_forms_and_raid_matrix",
+        "test_raid_create_edit_and_archive_all_kinds_ui",
+        "test_daily_entry_quick_hours_capacity_bar_and_risk_preview",
+        "test_ui_manifest_pages_load"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/raid/partials/action-links",
+      "covered_by": [
+        "test_project_tabs_collapsible_forms_and_raid_matrix",
+        "test_raid_create_edit_and_archive_all_kinds_ui",
+        "test_daily_entry_quick_hours_capacity_bar_and_risk_preview",
+        "test_ui_manifest_pages_load"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/raid/{kind}",
+      "covered_by": [
+        "test_project_tabs_collapsible_forms_and_raid_matrix",
+        "test_raid_create_edit_and_archive_all_kinds_ui",
+        "test_daily_entry_quick_hours_capacity_bar_and_risk_preview"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/raid/{kind}/{item_id}",
+      "covered_by": [
+        "test_project_tabs_collapsible_forms_and_raid_matrix",
+        "test_raid_create_edit_and_archive_all_kinds_ui",
+        "test_daily_entry_quick_hours_capacity_bar_and_risk_preview",
+        "test_ui_manifest_pages_load"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/raid/{kind}/{item_id}",
+      "covered_by": [
+        "test_project_tabs_collapsible_forms_and_raid_matrix",
+        "test_raid_create_edit_and_archive_all_kinds_ui",
+        "test_daily_entry_quick_hours_capacity_bar_and_risk_preview"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/raid/{kind}/{item_id}/archive",
+      "covered_by": [
+        "test_project_tabs_collapsible_forms_and_raid_matrix",
+        "test_raid_create_edit_and_archive_all_kinds_ui",
+        "test_daily_entry_quick_hours_capacity_bar_and_risk_preview"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/register",
+      "covered_by": [
+        "test_registration_activation_and_forced_password_change",
+        "test_auth_split_layout_and_login_error_feedback",
+        "test_ui_manifest_pages_load"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/register",
+      "covered_by": [
+        "test_registration_activation_and_forced_password_change",
+        "test_auth_split_layout_and_login_error_feedback"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/reports",
+      "covered_by": [
+        "test_admin_configuration_reports_and_audit_ui",
+        "test_ui_manifest_pages_load"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/reports/export/{dataset}.csv",
+      "covered_by": [
+        "test_admin_configuration_reports_and_audit_ui",
+        "test_ui_manifest_pages_load"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/roles/request",
+      "covered_by": [
+        "test_admin_ui_pending_activation_role_temp_password_and_deactivate",
+        "test_ui_manifest_pages_load"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/roles/request",
+      "covered_by": [
+        "test_admin_ui_pending_activation_role_temp_password_and_deactivate"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/search/activity",
+      "covered_by": [
+        "test_search_role_visibility_and_mobile_navigation",
+        "test_ui_manifest_pages_load"
+      ]
+    }
+  ]
+}

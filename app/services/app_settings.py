@@ -4,7 +4,6 @@ Every business threshold is read through `load()` so it is defined in exactly on
 """
 
 from dataclasses import dataclass
-from datetime import time
 from typing import Any
 
 from sqlalchemy import select
@@ -134,10 +133,6 @@ def coerce(key: str, raw: str) -> Any:
             if raw.lower() not in {"true", "false", "1", "0", "on", "off", "yes", "no"}:
                 raise ValueError
             return raw.lower() in {"true", "1", "on", "yes"}
-        if spec.kind == "time":
-            hours, minutes = raw.split(":")
-            time(int(hours), int(minutes))
-            return f"{int(hours):02d}:{int(minutes):02d}"
         if spec.kind == "list":
             values = sorted({int(part) for part in raw.split(",") if part.strip()})
             if not values or any(not 0 <= value <= 6 for value in values):

@@ -51,7 +51,7 @@ def _target_phase(name: str | None) -> str:
 
 
 def _remap_project_phases(bind: sa.Connection) -> None:
-    now = datetime.now(UTC)
+    now = datetime.now(UTC).isoformat()
     project_ids = [row[0] for row in bind.execute(sa.text("SELECT id FROM projects")).all()]
     for project_id in project_ids:
         rows = bind.execute(

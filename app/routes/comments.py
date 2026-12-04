@@ -70,7 +70,7 @@ def _authorize_comment_target(ctx: PageContext, entity_type: str, entity_id: int
         "action_item": ActionItem,
     }
     model = raid_models.get(entity_type)
-    if model is None:
+    if model is None:  # pragma: no cover - every comment entity type is handled above
         raise DomainError("not_found", "Unknown comment target.", status_code=404)
     item = ctx.session.get(model, entity_id)
     if item is None or item.archived_at is not None:

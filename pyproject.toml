@@ -70,7 +70,7 @@ module = ["alembic.*", "slowapi.*", "limits.*", "axe_playwright_python.*"]
 ignore_missing_imports = true
 
 [tool.pytest.ini_options]
-testpaths = ["tests"]
+testpaths = ["tests/unit", "tests/integration", "tests/e2e"]
 addopts = "-ra"
 timeout = 60
 filterwarnings = [
