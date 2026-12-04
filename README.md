@@ -8,6 +8,73 @@ The application is deterministic: every figure comes from documented formulas, S
 thresholds. It contains **no AI, LLM, machine-learning, embedding, vector-search or semantic-search functionality**,
 and `tools/check_no_ai.py` (run as part of the test suite) fails the build if any is introduced.
 
+## Run locally (development quick start)
+
+Prerequisites: Windows 10/11, Python 3.12 or 3.13, and internet access for the first dependency install.
+
+The app can run from any user-writable folder. The examples below use `C:\dev\daily-tracker`. Do not copy an
+existing `.venv` or `__pycache__` folder from another machine; run setup on the target machine so the environment is
+created locally.
+
+1. Copy or clone the project into a folder such as `C:\dev\daily-tracker`, then open a terminal in that folder.
+
+   PowerShell:
+
+   ```powershell
+   Set-Location "C:\dev\daily-tracker"
+   ```
+
+   Command Prompt:
+
+   ```bat
+   cd /d "C:\dev\daily-tracker"
+   ```
+
+2. Run the one-time setup. This creates `.venv`, installs the pinned dependencies, copies `.env.example` to `.env`
+   when needed, applies database migrations, and seeds the default data.
+
+   PowerShell:
+
+   ```powershell
+   .\scripts\setup.ps1
+   ```
+
+   Command Prompt:
+
+   ```bat
+   scripts\setup.bat
+   ```
+
+3. Review `.env`. For development the defaults work, but set a unique `SESSION_SECRET` of at least 32 random
+   characters before sharing the app with other machines. The database, backup, and archive paths are relative, so
+   the folder can be moved between machines.
+
+4. Start the app.
+
+   PowerShell:
+
+   ```powershell
+   .\scripts\run.ps1
+   ```
+
+   Command Prompt:
+
+   ```bat
+   scripts\run.bat
+   ```
+
+   `run.ps1`/`run.bat` also performs setup automatically when the virtual environment or database is missing, so a
+   fresh checkout can often be started with just this command.
+
+5. Open http://127.0.0.1:8000 in a browser. The first development database initializes the Admin account as
+   **admin / admin**; change the password at first sign-in.
+
+6. Stop the app with `Ctrl+C` in the terminal.
+
+The `.bat` scripts in `scripts/` mirror the `.ps1` scripts: `setup.bat`, `run.bat`, `test.bat`, `backup.bat`, and
+`restore.bat`. They accept the same arguments, for example `scripts\test.bat -SkipBrowser` or
+`scripts\test.bat -BrowserChannel chrome`.
+
 ## Features
 
 - **Daily entries** — one per engineer per day; non-project time (leave, holiday, meetings, training, admin, support,
@@ -61,11 +128,20 @@ docs/       design and guides   tools/   check_no_ai.py      scripts/  setup · 
 
 ### Prepare the app and configure `.env`
 
-In PowerShell, change to the project directory and prepare Python dependencies and `.env`:
+Using PowerShell or Command Prompt, change to the project directory and prepare Python dependencies and `.env`.
+
+PowerShell:
 
 ```powershell
 Set-Location <installation folder>
 .\scripts\setup.ps1 -PrepareOnly
+```
+
+Command Prompt:
+
+```bat
+cd /d <installation folder>
+scripts\setup.bat -PrepareOnly
 ```
 
 If `.env` does not exist, setup copies `.env.example`. Edit `.env` and set:
@@ -87,14 +163,13 @@ The launcher checks schema/default-data readiness and starts the app. On a new e
 applies migrations and seeds the default roles and lookup data. Open the configured `APP_HOST` and `APP_PORT` address
 (the default is http://127.0.0.1:8000). Stop the app with Ctrl+C.
 
-For a new development database, create the convenient Admin account after the first startup:
+The first database initialization in development now creates `admin` / `admin` and requires a password change at
+first sign-in. Never use that credential outside development. The explicit development bootstrap command remains
+available and is idempotent:
 
 ```powershell
 .\.venv\Scripts\python.exe -m app.cli seed-dev-admin
 ```
-
-It creates `admin` / `admin` and requires a password change at first sign-in. Never use that credential outside
-development.
 
 The app is bound to `127.0.0.1` by default. To allow colleagues to connect, set `APP_HOST` in `.env` to this
 computer's corporate interface address and follow [Reaching the app from other VDIs](#reaching-the-app-from-other-vdis).
