@@ -1020,28 +1020,86 @@ def test_axe_sweep_across_screens_both_themes(
     login(page, live_server, "manager")
     page.evaluate("theme => localStorage.setItem('dt-theme', theme)", theme)
     axe = Axe()
-    paths = [
+    manager_paths = [
         "/",
         "/entries",
+        "/entries?week=2026-11-16",
         f"/entries/{entry_id}",
         "/entries/new?work_date=2026-11-30",
         "/projects",
         f"/projects/{project_id}",
+        f"/projects/{project_id}?tab=team",
+        f"/projects/{project_id}?tab=capacity",
+        f"/projects/{project_id}?tab=plan",
+        f"/projects/{project_id}?tab=progress",
+        f"/projects/{project_id}?tab=health",
+        f"/projects/{project_id}?tab=raid",
+        f"/projects/{project_id}?tab=followups",
+        f"/projects/{project_id}?tab=activity",
+        f"/projects/{project_id}?tab=history",
+        "/projects/progress",
+        "/project-requests",
         "/raid?tab=risks",
+        "/raid?tab=blockers",
+        "/raid?tab=dependencies",
+        "/raid?tab=actions",
         "/followups",
+        "/followups/new",
         "/search/activity",
         "/reports",
         "/capacity",
         "/notifications",
+        "/roles/request",
     ]
     failures: list[tuple[str, str]] = []
-    for path in paths:
-        page.goto(f"{live_server}{path}", wait_until="networkidle")
-        results = axe.run(page)
-        if results.violations_count:
-            failures.append((path, results.generate_report()))
+
+    def audit(paths: list[str]) -> None:
+        for path in paths:
+            page.goto(f"{live_server}{path}", wait_until="networkidle")
+            results = axe.run(page)
+            if results.violations_count:
+                failures.append((path, results.generate_report()))
+
+    audit(manager_paths)
+
+    # Open menus and expanded details are audited too.
+    page.goto(f"{live_server}/", wait_until="networkidle")
+    page.click("#sidebar-user-toggle")
+    results = axe.run(page)
+    if results.violations_count:
+        failures.append(("/#sidebar-user-menu", results.generate_report()))
+    page.keyboard.press("Escape")
+
+    sign_out(page)
+    login(page, live_server, "admin1")
+    audit(
+        [
+            "/admin",
+            "/admin/users",
+            "/admin/roles",
+            "/admin/lookups/activity-types",
+            "/admin/settings",
+            "/admin/calendar",
+            "/admin/backups",
+            "/audit",
+        ]
+    )
+    audit(["/entries/999999"])
+
+    # Inline validation error state.
+    page.goto(f"{live_server}/projects/onboard", wait_until="networkidle")
+    page.click("button:has-text('Onboard project')")
+    results = axe.run(page)
+    if results.violations_count:
+        failures.append(("/projects/onboard (errors)", results.generate_report()))
+
     assert not failures, "\n\n".join(f"{path} ({theme})\n{report}" for path, report in failures)
-    assert console_errors == []
+    sign_out(page)
+    # The sweep deliberately visits a 404 page and submits an empty form (422).
+    assert all(
+        "404 (Not Found)" in error or "422 (Unprocessable Content)" in error
+        for error in console_errors
+    )
 
 
 def test_notification_bell_dropdown_and_inbox(

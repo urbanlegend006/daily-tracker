@@ -522,7 +522,7 @@ summary:focus-visible,
 .sidebar-user-action:hover,
 .sidebar-user-action:focus-visible {
   background: var(--dt-accent-subtle);
-  color: var(--dt-text-link);
+  color: var(--dt-text-primary);
 }
 
 @media (min-width: 992px) {
