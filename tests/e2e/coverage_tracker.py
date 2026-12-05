@@ -17,6 +17,7 @@ TEMPLATE_LEDGER = LEDGER_DIR / "templates.json"
 FIELD_LEDGER = LEDGER_DIR / "fields.json"
 SCRIPT_LEDGER = LEDGER_DIR / "scripts.json"
 ACTOR_LEDGER = LEDGER_DIR / "actors.json"
+SERVER_ERROR_LEDGER = LEDGER_DIR / "server_errors.json"
 
 # Pages reachable without signing in.
 ANONYMOUS_PATHS = {"/login", "/register", "/forgot-password"}
@@ -29,6 +30,8 @@ RECORDED_FIELDS: set[str] = set()
 RECORDED_SCRIPTS: set[str] = set()
 # actor role levels that performed browser actions (`anon`, `engineer`, `lead`, `manager`, `admin`)
 RECORDED_ACTORS: set[str] = set()
+# (method, status, path) responses with a 5xx status
+RECORDED_SERVER_ERRORS: set[tuple[str, int, str]] = set()
 
 
 def note_request(request: object) -> None:
@@ -49,6 +52,20 @@ def note_request(request: object) -> None:
     if parsed.path in ANONYMOUS_PATHS:
         RECORDED_ACTORS.add("anon")
     RECORDED.add((str(method).upper(), parsed.path, parsed.query))
+
+
+def note_response(response: object) -> None:
+    """Record any server-side error response (5xx)."""
+    try:
+        url = getattr(response, "url", "")
+        status = int(getattr(response, "status", 0))
+        method = getattr(response, "request", None)
+        method_name = str(getattr(method, "method", "GET")).upper()
+        parsed = urlparse(str(url))
+    except Exception:  # defensive for non-response objects
+        return
+    if status >= 500 and parsed.path.startswith("/") and not parsed.path.startswith("/static"):
+        RECORDED_SERVER_ERRORS.add((method_name, status, parsed.path))
 
 
 def write_ledger() -> None:
@@ -137,3 +154,18 @@ def read_actors() -> set[str] | None:
     if not ACTOR_LEDGER.exists():
         return None
     return set(json.loads(ACTOR_LEDGER.read_text(encoding="utf-8")))
+
+
+def write_server_errors() -> None:
+    LEDGER_DIR.mkdir(parents=True, exist_ok=True)
+    SERVER_ERROR_LEDGER.write_text(
+        json.dumps(sorted([list(item) for item in RECORDED_SERVER_ERRORS])),
+        encoding="utf-8",
+    )
+
+
+def read_server_errors() -> set[tuple[str, int, str]] | None:
+    if not SERVER_ERROR_LEDGER.exists():
+        return None
+    data = json.loads(SERVER_ERROR_LEDGER.read_text(encoding="utf-8"))
+    return {(row[0], int(row[1]), row[2]) for row in data}

@@ -4,7 +4,8 @@ Runs after the browser suite. Fails when an app UI route, a navigation target, a
 project-detail tab, a template, a form field, a static JS module, or an actor role
 level was not exercised during the browser run and is not in the shrinking
 allowlist, or when an allowlisted item is now covered (stale entry). A static
-inventory also fails when a form or htmx control targets no app route.
+inventory also fails when a form or htmx control targets no app route, and the
+server-error ledger fails on any unexpected 5xx response.
 """
 
 from __future__ import annotations
@@ -194,6 +195,17 @@ def test_every_actor_level_exercised() -> None:
         pytest.skip("actor ledger not found; run the browser suite first")
     missing = ACTOR_LEVELS - actors
     assert not missing, f"Actor levels never exercised: {sorted(missing)}"
+
+
+def test_no_unexpected_server_errors() -> None:
+    errors = coverage_tracker.read_server_errors()
+    if errors is None:
+        pytest.skip("server-error ledger not found; run the browser suite first")
+    expected = {tuple(item) for item in _allowlist().get("expected_server_errors", [])}
+    assert errors == expected, (
+        f"Unexpected 5xx: {sorted(errors - expected)};"
+        f" expected but missing: {sorted(expected - errors)}"
+    )
 
 
 class _Stub:

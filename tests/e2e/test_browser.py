@@ -44,16 +44,19 @@ def _write_coverage_ledger() -> Iterator[None]:
     coverage_tracker.RECORDED_FIELDS.clear()
     coverage_tracker.RECORDED_SCRIPTS.clear()
     coverage_tracker.RECORDED_ACTORS.clear()
+    coverage_tracker.RECORDED_SERVER_ERRORS.clear()
     yield
     coverage_tracker.write_ledger()
     coverage_tracker.write_fields()
     coverage_tracker.write_scripts()
     coverage_tracker.write_actors()
+    coverage_tracker.write_server_errors()
 
 
 @pytest.fixture(autouse=True)
 def _record_coverage(page: Page) -> None:
     page.on("request", coverage_tracker.note_request)
+    page.on("response", coverage_tracker.note_response)
 
 
 _FIELD_INIT = """

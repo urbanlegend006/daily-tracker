@@ -4,5 +4,8 @@
   "allowed_nav_missing": [],
   "allowed_templates_missing": [],
   "allowed_missing": [],
-  "allowed_fields_missing": []
+  "allowed_fields_missing": [],
+  "expected_server_errors": [
+    ["POST", 503, "/entries"]
+  ]
 }
