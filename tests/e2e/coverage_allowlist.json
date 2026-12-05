@@ -1,0 +1,26 @@
+{
+  "description": "UI routes not yet exercised by the browser suite. Must shrink to an empty list by Phase F; the gate fails on any new gap and on any stale (now-covered) entry.",
+  "allowed_missing": [
+    ["GET", "/admin/project-requests"],
+    ["GET", "/followups/partials/project-context"],
+    ["GET", "/project-requests"],
+    ["POST", "/admin/lookups/{table}/{item_id}"],
+    ["POST", "/admin/password-resets/{request_id}/approve"],
+    ["POST", "/admin/password-resets/{request_id}/reject"],
+    ["POST", "/admin/project-requests/{request_id}/approve"],
+    ["POST", "/admin/project-requests/{request_id}/reject"],
+    ["POST", "/admin/role-requests/{request_id}/approve"],
+    ["POST", "/admin/role-requests/{request_id}/reject"],
+    ["POST", "/admin/roles/{role_id}"],
+    ["POST", "/admin/users/{user_id}/unlock"],
+    ["POST", "/followups/{followup_id}/archive"],
+    ["POST", "/followups/{followup_id}/phase"],
+    ["POST", "/notifications/{notification_id}/open"],
+    ["POST", "/notifications/{notification_id}/read"],
+    ["POST", "/project-requests"],
+    ["POST", "/projects/{project_id}/assignments/{item_id}"],
+    ["POST", "/projects/{project_id}/deliverables/{item_id}"],
+    ["POST", "/projects/{project_id}/on-hold"],
+    ["POST", "/projects/{project_id}/progress-override"]
+  ]
+}

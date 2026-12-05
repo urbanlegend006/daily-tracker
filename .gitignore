@@ -51,3 +51,5 @@ dist/
 .idea/
 .DS_Store
 Thumbs.db
+
+tests/e2e/.coverage_data/

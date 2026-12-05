@@ -16,6 +16,7 @@ from pathlib import Path
 import pytest
 
 from tests.conftest import TEST_PASSWORD
+from tests.e2e import coverage_tracker
 
 playwright_api = pytest.importorskip("playwright.sync_api")
 Page = playwright_api.Page
@@ -24,6 +25,18 @@ axe_api = pytest.importorskip("axe_playwright_python.sync_playwright")
 Axe = axe_api.Axe
 
 ROOT = Path(__file__).resolve().parents[2]
+
+
+@pytest.fixture(scope="session", autouse=True)
+def _write_coverage_ledger() -> Iterator[None]:
+    coverage_tracker.RECORDED_ROUTES.clear()
+    yield
+    coverage_tracker.write_ledger()
+
+
+@pytest.fixture(autouse=True)
+def _record_coverage(page: Page) -> None:
+    page.on("request", coverage_tracker.note_request)
 
 
 def _free_port() -> int:
