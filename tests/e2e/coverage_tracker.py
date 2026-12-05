@@ -15,11 +15,20 @@ LEDGER_DIR = Path(__file__).resolve().parent / ".coverage_data"
 ROUTE_LEDGER = LEDGER_DIR / "routes.json"
 TEMPLATE_LEDGER = LEDGER_DIR / "templates.json"
 FIELD_LEDGER = LEDGER_DIR / "fields.json"
+SCRIPT_LEDGER = LEDGER_DIR / "scripts.json"
+ACTOR_LEDGER = LEDGER_DIR / "actors.json"
+
+# Pages reachable without signing in.
+ANONYMOUS_PATHS = {"/login", "/register", "/forgot-password"}
 
 # (method, path, raw_query)
 RECORDED: set[tuple[str, str, str]] = set()
 # field `name` identifiers that were interacted with in the browser
 RECORDED_FIELDS: set[str] = set()
+# static JS module filenames loaded by the shell
+RECORDED_SCRIPTS: set[str] = set()
+# actor role levels that performed browser actions (`anon`, `engineer`, `lead`, `manager`, `admin`)
+RECORDED_ACTORS: set[str] = set()
 
 
 def note_request(request: object) -> None:
@@ -32,8 +41,13 @@ def note_request(request: object) -> None:
         return
     if not parsed.path.startswith("/"):
         return
+    if parsed.path.startswith("/static/js/"):
+        RECORDED_SCRIPTS.add(parsed.path.rsplit("/", 1)[-1])
+        return
     if parsed.path.startswith("/static") or parsed.path.startswith("/api"):
         return
+    if parsed.path in ANONYMOUS_PATHS:
+        RECORDED_ACTORS.add("anon")
     RECORDED.add((str(method).upper(), parsed.path, parsed.query))
 
 
@@ -95,3 +109,31 @@ def read_fields() -> set[str] | None:
     if not FIELD_LEDGER.exists():
         return None
     return set(json.loads(FIELD_LEDGER.read_text(encoding="utf-8")))
+
+
+def note_actor(role: str) -> None:
+    """Record the role level of the signed-in browser actor."""
+    if role:
+        RECORDED_ACTORS.add(role)
+
+
+def write_scripts() -> None:
+    LEDGER_DIR.mkdir(parents=True, exist_ok=True)
+    SCRIPT_LEDGER.write_text(json.dumps(sorted(RECORDED_SCRIPTS)), encoding="utf-8")
+
+
+def read_scripts() -> set[str] | None:
+    if not SCRIPT_LEDGER.exists():
+        return None
+    return set(json.loads(SCRIPT_LEDGER.read_text(encoding="utf-8")))
+
+
+def write_actors() -> None:
+    LEDGER_DIR.mkdir(parents=True, exist_ok=True)
+    ACTOR_LEDGER.write_text(json.dumps(sorted(RECORDED_ACTORS)), encoding="utf-8")
+
+
+def read_actors() -> set[str] | None:
+    if not ACTOR_LEDGER.exists():
+        return None
+    return set(json.loads(ACTOR_LEDGER.read_text(encoding="utf-8")))

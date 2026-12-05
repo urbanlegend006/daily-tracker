@@ -26,14 +26,29 @@ Axe = axe_api.Axe
 
 ROOT = Path(__file__).resolve().parents[2]
 
+# Sample sign-ins mapped to their seeded role level. Anonymous access is recorded
+# automatically by the coverage tracker when an auth page is requested.
+ROLE_BY_USER = {
+    "admin1": "admin",
+    "admin2": "admin",
+    "validation-lead": "lead",
+    "manager": "manager",
+    "john": "engineer",
+    "engineer2": "engineer",
+}
+
 
 @pytest.fixture(scope="session", autouse=True)
 def _write_coverage_ledger() -> Iterator[None]:
     coverage_tracker.RECORDED.clear()
     coverage_tracker.RECORDED_FIELDS.clear()
+    coverage_tracker.RECORDED_SCRIPTS.clear()
+    coverage_tracker.RECORDED_ACTORS.clear()
     yield
     coverage_tracker.write_ledger()
     coverage_tracker.write_fields()
+    coverage_tracker.write_scripts()
+    coverage_tracker.write_actors()
 
 
 @pytest.fixture(autouse=True)
@@ -148,6 +163,9 @@ def console_errors(page: Page) -> list[str]:
 
 def login(page: Page, base: str, username: str, password: str = TEST_PASSWORD) -> None:
     """Sign in a sample user (their sign-in email is `<username>.sample@pfizer.com`)."""
+    role = ROLE_BY_USER.get(username)
+    if role:
+        coverage_tracker.note_actor(role)
     page.goto(f"{base}/login")
     page.fill("#f-email", f"{username}.sample@pfizer.com")
     page.fill("#f-password", password)

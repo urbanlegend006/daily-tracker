@@ -1,7 +1,8 @@
-"""Phase B coverage gate (execution-based axes 1 and 6).
+"""Phase B coverage gate (execution-based axes).
 
-Runs after the browser suite. Fails when an app UI route, a navigation target, or a
-project-detail tab was not exercised during the browser run and is not in the shrinking
+Runs after the browser suite. Fails when an app UI route, a navigation target, a
+project-detail tab, a template, a form field, a static JS module, or an actor role
+level was not exercised during the browser run and is not in the shrinking
 allowlist, or when an allowlisted item is now covered (stale entry).
 """
 
@@ -20,7 +21,9 @@ from tests.e2e import coverage_tracker
 
 ALLOWLIST = Path(__file__).resolve().parent / "coverage_allowlist.json"
 TEMPLATES_DIR = Path(__file__).resolve().parents[2] / "app" / "templates"
+SCRIPTS_DIR = Path(__file__).resolve().parents[2] / "app" / "static" / "js"
 EXCLUDED = {"/health"}
+ACTOR_LEVELS = {"anon", "engineer", "lead", "manager", "admin"}
 
 
 def _allowlist() -> dict:
@@ -172,3 +175,20 @@ def test_every_form_field_exercised() -> None:
     assert not sorted(allowed & fields), (
         f"Allowlisted field but now exercised: {sorted(allowed & fields)}"
     )
+
+
+def test_every_script_module_loaded() -> None:
+    loaded = coverage_tracker.read_scripts()
+    if loaded is None:
+        pytest.skip("script ledger not found; run the browser suite first")
+    expected = {path.name for path in SCRIPTS_DIR.glob("*.js")}
+    missing = expected - loaded
+    assert not missing, f"JS modules never loaded by the shell: {sorted(missing)}"
+
+
+def test_every_actor_level_exercised() -> None:
+    actors = coverage_tracker.read_actors()
+    if actors is None:
+        pytest.skip("actor ledger not found; run the browser suite first")
+    missing = ACTOR_LEVELS - actors
+    assert not missing, f"Actor levels never exercised: {sorted(missing)}"
