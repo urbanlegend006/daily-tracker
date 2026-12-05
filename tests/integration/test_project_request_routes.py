@@ -67,24 +67,13 @@ def test_admin_reject_requires_reason_then_deletes(env: Env) -> None:
     assert not _pending(env)
 
 
-def test_archive_request_route_and_admin_approval(env: Env) -> None:
+def test_deprecated_archive_request_route_is_gone(env: Env) -> None:
     env.login("manager")
     with env.sessions() as session:
         p2 = session.scalar(select(Project).where(Project.code == "P2"))
     assert p2 is not None
-    first = env.post(f"/project-requests/{p2.id}/archive", {"reason": "Retire P2"})
-    assert first.status_code == 303
-    # Repeating is caught gracefully.
-    second = env.post(f"/project-requests/{p2.id}/archive", {"reason": "Retire P2 again"})
-    assert second.status_code == 303
-
-    request_row = _pending(env)[0]
-    env.login("admin1")
-    approved = env.post(f"/admin/project-requests/{request_row.id}/approve", {})
-    assert approved.status_code == 303
-    with env.sessions() as session:
-        refreshed = session.get(Project, p2.id)
-    assert refreshed is not None and refreshed.archived_at is not None
+    response = env.post(f"/project-requests/{p2.id}/archive", {"reason": "Retire P2"})
+    assert response.status_code == 404
 
 
 def test_admin_review_missing_request_is_not_found(env: Env) -> None:

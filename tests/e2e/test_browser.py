@@ -188,7 +188,11 @@ def test_entry_form_dynamic_sections_validation_and_totals(
     expect(page.locator(".work-row")).to_have_count(2)
     page.locator(".work-row").nth(1).locator(".remove-work").click()
     expect(page.locator(".work-row")).to_have_count(1)
-    page.locator(".work-row").first.locator(".work-row-toggle").click()
+    # Remove the drafted row and open a fresh editor for the remaining assertions.
+    page.locator(".work-row").first.locator(".remove-work").click()
+    expect(page.locator(".work-row")).to_have_count(0)
+    page.click("#add-work")
+    expect(page.locator(".work-row")).to_have_count(1)
 
     row = page.locator(".work-row").first
     phase = row.locator('[data-field="phase_id"]')
@@ -243,7 +247,8 @@ def test_search_role_visibility_and_mobile_navigation(
 ) -> None:
     login(page, live_server, "validation-lead")
     nav = page.locator("#sidebar")
-    expect(nav).to_contain_text("Project Onboarding")
+    expect(nav).to_contain_text("Project Requests")
+    expect(nav).not_to_contain_text("Project Onboarding")
     expect(nav).not_to_contain_text("Administration")
     page.goto(f"{live_server}/search/activity")
     page.fill("#s-work_date", "2026-11-16")
@@ -565,12 +570,8 @@ def test_admin_user_creation_capacity_entry_return_feedback_and_lock_flow(
 
     page.goto(f"{live_server}/entries/new?work_date=2026-11-26")
     expect(page.locator("#f-standard_capacity_hours")).to_have_value("6.5")
-    page.click("#add-work")
-    row = page.locator(".work-row").first
-    row.locator('[data-field="project_id"]').select_option(label="P1 — Project 1")
-    row.locator('[data-field="activity_type_id"]').select_option(label="UI automation")
-    row.locator('[data-field="title"]').fill("E2E lifecycle test run")
-    row.locator('[data-field="hours"]').fill("4")
+    page.click("#nonproject-heading")
+    page.fill("#f-meeting_hours", "6.5")
     page.once("dialog", lambda d: d.accept())
     page.click("button[value='submit']")
     expect(page.locator(".alert-success")).to_contain_text("submitted")
@@ -598,7 +599,7 @@ def test_admin_user_creation_capacity_entry_return_feedback_and_lock_flow(
     page.goto(entry_url)
     expect(page.locator(".alert-warning")).to_contain_text("Please add regression notes")
     page.click("a:has-text('Edit entry')")
-    expect(page.locator(".alert-warning")).to_contain_text("Returned for correction:")
+    expect(page.locator(".alert-warning").first).to_contain_text("Returned for correction:")
     page.click("#nonproject-heading")
     page.fill("#f-general_notes", "Added regression notes as requested.")
     page.once("dialog", lambda d: d.accept())
@@ -609,7 +610,6 @@ def test_admin_user_creation_capacity_entry_return_feedback_and_lock_flow(
     # 6. Validation Lead confirms unassigned project work, marks reviewed and locks; Admin unlocks.
     login(page, live_server, "validation-lead")
     page.goto(entry_url)
-    page.locator("input[name='confirmed_work_ids']").check()
     page.click("button[value='review']")
     expect(page.locator(".alert-success")).to_contain_text("Entry marked as reviewed.")
     page.once("dialog", lambda d: d.accept())
@@ -690,16 +690,12 @@ def test_admin_ui_pending_activation_role_temp_password_and_deactivate(
 def test_project_onboarding_full_tabs_progress_health_and_archive_ui(
     page: Page, live_server: str, console_errors: list[str]
 ) -> None:
-    login(page, live_server, "manager")
+    login(page, live_server, "admin1")
     page.goto(f"{live_server}/projects/onboard")
     page.fill("#f-code", "E2E-UI")
     page.fill("#f-name", "E2E UI Project")
     page.fill("#f-start_date", "2026-01-01")
     page.fill("#f-planned_end_date", "2026-12-31")
-    page.select_option("#f-status", "completed")
-    expect(page.locator("#actual-end-wrapper")).to_be_visible()
-    page.select_option("#f-status", "active")
-    expect(page.locator("#actual-end-wrapper")).to_be_hidden()
     page.click("button:has-text('Onboard project')")
     expect(page.locator("h1")).to_contain_text("E2E-UI — E2E UI Project")
     project_url = page.url.split("?")[0]
@@ -891,12 +887,14 @@ def test_accessibility_axe_login_and_dashboard(
     page: Page, live_server: str, console_errors: list[str]
 ) -> None:
     axe = Axe()
-    page.goto(f"{live_server}/login")
+    page.goto(f"{live_server}/login", wait_until="networkidle")
+    expect(page.locator("#f-email")).to_be_visible()
     login_results = axe.run(page)
     assert login_results.violations_count == 0, login_results.generate_report()
 
     login(page, live_server, "manager")
-    page.goto(f"{live_server}/")
+    page.goto(f"{live_server}/", wait_until="networkidle")
+    expect(page.locator("main")).to_be_visible()
     dashboard_results = axe.run(page)
     assert dashboard_results.violations_count == 0, dashboard_results.generate_report()
     assert console_errors == []

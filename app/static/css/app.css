@@ -1477,3 +1477,9 @@ details > summary {
   outline-offset: 2px;
   border-radius: 50%;
 }
+
+/* Auth hero: keep helper text at full opacity so it meets 4.5:1 on the solid accent. */
+.auth-hero .opacity-75,
+.auth-hero .opacity-90 {
+  opacity: 1 !important;
+}

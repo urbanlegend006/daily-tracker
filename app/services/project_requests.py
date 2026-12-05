@@ -1,17 +1,35 @@
-"""Project creation and archive request workflow (BE-3).
+"""Project creation request workflow.
 
-Managers/Leads submit requests; the Admin approves or rejects. Approval of a create
-request creates an Active project; approval of an archive request archives the project
-(guarded by the project version). Rejected requests are deleted; the audit log keeps the
-decision and reason. Requesters are notified of the outcome.
+Managers and Leads submit creation requests; the Admin approves or rejects. Approval
+activates the project. Rejected requests are deleted; the audit log keeps the decision
+and reason. Requesters are notified of the outcome. Archiving is an Admin action
+(`project.archive`), not a request.
 """
 
 from fastapi import Request
-from sqlalchemy import select
+from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
-from app.domain.errors import DomainError, check_version
-from app.models import Project, ProjectRequest, User
+from app.domain.errors import DomainError
+from app.models import (
+    ActionItem,
+    Blocker,
+    Dependency,
+    FailureFollowUp,
+    Project,
+    ProjectAssignment,
+    ProjectDeliverable,
+    ProjectHealthHistory,
+    ProjectMilestone,
+    ProjectPhase,
+    ProjectProgressConfiguration,
+    ProjectProgressSnapshot,
+    ProjectRequest,
+    ProjectStatusHistory,
+    ProjectWorkEntry,
+    Risk,
+    User,
+)
 from app.permissions.policy import Access
 from app.schemas.projects import ProjectInput
 from app.services import notifications
@@ -65,6 +83,46 @@ def _notify_requester(
     )
 
 
+def _code_in_use(session: Session, code: str) -> bool:
+    """A code is taken by an existing project or a request still waiting for a decision."""
+    normalised = code.upper()
+    if session.scalar(select(Project.id).where(Project.code == normalised)) is not None:
+        return True
+    pending_codes = session.scalars(
+        select(ProjectRequest.payload).where(
+            ProjectRequest.request_type == "create",
+            ProjectRequest.status == "pending",
+        )
+    ).all()
+    return any(
+        isinstance(payload, dict) and str(payload.get("code", "")).upper() == normalised
+        for payload in pending_codes
+    )
+
+
+def _delete_hidden_project(session: Session, project_id: int) -> None:
+    """Remove a migrated (hidden) pending project and its rows in FK-safe order.
+
+    Children with ON DELETE RESTRICT on `projects` (deliverables, milestones, work
+    entries, assignments, snapshots, health history) must be removed explicitly first.
+    """
+    for entity in (ActionItem, FailureFollowUp, Risk, Blocker, Dependency):
+        session.execute(delete(entity).where(entity.project_id == project_id))
+    for child in (
+        ProjectWorkEntry,
+        ProjectDeliverable,
+        ProjectMilestone,
+        ProjectAssignment,
+        ProjectProgressSnapshot,
+        ProjectHealthHistory,
+        ProjectPhase,
+        ProjectStatusHistory,
+        ProjectProgressConfiguration,
+    ):
+        session.execute(delete(child).where(child.project_id == project_id))
+    session.execute(delete(Project).where(Project.id == project_id))
+
+
 def submit_create_request(
     session: Session,
     request: Request | None,
@@ -72,6 +130,13 @@ def submit_create_request(
     data: ProjectInput,
     reason: str | None,
 ) -> ProjectRequest:
+    if _code_in_use(session, data.code):
+        raise DomainError(
+            "duplicate_code",
+            "A project or pending request already uses this code.",
+            field="code",
+            status_code=409,
+        )
     request_row = ProjectRequest(
         request_type="create",
         status="pending",
@@ -97,57 +162,6 @@ def submit_create_request(
     return request_row
 
 
-def submit_archive_request(
-    session: Session,
-    request: Request | None,
-    actor: User,
-    project: Project,
-    reason: str | None = None,
-) -> ProjectRequest:
-    if project.archived_at is not None:
-        raise DomainError("project_archived", "The project is already archived.", status_code=409)
-    existing = session.scalar(
-        select(ProjectRequest.id).where(
-            ProjectRequest.project_id == project.id,
-            ProjectRequest.request_type == "archive",
-            ProjectRequest.status == "pending",
-        )
-    )
-    if existing is not None:
-        raise DomainError(
-            "archive_request_exists",
-            "An archive request for this project is already pending.",
-            status_code=409,
-        )
-    request_row = ProjectRequest(
-        request_type="archive",
-        status="pending",
-        requester_id=actor.id,
-        project_id=project.id,
-        target_version=project.version,
-        reason=reason,
-    )
-    session.add(request_row)
-    session.flush()
-    record(
-        session,
-        request,
-        actor=actor,
-        entity_type="project_request",
-        entity_id=request_row.id,
-        action="request_archive",
-        reason=reason,
-        new_values={"project_id": project.id},
-    )
-    _notify_admins(
-        session,
-        actor,
-        request_row,
-        title=f"{actor.display_name} requested to archive {project.code}",
-    )
-    return request_row
-
-
 def approve_request(
     session: Session, request: Request | None, actor: User, request_row: ProjectRequest
 ) -> Project:
@@ -155,23 +169,16 @@ def approve_request(
         raise DomainError(
             "already_reviewed", "This request has already been reviewed.", status_code=409
         )
-    if request_row.request_type == "create":
-        existing = session.get(Project, request_row.project_id) if request_row.project_id else None
-        if existing is not None:
-            existing.status = "active"
-            existing.version += 1
-            project = existing
-        else:
-            data = ProjectInput.model_validate({**(request_row.payload or {}), "status": "active"})
-            project = project_service.save_project(
-                session, request, actor, data, create_default_phases=True
-            )
+    existing = session.get(Project, request_row.project_id) if request_row.project_id else None
+    if existing is not None:
+        existing.status = "active"
+        existing.version += 1
+        project = existing
     else:
-        found = session.get(Project, request_row.project_id)
-        assert found is not None  # FK guarantees the project exists for an archive request
-        check_version(found.version, request_row.target_version)
-        project = found
-        project_service.set_archived(session, request, actor, project, True, request_row.reason)
+        data = ProjectInput.model_validate({**(request_row.payload or {}), "status": "active"})
+        project = project_service.save_project(
+            session, request, actor, data, create_default_phases=True
+        )
     request_row.status = "approved"
     request_row.decided_by_id = actor.id
     request_row.decided_at = utc_now()
@@ -221,5 +228,8 @@ def reject_request(
         },
     )
     _notify_requester(session, actor, request_row, outcome="rejected")
+    hidden_project_id = request_row.project_id
     session.delete(request_row)
     session.flush()
+    if hidden_project_id is not None:
+        _delete_hidden_project(session, hidden_project_id)

@@ -293,34 +293,6 @@ def test_project_children_progress_snapshots_and_health_branches(env: Env) -> No
     )
     assert (
         env.post(
-            f"/projects/{p1.id}/progress-config",
-            {"method": "weighted_dimensions", "weight_test_design": "abc"},
-        ).status_code
-        == 422
-    )
-    assert (
-        env.post(f"/projects/{p1.id}/progress-config", {"method": "milestone_weighted"}).status_code
-        == 422
-    )
-    weights = {
-        "weight_requirements_planning": "10",
-        "weight_test_design": "20",
-        "weight_environment_readiness": "10",
-        "weight_test_execution": "30",
-        "weight_automation": "15",
-        "weight_defect_closure": "10",
-        "weight_final_signoff": "5",
-    }
-    assert (
-        env.post(
-            f"/projects/{p1.id}/progress-config",
-            {"method": "weighted_dimensions", **weights},
-        ).status_code
-        == 303
-    )
-
-    assert (
-        env.post(
             f"/projects/{p1.id}/snapshots",
             {"snapshot_date": "2025-12-31"},
         ).status_code

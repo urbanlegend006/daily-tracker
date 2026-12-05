@@ -24,7 +24,7 @@ from app.models import (
     TestMetricEntry,
     User,
 )
-from app.services.audit import capture, record
+from app.services.audit import record
 from app.utils.timeutil import local_today, utc_now
 
 RULE_VERSION = "progress-v1"
@@ -82,70 +82,6 @@ def configuration_for(session: Session, project_id: int) -> ProjectProgressConfi
         config = ProjectProgressConfiguration(
             project_id=None, method="weighted_dimensions", weights=dict(DEFAULT_WEIGHTS)
         )
-    return config
-
-
-def validate_weights(weights: dict[str, int]) -> None:
-    unknown = set(weights) - set(DIMENSION_CODES)
-    if unknown:
-        raise DomainError("invalid_weights", f"Unknown dimensions: {', '.join(sorted(unknown))}.")
-    if any(value < 0 or value > 10000 for value in weights.values()):
-        raise DomainError("invalid_weights", "Each weight must be between 0% and 100%.")
-    if sum(weights.values()) != 10000:
-        raise DomainError(
-            "invalid_weights",
-            "Active weights must total 100% "
-            f"(currently {Decimal(sum(weights.values())) / 100:g}%).",
-            field="weights",
-        )
-
-
-def configure(
-    session: Session,
-    request: Request | None,
-    actor: User,
-    project: Project,
-    method: str,
-    weights: dict[str, int],
-    version: int | None = None,
-) -> ProjectProgressConfiguration:
-    if method != "weighted_dimensions":
-        raise DomainError(
-            "invalid_method",
-            "Progress uses the weighted dimensions method.",
-            field="method",
-        )
-    validate_weights(weights)
-    config = session.scalar(
-        select(ProjectProgressConfiguration).where(
-            ProjectProgressConfiguration.project_id == project.id
-        )
-    )
-    before = capture(config, ("method", "weights")) if config else None
-    if config is None:
-        config = ProjectProgressConfiguration(project_id=project.id, version=1)
-        session.add(config)
-    else:
-        if version is not None and version != config.version:
-            from app.domain.errors import ConflictError
-
-            raise ConflictError()
-        config.version += 1
-    config.method = method
-    config.weights = dict(weights)
-    config.rule_version = RULE_VERSION
-    config.updated_by_id = actor.id
-    session.flush()
-    record(
-        session,
-        request,
-        actor=actor,
-        entity_type="progress_configuration",
-        entity_id=config.id,
-        action="settings_change" if before else "create",
-        previous_values=before,
-        new_values=capture(config, ("method", "weights")),
-    )
     return config
 
 

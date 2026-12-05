@@ -51,7 +51,7 @@ HTML forms re-render with the submitted values, inline messages and an error sum
 | Follow-ups | `GET /followups`, `GET /followups/new?metric_id=`, `POST /followups`, `GET/POST /followups/{id}`, `POST /followups/{id}/archive` |
 | Activity search and reports | `GET /search/activity` (HTMX results partial), `GET /reports`, `GET /reports/export/{dataset}.csv` |
 | Projects | `GET /projects`, `GET/POST /projects/onboard`, `GET /projects/{id}?tab=overview|team|plan|progress|health|raid|activity`, `GET/POST /projects/{id}/edit`, `POST /projects/{id}/status`, `POST /projects/{id}/archive` |
-| Project children | `POST /projects/{id}/assignments[/{item}]`, `/phases[/{item}]`, `/milestones[/{item}]`, `/deliverables[/{item}]`, `POST /projects/{id}/progress-config`, `/snapshots`, `/progress-override`, `/health/recalculate`, `/health-override` |
+| Project children | `POST /projects/{id}/assignments[/{item}]`, `/phases[/{item}]`, `/milestones[/{item}]`, `/deliverables[/{item}]`, `/snapshots`, `/progress-override`, `/health/recalculate`, `/health-override` |
 | Project search and progress | `GET /projects/progress?project_id=&start_date=&end_date=&phase_id=&health=&status=` |
 | RAID | `GET /raid?tab=risks|blockers|dependencies|actions`, `GET /raid/new?kind=`, `POST /raid/{kind}`, `GET/POST /raid/{kind}/{id}`, `POST /raid/{kind}/{id}/archive` |
 | Administration | `/admin`, `/admin/users[?status=][/new|/{id}]`, `POST /admin/users/{id}/status` (`activate`, `reject`, `deactivate`, `reactivate`), `/role`, `/unlock`, `/temporary-password`, `/admin/teams[/{id}[/members]]`, `/admin/roles[/{id}]`, `/admin/lookups/{activity-types|testing-categories}[/{id}]`, `/admin/settings`, `/admin/backups` |

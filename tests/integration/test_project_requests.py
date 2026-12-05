@@ -6,7 +6,7 @@ import pytest
 from sqlalchemy import select
 
 from app.domain.errors import DomainError
-from app.models import Project, ProjectRequest, User
+from app.models import Project, ProjectAssignment, ProjectPhase, ProjectRequest, User
 from app.permissions.policy import Access
 from app.schemas.projects import ProjectInput
 from app.services import project_requests
@@ -92,49 +92,20 @@ def test_reject_request_requires_reason_and_deletes(env: Env) -> None:
         assert session.scalar(select(Project.id).where(Project.code == "REQ2")) is None
 
 
-def test_archive_request_flow(env: Env) -> None:
+def test_duplicate_code_at_submit(env: Env) -> None:
     with env.sessions() as session:
         manager = _user(session, "manager")
-        admin = _user(session, "admin1")
-        project = session.scalar(select(Project).where(Project.code == "P2"))
-        assert project is not None
+        with pytest.raises(DomainError) as existing:
+            project_requests.submit_create_request(session, None, manager, _input(env, "P1"), None)
+        assert existing.value.code == "duplicate_code"
 
-        request_row = project_requests.submit_archive_request(
-            session, None, manager, project, "No longer needed"
-        )
-        assert (
-            request_row.request_type == "archive" and request_row.target_version == project.version
-        )
-        with pytest.raises(DomainError) as duplicate:
-            project_requests.submit_archive_request(session, None, manager, project, "Again")
-        assert duplicate.value.code == "archive_request_exists"
-
-        project_requests.approve_request(session, None, admin, request_row)
-        session.commit()
-        refreshed = session.get(Project, project.id)
-        assert refreshed is not None and refreshed.archived_at is not None
-
-        # An archived project cannot be requested for archive again.
-        with pytest.raises(DomainError) as archived:
-            project_requests.submit_archive_request(session, None, manager, refreshed, "Again now")
-        assert archived.value.code == "project_archived"
-
-
-def test_archive_request_version_conflict(env: Env) -> None:
-    with env.sessions() as session:
-        manager = _user(session, "manager")
-        admin = _user(session, "admin1")
-        project = session.scalar(select(Project).where(Project.code == "P1"))
-        assert project is not None
-        request_row = project_requests.submit_archive_request(
-            session, None, manager, project, "Archive please"
-        )
-        # The project changes before the decision.
-        project.version += 1
-        session.flush()
-        with pytest.raises(DomainError) as conflict:
-            project_requests.approve_request(session, None, admin, request_row)
-        assert conflict.value.code == "conflict"
+        project_requests.submit_create_request(session, None, manager, _input(env, "DUPQ"), None)
+        with pytest.raises(DomainError) as pending:
+            project_requests.submit_create_request(
+                session, None, manager, _input(env, "dupq"), None
+            )
+        assert pending.value.code == "duplicate_code"
+        session.rollback()
 
 
 def test_approve_migrated_create_activates_existing_project(env: Env) -> None:
@@ -160,3 +131,59 @@ def test_approve_migrated_create_activates_existing_project(env: Env) -> None:
         approved = project_requests.approve_request(session, None, admin, request_row)
         session.commit()
         assert approved.id == project.id and approved.status == "active"
+
+
+def test_reject_migrated_request_deletes_hidden_project(env: Env) -> None:
+    with env.sessions() as session:
+        manager = _user(session, "manager")
+        admin = _user(session, "admin1")
+        project = Project(
+            code="MIGDEL",
+            name="Hidden pending",
+            start_date=date(2026, 1, 1),
+            planned_end_date=date(2026, 12, 31),
+            status="pending",
+        )
+        session.add(project)
+        session.flush()
+        session.add(
+            ProjectPhase(
+                project_id=project.id,
+                name="Initiation",
+                sequence=1,
+                status="not_started",
+                progress_bp=0,
+            )
+        )
+        session.add(
+            ProjectAssignment(
+                project_id=project.id,
+                user_id=manager.id,
+                project_role="engineer",
+                allocation_bp=1000,
+                start_date=date(2026, 1, 1),
+                is_active=True,
+            )
+        )
+        session.flush()
+        request_row = ProjectRequest(
+            request_type="create",
+            status="pending",
+            requester_id=manager.id,
+            project_id=project.id,
+        )
+        session.add(request_row)
+        session.flush()
+        project_requests.reject_request(session, None, admin, request_row, "Not required now")
+        session.commit()
+        assert session.get(Project, project.id) is None
+        assert (
+            session.scalar(select(ProjectPhase).where(ProjectPhase.project_id == project.id))
+            is None
+        )
+        assert (
+            session.scalar(
+                select(ProjectAssignment).where(ProjectAssignment.project_id == project.id)
+            )
+            is None
+        )

@@ -149,30 +149,6 @@ def test_milestones_removed_and_deliverables_optional(env: Env) -> None:
         },
     )
     assert removed.status_code == 404
-    method = env.post(
-        f"/projects/{p1.id}/progress-config",
-        {
-            "method": "milestone_weighted",
-            **{
-                f"weight_{k}": v
-                for k, v in {
-                    "requirements_planning": 10,
-                    "test_design": 20,
-                    "environment_readiness": 10,
-                    "test_execution": 30,
-                    "automation": 15,
-                    "defect_closure": 10,
-                    "final_signoff": 5,
-                }.items()
-            },
-        },
-    )
-    assert method.status_code == 422 and "weighted dimensions" in method.text
-    bad_weights = env.post(
-        f"/projects/{p1.id}/progress-config",
-        {"method": "weighted_dimensions", "weight_test_design": "50"},
-    )
-    assert bad_weights.status_code == 422
     deliverable = env.post(
         f"/projects/{p1.id}/deliverables",
         {

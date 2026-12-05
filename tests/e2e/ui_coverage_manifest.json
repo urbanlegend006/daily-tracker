@@ -669,15 +669,6 @@
     },
     {
       "method": "POST",
-      "path": "/projects/{project_id}/progress-config",
-      "covered_by": [
-        "test_project_tabs_collapsible_forms_and_raid_matrix",
-        "test_project_onboarding_full_tabs_progress_health_and_archive_ui",
-        "test_dashboard_and_progress_charts_render"
-      ]
-    },
-    {
-      "method": "POST",
       "path": "/projects/{project_id}/progress-override",
       "covered_by": [
         "test_project_tabs_collapsible_forms_and_raid_matrix",
@@ -827,13 +818,6 @@
     {
       "method": "POST",
       "path": "/project-requests",
-      "covered_by": [
-        "test_ui_manifest_pages_load"
-      ]
-    },
-    {
-      "method": "POST",
-      "path": "/project-requests/{project_id}/archive",
       "covered_by": [
         "test_ui_manifest_pages_load"
       ]

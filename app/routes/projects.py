@@ -185,7 +185,7 @@ def _onboard_page(
 def project_onboard(ctx: PageContext = Depends(page_context)) -> Response:
     ctx.access.require("project.create")
     form = {
-        "status": "onboarding",
+        "status": "active",
         "priority": "medium",
         "reporting_frequency": "weekly",
     }
@@ -299,7 +299,6 @@ def _detail(
                 "assignment.manage",
                 "plan.manage",
                 "progress.update",
-                "progress.configure",
                 "health.update",
                 "raid.create",
             )
@@ -552,38 +551,6 @@ def _pct_to_bp(value: Any, field: str) -> int:
     return int(number * 100)
 
 
-@router.post("/projects/{project_id}/progress-config", name="progress_config")
-async def progress_config(project_id: int, ctx: PageContext = Depends(form_context)) -> Response:
-    project = _project(ctx, project_id, "progress.configure")
-    form = form_dict(await ctx.request.form())
-    try:
-        weights = {
-            d.code: _pct_to_bp(form.get(f"weight_{d.code}"), f"weight_{d.code}") for d in DIMENSIONS
-        }
-        version = form.get("version")
-        progress_service.configure(
-            ctx.session,
-            ctx.request,
-            ctx.actor,
-            project,
-            str(form.get("method", "")),
-            weights,
-            int(version) if version and str(version).isdigit() else None,
-        )
-        ctx.session.commit()
-    except DomainError as error:
-        ctx.session.rollback()
-        return _detail(
-            ctx,
-            project,
-            "progress",
-            {"kind": "config", "form": form, **error_context(error)},
-            status_code=error.status_code,
-        )
-    flash(ctx.request, "Progress configuration saved.")
-    return redirect(f"/projects/{project_id}?tab=progress")
-
-
 @router.post("/projects/{project_id}/snapshots", name="snapshot_create")
 async def snapshot_create(project_id: int, ctx: PageContext = Depends(form_context)) -> Response:
     project = _project(ctx, project_id, "progress.update")
@@ -724,26 +691,6 @@ async def project_request_create(ctx: PageContext = Depends(form_context)) -> Re
         return redirect("/project-requests")
     flash(ctx.request, "Project request submitted for Admin approval.")
     return redirect("/project-requests")
-
-
-@router.post("/project-requests/{project_id}/archive", name="project_request_archive")
-async def project_request_archive(
-    project_id: int, ctx: PageContext = Depends(form_context)
-) -> Response:
-    ctx.access.require("project.request_archive")
-    project = _project(ctx, project_id)
-    form = form_dict(await ctx.request.form())
-    try:
-        request_service.submit_archive_request(
-            ctx.session, ctx.request, ctx.actor, project, form.get("reason") or None
-        )
-        ctx.session.commit()
-    except DomainError as error:
-        ctx.session.rollback()
-        flash(ctx.request, error.message, "error")
-        return redirect(f"/projects/{project_id}")
-    flash(ctx.request, "Archive request submitted for Admin approval.")
-    return redirect(f"/projects/{project_id}")
 
 
 @router.get("/admin/project-requests", name="admin_requests")

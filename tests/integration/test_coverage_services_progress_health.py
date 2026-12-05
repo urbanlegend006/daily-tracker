@@ -6,7 +6,7 @@ from typing import cast
 import pytest
 from sqlalchemy import select
 
-from app.domain.errors import ConflictError, DomainError
+from app.domain.errors import DomainError
 from app.models import Project, ProjectHealthHistory, ProjectPhase, User
 from app.services import app_settings, health, progress
 from app.services.project_report import project_report
@@ -28,47 +28,12 @@ def _actor(env: Env, username: str = "manager") -> User:
         return user
 
 
-def test_progress_configuration_fallback_validation_and_conflict(env: Env) -> None:
-    actor = _actor(env)
-    project = _project(env)
+def test_progress_configuration_fallback(env: Env) -> None:
     with env.sessions() as session:
         fallback = progress.configuration_for(session, 999_999)
         assert fallback.project_id is None
-        with pytest.raises(DomainError):
-            progress.validate_weights({"unknown": 10000})
-        with pytest.raises(DomainError):
-            progress.validate_weights({**progress.DEFAULT_WEIGHTS, "automation": -1})
-        with pytest.raises(DomainError):
-            progress.validate_weights({"test_design": 100})
-        with pytest.raises(DomainError):
-            progress.configure(
-                session, None, actor, project, "average", dict(progress.DEFAULT_WEIGHTS)
-            )
-        config = progress.configure(
-            session, None, actor, project, "weighted_dimensions", dict(progress.DEFAULT_WEIGHTS)
-        )
-        assert config.version == 1
-        with pytest.raises(ConflictError):
-            progress.configure(
-                session,
-                None,
-                actor,
-                project,
-                "weighted_dimensions",
-                dict(progress.DEFAULT_WEIGHTS),
-                version=99,
-            )
-        updated = progress.configure(
-            session,
-            None,
-            actor,
-            project,
-            "weighted_dimensions",
-            dict(progress.DEFAULT_WEIGHTS),
-            version=1,
-        )
-        assert updated.version == 2
-        session.rollback()
+        assert fallback.method == "weighted_dimensions"
+        assert fallback.weights == progress.DEFAULT_WEIGHTS
 
 
 def test_metric_totals_phase_progress_and_latest_snapshot(env: Env) -> None:
