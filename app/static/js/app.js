@@ -3,10 +3,10 @@
 
   const THEME_KEY = "dt-theme";
 
-  const applyTheme = (theme) => {
+  const applyTheme = (theme, preference = theme) => {
     const root = document.documentElement;
     root.dataset.theme = theme;
-    root.dataset.themePreference = theme;
+    root.dataset.themePreference = preference;
     root.setAttribute("data-bs-theme", theme);
     root.style.colorScheme = theme;
     const meta = document.querySelector('meta[name="theme-color"]');
@@ -30,13 +30,16 @@
 
   const toggleBtn = document.getElementById("theme-toggle");
   if (toggleBtn) {
-    applyTheme(document.documentElement.dataset.theme === "dark" ? "dark" : "light");
+    const root = document.documentElement;
+    const preference = root.dataset.themePreference
+      || (root.dataset.theme === "dark" ? "dark" : "light");
+    applyTheme(root.dataset.theme === "dark" ? "dark" : "light", preference);
     toggleBtn.addEventListener("click", () => {
       const next = document.documentElement.dataset.theme === "dark" ? "light" : "dark";
       try {
         window.localStorage.setItem(THEME_KEY, next);
       } catch (_) {}
-      applyTheme(next);
+      applyTheme(next, next);
     });
   }
 

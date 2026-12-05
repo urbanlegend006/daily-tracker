@@ -487,9 +487,15 @@ def test_os_dark_preference_auto_detected_without_saved_preference(
     try:
         page = context.new_page()
         page.goto(f"{live_server}/login")
-        expect(page.locator("html")).to_have_attribute("data-theme", "dark")
-        expect(page.locator("html")).to_have_attribute("data-bs-theme", "dark")
+        html = page.locator("html")
+        expect(html).to_have_attribute("data-theme", "dark")
+        expect(html).to_have_attribute("data-bs-theme", "dark")
+        expect(html).to_have_attribute("data-theme-preference", "system")
         expect(page.locator("#theme-toggle")).to_have_attribute("aria-pressed", "true")
+        # Live OS switch updates the resolved theme without a reload.
+        page.emulate_media(color_scheme="light")
+        expect(html).to_have_attribute("data-theme", "light")
+        expect(html).to_have_attribute("data-theme-preference", "system")
     finally:
         context.close()
 
@@ -1596,6 +1602,52 @@ def test_role_permission_denials_ui(
     sign_out(page)
     # A denied page deliberately returns 403, which the browser logs as a resource error.
     assert all("403 (Forbidden)" in error for error in console_errors)
+
+
+@pytest.mark.parametrize("size", [(1440, 900), (1280, 800), (1024, 768)])
+def test_desktop_geometry_no_horizontal_overflow(
+    page: Page, live_server: str, size: tuple[int, int], console_errors: list[str]
+) -> None:
+    page.set_viewport_size({"width": size[0], "height": size[1]})
+    login(page, live_server, "manager")
+    for path in (
+        "/",
+        "/entries",
+        "/projects",
+        "/raid",
+        "/followups",
+        "/search/activity",
+        "/reports",
+        "/capacity",
+    ):
+        page.goto(f"{live_server}{path}")
+        overflow = page.evaluate("() => document.documentElement.scrollWidth - window.innerWidth")
+        assert overflow <= 0, f"{path} overflows by {overflow}px at {size}"
+
+    page.goto(f"{live_server}/entries/new?work_date=2026-11-30")
+    position = page.evaluate(
+        "() => getComputedStyle(document.querySelector('.summary-card')).position"
+    )
+    assert position == ("static" if size[0] < 1200 else "sticky")
+    sign_out(page)
+    assert console_errors == []
+
+
+def test_reduced_motion_clamps_transitions_and_renders_charts(
+    browser: playwright_api.Browser, live_server: str
+) -> None:
+    context = browser.new_context(reduced_motion="reduce")
+    try:
+        page = context.new_page()
+        login(page, live_server, "manager")
+        page.goto(f"{live_server}/?work_date=2026-11-16")
+        duration = page.evaluate(
+            "() => getComputedStyle(document.querySelector('.btn')).transitionDuration"
+        )
+        assert duration in {"0.01ms", "1e-05s", "0s"}, duration
+        expect(page.locator("#chart-tests svg")).to_have_count(1)
+    finally:
+        context.close()
 
 
 def test_record_rendered_templates(page: Page, live_server: str) -> None:
