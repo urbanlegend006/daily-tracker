@@ -2241,6 +2241,99 @@ def test_five_actor_security_matrix(
     assert all("403 (Forbidden)" in error for error in console_errors)
 
 
+def test_entry_approval_return_lock_and_unlock_workflow(
+    page: Page, live_server: str, console_errors: list[str]
+) -> None:
+    # Owner logs a draft and submits it.
+    login(page, live_server, "john")
+    page.goto(f"{live_server}/entries/new?work_date=2026-11-24")
+    page.click("#add-work")
+    row = page.locator(".work-row").first
+    row.locator('[data-field="project_id"]').select_option(label="P1 — Project 1")
+    row.locator('[data-field="activity_type_id"]').select_option(label="UI automation")
+    row.locator('[data-field="title"]').fill("Approval workflow entry")
+    row.locator('[data-field="hours"]').fill("2")
+    page.once("dialog", lambda dialog: dialog.accept())
+    page.click("button[value='submit']")
+    expect(page.locator(".alert-success")).to_contain_text("submitted")
+    entry_url = page.url.split("?")[0]
+    entry_id = entry_url.rstrip("/").split("/")[-1]
+
+    # E1 guard: a submitted entry cannot be saved, even though the form opens.
+    response = page.goto(f"{entry_url}/edit")
+    assert response is not None and response.status == 200
+    page.click("button[value='draft']")
+    expect(page).to_have_url(re.compile(rf"/entries/{entry_id}$"))
+    expect(page.locator(".alert-danger")).to_contain_text(
+        "Only Draft or Returned entries can be edited or submitted."
+    )
+
+    # Lead returns it once with a too-short reason, then with a valid reason.
+    sign_out(page)
+    login(page, live_server, "validation-lead")
+    page.goto(entry_url)
+    page.fill("#review-reason", "short")
+    page.once("dialog", lambda dialog: dialog.accept())
+    page.click("button[value='return']")
+    expect(page.locator("main")).to_contain_text("A comment of at least 10 characters is required.")
+    page.goto(entry_url)
+    page.fill("#review-reason", "Please add more detail to the summary.")
+    page.once("dialog", lambda dialog: dialog.accept())
+    page.click("button[value='return']")
+    expect(page.locator(".alert-success")).to_contain_text("returned")
+
+    # Owner edits the returned entry and resubmits.
+    sign_out(page)
+    login(page, live_server, "john")
+    response = page.goto(f"{entry_url}/edit")
+    assert response is not None and response.status == 200
+    page.locator(".work-row-toggle").first.click()
+    page.fill('[data-field="title"]', "Approval workflow entry updated")
+    page.once("dialog", lambda dialog: dialog.accept())
+    page.click("button[value='submit']")
+    expect(page.locator(".alert-success")).to_contain_text("submitted")
+
+    # Manager reviews and locks it; manager sees no unlock control.
+    sign_out(page)
+    login(page, live_server, "manager")
+    page.goto(entry_url)
+    page.click("button[value='review']")
+    expect(page.locator(".alert-success")).to_contain_text("reviewed")
+    page.once("dialog", lambda dialog: dialog.accept())
+    page.click("button[value='lock']")
+    expect(page.locator(".alert-success")).to_contain_text("locked")
+    assert page.locator("button[value='unlock']").count() == 0
+
+    csrf = page.evaluate("() => document.querySelector(\"input[name='csrf_token']\").value")
+    response = page.request.post(
+        f"{live_server}/entries/{entry_id}/transition",
+        form={"csrf_token": csrf, "action": "unlock", "reason": "Bypass attempt"},
+    )
+    assert response.status == 403
+
+    # Owner also cannot unlock.
+    sign_out(page)
+    login(page, live_server, "john")
+    page.goto(entry_url)
+    assert page.locator("button[value='unlock']").count() == 0
+
+    # Admin unlocks with a reason and the entry returns to the engineer.
+    sign_out(page)
+    login(page, live_server, "admin1")
+    page.goto(entry_url)
+    page.fill("#review-reason", "Unlocking so the engineer can amend it.")
+    page.once("dialog", lambda dialog: dialog.accept())
+    page.click("button[value='unlock']")
+    expect(page.locator(".alert-success")).to_contain_text("unlocked and returned")
+    expect(page.locator("h1 + div")).to_contain_text("Returned")
+    sign_out(page)
+    # The short-reason 422 and the denied unlock post are expected.
+    assert all(
+        "403 (Forbidden)" in error or "422 (Unprocessable Content)" in error
+        for error in console_errors
+    )
+
+
 def test_record_rendered_templates(page: Page, live_server: str) -> None:
     response = page.request.get(f"{live_server}/__coverage/templates")
     assert response.ok
