@@ -14,9 +14,12 @@ from urllib.parse import parse_qs, urlparse
 LEDGER_DIR = Path(__file__).resolve().parent / ".coverage_data"
 ROUTE_LEDGER = LEDGER_DIR / "routes.json"
 TEMPLATE_LEDGER = LEDGER_DIR / "templates.json"
+FIELD_LEDGER = LEDGER_DIR / "fields.json"
 
 # (method, path, raw_query)
 RECORDED: set[tuple[str, str, str]] = set()
+# field `name` identifiers that were interacted with in the browser
+RECORDED_FIELDS: set[str] = set()
 
 
 def note_request(request: object) -> None:
@@ -77,3 +80,18 @@ def read_templates() -> set[str] | None:
     if not TEMPLATE_LEDGER.exists():
         return None
     return set(json.loads(TEMPLATE_LEDGER.read_text(encoding="utf-8")))
+
+
+def note_fields(names: list[str]) -> None:
+    RECORDED_FIELDS.update(name for name in names if name)
+
+
+def write_fields() -> None:
+    LEDGER_DIR.mkdir(parents=True, exist_ok=True)
+    FIELD_LEDGER.write_text(json.dumps(sorted(RECORDED_FIELDS)), encoding="utf-8")
+
+
+def read_fields() -> set[str] | None:
+    if not FIELD_LEDGER.exists():
+        return None
+    return set(json.loads(FIELD_LEDGER.read_text(encoding="utf-8")))

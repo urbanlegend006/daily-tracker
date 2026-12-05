@@ -30,13 +30,45 @@ ROOT = Path(__file__).resolve().parents[2]
 @pytest.fixture(scope="session", autouse=True)
 def _write_coverage_ledger() -> Iterator[None]:
     coverage_tracker.RECORDED.clear()
+    coverage_tracker.RECORDED_FIELDS.clear()
     yield
     coverage_tracker.write_ledger()
+    coverage_tracker.write_fields()
 
 
 @pytest.fixture(autouse=True)
 def _record_coverage(page: Page) -> None:
     page.on("request", coverage_tracker.note_request)
+
+
+_FIELD_INIT = """
+(function () {
+  var KEY = '__dt_fields';
+  var set = new Set(JSON.parse(window.localStorage.getItem(KEY) || '[]'));
+  ['input', 'change'].forEach(function (ev) {
+    document.addEventListener(ev, function (e) {
+      var el = e.target;
+      if (el && el.name) {
+        set.add(el.name);
+        try { window.localStorage.setItem(KEY, JSON.stringify(Array.from(set))); } catch (err) {}
+      }
+    }, true);
+  });
+})();
+"""
+
+
+@pytest.fixture(autouse=True)
+def _record_fields(page: Page) -> Iterator[None]:
+    page.add_init_script(_FIELD_INIT)
+    yield
+    try:
+        names = page.evaluate(
+            "() => JSON.parse(window.localStorage.getItem('__dt_fields') || '[]')"
+        )
+    except Exception:
+        names = []
+    coverage_tracker.note_fields(names)
 
 
 def _free_port() -> int:

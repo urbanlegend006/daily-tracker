@@ -1,7 +1,15 @@
 {
   "description": "UI routes not yet exercised by the browser suite. Must shrink to an empty list by Phase F; the gate fails on any new gap and on any stale (now-covered) entry.",
-  "allowed_tabs_missing": ["activity", "capacity", "followups", "history", "raid"],
-  "allowed_nav_missing": ["/project-requests"],
+  "allowed_tabs_missing": [
+    "activity",
+    "capacity",
+    "followups",
+    "history",
+    "raid"
+  ],
+  "allowed_nav_missing": [
+    "/project-requests"
+  ],
   "allowed_templates_missing": [
     "admin_requests.html",
     "entries_week.html",
@@ -12,26 +20,119 @@
     "raid_view.html"
   ],
   "allowed_missing": [
-    ["GET", "/admin/project-requests"],
-    ["GET", "/followups/partials/project-context"],
-    ["GET", "/project-requests"],
-    ["POST", "/admin/lookups/{table}/{item_id}"],
-    ["POST", "/admin/password-resets/{request_id}/approve"],
-    ["POST", "/admin/password-resets/{request_id}/reject"],
-    ["POST", "/admin/project-requests/{request_id}/approve"],
-    ["POST", "/admin/project-requests/{request_id}/reject"],
-    ["POST", "/admin/role-requests/{request_id}/approve"],
-    ["POST", "/admin/role-requests/{request_id}/reject"],
-    ["POST", "/admin/roles/{role_id}"],
-    ["POST", "/admin/users/{user_id}/unlock"],
-    ["POST", "/followups/{followup_id}/archive"],
-    ["POST", "/followups/{followup_id}/phase"],
-    ["POST", "/notifications/{notification_id}/open"],
-    ["POST", "/notifications/{notification_id}/read"],
-    ["POST", "/project-requests"],
-    ["POST", "/projects/{project_id}/assignments/{item_id}"],
-    ["POST", "/projects/{project_id}/deliverables/{item_id}"],
-    ["POST", "/projects/{project_id}/on-hold"],
-    ["POST", "/projects/{project_id}/progress-override"]
+    [
+      "GET",
+      "/admin/project-requests"
+    ],
+    [
+      "GET",
+      "/followups/partials/project-context"
+    ],
+    [
+      "GET",
+      "/project-requests"
+    ],
+    [
+      "POST",
+      "/admin/lookups/{table}/{item_id}"
+    ],
+    [
+      "POST",
+      "/admin/password-resets/{request_id}/approve"
+    ],
+    [
+      "POST",
+      "/admin/password-resets/{request_id}/reject"
+    ],
+    [
+      "POST",
+      "/admin/project-requests/{request_id}/approve"
+    ],
+    [
+      "POST",
+      "/admin/project-requests/{request_id}/reject"
+    ],
+    [
+      "POST",
+      "/admin/role-requests/{request_id}/approve"
+    ],
+    [
+      "POST",
+      "/admin/role-requests/{request_id}/reject"
+    ],
+    [
+      "POST",
+      "/admin/roles/{role_id}"
+    ],
+    [
+      "POST",
+      "/admin/users/{user_id}/unlock"
+    ],
+    [
+      "POST",
+      "/followups/{followup_id}/archive"
+    ],
+    [
+      "POST",
+      "/followups/{followup_id}/phase"
+    ],
+    [
+      "POST",
+      "/notifications/{notification_id}/open"
+    ],
+    [
+      "POST",
+      "/notifications/{notification_id}/read"
+    ],
+    [
+      "POST",
+      "/project-requests"
+    ],
+    [
+      "POST",
+      "/projects/{project_id}/assignments/{item_id}"
+    ],
+    [
+      "POST",
+      "/projects/{project_id}/deliverables/{item_id}"
+    ],
+    [
+      "POST",
+      "/projects/{project_id}/on-hold"
+    ],
+    [
+      "POST",
+      "/projects/{project_id}/progress-override"
+    ]
+  ],
+  "allowed_fields_missing": [
+    "action",
+    "activity_type_id",
+    "actor_id",
+    "archived",
+    "confirmed_work_ids",
+    "end_date",
+    "entity_id",
+    "entity_type",
+    "entry_status",
+    "execution_type",
+    "identifier",
+    "is_active",
+    "is_testing",
+    "job_function",
+    "mine",
+    "open",
+    "overdue",
+    "page_size",
+    "path",
+    "personal_end_date",
+    "personal_start_date",
+    "phase_id",
+    "q",
+    "review_notes",
+    "sort_order",
+    "source_id",
+    "testing_category_id",
+    "work_status"
   ]
 }

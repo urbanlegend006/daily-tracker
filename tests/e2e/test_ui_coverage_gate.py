@@ -138,3 +138,37 @@ def test_every_template_rendered() -> None:
     assert not sorted(allowed & rendered), (
         f"Allowlisted template but now rendered: {sorted(allowed & rendered)}"
     )
+
+
+FIELD_TAG_RE = re.compile(r"<(input|select|textarea)\b[^>]*>", re.IGNORECASE)
+FIELD_NAME_RE = re.compile(r'\bname="([A-Za-z0-9_]+)"')
+FIELD_SKIP = {"csrf_token", "form_token"}
+
+
+def _all_fields() -> set[str]:
+    names: set[str] = set()
+    for path in TEMPLATES_DIR.rglob("*.html"):
+        text = path.read_text(encoding="utf-8")
+        for tag in FIELD_TAG_RE.finditer(text):
+            markup = tag.group(0)
+            match = FIELD_NAME_RE.search(markup)
+            if not match:
+                continue
+            if tag.group(1).lower() == "input" and re.search(
+                r'type="hidden"', markup, re.IGNORECASE
+            ):
+                continue
+            names.add(match.group(1))
+    return names - FIELD_SKIP
+
+
+def test_every_form_field_exercised() -> None:
+    fields = coverage_tracker.read_fields()
+    if fields is None:
+        pytest.skip("field ledger not found; run the browser suite first")
+    missing = _all_fields() - fields
+    allowed = set(_allowlist().get("allowed_fields_missing", []))
+    assert not sorted(missing - allowed), f"Unexercised form fields: {sorted(missing - allowed)}"
+    assert not sorted(allowed & fields), (
+        f"Allowlisted field but now exercised: {sorted(allowed & fields)}"
+    )
