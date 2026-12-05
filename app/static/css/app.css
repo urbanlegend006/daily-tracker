@@ -22,7 +22,8 @@
 /* --------------------------------------------------------------------------
    1. Design Tokens (Light Mode Default)
    -------------------------------------------------------------------------- */
-:root {
+:root,
+[data-theme="light"] {
   color-scheme: light;
 
   /* Surfaces */
@@ -93,6 +94,36 @@
   --dt-radius-full: 9999px;
   --dt-transition: 140ms cubic-bezier(0.22, 1, 0.36, 1);
 
+  /* Semantic aliases (UI_Improvment_Prompt.md) */
+  --bg: var(--dt-bg-app);
+  --surface: var(--dt-bg-card);
+  --surface-subtle: var(--dt-bg-muted);
+  --surface-elevated: var(--dt-bg-card);
+  --surface-hover: var(--dt-bg-card-hover);
+  --surface-selected: var(--dt-accent-subtle);
+  --fg: var(--dt-text-primary);
+  --fg-secondary: var(--dt-text-secondary);
+  --fg-muted: var(--dt-text-tertiary);
+  --border: var(--dt-border-default);
+  --border-strong: var(--dt-border-strong);
+  --primary: var(--dt-accent);
+  --primary-hover: var(--dt-accent-hover);
+  --primary-active: var(--dt-accent-hover);
+  --primary-subtle: var(--dt-accent-subtle);
+  --primary-fg: #ffffff;
+  --success: var(--dt-green);
+  --success-subtle: var(--dt-green-bg);
+  --warning: var(--dt-amber);
+  --warning-subtle: var(--dt-amber-bg);
+  --danger: var(--dt-red);
+  --danger-subtle: var(--dt-red-bg);
+  --info: var(--dt-blue);
+  --info-subtle: var(--dt-blue-bg);
+  --focus-ring: var(--dt-focus-ring);
+  --overlay: rgba(24, 25, 32, 0.48);
+  --disabled-bg: var(--dt-bg-muted);
+  --disabled-fg: var(--dt-text-tertiary);
+
   /* Bootstrap 5.3 Variable Sync */
   --bs-body-font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
   --bs-body-bg: var(--dt-bg-app);
@@ -115,6 +146,8 @@
    -------------------------------------------------------------------------- */
 [data-theme="dark"] {
   color-scheme: dark;
+  --bs-primary: var(--dt-accent);
+  --bs-primary-rgb: 149, 135, 245;
 
   --dt-bg-app: #111218;
   --dt-bg-card: #191a22;

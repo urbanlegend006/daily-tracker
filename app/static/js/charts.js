@@ -1,16 +1,24 @@
 (() => {
   "use strict";
-  // Colour-blind-safe palette (Okabe-Ito, slightly tuned for legibility in light & dark).
-  const lightPalette = ["#0072B2", "#D55E00", "#009E73", "#CC79A7", "#E69F00", "#56B4E9", "#1e293b"];
-  const darkPalette  = ["#38bdf8", "#fb923c", "#34d399", "#f472b6", "#fbbf24", "#818cf8", "#cbd5e1"];
+  // UI_Improvment_Prompt.md 6-colour categorical palette plus theme-aware semantic colours.
+  const lightPalette = ["#6558D9", "#2F6FC2", "#168C84", "#187D5A", "#B8730A", "#C44E66"];
+  const darkPalette  = ["#A99DF8", "#72A8F5", "#58C5BC", "#58C99A", "#E7B45A", "#F28A9A"];
 
-  const healthColours = {
-    green: "#10b981",
-    amber: "#f59e0b",
-    red: "#ef4444",
-    not_assessed: "#64748b",
-    on_hold: "#d97706",
-    completed: "#3b82f6",
+  const healthLight = {
+    green: "#187D5A",
+    amber: "#A96508",
+    red: "#C3384A",
+    not_assessed: "#707382",
+    on_hold: "#A96508",
+    completed: "#2563B8",
+  };
+  const healthDark = {
+    green: "#58C99A",
+    amber: "#E7B45A",
+    red: "#F07888",
+    not_assessed: "#9698A7",
+    on_hold: "#E7B45A",
+    completed: "#72A8F5",
   };
 
   const getChartTheme = () => {
@@ -19,12 +27,14 @@
     return {
       dark,
       palette: dark ? darkPalette : lightPalette,
-      titleColor: dark ? "#e6eaf2" : "#0f172a",
-      textColor: dark ? "#9aa5b8" : "#475569",
-      axisLineColor: dark ? "#394462" : "#cbd5e1",
-      splitLineColor: dark ? "#232a3e" : "#eef2f6",
-      tooltipBg: dark ? "#181d2b" : "#ffffff",
-      tooltipBorder: dark ? "#394462" : "#e2e8f0",
+      health: dark ? healthDark : healthLight,
+      titleColor: dark ? "#F3F3F7" : "#20212A",
+      textColor: dark ? "#C4C5CF" : "#4F5260",
+      axisLineColor: dark ? "#444653" : "#CDD0DA",
+      splitLineColor: dark ? "#30313D" : "#E4E5EB",
+      tooltipBg: dark ? "#252631" : "#FFFFFF",
+      tooltipBorder: dark ? "#30313D" : "#E4E5EB",
+      pieBorder: dark ? "#191A22" : "#FFFFFF",
       animate: !reducedMotion,
     };
   };
@@ -76,11 +86,11 @@
           top: 28,
           bottom: 28,
           label: { formatter: "{b}: {c}", color: t.textColor },
-          itemStyle: { borderRadius: 4, borderColor: t.dark ? "#181d2b" : "#ffffff", borderWidth: 2 },
+          itemStyle: { borderRadius: 4, borderColor: t.pieBorder, borderWidth: 2 },
           data: (spec.data || []).map((item) => ({
             name: item.name,
             value: item.value,
-            itemStyle: item.key && healthColours[item.key] ? { color: healthColours[item.key] } : undefined,
+            itemStyle: item.key && t.health[item.key] ? { color: t.health[item.key] } : undefined,
           })),
         }],
       };

@@ -260,7 +260,7 @@ def test_static_design_assets_and_head_links(env: Env) -> None:
 def test_grouped_sidebar_navigation_sections(env: Env) -> None:
     env.login("john")
     home = env.client.get("/", headers={"accept": "text/html"}).text
-    for group in ("Daily Work", "Projects &amp; Risks &amp; Actions", "Reports &amp; Admin"):
+    for group in ("Daily work", "Projects", "Risks and actions", "Reports and administration"):
         assert group in home
     projects_page = env.client.get("/projects", headers={"accept": "text/html"}).text
     assert 'href="/projects" aria-current="page"' in projects_page
