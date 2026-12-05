@@ -2,37 +2,7 @@
   "description": "UI routes not yet exercised by the browser suite. Must shrink to an empty list by Phase F; the gate fails on any new gap and on any stale (now-covered) entry.",
   "allowed_tabs_missing": [],
   "allowed_nav_missing": [],
-  "allowed_templates_missing": [
-    "followup_view.html",
-    "raid_view.html"
-  ],
+  "allowed_templates_missing": [],
   "allowed_missing": [],
-  "allowed_fields_missing": [
-    "action",
-    "activity_type_id",
-    "actor_id",
-    "archived",
-    "confirmed_work_ids",
-    "end_date",
-    "entity_id",
-    "entity_type",
-    "entry_status",
-    "execution_type",
-    "is_active",
-    "is_testing",
-    "job_function",
-    "mine",
-    "open",
-    "overdue",
-    "page_size",
-    "path",
-    "personal_end_date",
-    "personal_start_date",
-    "phase_id",
-    "q",
-    "sort_order",
-    "source_id",
-    "testing_category_id",
-    "work_status"
-  ]
+  "allowed_fields_missing": []
 }

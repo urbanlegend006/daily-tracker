@@ -1357,6 +1357,15 @@ def test_project_deliverable_edit_ui(
 def test_password_reset_approve_reject_and_unlock_ui(
     page: Page, live_server: str, live_database: Path, console_errors: list[str]
 ) -> None:
+    # The shared module-scoped DB is reused by later tests, so remember the original
+    # credentials so the approved reset does not break subsequent logins as these users.
+    with sqlite3.connect(live_database) as connection:
+        credentials = connection.execute(
+            "SELECT u.id, c.password_hash, c.must_change_password FROM users u"
+            " JOIN user_credentials c ON c.user_id = u.id"
+            " WHERE u.username IN ('john', 'engineer2')"
+        ).fetchall()
+
     for identifier in ("john.sample@pfizer.com", "engineer2.sample@pfizer.com"):
         page.goto(f"{live_server}/forgot-password")
         page.fill("#f-identifier", identifier)
@@ -1368,6 +1377,15 @@ def test_password_reset_approve_reject_and_unlock_ui(
     resets = page.locator("section", has_text="Pending Password Reset Requests")
     resets.locator("button:has-text('Approve & generate password')").first.click()
     expect(page.locator("#temporary-password")).to_be_visible()
+    with sqlite3.connect(live_database) as connection:
+        connection.executemany(
+            "UPDATE user_credentials SET password_hash = ?, must_change_password = ?"
+            " WHERE user_id = ?",
+            [
+                (password_hash, must_change_password, user_id)
+                for user_id, password_hash, must_change_password in credentials
+            ],
+        )
     page.goto(f"{live_server}/admin/users")
     page.locator("section", has_text="Pending Password Reset Requests").locator(
         "button:has-text('Reject')"
@@ -1385,6 +1403,154 @@ def test_password_reset_approve_reject_and_unlock_ui(
     page.goto(f"{live_server}/admin/users/{engineer_id}")
     page.locator("button:has-text('Unlock')").click()
     expect(page.locator(".alert-success")).to_be_visible()
+    sign_out(page)
+    assert console_errors == []
+
+
+def test_readonly_followup_and_raid_views(
+    page: Page, live_server: str, live_database: Path, console_errors: list[str]
+) -> None:
+    with sqlite3.connect(live_database) as connection:
+        followup_id = connection.execute(
+            "SELECT id FROM failure_follow_ups ORDER BY id LIMIT 1"
+        ).fetchone()[0]
+
+    login(page, live_server, "validation-lead")
+    page.goto(f"{live_server}/raid/new?kind=risks")
+    page.select_option("#f-project_id", label="P1 — Project 1")
+    page.fill("#f-title", "Read-only risk view")
+    page.select_option("#f-category", "technical")
+    page.select_option("#f-probability", "1")
+    page.select_option("#f-impact", "1")
+    page.fill("#f-identified_date", "2026-11-01")
+    page.click("button:has-text('Save risk')")
+    expect(page.locator("h1")).to_contain_text("risk #")
+    risk_url = page.url.split("?")[0]
+    sign_out(page)
+
+    login(page, live_server, "john")
+    page.goto(risk_url)
+    expect(page.locator("main")).to_contain_text("Read-only risk view")
+    sign_out(page)
+
+    login(page, live_server, "engineer2")
+    page.goto(f"{live_server}/followups/{followup_id}")
+    expect(page.locator("h1")).to_contain_text("Follow-up #")
+    sign_out(page)
+    assert console_errors == []
+
+
+def test_search_projects_raid_dashboard_audit_filters_ui(
+    page: Page, live_server: str, console_errors: list[str]
+) -> None:
+    login(page, live_server, "manager")
+
+    page.goto(f"{live_server}/search/activity")
+    page.locator("#s-project").select_option(index=1)
+    page.locator("#s-phase").select_option(index=1)
+    page.locator("#s-activity").select_option(index=1)
+    page.locator("#s-estatus").select_option("draft")
+    page.locator("#s-wstatus").select_option("completed")
+    page.locator("#s-category").select_option(index=1)
+    page.locator("#s-exec").select_option("automated")
+    page.locator("#s-role").select_option(index=1)
+    page.fill("#s-end", "2026-11-30")
+    page.locator("#s-size").select_option("50")
+    page.click("button:has-text('Search')")
+    expect(page.locator("#results")).to_be_visible()
+
+    page.goto(f"{live_server}/projects")
+    page.fill("#p-q", "P")
+    page.select_option("#p-status", "active")
+    page.check("#p-arch")
+    page.click("button:has-text('Filter')")
+    expect(page.locator("main")).to_be_visible()
+
+    page.goto(f"{live_server}/raid?tab=risks")
+    page.check("#r-mine")
+    page.check("#r-overdue")
+    page.check("#r-closed")
+    page.check("#r-arch")
+    page.click("button:has-text('Filter')")
+    expect(page.locator("main")).to_be_visible()
+
+    page.goto(f"{live_server}/")
+    page.fill("#p-start", "2026-11-01")
+    page.fill("#p-end", "2026-11-30")
+    page.click("button:has-text('Update my dashboard')")
+    expect(page.locator("main")).to_be_visible()
+
+    page.goto(f"{live_server}/audit")
+    page.locator("#a-type").select_option(index=1)
+    page.fill("#a-id", "1")
+    page.locator("#a-action").select_option(index=1)
+    page.locator("#a-actor").select_option(index=1)
+    page.click("button:has-text('Filter')")
+    expect(page.locator("main")).to_be_visible()
+    page.goto(f"{live_server}/audit?tab=requests")
+    page.fill("#a-path", "/entries")
+    page.click("button:has-text('Filter')")
+    expect(page.locator("main")).to_be_visible()
+    sign_out(page)
+    assert console_errors == []
+
+
+def test_entry_source_lookup_toggles_and_confirmed_work_ui(
+    page: Page, live_server: str, live_database: Path, console_errors: list[str]
+) -> None:
+    # source_id: copy a previous entry into a new draft.
+    login(page, live_server, "john")
+    page.goto(f"{live_server}/entries/new?work_date=2026-11-29")
+    page.locator("#copy-source").select_option(index=0)
+    page.fill("#copy-date", "2026-11-30")
+    page.click("button:has-text('Copy into new draft')")
+    expect(page.locator(".alert-success, .alert-info")).to_be_visible()
+    sign_out(page)
+
+    # Lookup edit field: sort_order (assert by the field id so reordering doesn't matter).
+    login(page, live_server, "admin1")
+    page.goto(f"{live_server}/admin/lookups/activity-types")
+    order_input = page.locator("li.list-group-item").first.locator("input[name='sort_order']")
+    field_id = order_input.get_attribute("id")
+    order_input.fill("5")
+    page.locator("li.list-group-item").first.locator("button:has-text('Save')").click()
+    expect(page.locator(f"#{field_id}")).to_have_value("5")
+
+    # is_testing / is_active on the same item, then restore active.
+    item = page.locator(f"#{field_id}").locator("xpath=ancestor::li[1]")
+    if item.locator("input[name='is_testing']").count():
+        item.locator("input[name='is_testing']").check()
+    item.locator("input[name='is_active']").uncheck()
+    item.locator("button:has-text('Save')").click()
+    expect(page.locator(f"#{field_id}")).to_be_visible()
+    item = page.locator(f"#{field_id}").locator("xpath=ancestor::li[1]")
+    item.locator("input[name='is_active']").check()
+    item.locator("button:has-text('Save')").click()
+    expect(page.locator(f"#{field_id}")).to_be_visible()
+
+    # confirmed_work_ids: review an entry whose project work is flagged as unassigned.
+    with sqlite3.connect(live_database) as connection:
+        entry_id = connection.execute(
+            "SELECT d.id FROM daily_entries d JOIN users u ON u.id = d.user_id "
+            "WHERE u.username = 'john' ORDER BY d.id LIMIT 1"
+        ).fetchone()[0]
+        work_id = connection.execute(
+            "SELECT id FROM project_work_entries WHERE daily_entry_id = ? ORDER BY id LIMIT 1",
+            (entry_id,),
+        ).fetchone()[0]
+        connection.execute(
+            "UPDATE project_work_entries SET assignment_warning = 1,"
+            " assignment_confirmed_by_id = NULL WHERE id = ?",
+            (work_id,),
+        )
+    sign_out(page)
+    login(page, live_server, "validation-lead")
+    page.goto(f"{live_server}/entries/{entry_id}")
+    confirm = page.locator("input[name='confirmed_work_ids'][value='" + str(work_id) + "']")
+    if confirm.count():
+        confirm.check()
+    page.click("button[value='review']")
+    expect(page.locator("main")).to_be_visible()
     sign_out(page)
     assert console_errors == []
 
