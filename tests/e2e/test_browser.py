@@ -1903,6 +1903,125 @@ def test_success_flash_auto_dismisses(
     assert console_errors == []
 
 
+def test_session_ended_and_expired_notices(
+    page: Page, live_server: str, live_database: Path, console_errors: list[str]
+) -> None:
+    # Revoking the session version ends the session server-side.
+    login(page, live_server, "john")
+    with sqlite3.connect(live_database) as connection:
+        connection.execute(
+            "UPDATE user_credentials SET session_version = session_version + 1 WHERE user_id = "
+            "(SELECT id FROM users WHERE username = 'john')"
+        )
+    page.goto(f"{live_server}/entries")
+    expect(page).to_have_url(re.compile(r"/login\?.*reason=session_ended"))
+    expect(page.locator(".alert-warning")).to_contain_text(
+        "signed out because your password was reset"
+    )
+
+    # Losing the session cookie while the signed-in marker remains shows the expired notice.
+    login(page, live_server, "john")
+    page.context.add_cookies(
+        [{"name": "dt_session", "value": "", "url": live_server, "expires": 0}]
+    )
+    page.goto(f"{live_server}/entries")
+    expect(page).to_have_url(re.compile(r"/login\?.*reason=expired"))
+    expect(page.locator(".alert-warning")).to_contain_text("Your session expired. Sign in again.")
+    assert console_errors == []
+
+
+def test_account_lockout_after_repeated_failures(
+    page: Page, live_server: str, live_database: Path
+) -> None:
+    with sqlite3.connect(live_database) as connection:
+        engineer_id = connection.execute(
+            "SELECT id FROM users WHERE username = 'engineer2'"
+        ).fetchone()[0]
+    try:
+        page.goto(f"{live_server}/login")
+        for attempt in range(1, 10):
+            page.fill("#f-email", "engineer2.sample@pfizer.com")
+            page.fill("#f-password", "Wrong-Password-123")
+            page.click("button:has-text('Sign in')")
+            left = 10 - attempt
+            expect(page.locator("#password-error")).to_contain_text(
+                f"{left} attempt{'s' if left != 1 else ''} left"
+            )
+        page.fill("#f-email", "engineer2.sample@pfizer.com")
+        page.fill("#f-password", "Wrong-Password-123")
+        page.click("button:has-text('Sign in')")
+        expect(page.locator("#email-error")).to_contain_text("Account locked until")
+    finally:
+        with sqlite3.connect(live_database) as connection:
+            connection.execute(
+                "UPDATE user_credentials SET failed_attempts = 0, locked_until = NULL"
+                " WHERE user_id = ?",
+                (engineer_id,),
+            )
+
+
+def test_registration_validation_rules(page: Page, live_server: str) -> None:
+    page.goto(f"{live_server}/register")
+    expect(page.locator("#f-requested_role option[value='admin']")).to_have_attribute(
+        "disabled", ""
+    )
+    page.fill("#f-display_name", "Validation User")
+    page.fill("#f-email", "validation.user@pfizer.com")
+
+    page.fill("#f-password", "short")
+    page.fill("#f-confirm_password", "short")
+    page.click("button:has-text('Register')")
+    expect(page.locator("#password-error")).to_contain_text("Use at least 12 characters")
+
+    page.fill("#f-password", "validation.user@pfizer.com")
+    page.fill("#f-confirm_password", "validation.user@pfizer.com")
+    page.click("button:has-text('Register')")
+    expect(page.locator("#password-error")).to_contain_text("can't be your email address")
+
+    page.fill("#f-password", "Valid-Password-123")
+    page.fill("#f-confirm_password", "Different-Password-123")
+    page.click("button:has-text('Register')")
+    expect(page.locator("#confirm_password-error")).to_contain_text("The passwords don't match.")
+
+    page.fill("#f-email", "john.sample@pfizer.com")
+    page.fill("#f-password", "Valid-Password-123")
+    page.fill("#f-confirm_password", "Valid-Password-123")
+    page.click("button:has-text('Register')")
+    expect(page.locator("#email-error")).to_contain_text("An account already uses this email.")
+
+
+def test_notification_badge_caps_and_decrements(
+    page: Page, live_server: str, live_database: Path, console_errors: list[str]
+) -> None:
+    with sqlite3.connect(live_database) as connection:
+        manager_id = connection.execute(
+            "SELECT id FROM users WHERE username = 'manager'"
+        ).fetchone()[0]
+        connection.execute("DELETE FROM notifications WHERE recipient_user_id = ?", (manager_id,))
+        connection.executemany(
+            "INSERT INTO notifications (recipient_user_id, actor_user_id, category,"
+            " entity_type, entity_id, title, summary, link_url, is_read, created_at)"
+            " VALUES (?, NULL, 'coverage-bulk', 'bulk', ?, ?, '', '/notifications', 0,"
+            " CURRENT_TIMESTAMP)",
+            [(manager_id, index, f"Bulk notification {index}") for index in range(100)],
+        )
+    try:
+        login(page, live_server, "manager")
+        badge = page.locator("#nav-bell-badge")
+        expect(badge).to_have_text("99+")
+        page.click("#notification-bell-btn")
+        dropdown = page.locator("#notifications-dropdown-body")
+        expect(dropdown).to_contain_text("100 unread")
+        dropdown.locator(".notification-item-mark button").first.click()
+        expect(badge).to_have_text("99")
+        expect(dropdown).to_contain_text("99 unread")
+        sign_out(page)
+        assert console_errors == []
+    finally:
+        with sqlite3.connect(live_database) as connection:
+            connection.execute("DELETE FROM notifications WHERE category = 'coverage-bulk'")
+
+
 def test_record_rendered_templates(page: Page, live_server: str) -> None:
     response = page.request.get(f"{live_server}/__coverage/templates")
     assert response.ok
