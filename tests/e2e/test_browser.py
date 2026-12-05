@@ -898,6 +898,27 @@ def test_raid_create_edit_and_archive_all_kinds_ui(
     expect(page.locator(".alert-success")).to_be_visible()
     page.goto(f"{live_server}/raid?tab=actions")
     expect(page.locator("main")).to_contain_text("E2E Action Item Verification")
+
+    page.goto(f"{live_server}/raid/new?kind=blockers")
+    page.select_option("#f-project_id", label="P1 — Project 1")
+    page.fill("#f-title", "E2E Blocker Verification")
+    page.select_option("#f-severity", "high")
+    page.fill("#f-identified_date", "2026-11-16")
+    page.fill("#f-target_resolution_date", "2026-12-20")
+    page.click("button:has-text('Save blocker')")
+    expect(page.locator(".alert-success")).to_be_visible()
+    page.goto(f"{live_server}/raid?tab=blockers")
+    expect(page.locator("main")).to_contain_text("E2E Blocker Verification")
+
+    page.goto(f"{live_server}/raid/new?kind=dependencies")
+    page.select_option("#f-project_id", label="P1 — Project 1")
+    page.select_option("#f-dependency_type", "environment")
+    page.fill("#f-description", "E2E Dependency Verification")
+    page.fill("#f-required_by_date", "2026-12-20")
+    page.click("button:has-text('Save dependency')")
+    expect(page.locator(".alert-success")).to_be_visible()
+    page.goto(f"{live_server}/raid?tab=dependencies")
+    expect(page.locator("main")).to_contain_text("E2E Dependency Verification")
     assert console_errors == []
 
 
@@ -2095,6 +2116,28 @@ def test_activity_search_phase_cascade_and_date_clearing(
     page.locator("#s-start").fill("2026-11-02")
     page.locator("#s-start").dispatch_event("change")
     expect(page.locator("#s-work_date")).to_have_value("")
+    sign_out(page)
+    assert console_errors == []
+
+
+def test_comment_and_nested_reply_lifecycle(
+    page: Page, live_server: str, console_errors: list[str]
+) -> None:
+    login(page, live_server, "john")
+    page.goto(f"{live_server}/projects/1?tab=overview")
+    page.fill("#comments textarea[name='body']", "Parent comment for nested reply")
+    page.click("#comments form:has(textarea) button:has-text('Post comment')")
+    expect(page.locator("#comments")).to_contain_text("Parent comment for nested reply")
+
+    comment = (
+        page.locator("#comments .border.rounded")
+        .filter(has_text="Parent comment for nested reply")
+        .first
+    )
+    comment.locator("summary:has-text('Reply')").click()
+    comment.locator("input[name='body']").fill("Nested reply text")
+    comment.locator("button:has-text('Reply')").click()
+    expect(page.locator("#comments")).to_contain_text("Nested reply text")
     sign_out(page)
     assert console_errors == []
 
