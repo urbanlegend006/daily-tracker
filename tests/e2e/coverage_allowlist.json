@@ -1,16 +1,10 @@
 {
   "description": "UI routes not yet exercised by the browser suite. Must shrink to an empty list by Phase F; the gate fails on any new gap and on any stale (now-covered) entry.",
-  "allowed_tabs_missing": [
-    "raid",
-    "followups",
-    "activity",
-    "history"
-  ],
+  "allowed_tabs_missing": [],
   "allowed_nav_missing": [],
   "allowed_templates_missing": [
     "followup_view.html",
     "partials/followup_project_context.html",
-    "partials/raid_tables.html",
     "raid_view.html"
   ],
   "allowed_missing": [

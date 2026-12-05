@@ -1180,6 +1180,41 @@ def test_project_requests_week_view_and_on_hold_ui(
     assert console_errors == []
 
 
+def test_raid_risk_create_and_tabs(page: Page, live_server: str, console_errors: list[str]) -> None:
+    login(page, live_server, "validation-lead")
+    page.goto(f"{live_server}/raid/new?kind=risks")
+    page.select_option("#f-project_id", label="P1 — Project 1")
+    page.fill("#f-title", "E2E coverage risk")
+    page.select_option("#f-category", "technical")
+    page.select_option("#f-probability", "1")
+    page.select_option("#f-impact", "1")
+    page.fill("#f-identified_date", "2026-11-01")
+    page.click("button:has-text('Save risk')")
+    expect(page.locator("h1")).to_contain_text("risk #")
+    for tab in ("blockers", "dependencies", "actions"):
+        page.goto(f"{live_server}/raid?tab={tab}")
+        expect(page.locator("main")).to_be_visible()
+    sign_out(page)
+    assert console_errors == []
+
+
+def test_project_tabs_and_followup_detail(
+    page: Page, live_server: str, console_errors: list[str]
+) -> None:
+    login(page, live_server, "validation-lead")
+    page.goto(f"{live_server}/projects")
+    page.locator("table a", has_text="P1").first.click()
+    project_url = page.url.split("?")[0]
+    for tab in ("raid", "followups", "activity", "history"):
+        page.goto(f"{project_url}?tab={tab}")
+        expect(page.locator("main")).to_be_visible()
+    page.goto(f"{live_server}/followups")
+    page.locator("table a[href^='/followups/']").first.click()
+    expect(page.locator("h1")).to_contain_text("Follow-up #")
+    sign_out(page)
+    assert console_errors == []
+
+
 def test_record_rendered_templates(page: Page, live_server: str) -> None:
     response = page.request.get(f"{live_server}/__coverage/templates")
     assert response.ok
