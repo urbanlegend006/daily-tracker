@@ -2334,6 +2334,60 @@ def test_entry_approval_return_lock_and_unlock_workflow(
     )
 
 
+def test_entry_work_conditionals_and_raid_linking(
+    page: Page, live_server: str, console_errors: list[str]
+) -> None:
+    login(page, live_server, "john")
+    page.goto(f"{live_server}/entries/new?work_date=2026-11-21")
+    page.click("#add-work")
+    row = page.locator(".work-row").first
+    row.locator('[data-field="project_id"]').select_option(label="P1 — Project 1")
+    row.locator('[data-field="activity_type_id"]').select_option(label="Documentation")
+    row.locator('[data-field="title"]').fill("Conditional RAID work")
+    row.locator('[data-field="hours"]').fill("3")
+    row.locator('[data-field="work_item_progress_pct"]').fill("65")
+
+    details = row.locator(".work-extra-details")
+    details.locator("summary").click()
+    details.locator('[data-field="workstream"]').fill("Quality")
+    details.locator('[data-field="work_completed"]').fill("Completed the coverage matrix")
+    details.locator('[data-field="progress_made"]').fill("Linked risks and dependencies")
+
+    # A blocked status reveals blocker fields even without the checkbox.
+    row.locator('[data-field="status"]').select_option("blocked")
+    expect(row.locator(".blocker-fields")).to_be_visible()
+    row.locator('[data-field="blocker_title"]').fill("Conditional blocker")
+
+    row.locator('[data-field="has_risk"]').check()
+    expect(row.locator(".risk-fields")).to_be_visible()
+    row.locator('[data-field="risk_title"]').fill("Conditional linked risk")
+    row.locator('[data-field="risk_impact"]').select_option("4")
+
+    row.locator('[data-field="has_dependency"]').check()
+    expect(row.locator(".dependency-fields")).to_be_visible()
+    row.locator('[data-field="dependency_title"]').fill("Conditional linked dependency")
+    row.locator('[data-field="dependency_required_by"]').fill("2026-12-15")
+
+    page.click("button[value='draft']")
+    expect(page.locator(".alert-success")).to_contain_text("Draft saved")
+    entry_url = page.url.split("?")[0]
+
+    page.goto(f"{entry_url}/edit")
+    page.locator(".work-row-toggle").first.click()
+    row = page.locator(".work-row").first
+    expect(row.locator(".work-extra-details")).to_have_attribute("open", "")
+    expect(row.locator(".blocker-fields")).to_be_visible()
+
+    page.goto(f"{live_server}/raid?tab=risks")
+    expect(page.locator("main")).to_contain_text("Conditional linked risk")
+    page.goto(f"{live_server}/raid?tab=blockers")
+    expect(page.locator("main")).to_contain_text("Conditional blocker")
+    page.goto(f"{live_server}/raid?tab=dependencies")
+    expect(page.locator("main")).to_contain_text("Conditional linked dependency")
+    sign_out(page)
+    assert console_errors == []
+
+
 def test_record_rendered_templates(page: Page, live_server: str) -> None:
     response = page.request.get(f"{live_server}/__coverage/templates")
     assert response.ok
