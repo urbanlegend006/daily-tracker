@@ -1782,6 +1782,57 @@ def test_interactive_control_target_size(
     assert console_errors == []
 
 
+def test_login_next_redirect_and_signed_out_notice(
+    page: Page, live_server: str, console_errors: list[str]
+) -> None:
+    page.goto(f"{live_server}/entries/new?work_date=2026-11-27")
+    expect(page).to_have_url(re.compile(r"/login\?next="))
+    page.fill("#f-email", "john.sample@pfizer.com")
+    page.fill("#f-password", TEST_PASSWORD)
+    page.click("button:has-text('Sign in')")
+    expect(page).to_have_url(re.compile(r"/entries/new\?work_date=2026-11-27"))
+    expect(page.locator("#f-work_date")).to_have_value("2026-11-27")
+
+    sign_out(page)
+    expect(page).to_have_url(re.compile(r"/login\?reason=signed_out"))
+    expect(page.locator(".alert-info")).to_contain_text("You have signed out.")
+    assert console_errors == []
+
+
+def test_csrf_expired_login_form(page: Page, live_server: str) -> None:
+    page.goto(f"{live_server}/login")
+    page.evaluate("() => document.querySelector(\"input[name='csrf_token']\").remove()")
+    page.fill("#f-email", "john.sample@pfizer.com")
+    page.fill("#f-password", TEST_PASSWORD)
+    with page.expect_navigation() as navigation:
+        page.click("button:has-text('Sign in')")
+    assert navigation.value is not None and navigation.value.status == 403
+    expect(page.locator("h1")).to_contain_text("Sign in")
+    expect(page.locator("main")).to_contain_text("The page expired. Reload and try again.")
+
+
+def test_success_flash_can_be_dismissed(
+    page: Page, live_server: str, live_database: Path, console_errors: list[str]
+) -> None:
+    with sqlite3.connect(live_database) as connection:
+        engineer_id = connection.execute(
+            "SELECT id FROM users WHERE username = 'engineer2'"
+        ).fetchone()[0]
+        connection.execute(
+            "UPDATE user_credentials SET locked_until = '2099-01-01 00:00:00' WHERE user_id = ?",
+            (engineer_id,),
+        )
+    login(page, live_server, "admin1")
+    page.goto(f"{live_server}/admin/users/{engineer_id}")
+    page.locator("button:has-text('Unlock')").click()
+    flash = page.locator(".flash-area .alert-success")
+    expect(flash).to_contain_text("can sign in again.")
+    flash.locator(".btn-close").click()
+    expect(flash).to_be_hidden()
+    sign_out(page)
+    assert console_errors == []
+
+
 def test_record_rendered_templates(page: Page, live_server: str) -> None:
     response = page.request.get(f"{live_server}/__coverage/templates")
     assert response.ok
