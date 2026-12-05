@@ -1701,6 +1701,43 @@ def test_reduced_motion_clamps_transitions_and_renders_charts(
         context.close()
 
 
+XSS_PAYLOAD = '<img src=x onerror="window.__xss=1"><script>window.__xss=2</script>'
+
+
+def test_xss_payloads_are_escaped(page: Page, live_server: str, console_errors: list[str]) -> None:
+    login(page, live_server, "john")
+    page.goto(f"{live_server}/projects/1?tab=overview")
+    page.fill("#comments textarea[name='body']", XSS_PAYLOAD)
+    page.click("#comments form:has(textarea) button:has-text('Post comment')")
+    expect(page.locator("#comments")).to_contain_text(XSS_PAYLOAD)
+    assert page.evaluate("() => window.__xss") is None
+    assert page.locator("#comments img[src='x']").count() == 0
+    assert page.locator("#comments script").count() == 0
+    sign_out(page)
+    assert console_errors == []
+
+
+def test_keyboard_skip_link_and_sidebar_menu(
+    page: Page, live_server: str, console_errors: list[str]
+) -> None:
+    login(page, live_server, "manager")
+    page.goto(f"{live_server}/")
+    page.keyboard.press("Tab")
+    assert "skip-link" in page.evaluate("() => document.activeElement.className")
+    page.keyboard.press("Enter")
+    assert page.evaluate("() => document.activeElement.id") == "main-content"
+
+    toggle = page.locator("#sidebar-user-toggle")
+    toggle.focus()
+    page.keyboard.press("Enter")
+    expect(toggle).to_have_attribute("aria-expanded", "true")
+    expect(page.locator(".sidebar-user-menu")).to_be_visible()
+    page.keyboard.press("Escape")
+    expect(toggle).to_have_attribute("aria-expanded", "false")
+    sign_out(page)
+    assert console_errors == []
+
+
 def test_record_rendered_templates(page: Page, live_server: str) -> None:
     response = page.request.get(f"{live_server}/__coverage/templates")
     assert response.ok
