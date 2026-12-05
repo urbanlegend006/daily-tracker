@@ -1833,6 +1833,76 @@ def test_success_flash_can_be_dismissed(
     assert console_errors == []
 
 
+def test_double_submit_guard_and_pageshow_restore(
+    page: Page, live_server: str, console_errors: list[str]
+) -> None:
+    login(page, live_server, "john")
+    page.goto(f"{live_server}/projects/1?tab=overview")
+
+    # Dispatch the submit event directly so the guard is exercised without a real
+    # network navigation (a held POST would block Playwright's click).
+    result = page.evaluate(
+        """async () => {
+            const form = [...document.querySelectorAll('form')].find(
+                (item) => item.querySelector('textarea[name=body]')
+            );
+            const first = new Event('submit', {bubbles: true, cancelable: true});
+            form.dispatchEvent(first);
+            await new Promise((resolve) => setTimeout(resolve, 20));
+            const button = form.querySelector('button[type=submit]');
+            const state = {
+                submitting: form.dataset.submitting ?? null,
+                disabled: button.disabled,
+                busy: button.getAttribute('aria-busy'),
+            };
+            const second = new Event('submit', {bubbles: true, cancelable: true});
+            form.dispatchEvent(second);
+            return {state, prevented: second.defaultPrevented};
+        }"""
+    )
+    assert result["state"] == {"submitting": "1", "disabled": True, "busy": "true"}
+    assert result["prevented"] is True
+
+    restored = page.evaluate(
+        """() => {
+            const form = [...document.querySelectorAll('form')].find(
+                (item) => item.querySelector('textarea[name=body]')
+            );
+            const button = form.querySelector('button[type=submit]');
+            window.dispatchEvent(new PageTransitionEvent('pageshow'));
+            return {
+                submitting: form.dataset.submitting ?? null,
+                disabled: button.disabled,
+                busy: button.getAttribute('aria-busy'),
+            };
+        }"""
+    )
+    assert restored == {"submitting": None, "disabled": False, "busy": None}
+    sign_out(page)
+    assert console_errors == []
+
+
+def test_success_flash_auto_dismisses(
+    page: Page, live_server: str, live_database: Path, console_errors: list[str]
+) -> None:
+    with sqlite3.connect(live_database) as connection:
+        engineer_id = connection.execute(
+            "SELECT id FROM users WHERE username = 'engineer2'"
+        ).fetchone()[0]
+        connection.execute(
+            "UPDATE user_credentials SET locked_until = '2099-01-01 00:00:00' WHERE user_id = ?",
+            (engineer_id,),
+        )
+    login(page, live_server, "admin1")
+    page.goto(f"{live_server}/admin/users/{engineer_id}")
+    page.locator("button:has-text('Unlock')").click()
+    flash = page.locator(".flash-area .alert-success")
+    expect(flash).to_contain_text("can sign in again.")
+    expect(flash).to_be_hidden(timeout=9000)
+    sign_out(page)
+    assert console_errors == []
+
+
 def test_record_rendered_templates(page: Page, live_server: str) -> None:
     response = page.request.get(f"{live_server}/__coverage/templates")
     assert response.ok
