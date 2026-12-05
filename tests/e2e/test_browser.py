@@ -1003,6 +1003,7 @@ def test_ui_manifest_covers_every_ui_route() -> None:
         if getattr(route, "path", "").startswith("/")
         and not getattr(route, "path", "").startswith("/api/")
         and not getattr(route, "path", "").startswith("/static")
+        and not getattr(route, "path", "").startswith("/__coverage")
         and getattr(route, "path", "") not in excluded
         and method not in {"HEAD", "OPTIONS"}
     }
@@ -1096,3 +1097,10 @@ def test_ui_manifest_pages_load(
         response = page.goto(f"{live_server}{path}")
         assert response is not None and response.ok, path
     assert console_errors == []
+
+
+def test_record_rendered_templates(page: Page, live_server: str) -> None:
+    response = page.request.get(f"{live_server}/__coverage/templates")
+    assert response.ok
+    names = response.json().get("templates", [])
+    coverage_tracker.write_templates(names)

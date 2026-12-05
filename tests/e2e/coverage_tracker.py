@@ -13,6 +13,7 @@ from urllib.parse import parse_qs, urlparse
 
 LEDGER_DIR = Path(__file__).resolve().parent / ".coverage_data"
 ROUTE_LEDGER = LEDGER_DIR / "routes.json"
+TEMPLATE_LEDGER = LEDGER_DIR / "templates.json"
 
 # (method, path, raw_query)
 RECORDED: set[tuple[str, str, str]] = set()
@@ -65,3 +66,14 @@ def query_has(
 
 def parse_qs_default(query: str) -> str:
     return parse_qs(query).get("tab", ["overview"])[0]
+
+
+def write_templates(names: list[str]) -> None:
+    LEDGER_DIR.mkdir(parents=True, exist_ok=True)
+    TEMPLATE_LEDGER.write_text(json.dumps(sorted(set(names))), encoding="utf-8")
+
+
+def read_templates() -> set[str] | None:
+    if not TEMPLATE_LEDGER.exists():
+        return None
+    return set(json.loads(TEMPLATE_LEDGER.read_text(encoding="utf-8")))

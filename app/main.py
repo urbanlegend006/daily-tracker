@@ -27,6 +27,7 @@ from alembic.script import ScriptDirectory
 from app.api.v1 import router as api_router
 from app.auth.service import admin_usernames, development_admin_was_seeded
 from app.config import get_settings
+from app.coverage import rendered_templates
 from app.database import SessionLocal, engine, foreign_keys_enabled, get_session, set_write_intent
 from app.domain.errors import DomainError, FieldError
 from app.logging_config import configure_logging
@@ -566,6 +567,13 @@ async def unhandled_error(request: Request, error: Exception) -> Response:
         exc_info=error,
     )
     return _error_response(request, 500, "internal_error", ERROR_MESSAGES["internal_error"])
+
+
+if settings.app_env != "production":
+
+    @app.get("/__coverage/templates", include_in_schema=False)
+    def _coverage_templates() -> JSONResponse:
+        return JSONResponse({"templates": rendered_templates()})
 
 
 app.mount("/static", StaticFiles(directory=ROOT / "app" / "static"), name="static")

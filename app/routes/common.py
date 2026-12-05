@@ -17,6 +17,7 @@ from starlette.datastructures import FormData
 
 from app.calculations.overdue import is_overdue_at, is_overdue_date
 from app.config import get_settings
+from app.coverage import RecordingLoader, record_template
 from app.database import get_session, write_intent
 from app.domain import choices
 from app.domain.errors import DomainError, FieldError
@@ -29,6 +30,7 @@ from app.utils import formatting
 from app.utils.timeutil import local_today, utc_now
 
 templates = Jinja2Templates(directory=Path(__file__).resolve().parents[1] / "templates")
+templates.env.loader = RecordingLoader(templates.env.loader)
 env = templates.env
 env.filters["hours"] = formatting.hours
 env.filters["hours_plain"] = formatting.hours_plain
@@ -207,6 +209,7 @@ def render(
     *,
     status_code: int = 200,
 ) -> Response:
+    record_template(template)
     if isinstance(ctx, PageContext):
         request, actor, access = ctx.request, ctx.actor, ctx.access
         unread = unread_count(ctx.session, ctx.actor.id)

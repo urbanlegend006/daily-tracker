@@ -19,6 +19,7 @@ from app.routes.projects import TABS
 from tests.e2e import coverage_tracker
 
 ALLOWLIST = Path(__file__).resolve().parent / "coverage_allowlist.json"
+TEMPLATES_DIR = Path(__file__).resolve().parents[2] / "app" / "templates"
 EXCLUDED = {"/health"}
 
 
@@ -40,6 +41,8 @@ def _ui_routes() -> set[tuple[str, str]]:
         if not path.startswith("/"):
             continue
         if path.startswith("/api/") or path.startswith("/static") or path in EXCLUDED:
+            continue
+        if path.startswith("/__coverage"):
             continue
         for method in getattr(route, "methods", None) or []:
             if method in {"HEAD", "OPTIONS"}:
@@ -115,4 +118,23 @@ def test_every_project_tab_is_visited(recorded: set[tuple[str, str, str]]) -> No
     assert not sorted(missing - allowed), f"Unvisited project tabs: {sorted(missing - allowed)}"
     assert not sorted(allowed & covered), (
         f"Allowlisted tab but now visited: {sorted(allowed & covered)}"
+    )
+
+
+def _all_templates() -> set[str]:
+    return {
+        str(path.relative_to(TEMPLATES_DIR)).replace(chr(92), "/")
+        for path in TEMPLATES_DIR.rglob("*.html")
+    }
+
+
+def test_every_template_rendered() -> None:
+    rendered = coverage_tracker.read_templates()
+    if rendered is None:
+        pytest.skip("template ledger not found; run the browser suite first")
+    missing = _all_templates() - rendered
+    allowed = set(_allowlist().get("allowed_templates_missing", []))
+    assert not sorted(missing - allowed), f"Unrendered templates: {sorted(missing - allowed)}"
+    assert not sorted(allowed & rendered), (
+        f"Allowlisted template but now rendered: {sorted(allowed & rendered)}"
     )
