@@ -43,7 +43,7 @@ def _entry_form(work_date: str, works: list[dict[str, Any]], **fields: Any) -> d
 
 
 def test_project_filter_label_and_onboarding_pattern(env: Env) -> None:
-    env.login("manager")
+    env.login("admin1")
     projects = env.client.get("/projects")
     assert "Project name" in projects.text
     assert "Code or name" not in projects.text
@@ -64,7 +64,7 @@ def test_project_filter_label_and_onboarding_pattern(env: Env) -> None:
 
 
 def test_automation_roles_and_actual_end_date_visibility(env: Env) -> None:
-    env.login("manager")
+    env.login("admin1")
     form = env.client.get("/projects/onboard")
     assert "Automation Lead" in form.text
     assert 'id="f-project_manager_id"' not in form.text

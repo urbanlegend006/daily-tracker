@@ -1,0 +1,40 @@
+{% extends "base.html" %}
+{% from "_macros.html" import empty %}
+{% block title %}Project requests{% endblock %}
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-3">
+  <div>
+    <h1 class="h2 mb-1">Project requests</h1>
+    <p class="text-secondary mb-0">Approve or reject requests. Approved creates become Active projects; approved archives are archived.</p>
+  </div>
+  <a class="btn btn-outline-secondary" href="/admin">Back to administration</a>
+</div>
+
+<section class="card shadow-sm" aria-labelledby="queue-heading">
+  <div class="card-header bg-white"><h2 class="h5 mb-0" id="queue-heading">Pending requests</h2></div>
+  {% if requests %}
+  <div class="table-responsive"><table class="table align-middle mb-0">
+    <thead><tr><th scope="col">Project</th><th scope="col">Type</th><th scope="col">Requester</th><th scope="col">Reason</th><th scope="col" class="text-end">Decision</th></tr></thead>
+    <tbody>{% for r in requests %}<tr>
+      <td>{% if r.request_type == 'create' and r.payload %}{{ r.payload.code }} — {{ r.payload.name }}{% elif r.project_id %}Project #{{ r.project_id }}{% else %}—{% endif %}</td>
+      <td>{{ r.request_type|capitalize }}</td>
+      <td>{{ user_names.get(r.requester_id, '—') }}</td>
+      <td class="small text-secondary">{{ r.reason or '—' }}</td>
+      <td class="text-end">
+        <form class="d-inline" method="post" action="/admin/project-requests/{{ r.id }}/approve">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+          <button class="btn btn-sm btn-primary" type="submit">Approve</button>
+        </form>
+        <form class="d-inline-flex gap-1 mt-1 mt-md-0 ms-md-1" method="post" action="/admin/project-requests/{{ r.id }}/reject">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+          <input class="form-control form-control-sm" name="reason" placeholder="Reason (required)" aria-label="Rejection reason" minlength="10" required>
+          <button class="btn btn-sm btn-outline-danger" type="submit">Reject</button>
+        </form>
+      </td>
+    </tr>{% endfor %}</tbody>
+  </table></div>
+  {% else %}
+  <div class="card-body">{{ empty('No pending project requests.', 'inbox') }}</div>
+  {% endif %}
+</section>
+{% endblock %}

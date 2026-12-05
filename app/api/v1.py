@@ -205,7 +205,7 @@ def get_project(project_id: int, ctx: PageContext = Depends(page_context)) -> Pr
 def create_project(
     body: dict[str, Any], response: Response, ctx: PageContext = Depends(form_context)
 ) -> Project:
-    ctx.access.require("project.onboard")
+    ctx.access.require("project.create")
     project = project_service.save_project(
         ctx.session,
         ctx.request,

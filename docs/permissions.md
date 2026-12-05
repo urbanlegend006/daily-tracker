@@ -49,6 +49,10 @@ diverge. The Admin can change non-🛡 grants for the three Automation roles on 
 | `followup.review` | Resolve or close follow-ups | — | team | team | all |
 | `project.view` | View projects | project | all | all | all |
 | `project.onboard` | Onboard and edit projects | — | project | all | all |
+| `project.create` | Create projects directly | — | — | — | all 🛡 |
+| `project.request_create` | Submit project creation requests | — | all | all | all |
+| `project.request_archive` | Submit project archive requests | — | — | all | all |
+| `project.approve_request` | Approve or reject project requests | — | — | — | all 🛡 |
 | `project.archive` | Archive or restore projects | — | — | — | all 🛡 |
 | `assignment.manage` | Manage project assignments | — | project | all | all |
 | `plan.manage` | Manage phases, milestones and deliverables | — | project | all | all |

@@ -479,7 +479,7 @@ def test_project_forbidden_and_duplicate_onboarding(env: Env) -> None:
         user.roles = [role]
         session.commit()
 
-    env.login("manager")
+    env.login("admin1")
     page = env.client.get("/projects/onboard")
     token = __import__("tests.conftest", fromlist=["csrf"]).csrf(page.text)
     payload = {

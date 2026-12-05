@@ -260,7 +260,7 @@ def test_admin_activates_and_manages_accounts_with_self_protection(env: Env) -> 
             follow_redirects=False,
         )
         assert signed_in.status_code == 303
-        assert other.get("/projects/onboard").status_code == 200
+        assert other.get("/").status_code == 200
         assert (
             env.post(f"/admin/users/{priya.id}/status", {"action": "deactivate"}).status_code == 303
         )

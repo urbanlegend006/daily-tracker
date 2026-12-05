@@ -32,8 +32,7 @@ class Project(TimestampMixin, VersionMixin, Base):
             "actual_end_date IS NULL OR actual_end_date >= start_date", name="project_actual_end"
         ),
         CheckConstraint(
-            "status IN ('proposed','onboarding','active','on_hold','completed','cancelled',"
-            "'archived')",
+            "status IN ('pending','active','archived')",
             name="project_status",
         ),
         CheckConstraint(
@@ -68,7 +67,9 @@ class Project(TimestampMixin, VersionMixin, Base):
     planned_end_date: Mapped[date] = mapped_column(Date, nullable=False)
     actual_end_date: Mapped[date | None] = mapped_column(Date)
     current_phase: Mapped[str | None] = mapped_column(String(120))
-    status: Mapped[str] = mapped_column(String(32), default="proposed", nullable=False, index=True)
+    status: Mapped[str] = mapped_column(String(32), default="active", nullable=False, index=True)
+    on_hold: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    on_hold_reason: Mapped[str | None] = mapped_column(Text)
     current_health: Mapped[str] = mapped_column(
         String(32), default="not_assessed", nullable=False, index=True
     )
@@ -362,3 +363,22 @@ class ProjectHealthHistory(TimestampMixin, Base):
     override_by_id: Mapped[int | None] = mapped_column(ForeignKey("users.id"))
     override_expires_on: Mapped[date | None] = mapped_column(Date)
     created_by_id: Mapped[int | None] = mapped_column(ForeignKey("users.id"))
+
+
+class ProjectRequest(TimestampMixin, VersionMixin, Base):
+    __tablename__ = "project_requests"
+    __table_args__ = (
+        CheckConstraint("request_type IN ('create','archive')", name="project_request_type"),
+        CheckConstraint("status IN ('pending','approved')", name="project_request_status"),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    request_type: Mapped[str] = mapped_column(String(16), nullable=False, index=True)
+    status: Mapped[str] = mapped_column(String(16), default="pending", nullable=False, index=True)
+    requester_id: Mapped[int] = mapped_column(ForeignKey("users.id"), nullable=False, index=True)
+    project_id: Mapped[int | None] = mapped_column(ForeignKey("projects.id", ondelete="RESTRICT"))
+    payload: Mapped[dict[str, Any] | None] = mapped_column(JSON)
+    target_version: Mapped[int | None] = mapped_column(Integer)
+    reason: Mapped[str | None] = mapped_column(Text)
+    decided_by_id: Mapped[int | None] = mapped_column(ForeignKey("users.id"))
+    decided_at: Mapped[datetime | None] = mapped_column(DateTime)

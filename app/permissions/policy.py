@@ -178,9 +178,10 @@ class Access:
 
     @property
     def project_ids(self) -> set[int]:
-        """Projects the actor leads as Automation Lead or is assigned to."""
+        """Projects the actor leads as Automation Lead or is currently assigned to."""
         if self._project_ids is None:
             actor_id = self.actor.id
+            today = local_today()
             ids = set(
                 self.session.scalars(
                     select(Project.id).where(Project.engineering_lead_id == actor_id)
@@ -191,6 +192,11 @@ class Access:
                     select(ProjectAssignment.project_id).where(
                         ProjectAssignment.user_id == actor_id,
                         ProjectAssignment.is_active.is_(True),
+                        ProjectAssignment.start_date <= today,
+                        or_(
+                            ProjectAssignment.end_date.is_(None),
+                            ProjectAssignment.end_date >= today,
+                        ),
                     )
                 ).all()
             )

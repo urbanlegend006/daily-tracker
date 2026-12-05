@@ -27,6 +27,7 @@ from app.services import raid
 from app.services.audit import record
 from app.services.comments_history import list_comments, list_history
 from app.services.followups import CLOSED_STATUSES, save_followup
+from app.services.project_visibility import active_visible_projects
 from app.services.search import Page
 from app.utils.timeutil import local_today, utc_now
 
@@ -193,13 +194,7 @@ def _form_page(
 ) -> Response:
     projects = list(
         ctx.session.scalars(
-            select(Project)
-            .where(
-                Project.status.in_(("onboarding", "active", "on_hold")),
-                Project.archived_at.is_(None),
-                ctx.access.project_condition(),
-            )
-            .order_by(Project.code)
+            select(Project).where(*active_visible_projects(ctx.access)).order_by(Project.code)
         ).all()
     )
     raw_pid = form.get("project_id") or (followup.project_id if followup else None)

@@ -1,0 +1,44 @@
+{% extends "base.html" %}
+{% from "_macros.html" import empty %}
+{% block title %}Project requests{% endblock %}
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-3">
+  <div>
+    <h1 class="h2 mb-1">Project requests</h1>
+    <p class="text-secondary mb-0">Ask the Admin to create a project. Approved requests become Active projects.</p>
+  </div>
+  <a class="btn btn-outline-secondary" href="/projects">Back to projects</a>
+</div>
+
+<section class="card shadow-sm mb-4" aria-labelledby="new-request-heading">
+  <div class="card-header bg-white"><h2 class="h5 mb-0" id="new-request-heading">New project request</h2></div>
+  <form class="card-body row g-3" method="post" action="/project-requests">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <div class="col-md-4"><label class="form-label" for="rq-code">Code</label><input class="form-control" id="rq-code" name="code" maxlength="32" required></div>
+    <div class="col-md-8"><label class="form-label" for="rq-name">Name</label><input class="form-control" id="rq-name" name="name" maxlength="200" required></div>
+    <div class="col-md-6"><label class="form-label" for="rq-start">Start date</label><input class="form-control" type="date" id="rq-start" name="start_date" required></div>
+    <div class="col-md-6"><label class="form-label" for="rq-end">Planned end date</label><input class="form-control" type="date" id="rq-end" name="planned_end_date" required></div>
+    <div class="col-12"><label class="form-label" for="rq-desc">Description</label><textarea class="form-control" id="rq-desc" name="description" rows="2" maxlength="8000"></textarea></div>
+    <div class="col-12"><label class="form-label" for="rq-reason">Reason</label><input class="form-control" id="rq-reason" name="reason" maxlength="500"></div>
+    <div class="col-12"><button class="btn btn-primary" type="submit">Submit request</button></div>
+  </form>
+</section>
+
+<section class="card shadow-sm" aria-labelledby="my-requests-heading">
+  <div class="card-header bg-white"><h2 class="h5 mb-0" id="my-requests-heading">My requests</h2></div>
+  {% if requests %}
+  <div class="table-responsive"><table class="table align-middle mb-0">
+    <thead><tr><th scope="col">Project</th><th scope="col">Type</th><th scope="col">Status</th><th scope="col">Decided by</th><th scope="col">Reason</th></tr></thead>
+    <tbody>{% for r in requests %}<tr>
+      <td>{% if r.request_type == 'create' and r.payload %}{{ r.payload.code }} — {{ r.payload.name }}{% elif r.project_id %}Project #{{ r.project_id }}{% else %}—{% endif %}</td>
+      <td>{{ r.request_type|capitalize }}</td>
+      <td>{% if r.status == 'pending' %}<span class="status-badge tone-amber">Pending</span>{% else %}<span class="status-badge tone-green">Approved</span>{% endif %}</td>
+      <td>{{ user_names.get(r.decided_by_id, '—') }}</td>
+      <td class="small text-secondary">{{ r.reason or '—' }}</td>
+    </tr>{% endfor %}</tbody>
+  </table></div>
+  {% else %}
+  <div class="card-body">{{ empty('You have not requested any projects yet.', 'inbox') }}</div>
+  {% endif %}
+</section>
+{% endblock %}

@@ -116,8 +116,10 @@ def save_project(
         setattr(project, name, getattr(data, name))
     project.code = data.code.upper()
     project.updated_by_id = actor.id
-    if project.status in {"on_hold", "completed"}:
-        project.current_health = project.status
+    if project.status == "archived" and project.archived_at is None:
+        project.archived_at = utc_now()
+        project.on_hold = False
+        project.on_hold_reason = None
     session.flush()
     if is_new:
         for sequence, name in enumerate(DEFAULT_PHASES, start=1):
@@ -165,55 +167,46 @@ def save_project(
     return project
 
 
-def change_status(
+def set_on_hold(
     session: Session,
     request: Request | None,
     actor: User,
     project: Project,
-    status: str,
+    on_hold: bool,
     reason: str | None,
 ) -> None:
-    allowed = {"proposed", "onboarding", "active", "on_hold", "completed", "cancelled"}
-    if status not in allowed:
-        raise DomainError("invalid_status", "Choose a valid project status.", field="status")
+    """Put an active project on hold or resume it. Logging continues with a warning."""
     if project.archived_at is not None:
         raise DomainError("project_archived", "Restore the project first.", status_code=409)
-    if status == project.status:
-        return
-    previous = project.status
-    project.status = status
-    project.version += 1
-    if status in {"on_hold", "completed"}:
-        project.current_health = status
-    elif previous in {"on_hold", "completed"}:
-        project.current_health = "not_assessed"
-    session.add(
-        ProjectStatusHistory(
-            project_id=project.id,
-            from_status=previous,
-            to_status=status,
-            reason=reason,
-            changed_by_id=actor.id,
-            changed_at=utc_now(),
+    if on_hold and len((reason or "").strip()) < 10:
+        raise DomainError(
+            "on_hold_reason_required",
+            "Give a reason of at least 10 characters.",
+            field="reason",
         )
-    )
+    if project.on_hold == on_hold:
+        return
+    previous = project.on_hold
+    project.on_hold = on_hold
+    project.on_hold_reason = reason.strip() if on_hold and reason else None
+    project.version += 1
     record(
         session,
         request,
         actor=actor,
         entity_type="project",
         entity_id=project.id,
-        action="status_transition",
+        action="on_hold" if on_hold else "resume",
         reason=reason,
-        previous_values={"status": previous},
-        new_values={"status": status},
+        previous_values={"on_hold": previous},
+        new_values={"on_hold": on_hold, "reason": project.on_hold_reason},
     )
     notifications.notify_project_change(
         session,
         actor,
         project,
-        action=f"moved to {status.replace('_', ' ')}",
-        summary=reason or f"{project.name} ({previous} → {status})",
+        action="put on hold" if on_hold else "resumed",
+        summary=reason or f"{project.name} ({project.code})",
     )
     session.flush()
 
@@ -226,10 +219,23 @@ def set_archived(
     archived: bool,
     reason: str | None,
 ) -> None:
-    if archived == (project.archived_at is not None):
+    if archived == (project.status == "archived"):
         return
+    project.status = "archived" if archived else "active"
     project.archived_at = utc_now() if archived else None
+    project.on_hold = False
+    project.on_hold_reason = None
     project.version += 1
+    session.add(
+        ProjectStatusHistory(
+            project_id=project.id,
+            from_status="active" if archived else "archived",
+            to_status=project.status,
+            reason=reason,
+            changed_by_id=actor.id,
+            changed_at=utc_now(),
+        )
+    )
     record(
         session,
         request,
@@ -261,7 +267,7 @@ def save_assignment(
     assignment: ProjectAssignment | None = None,
 ) -> AssignmentResult:
     warnings: list[FieldError] = []
-    if project.archived_at is not None or project.status in {"cancelled", "completed", "archived"}:
+    if project.archived_at is not None or project.status != "active":
         raise DomainError("project_inactive", "Assignments need an open project.", status_code=409)
     user = session.get(User, data.user_id)
     if user is None or not user.is_active:

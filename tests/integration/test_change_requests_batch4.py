@@ -36,14 +36,15 @@ def test_audit_page_humanizes_entity_action_and_fields(env: Env) -> None:
     env.login("validation-lead")
     assert (
         env.post(
-            f"/projects/{project_id}/status", {"status": "on_hold", "reason": "Wait"}
+            f"/projects/{project_id}/on-hold",
+            {"on_hold": "1", "reason": "Waiting on external vendors"},
         ).status_code
         == 303
     )
     env.login("manager")
     page = env.client.get("/audit")
     assert page.status_code == 200
-    assert "Status changed" in page.text
+    assert "On hold" in page.text
     assert "Project" in page.text
     assert ">update<" not in page.text
 
@@ -72,6 +73,7 @@ def test_entry_spawned_risk_lifecycle_updates_instead_of_duplicating(env: Env) -
         john = session.scalar(select(User).where(User.username == "john"))
         assert john is not None
         entry = load_entry(session, entry_id)
+        entry.status = "returned"
         form = entry_to_form(entry)
         form["works"][0]["has_risk"] = True
         form["works"][0]["risk_title"] = "Lifecycle duplicate risk"

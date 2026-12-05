@@ -100,7 +100,7 @@ def test_failure_rate_rule_needs_minimum_volume() -> None:
 
 
 def test_health_precedence_for_status_and_missing_snapshot() -> None:
-    assert _health(project_status="on_hold", critical_blocker=True)[0] == "on_hold"
-    assert _health(project_status="completed")[0] == "completed"
+    assert _health(project_status="pending", critical_blocker=True)[0] == "not_assessed"
+    assert _health(project_status="archived")[0] == "not_assessed"
     assert _health(has_snapshot=False)[0] == "not_assessed"
     assert _health(project_status="proposed")[0] == "not_assessed"

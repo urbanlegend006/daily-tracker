@@ -37,13 +37,13 @@ def _project(env: Env, code: str) -> Project:
 
 
 def test_onboarding_creates_locked_phases_and_history(env: Env) -> None:
-    lead = env.login("validation-lead")
+    admin = env.login("admin1")
     response = env.post(
         "/projects/onboard",
         {
             **ONBOARD,
-            "project_manager_id": lead,
-            "validation_lead_id": lead,
+            "project_manager_id": admin,
+            "validation_lead_id": admin,
             "current_phase": "Ignored legacy phase",
             "planned_effort_hours": "1000",
             "planned_test_cases": "100",
@@ -52,7 +52,7 @@ def test_onboarding_creates_locked_phases_and_history(env: Env) -> None:
     )
     assert response.status_code == 303, response.text
     project = _project(env, "NEW1")
-    assert project.created_by_id == lead
+    assert project.created_by_id == admin
     assert project.project_manager_id is None and project.validation_lead_id is None
     assert project.current_phase is None
     assert project.planned_effort_min == 0 and project.planned_test_cases == 0
@@ -269,16 +269,19 @@ def test_project_status_and_archive(env: Env) -> None:
     env.login("validation-lead")
     assert (
         env.post(
-            f"/projects/{p1.id}/status", {"status": "on_hold", "reason": "Waiting"}
+            f"/projects/{p1.id}/on-hold",
+            {"on_hold": "1", "reason": "Waiting on external vendors"},
         ).status_code
         == 303
     )
-    assert _project(env, "P1").current_health == "on_hold"
+    assert _project(env, "P1").on_hold is True
     assert env.post(f"/projects/{p1.id}/archive", {"archived": "yes"}).status_code == 403
     env.login("admin1")
     assert env.post(f"/projects/{p1.id}/archive", {"archived": "yes"}).status_code == 303
-    assert _project(env, "P1").archived_at is not None
+    archived = _project(env, "P1")
+    assert archived.archived_at is not None and archived.status == "archived"
     assert env.post(f"/projects/{p1.id}/archive", {"archived": "no"}).status_code == 303
+    assert _project(env, "P1").status == "active"
 
 
 def test_risks_actions_and_overdue(env: Env) -> None:

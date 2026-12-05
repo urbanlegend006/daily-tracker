@@ -435,7 +435,7 @@ def personal(
             .where(
                 project_scope,
                 Project.archived_at.is_(None),
-                Project.status.in_(("onboarding", "active", "on_hold")),
+                Project.status == "active",
             )
             .order_by(Project.code)
         ).all()
@@ -766,7 +766,7 @@ def team(session: Session, access: Access, filters: TeamFilters) -> dict[str, An
 
     project_conditions: list[ColumnElement[bool]] = [
         Project.archived_at.is_(None),
-        Project.status.in_(("onboarding", "active", "on_hold")),
+        Project.status == "active",
         visible_project_condition,
     ]
     if filters.project_id:

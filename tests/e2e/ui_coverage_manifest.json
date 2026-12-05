@@ -695,15 +695,6 @@
       ]
     },
     {
-      "method": "POST",
-      "path": "/projects/{project_id}/status",
-      "covered_by": [
-        "test_project_tabs_collapsible_forms_and_raid_matrix",
-        "test_project_onboarding_full_tabs_progress_health_and_archive_ui",
-        "test_dashboard_and_progress_charts_render"
-      ]
-    },
-    {
       "method": "GET",
       "path": "/raid",
       "covered_by": [
@@ -823,6 +814,55 @@
       "path": "/search/activity",
       "covered_by": [
         "test_search_role_visibility_and_mobile_navigation",
+        "test_ui_manifest_pages_load"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/project-requests",
+      "covered_by": [
+        "test_ui_manifest_pages_load"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/project-requests",
+      "covered_by": [
+        "test_ui_manifest_pages_load"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/project-requests/{project_id}/archive",
+      "covered_by": [
+        "test_ui_manifest_pages_load"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/admin/project-requests",
+      "covered_by": [
+        "test_ui_manifest_pages_load"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/admin/project-requests/{request_id}/approve",
+      "covered_by": [
+        "test_ui_manifest_pages_load"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/admin/project-requests/{request_id}/reject",
+      "covered_by": [
+        "test_ui_manifest_pages_load"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/projects/{project_id}/on-hold",
+      "covered_by": [
         "test_ui_manifest_pages_load"
       ]
     }

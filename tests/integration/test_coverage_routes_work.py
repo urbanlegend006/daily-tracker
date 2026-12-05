@@ -191,8 +191,6 @@ def test_project_listing_progress_detail_and_edit_branches(env: Env) -> None:
     )
     assert stale.status_code == 409
 
-    assert env.post(f"/projects/{p1.id}/status", {"status": "not-a-status"}).status_code == 422
-    assert env.post(f"/projects/{p1.id}/status", {"status": "active"}).status_code == 303
     assert env.post(f"/projects/{p1.id}/archive", {"archived": "yes"}).status_code == 403
 
 

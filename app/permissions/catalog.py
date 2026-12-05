@@ -19,6 +19,10 @@ PERMISSIONS: dict[str, tuple[str, bool]] = {
     "followup.review": ("Resolve or close follow-ups", False),
     "project.view": ("View projects", False),
     "project.onboard": ("Onboard and edit projects", False),
+    "project.create": ("Create projects directly", True),
+    "project.request_create": ("Submit project creation requests", False),
+    "project.request_archive": ("Submit project archive requests", False),
+    "project.approve_request": ("Approve or reject project requests", True),
     "project.archive": ("Archive or restore projects", True),
     "assignment.manage": ("Manage project assignments", False),
     "plan.manage": ("Manage phases and deliverables", False),
@@ -81,6 +85,7 @@ _LEAD: dict[str, str] = {
     "health.update": "project",
     "raid.create": "project",
     "raid.manage": "project",
+    "project.request_create": "all",
     "dashboard.team": "team",
     "report.view": "team",
     "report.export": "team",
@@ -99,6 +104,7 @@ _MANAGER: dict[str, str] = {
     "capacity.manage": "team",
     "audit.view": "team",
     "role.request": "all",
+    "project.request_archive": "all",
 }
 
 ROLE_GRANTS: dict[str, dict[str, str]] = {

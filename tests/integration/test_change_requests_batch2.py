@@ -187,6 +187,7 @@ def test_nested_work_and_metric_edits_are_audited(env: Env) -> None:
         )
         assert entry_id is not None
         entry = load_entry(session, entry_id)
+        entry.status = "returned"
         form = entry_to_form(entry)
         original_title = form["works"][0]["title"]
         form["works"][0]["title"] = "Edited nested work title"

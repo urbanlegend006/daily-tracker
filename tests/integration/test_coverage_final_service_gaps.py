@@ -39,6 +39,8 @@ def test_daily_entry_invalid_work_and_metric_ids(env: Env) -> None:
         john = session.scalar(select(User).where(User.username == "john"))
         entry = session.scalar(select(DailyEntry).where(DailyEntry.user_id == john.id))
         assert entry is not None
+        entry.status = "returned"
+        session.commit()
         form = entry_to_form(load_entry(session, entry.id))
         form["works"][0]["id"] = 999999
         with pytest.raises(DomainError) as work_error:

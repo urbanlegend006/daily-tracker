@@ -25,6 +25,7 @@ from app.models.projects import (
     ProjectPhase,
     ProjectProgressConfiguration,
     ProjectProgressSnapshot,
+    ProjectRequest,
     ProjectStatusHistory,
     milestone_dependencies,
 )
@@ -72,6 +73,7 @@ __all__ = [
     "ProjectPhase",
     "ProjectProgressConfiguration",
     "ProjectProgressSnapshot",
+    "ProjectRequest",
     "ProjectStatusHistory",
     "ProjectWorkEntry",
     "ReviewComment",

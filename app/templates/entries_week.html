@@ -1,0 +1,72 @@
+{% extends "base.html" %}
+{% from "_macros.html" import badge %}
+{% block title %}My daily activity — week{% endblock %}
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-3">
+  <div>
+    <h1 class="h2 mb-1">My daily activity</h1>
+    <p class="text-secondary mb-0">Record and review where your workday went.</p>
+  </div>
+  <div class="d-flex flex-wrap gap-2">
+    <a class="btn btn-outline-secondary" href="/entries?week={{ prev_week }}" aria-label="Previous week"><i class="bi bi-chevron-left" aria-hidden="true"></i></a>
+    <a class="btn btn-outline-secondary" href="/entries?week={{ this_week }}">This week</a>
+    <a class="btn btn-outline-secondary" href="/entries?week={{ next_week }}" aria-label="Next week"><i class="bi bi-chevron-right" aria-hidden="true"></i></a>
+    <a class="btn btn-outline-secondary" href="/entries">List view</a>
+    <a class="btn btn-primary" href="/entries/new"><i class="bi bi-plus-lg" aria-hidden="true"></i> Add work entry</a>
+  </div>
+</div>
+<p class="text-secondary small mb-3">{{ start|date }} – {{ end|date }} · Read-only overview. Open a day to edit it.</p>
+
+<section class="card shadow-sm" aria-labelledby="week-heading">
+  <h2 class="visually-hidden" id="week-heading">Week of {{ start|date }}</h2>
+  <div class="table-responsive">
+    <table class="table table-hover align-middle mb-0">
+      <thead>
+        <tr>
+          <th scope="col">Day</th>
+          <th scope="col">Status</th>
+          <th scope="col" class="num">Project (h)</th>
+          <th scope="col" class="num">Recorded (h)</th>
+          <th scope="col" class="num">Available (h)</th>
+          <th scope="col"><span class="visually-hidden">Actions</span></th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for day in days %}
+        <tr class="{% if day.is_today %}table-active{% endif %}{% if not day.is_weekday %} text-secondary{% endif %}">
+          <th scope="row" class="fw-normal">
+            {{ day.date.strftime('%a') }} <span class="text-secondary">{{ day.date|date }}</span>
+            {% if day.is_today %}<span class="status-badge tone-purple ms-1">Today</span>{% endif %}
+          </th>
+          <td>
+            {% if day.entry %}{{ badge('entry_status', day.entry.status) }}
+            {% elif day.missing %}<span class="status-badge tone-amber"><i class="bi bi-exclamation-circle" aria-hidden="true"></i> Missing</span>
+            {% else %}<span class="text-secondary">—</span>{% endif %}
+          </td>
+          <td class="num">{{ day.entry.calc_project_min|hours if day.entry else '—' }}</td>
+          <td class="num">{{ day.entry.calc_total_recorded_min|hours if day.entry else '—' }}</td>
+          <td class="num">{{ day.entry.calc_available_min|hours if day.entry else '—' }}</td>
+          <td class="text-end">
+            {% if day.entry %}
+            <a class="btn btn-sm btn-outline-primary" href="/entries/{{ day.entry.id }}">Open</a>
+            {% elif day.missing %}
+            <a class="btn btn-sm btn-primary" href="/entries/new?work_date={{ day.date.isoformat() }}">Add entry</a>
+            {% endif %}
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+      <tfoot>
+        <tr class="fw-semibold">
+          <th scope="row">Week total</th>
+          <td class="small text-secondary">{{ totals.logged_days }} logged · {{ totals.missing_days }} missing</td>
+          <td class="num">{{ totals.project_min|hours }}</td>
+          <td class="num">{{ totals.recorded_min|hours }}</td>
+          <td class="num">{{ totals.available_min|hours }}</td>
+          <td></td>
+        </tr>
+      </tfoot>
+    </table>
+  </div>
+</section>
+{% endblock %}

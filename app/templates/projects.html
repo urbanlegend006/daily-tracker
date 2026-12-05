@@ -6,7 +6,8 @@
   <div><h1 class="h2 mb-1">Projects</h1><p class="text-secondary mb-0">Projects in your scope.</p></div>
   <div class="d-flex gap-2">
     {% if access.can('report.view') %}<a class="btn btn-outline-primary" href="/projects/progress"><i class="bi bi-graph-up" aria-hidden="true"></i> Search and progress</a>{% endif %}
-    {% if access.can('project.onboard') %}<a class="btn btn-primary" href="/projects/onboard"><i class="bi bi-plus-lg" aria-hidden="true"></i> Onboard project</a>{% endif %}
+    {% if access.can('project.request_create') and not access.can('project.create') %}<a class="btn btn-primary" href="/project-requests"><i class="bi bi-plus-lg" aria-hidden="true"></i> Request project</a>{% endif %}
+    {% if access.can('project.create') %}<a class="btn btn-primary" href="/projects/onboard"><i class="bi bi-plus-lg" aria-hidden="true"></i> Onboard project</a>{% endif %}
   </div>
 </div>
 <form class="card card-body shadow-sm mb-3" method="get" action="/projects">
@@ -23,7 +24,7 @@
   <div class="table-responsive"><table class="table table-hover align-middle mb-0">
     <thead><tr>{{ sort_header('Code', 'code', sort, params, '/projects') }}{{ sort_header('Name', 'name', sort, params, '/projects') }}{{ sort_header('Status', 'status', sort, params, '/projects') }}{{ sort_header('Health', 'health', sort, params, '/projects') }}{{ sort_header('Start', 'start', sort, params, '/projects') }}{{ sort_header('Planned end', 'end', sort, params, '/projects') }}</tr></thead>
     <tbody>{% for project in page.items %}<tr>
-      <td><a href="/projects/{{ project.id }}">{{ project.code }}</a></td><td>{{ project.name }}{% if project.archived_at %} <span class="status-badge tone-gray">Archived</span>{% endif %}</td>
+      <td><a href="/projects/{{ project.id }}">{{ project.code }}</a></td><td>{{ project.name }}{% if project.on_hold %} <span class="status-badge tone-amber">On hold</span>{% endif %}{% if project.archived_at %} <span class="status-badge tone-gray">Archived</span>{% endif %}</td>
       <td>{{ badge('project_status', project.status) }}</td><td>{{ badge('health', project.current_health) }}</td>
       <td>{{ project.start_date|date }}</td><td>{{ project.planned_end_date|date }}</td>
     </tr>{% endfor %}</tbody>

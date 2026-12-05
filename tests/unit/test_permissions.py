@@ -38,7 +38,7 @@ def test_role_capabilities_follow_specification() -> None:
 
 def test_permission_documentation_lists_every_permission() -> None:
     documented = set(
-        re.findall(r"^\| `([a-z]+\.[a-z]+)` \|", DOCS.read_text(encoding="utf-8"), re.MULTILINE)
+        re.findall(r"^\| `([a-z]+\.[a-z_]+)` \|", DOCS.read_text(encoding="utf-8"), re.MULTILINE)
     )
     assert documented == set(PERMISSIONS)
 

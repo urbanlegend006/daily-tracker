@@ -25,9 +25,7 @@ WORK_STATUSES: Choices = _labelled(
 EXECUTION_TYPES: Choices = _labelled(("manual", "automated", "mixed"))
 PRIORITIES: Choices = _labelled(("low", "medium", "high", "critical"))
 SEVERITIES: Choices = PRIORITIES
-PROJECT_STATUSES: Choices = _labelled(
-    ("proposed", "onboarding", "active", "on_hold", "completed", "cancelled", "archived")
-)
+PROJECT_STATUSES: Choices = _labelled(("active", "archived"))
 PROJECT_HEALTH: Choices = _labelled(
     ("not_assessed", "green", "amber", "red", "on_hold", "completed")
 )

@@ -41,6 +41,33 @@ def test_api_identity_projects_children_and_scope(env: Env) -> None:
     assert env.client.get("/api/v1/teams").status_code == 200
     assert env.client.get("/api/v1/roles").status_code == 200
 
+    admin_headers = _headers(env)
+    created = env.client.post("/api/v1/projects", json=_project_body(env), headers=admin_headers)
+    assert created.status_code == 201, created.text
+    project = created.json()
+    project_id, version = project["id"], project["version"]
+    assert created.headers["location"] == f"/api/v1/projects/{project_id}"
+    duplicate = env.client.post("/api/v1/projects", json=_project_body(env), headers=admin_headers)
+    assert duplicate.status_code == 409
+    missing = env.client.post("/api/v1/projects", json={"code": "BAD"}, headers=admin_headers)
+    assert missing.status_code == 422
+    too_long = env.client.post(
+        "/api/v1/projects",
+        json=_project_body(env, "API2"),
+        headers={**admin_headers, "idempotency-key": "k" * 129},
+    )
+    assert too_long.status_code == 422
+    key = {"idempotency-key": "api-project-key"}
+    first = env.client.post(
+        "/api/v1/projects", json=_project_body(env, "API2"), headers={**admin_headers, **key}
+    )
+    assert first.status_code == 201, first.text
+    unassigned_project_id = first.json()["id"]
+    repeat = env.client.post(
+        "/api/v1/projects", json=_project_body(env, "API2"), headers={**admin_headers, **key}
+    )
+    assert repeat.status_code == 409 and repeat.json()["error"]["code"] == "already_processed"
+
     env.login("engineer2")
     assert env.client.get("/api/v1/roles").status_code == 403
     assert env.client.get("/api/v1/audit-logs").status_code == 403
@@ -55,15 +82,6 @@ def test_api_identity_projects_children_and_scope(env: Env) -> None:
         assert env.client.get(url).status_code == 200, url
     assert env.client.get("/api/v1/projects/999999").status_code == 404
 
-    created = env.client.post("/api/v1/projects", json=_project_body(env), headers=headers)
-    assert created.status_code == 201, created.text
-    project = created.json()
-    project_id, version = project["id"], project["version"]
-    assert created.headers["location"] == f"/api/v1/projects/{project_id}"
-    duplicate = env.client.post("/api/v1/projects", json=_project_body(env), headers=headers)
-    assert duplicate.status_code == 409
-    missing = env.client.post("/api/v1/projects", json={"code": "BAD"}, headers=headers)
-    assert missing.status_code == 422
     updated = env.client.put(
         f"/api/v1/projects/{project_id}",
         json={**_project_body(env), "name": "API1 updated", "version": version},
@@ -76,23 +94,6 @@ def test_api_identity_projects_children_and_scope(env: Env) -> None:
         headers=headers,
     )
     assert stale.status_code == 409
-
-    too_long = env.client.post(
-        "/api/v1/projects",
-        json=_project_body(env, "API2"),
-        headers={**headers, "idempotency-key": "k" * 129},
-    )
-    assert too_long.status_code == 422
-    key = {"idempotency-key": "api-project-key"}
-    first = env.client.post(
-        "/api/v1/projects", json=_project_body(env, "API2"), headers={**headers, **key}
-    )
-    assert first.status_code == 201, first.text
-    unassigned_project_id = first.json()["id"]
-    repeat = env.client.post(
-        "/api/v1/projects", json=_project_body(env, "API2"), headers={**headers, **key}
-    )
-    assert repeat.status_code == 409 and repeat.json()["error"]["code"] == "already_processed"
 
     assert env.client.get(f"/api/v1/projects/{project_id}/assignments").status_code == 200
     assert env.client.get(f"/api/v1/projects/{project_id}/not-a-kind").status_code == 404

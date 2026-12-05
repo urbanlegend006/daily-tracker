@@ -85,11 +85,9 @@ def evaluate_project_health(
     effort_variance_threshold_pct: Decimal = Decimal(20),
     forecast_red_grace_days: int = 14,
 ) -> tuple[str, list[HealthRule]]:
-    if project_status == "on_hold":
-        return "on_hold", []
-    if project_status == "completed":
-        return "completed", []
-    if project_status == "proposed" or planned_end_date is None or not has_snapshot:
+    if project_status in {"pending", "proposed", "archived"}:
+        return "not_assessed", []
+    if planned_end_date is None or not has_snapshot:
         return "not_assessed", []
 
     rules: list[HealthRule] = []

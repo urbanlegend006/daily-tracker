@@ -199,8 +199,9 @@ def test_validate_entry_projects_phases_activities_and_blockers(env: Env) -> Non
         )
         session.add(inactive_activity)
         active_project = _new_project(session, "OPEN1")
-        hold_project = _new_project(session, "HOLD1", "on_hold")
-        done_project = _new_project(session, "DONE1", "completed")
+        hold_project = _new_project(session, "HOLD1", "active")
+        hold_project.on_hold = True
+        done_project = _new_project(session, "DONE1", "pending")
         session.flush()
 
         works = [
@@ -496,6 +497,23 @@ def test_save_entry_submit_resubmit_update_and_removal_guards(env: Env) -> None:
         form = service.entry_to_form(entry)
         form["version"] = entry.version
         form["works"][0]["title"] = "Updated work"
+        with pytest.raises(DomainError) as error:
+            service.save_entry(
+                session,
+                None,
+                john,
+                team_id,
+                DailyEntryInput.model_validate(form),
+                entry=entry,
+                submit=False,
+            )
+        assert error.value.code == "entry_not_editable"
+
+        entry.status = "returned"
+        session.commit()
+        form = service.entry_to_form(entry)
+        form["version"] = entry.version
+        form["works"][0]["title"] = "Updated work"
         service.save_entry(
             session,
             None,
@@ -507,9 +525,6 @@ def test_save_entry_submit_resubmit_update_and_removal_guards(env: Env) -> None:
         )
         session.commit()
         assert entry.works[0].title == "Updated work"
-
-        entry.status = "returned"
-        session.commit()
         form = service.entry_to_form(entry)
         form["version"] = entry.version
         service.save_entry(
@@ -530,6 +545,8 @@ def test_save_entry_submit_resubmit_update_and_removal_guards(env: Env) -> None:
             )
         )
         assert seeded is not None
+        seeded.status = "returned"
+        session.commit()
         with pytest.raises(DomainError) as error:
             service.save_entry(
                 session,

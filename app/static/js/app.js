@@ -6,9 +6,11 @@
   const applyTheme = (theme) => {
     const root = document.documentElement;
     root.dataset.theme = theme;
+    root.dataset.themePreference = theme;
     root.setAttribute("data-bs-theme", theme);
+    root.style.colorScheme = theme;
     const meta = document.querySelector('meta[name="theme-color"]');
-    if (meta) meta.content = theme === "dark" ? "#0f121a" : "#161c33";
+    if (meta) meta.content = theme === "dark" ? "#111218" : "#ffffff";
 
     const toggle = document.getElementById("theme-toggle");
     if (toggle) {
@@ -20,6 +22,8 @@
       if (icon) {
         icon.className = isDark ? "bi bi-sun-fill" : "bi bi-moon-stars-fill";
       }
+      const label = document.getElementById("theme-label");
+      if (label) label.textContent = isDark ? "Dark" : "Light";
     }
     window.dispatchEvent(new CustomEvent("dt:themechange", { detail: { theme } }));
   };

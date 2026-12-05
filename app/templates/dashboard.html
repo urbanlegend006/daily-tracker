@@ -34,11 +34,22 @@
   <p class="form-text mb-0 mt-2">Historical KPIs use submitted, reviewed, and locked entries. Your current draft appears in “My day”.</p>
 </form>
 {% if p.missing_days %}
-<div class="alert alert-warning" role="alert">
-  <i class="bi bi-calendar-x" aria-hidden="true"></i>
-  Missing daily {{ 'entry' if p.missing_days|length == 1 else 'entries' }} for:
-  {% for day in p.missing_days %}<a href="/entries/new?work_date={{ day.isoformat() }}">{{ day|date }}</a>{% if not loop.last %}, {% endif %}{% endfor %}.
-</div>
+<section class="attention-panel mb-3" role="region" aria-labelledby="missing-heading">
+  <span class="attention-icon" aria-hidden="true"><i class="bi bi-calendar-x"></i></span>
+  <div class="attention-copy">
+    <div class="fw-semibold" id="missing-heading">{{ p.missing_days|length }} {{ 'entry needs' if p.missing_days|length == 1 else 'entries need' }} attention</div>
+    <div class="small text-secondary">
+      Oldest: <a href="/entries/new?work_date={{ p.missing_days[0].isoformat() }}">{{ p.missing_days[0]|date }}</a>
+      <details class="d-inline-block ms-1">
+        <summary class="d-inline text-primary">all {{ p.missing_days|length }} dates</summary>
+        <span class="d-block mt-1">
+          {% for day in p.missing_days %}<a href="/entries/new?work_date={{ day.isoformat() }}">{{ day|date }}</a>{% if not loop.last %}, {% endif %}{% endfor %}
+        </span>
+      </details>
+    </div>
+  </div>
+  <a class="btn btn-sm btn-primary attention-action" href="/entries">Review entries</a>
+</section>
 {% endif %}
 <section aria-labelledby="personal-heading" class="mb-4">
   <h2 class="h5 mb-3" id="personal-heading">My day</h2>
@@ -78,6 +89,16 @@
       <h2 class="h5 mb-0" id="personal-analytics-heading">My work and project overview</h2>
       <span class="small text-secondary">{{ p.filters.start|date }} – {{ p.filters.end|date }}</span>
     </div>
+    {% if p.history.recorded_min == 0 %}
+    <div class="attention-panel mb-3" role="status">
+      <span class="attention-icon" aria-hidden="true"><i class="bi bi-graph-up"></i></span>
+      <div class="attention-copy">
+        <div class="fw-semibold">No activity recorded for this period</div>
+        <div class="small text-secondary">Add or submit a work entry to begin tracking recorded time and capacity utilization.</div>
+      </div>
+      {% if access.can('entry.create') %}<a class="btn btn-sm btn-primary attention-action" href="/entries/new">Add work entry</a>{% endif %}
+    </div>
+    {% endif %}
     <div class="row g-3 mb-3">
       {% for title, value, help, tone in [
         ('Recorded hours', p.history.recorded_min|hours ~ ' h', 'Project and non-project hours in reportable entries.', ''),

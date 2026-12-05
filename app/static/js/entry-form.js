@@ -161,9 +161,26 @@
   };
 
   const buildWork = (data = {}) => {
-    const row = el("fieldset", { className: "work-row border rounded p-3" });
-    const legend = el("legend", { className: "float-none w-auto px-2 fs-6 fw-semibold", text: "Project work" });
+    const row = el("fieldset", { className: "work-row border rounded" });
+    const legend = el("legend", { className: "visually-hidden", text: "Project work" });
     row.append(legend, el("input", { type: "hidden", "data-field": "id", value: data.id ?? "" }));
+    const summary = el("span", { className: "work-row-summary" });
+    const toggle = el("button", {
+      type: "button",
+      className: "btn btn-sm btn-outline-secondary work-row-toggle",
+      "aria-expanded": "true",
+      text: "Close",
+    });
+    const removeHead = el("button", {
+      type: "button",
+      className: "btn btn-sm btn-outline-danger remove-work",
+      title: "Remove project work",
+      "aria-label": "Remove project work",
+    }, [el("i", { className: "bi bi-trash", "aria-hidden": "true" })]);
+    row.append(el("div", { className: "work-row-head" }, [
+      summary,
+      el("div", { className: "work-row-actions" }, [toggle, removeHead]),
+    ]));
     const grid = el("div", { className: "row g-3" });
     const project = selectControl("project_id", (options.projects || []).map((p) => [p.id, p.label]), data.project_id, "Select a project");
     const phase = selectControl("phase_id", [], "", "Select a project first");
@@ -239,17 +256,63 @@
       ]),
     ]);
     grid.append(details);
-    const remove = el("button", { type: "button", className: "btn btn-sm btn-outline-danger remove-work" }, [
-      el("i", { className: "bi bi-trash", "aria-hidden": "true" }), document.createTextNode(" Remove project work"),
-    ]);
-    grid.append(el("div", { className: "col-12 text-end" }, [remove]));
-    row.append(grid);
+    const body = el("div", { className: "work-row-body" }, [grid]);
+    row.append(body);
     list.append(row);
     (data.metrics || []).forEach((metric) => buildMetric(metrics, metric));
     if ((data.metrics || []).length) details.open = true;
     syncWorkRow(row);
     renumber();
     return row;
+  };
+
+  const isEmptyRow = (row) => {
+    const value = (name) => ownValue(row, name);
+    return (
+      !value("id") &&
+      !value("project_id") &&
+      !value("activity_type_id") &&
+      !value("title") &&
+      (!value("hours") || value("hours") === "0") &&
+      !row.querySelector(".metric-group") &&
+      !value("description") &&
+      !value("has_blocker") &&
+      !value("has_risk") &&
+      !value("has_dependency")
+    );
+  };
+
+  const updateSummary = (row) => {
+    const summary = row.querySelector(".work-row-summary");
+    if (!summary) return;
+    const projectId = ownValue(row, "project_id");
+    const project = (options.projects || []).find((item) => String(item.id) === String(projectId));
+    if (!project) {
+      summary.textContent = "New project work";
+      return;
+    }
+    const parts = [project.label];
+    const hours = ownValue(row, "hours");
+    if (hours) parts.push(`${hours} h`);
+    const title = ownValue(row, "title");
+    if (title) parts.push(title);
+    summary.textContent = parts.join(" · ");
+  };
+
+  const setCollapsed = (row, collapsed) => {
+    row.classList.toggle("is-collapsed", collapsed);
+    const toggle = row.querySelector(".work-row-toggle");
+    if (toggle) {
+      toggle.textContent = collapsed ? "Edit" : "Close";
+      toggle.setAttribute("aria-expanded", collapsed ? "false" : "true");
+    }
+  };
+
+  const expandRow = (row) => {
+    list.querySelectorAll(".work-row").forEach((other) => {
+      if (other !== row) setCollapsed(other, true);
+    });
+    setCollapsed(row, false);
   };
 
   const syncWorkRow = (row) => {
@@ -272,12 +335,14 @@
   const renumber = () => {
     const rows = [...list.querySelectorAll(".work-row")];
     rows.forEach((row, index) => {
-      row.querySelector("legend").textContent = `Project work ${index + 1}`;
+      const legend = row.querySelector("legend");
+      if (legend) legend.textContent = `Project work ${index + 1}`;
       row.querySelectorAll(".metric-group").forEach((group, mIndex) => {
         group.querySelector("legend").textContent = `Test-metric group ${mIndex + 1}`;
       });
+      updateSummary(row);
     });
-    emptyNote.hidden = rows.length > 0;
+    emptyNote.hidden = rows.filter((row) => !isEmptyRow(row)).length > 0;
   };
 
   const own = (scope, name) => [...scope.querySelectorAll(`[data-field="${name}"]`)]
@@ -291,7 +356,9 @@
 
   const toInt = (text) => (text === "" || text === null ? null : Number(text));
 
-  const collect = () => [...list.querySelectorAll(".work-row")].map((row) => {
+  const collect = () => [...list.querySelectorAll(".work-row")]
+    .filter((row) => !isEmptyRow(row))
+    .map((row) => {
     const work = {
       id: toInt(ownValue(row, "id")),
       project_id: toInt(ownValue(row, "project_id")) || 0,
@@ -361,6 +428,7 @@
       if (!match) return;
       const row = list.querySelectorAll(".work-row")[Number(match[1])];
       if (!row) return;
+      setCollapsed(row, false);
       let scope = row;
       if (match[2] !== undefined) {
         scope = row.querySelectorAll(".metric-group")[Number(match[2])] || row;
@@ -379,17 +447,48 @@
   };
 
   document.getElementById("add-work").addEventListener("click", () => {
+    const rows = [...list.querySelectorAll(".work-row")];
+    const editor = rows.find((row) => !row.classList.contains("is-collapsed")) || null;
+    if (editor && isEmptyRow(editor)) {
+      editor.querySelector('[data-field="project_id"]').focus();
+      return;
+    }
+    if (editor) {
+      const missing = [];
+      ["project_id", "activity_type_id", "title"].forEach((name) => {
+        const node = own(editor, name);
+        const invalid = !node.value.trim();
+        node.classList.toggle("is-invalid", invalid);
+        if (invalid) missing.push(node);
+      });
+      if (missing.length) {
+        missing[0].focus();
+        return;
+      }
+      setCollapsed(editor, true);
+      updateSummary(editor);
+    }
     const row = buildWork({});
+    expandRow(row);
     row.querySelector('[data-field="project_id"]').focus();
     sync();
   });
 
   list.addEventListener("click", (event) => {
+    const rowToggle = event.target.closest(".work-row-toggle");
     const quickHours = event.target.closest(".quick-hours-btn");
     const removeWork = event.target.closest(".remove-work");
     const removeMetric = event.target.closest(".remove-metric");
     const addMetric = event.target.closest(".add-metric");
-    if (quickHours) {
+    if (rowToggle) {
+      const row = rowToggle.closest(".work-row");
+      if (row.classList.contains("is-collapsed")) {
+        expandRow(row);
+      } else {
+        setCollapsed(row, true);
+        updateSummary(row);
+      }
+    } else if (quickHours) {
       const row = quickHours.closest(".work-row");
       const hoursNode = own(row, "hours");
       if (hoursNode) {
@@ -433,7 +532,9 @@
   form.addEventListener("submit", (event) => {
     hidden.value = JSON.stringify(collect());
     const problems = [];
-    list.querySelectorAll(".work-row").forEach((row, index) => {
+    [...list.querySelectorAll(".work-row")]
+      .filter((row) => !isEmptyRow(row))
+      .forEach((row, index) => {
       ["project_id", "activity_type_id", "title"].forEach((name) => {
         const node = own(row, name);
         const missing = !node.value.trim();
@@ -461,7 +562,12 @@
     }
   }, true);
 
-  initial.forEach((work) => buildWork(work));
+  initial.forEach((work) => {
+    const row = buildWork(work);
+    setCollapsed(row, true);
+  });
+  const editor = buildWork({});
+  expandRow(editor);
   renumber();
   showServerErrors();
   hidden.value = JSON.stringify(collect());

@@ -208,17 +208,13 @@ def validate_entry(
         if project is None:
             check.error("project_not_found", "Select a valid project.", f"{prefix}.project_id")
             continue
-        if project.archived_at is not None or project.status not in {
-            "onboarding",
-            "active",
-            "on_hold",
-        }:
+        if project.archived_at is not None or project.status != "active":
             check.error(
                 "project_inactive",
                 f"{project.code} is not open for activity ({project.status.replace('_', ' ')}).",
                 f"{prefix}.project_id",
             )
-        elif project.status == "on_hold":
+        elif project.on_hold:
             check.warn("project_on_hold", f"{project.code} is on hold.", f"{prefix}.project_id")
         if work.phase_id and (
             work.phase_id not in phases or phases[work.phase_id].project_id != project.id
@@ -379,6 +375,20 @@ def _validate_metric(
             check.warn("followup_missing", message, f"{prefix}.failed")
 
 
+def duplicate_entry_id(
+    session: Session, user_id: int, work_date: Any, *, exclude_id: int | None = None
+) -> int | None:
+    """Another non-archived entry on the same date for the same user, if one exists."""
+    query = select(DailyEntry.id).where(
+        DailyEntry.user_id == user_id,
+        DailyEntry.work_date == work_date,
+        DailyEntry.archived_at.is_(None),
+    )
+    if exclude_id is not None:
+        query = query.where(DailyEntry.id != exclude_id)
+    return session.scalar(query)
+
+
 def save_entry(
     session: Session,
     request: Request | None,
@@ -399,16 +409,20 @@ def save_entry(
                 status_code=403,
             )
         check_version(entry.version, payload.version)
+        if entry.status not in EDITABLE_STATUSES:
+            raise DomainError(
+                "entry_not_editable",
+                "Only Draft or Returned entries can be edited or submitted.",
+                status_code=409,
+            )
 
     target_user_id = entry.user_id if entry is not None else actor.id
-    duplicate_query = select(DailyEntry.id).where(
-        DailyEntry.user_id == target_user_id,
-        DailyEntry.work_date == payload.work_date,
-        DailyEntry.archived_at.is_(None),
+    duplicate_id = duplicate_entry_id(
+        session,
+        target_user_id,
+        payload.work_date,
+        exclude_id=entry.id if entry is not None else None,
     )
-    if entry is not None:
-        duplicate_query = duplicate_query.where(DailyEntry.id != entry.id)
-    duplicate_id = session.scalar(duplicate_query)
     if duplicate_id is not None:
         raise DomainError(
             "duplicate_daily_entry",

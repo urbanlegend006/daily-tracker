@@ -175,11 +175,20 @@ def test_entry_form_dynamic_sections_validation_and_totals(
     page.goto(f"{live_server}/entries/new?work_date=2026-11-19")
     expect(page.locator("#totals-panel")).to_contain_text("Available capacity")
 
-    page.click("#add-work")
+    # One active editor; Add drafts it as a compact row and opens a fresh editor.
+    expect(page.locator(".work-row")).to_have_count(1)
+    page.locator(".work-row").first.locator('[data-field="project_id"]').select_option(
+        label="P1 — Project 1"
+    )
+    page.locator(".work-row").first.locator('[data-field="activity_type_id"]').select_option(
+        label="UI automation"
+    )
+    page.locator(".work-row").first.locator('[data-field="title"]').fill("First project work")
     page.click("#add-work")
     expect(page.locator(".work-row")).to_have_count(2)
     page.locator(".work-row").nth(1).locator(".remove-work").click()
     expect(page.locator(".work-row")).to_have_count(1)
+    page.locator(".work-row").first.locator(".work-row-toggle").click()
 
     row = page.locator(".work-row").first
     phase = row.locator('[data-field="phase_id"]')

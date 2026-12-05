@@ -1,4 +1,5 @@
 import json
+from datetime import date, timedelta
 from typing import Any
 
 from fastapi import APIRouter, Depends
@@ -41,6 +42,7 @@ from app.services.comments_history import list_comments, list_comments_bulk, lis
 from app.services.daily_entries import (
     copy_entry,
     discard_entry,
+    duplicate_entry_id,
     entry_to_form,
     load_entry,
     save_entry,
@@ -49,6 +51,7 @@ from app.services.daily_entries import (
 from app.services.entry_transitions import allowed_actions, transition_entry
 from app.services.followups import followups_for_entry
 from app.services.lookups import active_activity_types, active_testing_categories
+from app.services.project_visibility import active_visible_projects
 from app.services.search import Page
 from app.utils.timeutil import local_today
 
@@ -74,22 +77,12 @@ def _team_for(session: Session, actor: User) -> Team:
 
 def _form_options(ctx: PageContext) -> dict[str, Any]:
     session = ctx.session
-    projects = list(
+    visible_projects = list(
         session.scalars(
-            select(Project)
-            .where(
-                Project.status.in_(("onboarding", "active", "on_hold")),
-                Project.archived_at.is_(None),
-            )
-            .order_by(Project.code)
+            select(Project).where(*active_visible_projects(ctx.access)).order_by(Project.code)
         ).all()
     )
-    project_ids = [project.id for project in projects] or [-1]
-    visible_project_ids = list(
-        session.scalars(
-            select(Project.id).where(Project.id.in_(project_ids), ctx.access.project_condition())
-        ).all()
-    ) or [-1]
+    visible_project_ids = [project.id for project in visible_projects] or [-1]
     phases = session.scalars(
         select(ProjectPhase)
         .where(ProjectPhase.project_id.in_(visible_project_ids))
@@ -102,10 +95,11 @@ def _form_options(ctx: PageContext) -> dict[str, Any]:
     categories = active_testing_categories(session)
     settings = app_settings.load(session)
     return {
-        "projects": projects,
+        "projects": visible_projects,
         "options_json": {
             "projects": [
-                {"id": p.id, "label": f"{p.code} — {p.name}", "status": p.status} for p in projects
+                {"id": p.id, "label": f"{p.code} — {p.name}", "status": p.status}
+                for p in visible_projects
             ],
             "phases": phase_map,
             "activityTypes": [
@@ -188,9 +182,72 @@ def _posted_data(form: Any) -> dict[str, Any]:
     return data
 
 
+def _week_bounds(anchor: date) -> tuple[date, date]:
+    start = anchor - timedelta(days=anchor.weekday())
+    return start, start + timedelta(days=6)
+
+
 @router.get("/entries", name="entries")
 def entries_page(ctx: PageContext = Depends(page_context)) -> Response:
     ctx.access.require("entry.create")
+    week_param = ctx.request.query_params.get("week")
+    if week_param:
+        try:
+            anchor = date.fromisoformat(week_param)
+        except ValueError:
+            anchor = local_today()
+        start, end = _week_bounds(anchor)
+        week_entries = list(
+            ctx.session.scalars(
+                select(DailyEntry)
+                .where(
+                    DailyEntry.user_id == ctx.actor.id,
+                    DailyEntry.archived_at.is_(None),
+                    DailyEntry.work_date >= start,
+                    DailyEntry.work_date <= end,
+                )
+                .order_by(DailyEntry.work_date)
+            ).all()
+        )
+        by_date = {entry.work_date: entry for entry in week_entries}
+        today = local_today()
+        days = []
+        for offset in range(7):
+            day = start + timedelta(days=offset)
+            entry = by_date.get(day)
+            is_weekday = day.weekday() < 5
+            days.append(
+                {
+                    "date": day,
+                    "entry": entry,
+                    "is_today": day == today,
+                    "is_weekday": is_weekday,
+                    "missing": entry is None and is_weekday and day <= today,
+                }
+            )
+        reportable = {"submitted", "reviewed", "locked"}
+        totals = {
+            "project_min": sum(entry.calc_project_min for entry in week_entries),
+            "recorded_min": sum(entry.calc_total_recorded_min for entry in week_entries),
+            "available_min": sum(entry.calc_available_min for entry in week_entries),
+            "logged_days": sum(1 for entry in week_entries if entry.status in reportable),
+            "missing_days": sum(1 for item in days if item["missing"]),
+        }
+        return render(
+            ctx,
+            "entries_week.html",
+            {
+                "start": start,
+                "end": end,
+                "days": days,
+                "totals": totals,
+                "prev_week": (start - timedelta(days=7)).isoformat(),
+                "next_week": (start + timedelta(days=7)).isoformat(),
+                "this_week": today.isoformat(),
+                "today": today,
+                "breadcrumbs": [("My Daily Activity", None)],
+            },
+        )
     status = ctx.request.query_params.get("status") or None
     page_number = safe_page_int(ctx.request.query_params.get("page"))
     statement = select(DailyEntry).where(
@@ -340,9 +397,25 @@ async def entry_totals(ctx: PageContext = Depends(form_context)) -> Response:
             raise DomainError("forbidden", "You cannot access this entry.", status_code=403)
     try:
         payload = parse_entry(_posted_data(raw))
+        submit_mode = str(raw.get("mode") or "submit") != "draft"
         check, totals = validate_entry(
-            ctx.session, ctx.actor, payload, submit=True, settings=settings, entry=entry
+            ctx.session, ctx.actor, payload, submit=submit_mode, settings=settings, entry=entry
         )
+        target_user_id = entry.user_id if entry is not None else ctx.actor.id
+        if (
+            duplicate_entry_id(
+                ctx.session,
+                target_user_id,
+                payload.work_date,
+                exclude_id=entry.id if entry is not None else None,
+            )
+            is not None
+        ):
+            check.error(
+                "duplicate_daily_entry",
+                "An entry already exists for this date.",
+                "work_date",
+            )
         context["totals"] = totals
         context["utilization"] = ratio_pct(totals.productive_min, totals.available_min)
         context["allocation"] = ratio_pct(totals.project_min, totals.available_min)

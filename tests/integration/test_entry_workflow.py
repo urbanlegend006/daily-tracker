@@ -248,7 +248,7 @@ def test_archived_project_is_rejected_and_unassigned_project_is_flagged(env: Env
             name="Archived",
             start_date=date(2026, 1, 1),
             planned_end_date=date(2026, 12, 31),
-            status="completed",
+            status="archived",
         )
         session.add_all([p3, archived])
         session.commit()
@@ -350,6 +350,29 @@ def test_totals_partial_uses_server_calculations(env: Env) -> None:
     assert "pass 75%" in response.text and "failure 75%" in response.text
     bad = env.post("/entries/partials/totals", entry_form("2026-11-19", [], meeting_hours="-2"))
     assert "Must be fixed before submission" in bad.text
+
+
+def test_totals_mode_draft_skips_submit_only_rules(env: Env) -> None:
+    env.login("john")
+    empty = entry_form("2026-11-20", [])
+    submitted = env.post("/entries/partials/totals", {**empty, "mode": "submit"})
+    assert "Record project or non-project hours" in submitted.text
+    drafted = env.post("/entries/partials/totals", {**empty, "mode": "draft"})
+    assert "Record project or non-project hours" not in drafted.text
+
+
+def test_totals_flags_duplicate_date_but_not_when_editing_that_entry(env: Env) -> None:
+    env.login("john")
+    existing = created_entry(env, "john", date(2026, 11, 16))
+    assert existing is not None
+    form = entry_form("2026-11-16", [])
+    duplicate = env.post("/entries/partials/totals", {**form, "mode": "draft"})
+    assert "An entry already exists for this date." in duplicate.text
+    own = env.post(
+        "/entries/partials/totals",
+        {**form, "mode": "draft", "entry_id": str(existing.id)},
+    )
+    assert "An entry already exists for this date." not in own.text
 
 
 def test_overtime_requires_explanation_and_full_leave_can_be_submitted(env: Env) -> None:

@@ -107,14 +107,12 @@ def test_save_project_create_edit_status_history_and_guards(env: Env) -> None:
             _project_input(
                 code="LC1",
                 name="Renamed Coverage",
-                status="on_hold",
                 version=project.version,
             ),
             project=project,
         )
         session.commit()
         assert updated.name == "Renamed Coverage"
-        assert updated.current_health == "on_hold"
 
         with pytest.raises(DomainError) as error:
             projects_service.save_project(
@@ -125,24 +123,6 @@ def test_save_project_create_edit_status_history_and_guards(env: Env) -> None:
                 project=updated,
             )
         assert error.value.code == "conflict"
-
-        projects_service.change_status(session, None, actor, updated, "completed", "Delivered")
-        session.commit()
-        assert updated.status == "completed"
-        assert updated.current_health == "completed"
-
-        version = updated.version
-        projects_service.change_status(session, None, actor, updated, "completed", None)
-        assert updated.version == version
-
-        projects_service.change_status(session, None, actor, updated, "active", "Restart")
-        session.commit()
-        assert updated.status == "active"
-        assert updated.current_health == "not_assessed"
-
-        with pytest.raises(DomainError) as error:
-            projects_service.change_status(session, None, actor, updated, "bogus", None)
-        assert error.value.code == "invalid_status"
 
         projects_service.set_archived(session, None, actor, updated, True, "Done")
         session.commit()
@@ -161,23 +141,18 @@ def test_save_project_create_edit_status_history_and_guards(env: Env) -> None:
             )
         assert error.value.code == "project_archived"
 
-        with pytest.raises(DomainError) as error:
-            projects_service.change_status(session, None, actor, updated, "active", None)
-        assert error.value.code == "project_archived"
-
         projects_service.set_archived(session, None, actor, updated, False, "Restore")
         session.commit()
         assert updated.archived_at is None
+        assert updated.status == "active"
 
 
 def test_save_project_status_and_project_form_values(env: Env) -> None:
     with env.sessions() as session:
         actor = _user(session, "validation-lead")
-        project = projects_service.save_project(
-            session, None, actor, _project_input(code="FORM1", status="completed")
-        )
+        project = projects_service.save_project(session, None, actor, _project_input(code="FORM1"))
         session.commit()
-        assert project.current_health == "completed"
+        assert project.status == "active"
         history = session.scalars(
             select(projects_service.ProjectStatusHistory).where(
                 projects_service.ProjectStatusHistory.project_id == project.id
@@ -257,7 +232,7 @@ def test_assignment_overlap_allocation_and_date_warnings(env: Env) -> None:
         john.is_active = True
         session.commit()
 
-        project.status = "completed"
+        project.status = "pending"
         session.commit()
         with pytest.raises(DomainError) as error:
             projects_service.save_assignment(
@@ -328,3 +303,19 @@ def test_deliverable_create_update_and_owner_guards(env: Env) -> None:
                 session, None, actor, project, _deliverable(owner_id=john.id)
             )
         assert error.value.code == "user_inactive"
+
+
+def test_edit_status_to_archived_sets_archive(env: Env) -> None:
+    with env.sessions() as session:
+        actor = _user(session, "validation-lead")
+        project = projects_service.save_project(session, None, actor, _project_input(code="ARCH1"))
+        session.commit()
+        project = projects_service.save_project(
+            session,
+            None,
+            actor,
+            _project_input(code="ARCH1", status="archived", version=project.version),
+            project=project,
+        )
+        session.commit()
+        assert project.status == "archived" and project.archived_at is not None

@@ -17,6 +17,7 @@ from app.models import (
     ProjectDeliverable,
     ProjectHealthHistory,
     ProjectProgressSnapshot,
+    ProjectRequest,
     ProjectStatusHistory,
     ProjectWorkEntry,
     Risk,
@@ -46,6 +47,7 @@ from app.schemas.projects import (
 )
 from app.services import health as health_service
 from app.services import progress as progress_service
+from app.services import project_requests as request_service
 from app.services import projects as project_service
 from app.services.comments_history import list_comments, list_history
 from app.services.progress import DIMENSIONS, MANUAL_DIMENSIONS, configuration_for
@@ -57,6 +59,7 @@ PAGE_SIZE = 25
 TABS = (
     "overview",
     "team",
+    "capacity",
     "plan",
     "progress",
     "health",
@@ -180,7 +183,7 @@ def _onboard_page(
 
 @router.get("/projects/onboard", name="project_onboard")
 def project_onboard(ctx: PageContext = Depends(page_context)) -> Response:
-    ctx.access.require("project.onboard")
+    ctx.access.require("project.create")
     form = {
         "status": "onboarding",
         "priority": "medium",
@@ -191,7 +194,7 @@ def project_onboard(ctx: PageContext = Depends(page_context)) -> Response:
 
 @router.post("/projects/onboard", name="project_create")
 async def project_create(ctx: PageContext = Depends(form_context)) -> Response:
-    ctx.access.require("project.onboard")
+    ctx.access.require("project.create")
     raw = await ctx.request.form()
     form = form_dict(raw)
     try:
@@ -368,6 +371,10 @@ def _detail(
             .where(ActionItem.project_id == project.id, ActionItem.archived_at.is_(None))
             .order_by(ActionItem.due_date)
         ).all()
+    if tab == "capacity":
+        from app.services.project_capacity import project_capacity
+
+        context["capacity"] = project_capacity(session, project, project.start_date, _today())
     if tab == "followups":
         context["followups"] = session.scalars(
             select(FailureFollowUp)
@@ -426,20 +433,25 @@ async def project_update(project_id: int, ctx: PageContext = Depends(form_contex
     return redirect(f"/projects/{project_id}")
 
 
-@router.post("/projects/{project_id}/status", name="project_status")
-async def project_status(project_id: int, ctx: PageContext = Depends(form_context)) -> Response:
+@router.post("/projects/{project_id}/on-hold", name="project_on_hold")
+async def project_on_hold(project_id: int, ctx: PageContext = Depends(form_context)) -> Response:
     project = _project(ctx, project_id, "project.onboard")
     form = form_dict(await ctx.request.form())
-    project_service.change_status(
-        ctx.session,
-        ctx.request,
-        ctx.actor,
-        project,
-        str(form.get("status", "")),
-        form.get("reason") or None,
-    )
-    ctx.session.commit()
-    flash(ctx.request, "Project status updated.")
+    try:
+        project_service.set_on_hold(
+            ctx.session,
+            ctx.request,
+            ctx.actor,
+            project,
+            form.get("on_hold") == "1",
+            form.get("reason") or None,
+        )
+        ctx.session.commit()
+    except DomainError as error:
+        ctx.session.rollback()
+        flash(ctx.request, error.message, "error")
+        return redirect(f"/projects/{project_id}")
+    flash(ctx.request, "Project put on hold." if project.on_hold else "Project resumed.")
     return redirect(f"/projects/{project_id}")
 
 
@@ -670,3 +682,120 @@ async def health_override(project_id: int, ctx: PageContext = Depends(form_conte
         )
     flash(ctx.request, "Health override recorded.")
     return redirect(f"/projects/{project_id}?tab=health")
+
+
+@router.get("/project-requests", name="project_requests_page")
+def project_requests_page(ctx: PageContext = Depends(page_context)) -> Response:
+    ctx.access.require("project.request_create")
+    return render(
+        ctx,
+        "project_requests.html",
+        {
+            "requests": request_service.list_requests(ctx.session, ctx.access, mine=True),
+            "user_names": {u.id: u.display_name for u in _users(ctx)},
+            "breadcrumbs": [("Projects", "/projects"), ("Project requests", None)],
+        },
+    )
+
+
+@router.post("/project-requests", name="project_request_create")
+async def project_request_create(ctx: PageContext = Depends(form_context)) -> Response:
+    ctx.access.require("project.request_create")
+    form = form_dict(await ctx.request.form())
+    try:
+        data = ProjectInput.model_validate(
+            {
+                "code": form.get("code"),
+                "name": form.get("name"),
+                "description": form.get("description") or None,
+                "start_date": form.get("start_date"),
+                "planned_end_date": form.get("planned_end_date"),
+                "engineering_lead_id": form.get("engineering_lead_id") or None,
+            }
+        )
+        request_service.submit_create_request(
+            ctx.session, ctx.request, ctx.actor, data, form.get("reason") or None
+        )
+        ctx.session.commit()
+    except (DomainError, ValueError) as error:
+        ctx.session.rollback()
+        message = getattr(error, "message", None) or "Check the request details."
+        flash(ctx.request, message, "error")
+        return redirect("/project-requests")
+    flash(ctx.request, "Project request submitted for Admin approval.")
+    return redirect("/project-requests")
+
+
+@router.post("/project-requests/{project_id}/archive", name="project_request_archive")
+async def project_request_archive(
+    project_id: int, ctx: PageContext = Depends(form_context)
+) -> Response:
+    ctx.access.require("project.request_archive")
+    project = _project(ctx, project_id)
+    form = form_dict(await ctx.request.form())
+    try:
+        request_service.submit_archive_request(
+            ctx.session, ctx.request, ctx.actor, project, form.get("reason") or None
+        )
+        ctx.session.commit()
+    except DomainError as error:
+        ctx.session.rollback()
+        flash(ctx.request, error.message, "error")
+        return redirect(f"/projects/{project_id}")
+    flash(ctx.request, "Archive request submitted for Admin approval.")
+    return redirect(f"/projects/{project_id}")
+
+
+@router.get("/admin/project-requests", name="admin_requests")
+def admin_requests(ctx: PageContext = Depends(page_context)) -> Response:
+    ctx.access.require("project.approve_request")
+    return render(
+        ctx,
+        "admin_requests.html",
+        {
+            "requests": request_service.list_requests(ctx.session, ctx.access, mine=False),
+            "user_names": {u.id: u.display_name for u in _users(ctx)},
+            "breadcrumbs": [("Administration", "/admin"), ("Project requests", None)],
+        },
+    )
+
+
+@router.post("/admin/project-requests/{request_id}/approve", name="admin_request_approve")
+async def admin_request_approve(
+    request_id: int, ctx: PageContext = Depends(form_context)
+) -> Response:
+    ctx.access.require("project.approve_request")
+    request_row = ctx.session.get(ProjectRequest, request_id)
+    if request_row is None:
+        raise DomainError("not_found", "Request not found.", status_code=404)
+    try:
+        request_service.approve_request(ctx.session, ctx.request, ctx.actor, request_row)
+        ctx.session.commit()
+    except DomainError as error:
+        ctx.session.rollback()
+        flash(ctx.request, error.message, "error")
+        return redirect("/admin/project-requests")
+    flash(ctx.request, "Request approved.")
+    return redirect("/admin/project-requests")
+
+
+@router.post("/admin/project-requests/{request_id}/reject", name="admin_request_reject")
+async def admin_request_reject(
+    request_id: int, ctx: PageContext = Depends(form_context)
+) -> Response:
+    ctx.access.require("project.approve_request")
+    request_row = ctx.session.get(ProjectRequest, request_id)
+    if request_row is None:
+        raise DomainError("not_found", "Request not found.", status_code=404)
+    form = form_dict(await ctx.request.form())
+    try:
+        request_service.reject_request(
+            ctx.session, ctx.request, ctx.actor, request_row, form.get("reason") or None
+        )
+        ctx.session.commit()
+    except DomainError as error:
+        ctx.session.rollback()
+        flash(ctx.request, error.message, "error")
+        return redirect("/admin/project-requests")
+    flash(ctx.request, "Request rejected.")
+    return redirect("/admin/project-requests")

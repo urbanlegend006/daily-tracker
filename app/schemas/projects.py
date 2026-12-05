@@ -22,9 +22,7 @@ class ProjectInput(BaseModel):
     planned_end_date: date
     actual_end_date: date | None = None
     current_phase: str | None = Field(default=None, max_length=120)
-    status: Literal["proposed", "onboarding", "active", "on_hold", "completed", "cancelled"] = (
-        "onboarding"
-    )
+    status: Literal["active", "archived"] = "active"
     priority: Priority = "medium"
     planned_effort_hours: Decimal = Field(default=Decimal(0), ge=0, le=1_000_000)
     planned_capacity_hours: Decimal = Field(default=Decimal(0), ge=0, le=1_000_000)

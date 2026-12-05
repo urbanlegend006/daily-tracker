@@ -27,8 +27,8 @@ def test_john_acceptance_scenario(clean_env: Env) -> None:
     env = clean_env
     # 1. John is seeded as an Automation Engineer.
     john = env.user_id("john")
-    # 2-3. A manager onboards Project 1 and Project 2.
-    manager = env.login("manager")
+    # 2-3. The Admin onboards Project 1 and Project 2.
+    admin = env.login("admin1")
     for code, name, planned in (("P1", "Project 1", "4"), ("P2", "Project 2", "25")):
         response = env.post(
             "/projects/onboard",
@@ -41,7 +41,7 @@ def test_john_acceptance_scenario(clean_env: Env) -> None:
                 "priority": "high",
                 "reporting_frequency": "weekly",
                 "planned_test_cases": planned,
-                "project_manager_id": manager,
+                "project_manager_id": admin,
                 "create_default_phases": "on",
             },
         )

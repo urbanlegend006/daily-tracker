@@ -74,7 +74,6 @@ def test_pages_render_for_each_role(env: Env, username: str) -> None:
 def test_lead_and_manager_only_pages(env: Env) -> None:
     ids = _ids(env)
     env.login("validation-lead")
-    _check(env, "/projects/onboard")
     _check(env, f"/projects/{ids['p1']}/edit")
     _check(env, "/followups/new?metric_id=1")
     env.login("manager")
@@ -211,7 +210,6 @@ def test_admin_can_manage_shared_work_calendar(env: Env) -> None:
 def test_engineers_cannot_reach_lead_and_manager_pages(env: Env) -> None:
     env.login("john")
     for path, role in (
-        ("/projects/onboard", "Automation Lead"),
         ("/audit", "Automation Manager"),
         ("/capacity", "Automation Manager"),
     ):
