@@ -4,14 +4,9 @@
   "allowed_nav_missing": [],
   "allowed_templates_missing": [
     "followup_view.html",
-    "partials/followup_project_context.html",
     "raid_view.html"
   ],
   "allowed_missing": [
-    [
-      "GET",
-      "/followups/partials/project-context"
-    ],
     [
       "POST",
       "/admin/password-resets/{request_id}/approve"
@@ -27,22 +22,6 @@
     [
       "POST",
       "/admin/users/{user_id}/unlock"
-    ],
-    [
-      "POST",
-      "/followups/{followup_id}/archive"
-    ],
-    [
-      "POST",
-      "/followups/{followup_id}/phase"
-    ],
-    [
-      "POST",
-      "/notifications/{notification_id}/open"
-    ],
-    [
-      "POST",
-      "/notifications/{notification_id}/read"
     ],
     [
       "POST",

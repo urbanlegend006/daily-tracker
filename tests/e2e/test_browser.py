@@ -1280,6 +1280,52 @@ def test_project_assignment_edit_and_progress_override_ui(
     assert console_errors == []
 
 
+def test_followup_phase_archive_and_project_context_ui(
+    page: Page, live_server: str, console_errors: list[str]
+) -> None:
+    login(page, live_server, "validation-lead")
+
+    page.goto(f"{live_server}/followups/new")
+    page.locator("#f-project_id").select_option(index=1)
+    expect(page.locator("#followup-project-context")).to_be_visible()
+
+    page.goto(f"{live_server}/followups")
+    page.locator("table a[href^='/followups/']").first.click()
+    page.locator("form[action$='/phase'] button:not([disabled])").first.click()
+    expect(page.locator(".alert-success")).to_be_visible()
+
+    page.once("dialog", lambda dialog: dialog.accept())
+    page.locator("form[action$='/archive'] button").first.click()
+    expect(page.locator(".alert-success")).to_be_visible()
+    sign_out(page)
+    assert console_errors == []
+
+
+def test_notifications_read_and_open_ui(
+    page: Page, live_server: str, live_database: Path, console_errors: list[str]
+) -> None:
+    with sqlite3.connect(live_database) as connection:
+        admin_id = connection.execute("SELECT id FROM users WHERE username = 'admin1'").fetchone()[
+            0
+        ]
+        connection.execute(
+            "INSERT INTO notifications (recipient_user_id, actor_user_id, category, entity_type,"
+            " entity_id, title, summary, link_url, is_read, created_at) VALUES"
+            " (?, NULL, 'request', 'coverage', 0, 'Coverage notification', '',"
+            " '/notifications', 0, CURRENT_TIMESTAMP)",
+            (admin_id,),
+        )
+    login(page, live_server, "admin1")
+    page.goto(f"{live_server}/notifications")
+    expect(page.locator("main")).to_be_visible()
+    page.locator("form[action$='/read'] button").first.click()
+    page.goto(f"{live_server}/notifications")
+    page.locator("form[action$='/open'] button").first.click()
+    expect(page.locator("main")).to_be_visible()
+    sign_out(page)
+    assert console_errors == []
+
+
 def test_record_rendered_templates(page: Page, live_server: str) -> None:
     response = page.request.get(f"{live_server}/__coverage/templates")
     assert response.ok
