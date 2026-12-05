@@ -18,13 +18,21 @@ if ($LASTEXITCODE -ne 0) { throw "mypy failed" }
 & $Python tools\check_no_ai.py
 if ($LASTEXITCODE -ne 0) { throw "AI-prohibition check failed" }
 
-$PytestArgs = @("--cov=app", "--cov-report=term-missing:skip-covered",
-                "--cov-fail-under=100", "--ignore=tests/e2e/test_ui_coverage_gate.py")
-if ($SkipBrowser) { $PytestArgs += @("--ignore=tests/e2e/test_browser.py") }
-elseif ($BrowserChannel) { $PytestArgs += @("--browser-channel", $BrowserChannel) }
-& $Python -m pytest @PytestArgs
-if ($LASTEXITCODE -ne 0) { throw "tests failed" }
+# Backend suite in parallel. Coverage is measured in-process by the TestClient tests;
+# the browser suite runs the app in a subprocess and adds no coverage, so it is excluded.
+$BackendArgs = @("-n", "5", "--cov=app", "--cov-report=term-missing:skip-covered",
+                 "--cov-fail-under=100", "--ignore=tests/e2e/test_browser.py",
+                 "--ignore=tests/e2e/test_ui_coverage_gate.py")
+& $Python -m pytest @BackendArgs
+if ($LASTEXITCODE -ne 0) { throw "backend tests failed" }
+
 if (-not $SkipBrowser) {
+    # Browser tests share one live server/DB and write the coverage ledgers, so run serially.
+    $BrowserArgs = @("tests/e2e/test_browser.py")
+    if ($BrowserChannel) { $BrowserArgs += @("--browser-channel", $BrowserChannel) }
+    & $Python -m pytest @BrowserArgs
+    if ($LASTEXITCODE -ne 0) { throw "browser tests failed" }
+
     & $Python -m pytest tests/e2e/test_ui_coverage_gate.py
     if ($LASTEXITCODE -ne 0) { throw "UI coverage gate failed" }
 }
