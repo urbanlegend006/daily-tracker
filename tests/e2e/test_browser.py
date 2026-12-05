@@ -29,7 +29,7 @@ ROOT = Path(__file__).resolve().parents[2]
 
 @pytest.fixture(scope="session", autouse=True)
 def _write_coverage_ledger() -> Iterator[None]:
-    coverage_tracker.RECORDED_ROUTES.clear()
+    coverage_tracker.RECORDED.clear()
     yield
     coverage_tracker.write_ledger()
 

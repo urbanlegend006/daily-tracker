@@ -1,20 +1,21 @@
-"""Execution-based UI coverage recorder (Phase B, axis 1: routes).
+"""Execution-based UI coverage recorder (Phase B).
 
 Browser tests call :func:`note_request` for every page request; the session finalizer
-writes the collected (method, path) pairs to a JSON ledger. The gate test reads that
-ledger and fails when any app UI route was never requested during the browser run.
+writes (method, path, query) rows to a JSON ledger. Gate tests read that ledger and fail
+when an app UI route (or a navigation target / project tab) was never requested.
 """
 
 from __future__ import annotations
 
 import json
 from pathlib import Path
-from urllib.parse import urlparse
+from urllib.parse import parse_qs, urlparse
 
 LEDGER_DIR = Path(__file__).resolve().parent / ".coverage_data"
 ROUTE_LEDGER = LEDGER_DIR / "routes.json"
 
-RECORDED_ROUTES: set[tuple[str, str]] = set()
+# (method, path, raw_query)
+RECORDED: set[tuple[str, str, str]] = set()
 
 
 def note_request(request: object) -> None:
@@ -22,23 +23,45 @@ def note_request(request: object) -> None:
     try:
         url = getattr(request, "url", "")
         method = getattr(request, "method", "GET")
-        path = urlparse(str(url)).path
-    except Exception:  # pragma: no cover - defensive for non-request objects
+        parsed = urlparse(str(url))
+    except Exception:  # defensive for non-request objects
         return
-    if not path.startswith("/") or path.startswith("/static") or path.startswith("/api"):
+    if not parsed.path.startswith("/"):
         return
-    RECORDED_ROUTES.add((str(method).upper(), path))
+    if parsed.path.startswith("/static") or parsed.path.startswith("/api"):
+        return
+    RECORDED.add((str(method).upper(), parsed.path, parsed.query))
 
 
 def write_ledger() -> None:
     LEDGER_DIR.mkdir(parents=True, exist_ok=True)
-    ROUTE_LEDGER.write_text(
-        json.dumps(sorted([list(item) for item in RECORDED_ROUTES])), encoding="utf-8"
-    )
+    ROUTE_LEDGER.write_text(json.dumps(sorted([list(item) for item in RECORDED])), encoding="utf-8")
 
 
-def read_ledger() -> set[tuple[str, str]] | None:
+def read_ledger() -> set[tuple[str, str, str]] | None:
     if not ROUTE_LEDGER.exists():
         return None
     data = json.loads(ROUTE_LEDGER.read_text(encoding="utf-8"))
-    return {(row[0], row[1]) for row in data}
+    return {(row[0], row[1], row[2]) for row in data}
+
+
+def recorded_paths(rows: set[tuple[str, str, str]]) -> set[str]:
+    return {path for _method, path, _query in rows}
+
+
+def query_has(
+    rows: set[tuple[str, str, str]], method: str, path_pattern: str, key: str, value: str
+) -> bool:
+    import re
+
+    regex = re.compile(path_pattern)
+    for row_method, path, query in rows:
+        if row_method != method or not regex.match(path):
+            continue
+        if parse_qs(query).get(key) == [value]:
+            return True
+    return False
+
+
+def parse_qs_default(query: str) -> str:
+    return parse_qs(query).get("tab", ["overview"])[0]

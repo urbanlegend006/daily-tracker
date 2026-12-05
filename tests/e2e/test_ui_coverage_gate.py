@@ -1,8 +1,8 @@
-"""Phase B route-coverage gate (execution-based).
+"""Phase B coverage gate (execution-based axes 1 and 6).
 
-Runs after the browser suite. Fails when an app UI route was not requested during the
-browser run and is not in the shrinking allowlist, or when an allowlisted route is now
-covered (stale entry). Re-generate the allowlist with scripts\\coverage_allowlist.ps1.
+Runs after the browser suite. Fails when an app UI route, a navigation target, or a
+project-detail tab was not exercised during the browser run and is not in the shrinking
+allowlist, or when an allowlisted item is now covered (stale entry).
 """
 
 from __future__ import annotations
@@ -14,10 +14,18 @@ from pathlib import Path
 import pytest
 
 from app.main import app
+from app.routes.common import NAVIGATION
+from app.routes.projects import TABS
 from tests.e2e import coverage_tracker
 
 ALLOWLIST = Path(__file__).resolve().parent / "coverage_allowlist.json"
 EXCLUDED = {"/health"}
+
+
+def _allowlist() -> dict:
+    if not ALLOWLIST.exists():
+        return {}
+    return json.loads(ALLOWLIST.read_text(encoding="utf-8"))
 
 
 def _route_regex(template: str) -> re.Pattern[str]:
@@ -40,10 +48,7 @@ def _ui_routes() -> set[tuple[str, str]]:
     return keys
 
 
-def _covered(
-    ui_routes: set[tuple[str, str]], recorded: set[tuple[str, str]]
-) -> set[tuple[str, str]]:
-    paths = {path for _method, path in recorded}
+def _covered(ui_routes: set[tuple[str, str]], paths: set[str]) -> set[tuple[str, str]]:
     return {
         (method, template)
         for (method, template) in ui_routes
@@ -51,18 +56,63 @@ def _covered(
     }
 
 
-def test_browser_run_covers_every_ui_route() -> None:
-    recorded = coverage_tracker.read_ledger()
-    if recorded is None:
+@pytest.fixture(scope="module")
+def recorded() -> set[tuple[str, str, str]]:
+    rows = coverage_tracker.read_ledger()
+    if rows is None:
         pytest.skip("route ledger not found; run the browser suite first")
+    return rows
+
+
+def test_browser_run_covers_every_ui_route(recorded: set[tuple[str, str, str]]) -> None:
+    paths = coverage_tracker.recorded_paths(recorded)
     ui_routes = _ui_routes()
-    covered = _covered(ui_routes, recorded)
+    covered = _covered(ui_routes, paths)
     missing = ui_routes - covered
-    allowed = set()
-    if ALLOWLIST.exists():
-        data = json.loads(ALLOWLIST.read_text(encoding="utf-8"))
-        allowed = {tuple(item) for item in data.get("allowed_missing", [])}
-    unexpected = sorted(missing - allowed)
-    stale = sorted(allowed & covered)
-    assert not unexpected, f"Uncovered UI routes: {unexpected}"
-    assert not stale, f"Allowlisted but now covered (remove from allowlist): {stale}"
+    allowed = {tuple(item) for item in _allowlist().get("allowed_missing", [])}
+    assert not sorted(missing - allowed), f"Uncovered UI routes: {sorted(missing - allowed)}"
+    assert not sorted(allowed & covered), (
+        f"Allowlisted but now covered: {sorted(allowed & covered)}"
+    )
+
+
+def test_every_navigation_target_is_visited(recorded: set[tuple[str, str, str]]) -> None:
+    paths = coverage_tracker.recorded_paths(recorded)
+    hrefs = {href for _title, href, _icon, _perm in NAVIGATION}
+    visited = {href for href in hrefs if href in paths}
+    missing = hrefs - visited
+    allowed = set(_allowlist().get("allowed_nav_missing", []))
+    assert not sorted(missing - allowed), (
+        f"Unvisited navigation targets: {sorted(missing - allowed)}"
+    )
+    assert not sorted(allowed & visited), (
+        f"Allowlisted nav but now visited: {sorted(allowed & visited)}"
+    )
+
+
+def _overview_seen(recorded: set[tuple[str, str, str]]) -> bool:
+    for method, path, query in recorded:
+        if (
+            method == "GET"
+            and re.match(r"^/projects/\d+$", path)
+            and coverage_tracker.parse_qs_default(query) == "overview"
+        ):
+            return True
+    return False
+
+
+def test_every_project_tab_is_visited(recorded: set[tuple[str, str, str]]) -> None:
+    missing = {
+        tab
+        for tab in TABS
+        if not coverage_tracker.query_has(recorded, "GET", r"^/projects/\d+$", "tab", tab)
+        and tab != "overview"
+    }
+    if not _overview_seen(recorded):
+        missing.add("overview")
+    allowed = set(_allowlist().get("allowed_tabs_missing", []))
+    covered = set(TABS) - missing
+    assert not sorted(missing - allowed), f"Unvisited project tabs: {sorted(missing - allowed)}"
+    assert not sorted(allowed & covered), (
+        f"Allowlisted tab but now visited: {sorted(allowed & covered)}"
+    )
