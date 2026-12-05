@@ -6,28 +6,7 @@
     "followup_view.html",
     "raid_view.html"
   ],
-  "allowed_missing": [
-    [
-      "POST",
-      "/admin/password-resets/{request_id}/approve"
-    ],
-    [
-      "POST",
-      "/admin/password-resets/{request_id}/reject"
-    ],
-    [
-      "POST",
-      "/admin/project-requests/{request_id}/reject"
-    ],
-    [
-      "POST",
-      "/admin/users/{user_id}/unlock"
-    ],
-    [
-      "POST",
-      "/projects/{project_id}/deliverables/{item_id}"
-    ]
-  ],
+  "allowed_missing": [],
   "allowed_fields_missing": [
     "action",
     "activity_type_id",
@@ -39,7 +18,6 @@
     "entity_type",
     "entry_status",
     "execution_type",
-    "identifier",
     "is_active",
     "is_testing",
     "job_function",

@@ -1137,21 +1137,27 @@ def test_project_requests_week_view_and_on_hold_ui(
     # Manager submits a project creation request.
     login(page, live_server, "manager")
     page.goto(f"{live_server}/project-requests")
-    page.fill("#rq-code", "E2E-REQ")
-    page.fill("#rq-name", "E2E Requested Project")
-    page.fill("#rq-start", "2026-01-01")
-    page.fill("#rq-end", "2026-12-31")
-    page.click("button:has-text('Submit request')")
-    expect(page.locator(".alert-success")).to_be_visible()
+    # Manager submits two requests.
+    for code in ("E2E-REQ", "E2E-REJ"):
+        page.fill("#rq-code", code)
+        page.fill("#rq-name", f"{code} project")
+        page.fill("#rq-start", "2026-01-01")
+        page.fill("#rq-end", "2026-12-31")
+        page.click("button:has-text('Submit request')")
+        expect(page.locator(".alert-success")).to_be_visible()
     expect(page.locator("main")).to_contain_text("E2E-REQ")
     sign_out(page)
 
-    # Admin approves the request.
+    # Admin approves the first and rejects the second.
     login(page, live_server, "admin1")
     page.goto(f"{live_server}/admin/project-requests")
     expect(page.locator("main")).to_contain_text("E2E-REQ")
     page.click("button:has-text('Approve')")
     expect(page.locator(".alert-success")).to_contain_text("Request approved")
+    row = page.locator("tbody tr").first
+    row.locator("input[name='reason']").fill("Not required at this time")
+    row.locator("button:has-text('Reject')").click()
+    expect(page.locator(".alert-success")).to_contain_text("Request rejected")
     sign_out(page)
 
     # Manager toggles on-hold on P1, then resumes it.
@@ -1322,6 +1328,63 @@ def test_notifications_read_and_open_ui(
     page.goto(f"{live_server}/notifications")
     page.locator("form[action$='/open'] button").first.click()
     expect(page.locator("main")).to_be_visible()
+    sign_out(page)
+    assert console_errors == []
+
+
+def test_project_deliverable_edit_ui(
+    page: Page, live_server: str, console_errors: list[str]
+) -> None:
+    login(page, live_server, "admin1")
+    page.goto(f"{live_server}/projects")
+    page.locator("table a", has_text="P1").first.click()
+    project_url = page.url.split("?")[0]
+    page.goto(f"{project_url}?tab=plan")
+    page.locator("#deliverables details summary").click()
+    page.locator("#deliverables details input[name='name']").fill("Coverage deliverable")
+    page.locator("#deliverables details input[name='planned_date']").fill("2026-06-30")
+    page.locator("#deliverables details button:has-text('Save deliverable')").click()
+    expect(page.locator(".alert-success")).to_be_visible()
+    page.locator("a[href^='#edit-deliverable-']").first.click()
+    edit_form = page.locator("[id^='edit-deliverable-']").first
+    edit_form.locator("input[name='name']").fill("Coverage deliverable edited")
+    edit_form.locator("button:has-text('Save deliverable')").click()
+    expect(page.locator(".alert-success")).to_be_visible()
+    sign_out(page)
+    assert console_errors == []
+
+
+def test_password_reset_approve_reject_and_unlock_ui(
+    page: Page, live_server: str, live_database: Path, console_errors: list[str]
+) -> None:
+    for identifier in ("john.sample@pfizer.com", "engineer2.sample@pfizer.com"):
+        page.goto(f"{live_server}/forgot-password")
+        page.fill("#f-identifier", identifier)
+        page.click("button:has-text('Send reset request to Admin')")
+        expect(page.locator("main")).to_be_visible()
+
+    login(page, live_server, "admin1")
+    page.goto(f"{live_server}/admin/users")
+    resets = page.locator("section", has_text="Pending Password Reset Requests")
+    resets.locator("button:has-text('Approve & generate password')").first.click()
+    expect(page.locator("#temporary-password")).to_be_visible()
+    page.goto(f"{live_server}/admin/users")
+    page.locator("section", has_text="Pending Password Reset Requests").locator(
+        "button:has-text('Reject')"
+    ).first.click()
+    expect(page.locator("main")).to_be_visible()
+
+    with sqlite3.connect(live_database) as connection:
+        engineer_id = connection.execute(
+            "SELECT id FROM users WHERE username = 'engineer2'"
+        ).fetchone()[0]
+        connection.execute(
+            "UPDATE user_credentials SET locked_until = '2099-01-01 00:00:00' WHERE user_id = ?",
+            (engineer_id,),
+        )
+    page.goto(f"{live_server}/admin/users/{engineer_id}")
+    page.locator("button:has-text('Unlock')").click()
+    expect(page.locator(".alert-success")).to_be_visible()
     sign_out(page)
     assert console_errors == []
 
