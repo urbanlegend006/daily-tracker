@@ -1131,6 +1131,55 @@ def test_ui_manifest_pages_load(
     assert console_errors == []
 
 
+def test_project_requests_week_view_and_on_hold_ui(
+    page: Page, live_server: str, console_errors: list[str]
+) -> None:
+    # Manager submits a project creation request.
+    login(page, live_server, "manager")
+    page.goto(f"{live_server}/project-requests")
+    page.fill("#rq-code", "E2E-REQ")
+    page.fill("#rq-name", "E2E Requested Project")
+    page.fill("#rq-start", "2026-01-01")
+    page.fill("#rq-end", "2026-12-31")
+    page.click("button:has-text('Submit request')")
+    expect(page.locator(".alert-success")).to_be_visible()
+    expect(page.locator("main")).to_contain_text("E2E-REQ")
+    sign_out(page)
+
+    # Admin approves the request.
+    login(page, live_server, "admin1")
+    page.goto(f"{live_server}/admin/project-requests")
+    expect(page.locator("main")).to_contain_text("E2E-REQ")
+    page.click("button:has-text('Approve')")
+    expect(page.locator(".alert-success")).to_contain_text("Request approved")
+    sign_out(page)
+
+    # Manager toggles on-hold on P1, then resumes it.
+    login(page, live_server, "manager")
+    page.goto(f"{live_server}/projects")
+    page.locator("table a", has_text="P1").first.click()
+    project_url = page.url.split("?")[0]
+    page.fill("#oh-reason", "Waiting on external vendor")
+    page.click("button:has-text('Put on hold')")
+    expect(page.locator("main")).to_contain_text("On hold")
+    page.click("button:has-text('Resume project')")
+    expect(page.locator(".alert-success")).to_be_visible()
+
+    # Capacity tab renders utilisation KPIs.
+    page.goto(f"{project_url}?tab=capacity")
+    expect(page.locator("main")).to_contain_text("Team capacity utilization")
+    sign_out(page)
+
+    # Engineer sees the read-only week grid and can switch to the list view.
+    login(page, live_server, "john")
+    page.goto(f"{live_server}/entries?week=2026-11-16")
+    expect(page.locator("main")).to_contain_text("Read-only overview")
+    page.click("a:has-text('List view')")
+    expect(page.locator("h1")).to_contain_text("My daily activity")
+    sign_out(page)
+    assert console_errors == []
+
+
 def test_record_rendered_templates(page: Page, live_server: str) -> None:
     response = page.request.get(f"{live_server}/__coverage/templates")
     assert response.ok

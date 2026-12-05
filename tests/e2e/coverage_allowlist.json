@@ -1,36 +1,22 @@
 {
   "description": "UI routes not yet exercised by the browser suite. Must shrink to an empty list by Phase F; the gate fails on any new gap and on any stale (now-covered) entry.",
   "allowed_tabs_missing": [
-    "activity",
-    "capacity",
+    "raid",
     "followups",
-    "history",
-    "raid"
+    "activity",
+    "history"
   ],
-  "allowed_nav_missing": [
-    "/project-requests"
-  ],
+  "allowed_nav_missing": [],
   "allowed_templates_missing": [
-    "admin_requests.html",
-    "entries_week.html",
     "followup_view.html",
     "partials/followup_project_context.html",
     "partials/raid_tables.html",
-    "project_requests.html",
     "raid_view.html"
   ],
   "allowed_missing": [
     [
       "GET",
-      "/admin/project-requests"
-    ],
-    [
-      "GET",
       "/followups/partials/project-context"
-    ],
-    [
-      "GET",
-      "/project-requests"
     ],
     [
       "POST",
@@ -43,10 +29,6 @@
     [
       "POST",
       "/admin/password-resets/{request_id}/reject"
-    ],
-    [
-      "POST",
-      "/admin/project-requests/{request_id}/approve"
     ],
     [
       "POST",
@@ -86,19 +68,11 @@
     ],
     [
       "POST",
-      "/project-requests"
-    ],
-    [
-      "POST",
       "/projects/{project_id}/assignments/{item_id}"
     ],
     [
       "POST",
       "/projects/{project_id}/deliverables/{item_id}"
-    ],
-    [
-      "POST",
-      "/projects/{project_id}/on-hold"
     ],
     [
       "POST",
