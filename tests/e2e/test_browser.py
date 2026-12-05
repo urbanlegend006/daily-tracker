@@ -1738,6 +1738,47 @@ def test_keyboard_skip_link_and_sidebar_menu(
     assert console_errors == []
 
 
+def test_compact_laptop_offcanvas_drawer(
+    page: Page, live_server: str, console_errors: list[str]
+) -> None:
+    page.set_viewport_size({"width": 960, "height": 768})
+    login(page, live_server, "manager")
+    sidebar = page.locator("#sidebar")
+    expect(sidebar).to_be_hidden()
+    toggle = page.locator("button[aria-controls='sidebar']")
+    expect(toggle).to_be_visible()
+    toggle.click()
+    expect(sidebar).to_be_visible()
+    page.locator("#sidebar .btn-close").focus()
+    page.keyboard.press("Escape")
+    expect(sidebar).to_be_hidden()
+    overflow = page.evaluate("() => document.documentElement.scrollWidth - window.innerWidth")
+    assert overflow <= 0
+    assert console_errors == []
+
+
+def test_interactive_control_target_size(
+    page: Page, live_server: str, console_errors: list[str]
+) -> None:
+    login(page, live_server, "manager")
+    small: list[dict[str, object]] = []
+    for path in ("/", "/entries/new?work_date=2026-11-30", "/projects", "/raid?tab=risks"):
+        page.goto(f"{live_server}{path}")
+        controls = page.evaluate(
+            """() => Array.from(document.querySelectorAll(
+                    'button, .btn, select, ' +
+                    'input:not([type=hidden]):not([type=checkbox]):not([type=radio])'
+                )).filter(el => el.offsetParent !== null).map(el => {
+                    const r = el.getBoundingClientRect();
+                    return {tag: el.tagName, cls: String(el.className), w: r.width, h: r.height};
+                }).filter(box => box.w < 24 || box.h < 24)"""
+        )
+        small.extend({"path": path, **box} for box in controls)
+    assert not small, f"Controls under the 24x24px target: {small[:20]}"
+    sign_out(page)
+    assert console_errors == []
+
+
 def test_record_rendered_templates(page: Page, live_server: str) -> None:
     response = page.request.get(f"{live_server}/__coverage/templates")
     assert response.ok

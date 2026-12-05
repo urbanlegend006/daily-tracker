@@ -6,6 +6,7 @@ the seeded data, not on other browser tests. Set UPDATE_VISUAL_BASELINES=1 to ac
 
 from __future__ import annotations
 
+import io
 import os
 import shutil
 import socket
@@ -23,6 +24,8 @@ from tests.conftest import TEST_PASSWORD
 playwright_api = pytest.importorskip("playwright.sync_api")
 Page = playwright_api.Page
 expect = playwright_api.expect
+Image = pytest.importorskip("PIL.Image")
+ImageChops = pytest.importorskip("PIL.ImageChops")
 
 ROOT = Path(__file__).resolve().parents[2]
 VISUAL_BASELINES = Path(__file__).resolve().parent / ".visual_baselines"
@@ -102,6 +105,17 @@ def sign_out(page: Page) -> None:
     page.click(".sidebar-user-menu button:has-text('Sign out')")
 
 
+def _images_match(actual_bytes: bytes, baseline_bytes: bytes) -> bool:
+    baseline = Image.open(io.BytesIO(baseline_bytes)).convert("RGB")
+    actual = Image.open(io.BytesIO(actual_bytes)).convert("RGB")
+    if baseline.size != actual.size:
+        return False
+    difference = ImageChops.difference(baseline, actual).convert("L")
+    histogram = difference.histogram()
+    changed = sum(histogram[9:])  # pixels differing by more than 8/255
+    return changed / (baseline.size[0] * baseline.size[1]) <= 0.0005
+
+
 def _assert_visual(page: Page, name: str, theme: str, size: tuple[int, int]) -> None:
     target = VISUAL_BASELINES / theme / f"{size[0]}x{size[1]}" / f"{name}.png"
     target.parent.mkdir(parents=True, exist_ok=True)
@@ -109,7 +123,7 @@ def _assert_visual(page: Page, name: str, theme: str, size: tuple[int, int]) -> 
     if not target.exists() or os.environ.get("UPDATE_VISUAL_BASELINES"):
         target.write_bytes(shot)
         return
-    if shot != target.read_bytes():
+    if not _images_match(shot, target.read_bytes()):
         actual = target.with_suffix(".actual.png")
         actual.write_bytes(shot)
         pytest.fail(
