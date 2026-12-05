@@ -46,15 +46,7 @@
     ],
     [
       "POST",
-      "/projects/{project_id}/assignments/{item_id}"
-    ],
-    [
-      "POST",
       "/projects/{project_id}/deliverables/{item_id}"
-    ],
-    [
-      "POST",
-      "/projects/{project_id}/progress-override"
     ]
   ],
   "allowed_fields_missing": [

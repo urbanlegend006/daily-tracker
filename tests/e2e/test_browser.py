@@ -1255,6 +1255,31 @@ def test_admin_role_requests_roles_and_lookups_ui(
     assert console_errors == []
 
 
+def test_project_assignment_edit_and_progress_override_ui(
+    page: Page, live_server: str, console_errors: list[str]
+) -> None:
+    login(page, live_server, "admin1")
+    page.goto(f"{live_server}/projects")
+    page.locator("table a", has_text="P1").first.click()
+    project_url = page.url.split("?")[0]
+
+    page.goto(f"{project_url}?tab=team")
+    page.locator("a[href^='#edit-assignment-']").first.click()
+    edit_form = page.locator("[id^='edit-assignment-']").first
+    edit_form.locator("input[name='allocation_pct']").fill("40")
+    edit_form.locator("button:has-text('Save assignment')").click()
+    expect(page.locator(".alert-success")).to_be_visible()
+
+    page.goto(f"{project_url}?tab=progress")
+    page.fill("#f-value", "50")
+    page.fill("#f-reason", "Coverage test override reason")
+    page.once("dialog", lambda dialog: dialog.accept())
+    page.click("button:has-text('Record override')")
+    expect(page.locator(".alert-success")).to_be_visible()
+    sign_out(page)
+    assert console_errors == []
+
+
 def test_record_rendered_templates(page: Page, live_server: str) -> None:
     response = page.request.get(f"{live_server}/__coverage/templates")
     assert response.ok
