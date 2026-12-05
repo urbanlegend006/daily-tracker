@@ -2022,6 +2022,83 @@ def test_notification_badge_caps_and_decrements(
             connection.execute("DELETE FROM notifications WHERE category = 'coverage-bulk'")
 
 
+def test_stale_version_conflict_on_project_edit(
+    page: Page, live_server: str, console_errors: list[str]
+) -> None:
+    login(page, live_server, "admin1")
+    page.goto(f"{live_server}/projects/1/edit")
+    page.evaluate("() => { document.querySelector(\"input[name='version']\").value = '999999'; }")
+    page.fill("#f-name", "Stale Version Project")
+    with page.expect_navigation() as navigation:
+        page.click("button:has-text('Save changes')")
+    assert navigation.value is not None and navigation.value.status == 409
+    expect(page.locator("#error-summary")).to_contain_text("changed by someone else")
+    sign_out(page)
+    # A stale-version write deliberately returns 409, which the browser logs.
+    assert all("409 (Conflict)" in error for error in console_errors)
+
+
+def test_reports_unapplied_guard_and_all_exports(
+    page: Page, live_server: str, console_errors: list[str]
+) -> None:
+    login(page, live_server, "admin1")
+    page.goto(f"{live_server}/reports")
+    links = page.locator(".export-link")
+    assert links.count() >= 1
+    for index in range(links.count()):
+        expect(links.nth(index)).to_have_attribute("aria-disabled", "false")
+
+    page.fill("#r-start", "2026-11-01")
+    warning = page.locator("#reports-unapplied")
+    expect(warning).to_be_visible()
+    expect(links.first).to_have_attribute("aria-disabled", "true")
+    expect(links.first).to_have_attribute("href", "#")
+
+    page.click("button:has-text('Apply')")
+    expect(page.locator("#reports-unapplied")).to_be_hidden()
+    links = page.locator(".export-link")
+    expect(links.first).to_have_attribute("aria-disabled", "false")
+    for index in range(links.count()):
+        with page.expect_download() as download_info:
+            links.nth(index).click()
+        assert download_info.value.suggested_filename.endswith(".csv")
+    sign_out(page)
+    assert console_errors == []
+
+
+def test_activity_search_phase_cascade_and_date_clearing(
+    page: Page, live_server: str, console_errors: list[str]
+) -> None:
+    login(page, live_server, "manager")
+    page.goto(f"{live_server}/search/activity")
+    page.select_option("#s-project", index=1)
+    selected = page.locator("#s-project").input_value()
+    options = page.evaluate(
+        """() => Array.from(document.querySelectorAll('#s-phase option'))
+            .filter((option) => option.value)
+            .map((option) => ({project: option.dataset.project, disabled: option.disabled}))"""
+    )
+    assert options
+    others = [item for item in options if item["project"] != selected]
+    assert all(item["disabled"] for item in others)
+    assert all(item["project"] == selected for item in options if not item["disabled"])
+
+    # An exact date clears the range, and a range clears the exact date.
+    page.locator("#s-start").fill("2026-11-01")
+    page.locator("#s-start").dispatch_event("change")
+    page.locator("#s-end").fill("2026-11-30")
+    page.locator("#s-end").dispatch_event("change")
+    page.locator("#s-work_date").fill("2026-11-16")
+    page.locator("#s-work_date").dispatch_event("change")
+    expect(page.locator("#s-start")).to_have_value("")
+    expect(page.locator("#s-end")).to_have_value("")
+    page.locator("#s-start").fill("2026-11-02")
+    page.locator("#s-start").dispatch_event("change")
+    expect(page.locator("#s-work_date")).to_have_value("")
+    sign_out(page)
+    assert console_errors == []
+
+
 def test_record_rendered_templates(page: Page, live_server: str) -> None:
     response = page.request.get(f"{live_server}/__coverage/templates")
     assert response.ok
