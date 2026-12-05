@@ -1215,6 +1215,46 @@ def test_project_tabs_and_followup_detail(
     assert console_errors == []
 
 
+def test_admin_role_requests_roles_and_lookups_ui(
+    page: Page, live_server: str, console_errors: list[str]
+) -> None:
+    login(page, live_server, "manager")
+    page.goto(f"{live_server}/roles/request")
+    for name, code in (("QA Auditor", "qa_auditor"), ("QA Viewer", "qa_viewer")):
+        page.fill("#f-name", name)
+        page.fill("#f-code", code)
+        page.locator("select[name='scope_entry.create']").select_option("own")
+        page.click("button:has-text('Submit role request for Admin approval')")
+        expect(page.locator(".alert-success")).to_be_visible()
+    sign_out(page)
+
+    login(page, live_server, "admin1")
+    page.goto(f"{live_server}/admin/roles")
+    requests = page.locator("section", has_text="Role Creation Requests")
+    first = requests.locator("tbody tr").first
+    first.locator("input[name='review_notes']").fill("Approved by coverage test")
+    first.locator("button:has-text('Approve')").click()
+    expect(page.locator(".alert-success")).to_be_visible()
+    requests.locator("button:has-text('Reject')").first.click()
+    expect(page.locator(".alert-success")).to_be_visible()
+
+    engineer = page.locator("section.card", has_text="Automation Engineer").first
+    engineer.locator("select[name='scope_entry.create']").select_option("team")
+    page.once("dialog", lambda dialog: dialog.accept())
+    engineer.locator("button:has-text('Save Automation Engineer permissions')").click()
+    expect(page.locator(".alert-success")).to_be_visible()
+
+    page.goto(f"{live_server}/admin/lookups/activity-types")
+    item = page.locator("li.list-group-item").first
+    item.locator("input[name='label']").fill("Documentation reviewed")
+    item.locator("button:has-text('Save')").click()
+    expect(page.locator("li.list-group-item").first.locator("input[name='label']")).to_have_value(
+        "Documentation reviewed"
+    )
+    sign_out(page)
+    assert console_errors == []
+
+
 def test_record_rendered_templates(page: Page, live_server: str) -> None:
     response = page.request.get(f"{live_server}/__coverage/templates")
     assert response.ok

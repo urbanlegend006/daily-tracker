@@ -14,10 +14,6 @@
     ],
     [
       "POST",
-      "/admin/lookups/{table}/{item_id}"
-    ],
-    [
-      "POST",
       "/admin/password-resets/{request_id}/approve"
     ],
     [
@@ -27,18 +23,6 @@
     [
       "POST",
       "/admin/project-requests/{request_id}/reject"
-    ],
-    [
-      "POST",
-      "/admin/role-requests/{request_id}/approve"
-    ],
-    [
-      "POST",
-      "/admin/role-requests/{request_id}/reject"
-    ],
-    [
-      "POST",
-      "/admin/roles/{role_id}"
     ],
     [
       "POST",
@@ -97,7 +81,6 @@
     "personal_start_date",
     "phase_id",
     "q",
-    "review_notes",
     "sort_order",
     "source_id",
     "testing_category_id",
