@@ -2200,6 +2200,47 @@ def test_comment_and_nested_reply_lifecycle(
     assert console_errors == []
 
 
+def test_five_actor_security_matrix(
+    page: Page, live_server: str, console_errors: list[str]
+) -> None:
+    # Anonymous visitors are redirected before any page renders.
+    page.goto(f"{live_server}/entries")
+    expect(page).to_have_url(re.compile(r"/login\?next="))
+
+    # Engineer: personal dashboard only, no admin link, own entry form works, admin URL denied.
+    login(page, live_server, "john")
+    expect(page.locator("#team-dashboard")).to_have_count(0)
+    expect(page.locator("#sidebar a[href='/admin']")).to_have_count(0)
+    page.goto(f"{live_server}/entries/new?work_date=2026-11-27")
+    expect(page.locator("#f-work_date")).to_have_value("2026-11-27")
+    response = page.goto(f"{live_server}/admin")
+    assert response is not None and response.status == 403
+    sign_out(page)
+
+    # Lead: team dashboard, still no admin link.
+    login(page, live_server, "validation-lead")
+    page.goto(f"{live_server}/")
+    expect(page.locator("#team-dashboard")).to_be_visible()
+    expect(page.locator("#sidebar a[href='/admin']")).to_have_count(0)
+    sign_out(page)
+
+    # Manager: team dashboard with the engineer filter and project-request link.
+    login(page, live_server, "manager")
+    page.goto(f"{live_server}/")
+    expect(page.locator("#team-dashboard")).to_be_visible()
+    expect(page.locator("#d-user")).to_be_visible()
+    expect(page.locator("#sidebar a[href='/project-requests']")).to_be_visible()
+    sign_out(page)
+
+    # Admin: administration link and user management page.
+    login(page, live_server, "admin1")
+    expect(page.locator("#sidebar a[href='/admin']")).to_be_visible()
+    page.goto(f"{live_server}/admin/users")
+    expect(page.locator("h1")).to_contain_text("Users")
+    sign_out(page)
+    assert all("403 (Forbidden)" in error for error in console_errors)
+
+
 def test_record_rendered_templates(page: Page, live_server: str) -> None:
     response = page.request.get(f"{live_server}/__coverage/templates")
     assert response.ok
