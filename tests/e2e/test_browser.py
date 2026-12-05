@@ -2388,6 +2388,58 @@ def test_entry_work_conditionals_and_raid_linking(
     assert console_errors == []
 
 
+def test_dashboard_team_charts_palette_and_resize(
+    page: Page, live_server: str, console_errors: list[str]
+) -> None:
+    login(page, live_server, "manager")
+    page.goto(f"{live_server}/?work_date=2026-11-16", wait_until="networkidle")
+    page.evaluate("() => localStorage.setItem('dt-theme', 'light')")
+    page.reload(wait_until="networkidle")
+
+    chart_ids = [
+        "chart-effort-trend",
+        "chart-utilization-trend",
+        "chart-allocation",
+        "chart-tests",
+        "chart-health",
+        "chart-progress",
+        "chart-progress-trend",
+        "chart-automation-velocity",
+    ]
+    for chart_id in chart_ids:
+        node = page.locator(f"#{chart_id}")
+        expect(node).to_be_visible()
+        rendered = node.locator("svg").count() or node.evaluate(
+            "el => el.classList.contains('empty-state')"
+        )
+        assert rendered, f"{chart_id} neither rendered nor empty"
+
+    light = page.evaluate(
+        "() => window.echarts.getInstanceByDom("
+        "document.getElementById('chart-tests')).getOption().color"
+    )
+    assert light == ["#6558D9", "#2F6FC2", "#168C84", "#187D5A", "#B8730A", "#C44E66"]
+
+    page.set_viewport_size({"width": 1440, "height": 900})
+    page.wait_for_timeout(400)
+    before = page.locator("#chart-tests svg").bounding_box()["width"]
+    page.set_viewport_size({"width": 1024, "height": 768})
+    page.wait_for_timeout(500)
+    after = page.locator("#chart-tests svg").bounding_box()["width"]
+    assert abs(after - before) > 10
+
+    page.click("#theme-toggle")
+    expect(page.locator("html")).to_have_attribute("data-theme", "dark")
+    page.wait_for_timeout(300)
+    dark = page.evaluate(
+        "() => window.echarts.getInstanceByDom("
+        "document.getElementById('chart-tests')).getOption().color"
+    )
+    assert dark == ["#A99DF8", "#72A8F5", "#58C5BC", "#58C99A", "#E7B45A", "#F28A9A"]
+    sign_out(page)
+    assert console_errors == []
+
+
 def test_record_rendered_templates(page: Page, live_server: str) -> None:
     response = page.request.get(f"{live_server}/__coverage/templates")
     assert response.ok
