@@ -22,13 +22,15 @@ if ($LASTEXITCODE -ne 0) { throw "AI-prohibition check failed" }
 # the browser suite runs the app in a subprocess and adds no coverage, so it is excluded.
 $BackendArgs = @("-n", "5", "--cov=app", "--cov-report=term-missing:skip-covered",
                  "--cov-fail-under=100", "--ignore=tests/e2e/test_browser.py",
+                 "--ignore=tests/e2e/test_visual_regression.py",
                  "--ignore=tests/e2e/test_ui_coverage_gate.py")
 & $Python -m pytest @BackendArgs
 if ($LASTEXITCODE -ne 0) { throw "backend tests failed" }
 
 if (-not $SkipBrowser) {
     # Browser tests share one live server/DB and write the coverage ledgers, so run serially.
-    $BrowserArgs = @("tests/e2e/test_browser.py")
+    # Visual regression runs in its own module with a pristine database copy.
+    $BrowserArgs = @("tests/e2e/test_browser.py", "tests/e2e/test_visual_regression.py")
     if ($BrowserChannel) { $BrowserArgs += @("--browser-channel", $BrowserChannel) }
     & $Python -m pytest @BrowserArgs
     if ($LASTEXITCODE -ne 0) { throw "browser tests failed" }
