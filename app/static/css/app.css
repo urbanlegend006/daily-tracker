@@ -135,6 +135,17 @@
   --bs-link-hover-color: var(--dt-text-link-hover);
   --bs-primary: #6558d9;
   --bs-primary-rgb: 101, 88, 217;
+  --bs-success: var(--dt-green);
+  --bs-success-rgb: 24, 125, 90;
+  --bs-danger: var(--dt-red);
+  --bs-danger-rgb: 195, 56, 74;
+  --bs-warning: var(--dt-amber);
+  --bs-warning-rgb: 169, 101, 8;
+  --bs-info: var(--dt-blue);
+  --bs-info-rgb: 37, 99, 184;
+  --bs-success-bg-subtle: var(--dt-green-bg);
+  --bs-danger-bg-subtle: var(--dt-red-bg);
+  --bs-warning-bg-subtle: var(--dt-amber-bg);
   --bs-card-bg: var(--dt-bg-card);
   --bs-card-border-color: var(--dt-border-default);
   --bs-card-cap-bg: var(--dt-bg-card);
@@ -211,6 +222,17 @@
   --bs-border-color: var(--dt-border-default);
   --bs-link-color: var(--dt-text-link);
   --bs-link-hover-color: var(--dt-text-link-hover);
+  --bs-success: var(--dt-green);
+  --bs-success-rgb: 88, 201, 154;
+  --bs-danger: var(--dt-red);
+  --bs-danger-rgb: 240, 120, 136;
+  --bs-warning: var(--dt-amber);
+  --bs-warning-rgb: 231, 180, 90;
+  --bs-info: var(--dt-blue);
+  --bs-info-rgb: 114, 168, 245;
+  --bs-success-bg-subtle: var(--dt-green-bg);
+  --bs-danger-bg-subtle: var(--dt-red-bg);
+  --bs-warning-bg-subtle: var(--dt-amber-bg);
   --bs-card-bg: var(--dt-bg-card);
   --bs-card-border-color: var(--dt-border-default);
   --bs-card-cap-bg: var(--dt-bg-card);
@@ -333,7 +355,7 @@ summary:focus-visible,
   height: 2rem;
   border-radius: 9px;
   background: var(--dt-accent);
-  color: #ffffff;
+  color: var(--dt-text-inverse);
   font-weight: 700;
   font-size: 0.85rem;
   box-shadow: none;
@@ -960,15 +982,96 @@ a.card:hover {
 .btn-primary {
   background-color: var(--dt-accent);
   border-color: var(--dt-accent);
-  color: #ffffff;
+  color: var(--dt-text-inverse);
 }
 
 .btn-primary:hover,
 .btn-primary:focus {
   background-color: var(--dt-accent-hover);
   border-color: var(--dt-accent-hover);
+  color: var(--dt-text-inverse);
   transform: translateY(-1px);
   box-shadow: var(--dt-shadow-sm);
+}
+
+.btn-outline-warning {
+  --bs-btn-color: var(--dt-amber-text);
+  --bs-btn-border-color: var(--dt-amber);
+  --bs-btn-hover-color: var(--dt-text-inverse);
+  --bs-btn-hover-bg: var(--dt-amber);
+  --bs-btn-hover-border-color: var(--dt-amber);
+  --bs-btn-active-color: var(--dt-text-inverse);
+  --bs-btn-active-bg: var(--dt-amber);
+  --bs-btn-active-border-color: var(--dt-amber);
+  color: var(--dt-amber-text);
+  border-color: var(--dt-amber);
+}
+
+.btn-outline-danger {
+  --bs-btn-color: var(--dt-red);
+  --bs-btn-border-color: var(--dt-red);
+  --bs-btn-hover-color: var(--dt-text-inverse);
+  --bs-btn-hover-bg: var(--dt-red);
+  --bs-btn-hover-border-color: var(--dt-red);
+  --bs-btn-active-color: var(--dt-text-inverse);
+  --bs-btn-active-bg: var(--dt-red);
+  --bs-btn-active-border-color: var(--dt-red);
+  color: var(--dt-red);
+  border-color: var(--dt-red);
+}
+
+.btn-outline-success {
+  --bs-btn-color: var(--dt-green-text);
+  --bs-btn-border-color: var(--dt-green);
+  --bs-btn-hover-color: var(--dt-text-inverse);
+  --bs-btn-hover-bg: var(--dt-green);
+  --bs-btn-hover-border-color: var(--dt-green);
+  --bs-btn-active-color: var(--dt-text-inverse);
+  --bs-btn-active-bg: var(--dt-green);
+  --bs-btn-active-border-color: var(--dt-green);
+  color: var(--dt-green-text);
+  border-color: var(--dt-green);
+}
+
+.table-danger {
+  --bs-table-color: var(--dt-text-primary);
+  --bs-table-bg: var(--dt-red-bg);
+  --bs-table-border-color: var(--dt-red-border);
+}
+
+.text-bg-primary {
+  color: var(--dt-text-inverse) !important;
+  background-color: var(--dt-accent) !important;
+}
+
+.text-bg-secondary {
+  color: var(--dt-text-inverse) !important;
+  background-color: var(--dt-gray) !important;
+}
+
+.text-bg-success {
+  color: var(--dt-text-inverse) !important;
+  background-color: var(--dt-green) !important;
+}
+
+.text-bg-danger {
+  color: var(--dt-text-inverse) !important;
+  background-color: var(--dt-red) !important;
+}
+
+.text-bg-warning {
+  color: var(--dt-text-inverse) !important;
+  background-color: var(--dt-amber) !important;
+}
+
+.text-bg-info {
+  color: var(--dt-text-inverse) !important;
+  background-color: var(--dt-blue) !important;
+}
+
+.text-bg-light {
+  color: var(--dt-text-primary) !important;
+  background-color: var(--dt-bg-muted) !important;
 }
 
 .btn-outline-secondary {

@@ -969,6 +969,57 @@ def test_accessibility_axe_login_and_dashboard(
     assert console_errors == []
 
 
+@pytest.mark.parametrize("theme", ["light", "dark"])
+def test_axe_sweep_across_screens_both_themes(
+    page: Page,
+    live_server: str,
+    live_database: Path,
+    theme: str,
+    console_errors: list[str],
+) -> None:
+    with sqlite3.connect(live_database) as connection:
+        project_id = connection.execute("SELECT id FROM projects ORDER BY id LIMIT 1").fetchone()[0]
+        entry_id = connection.execute(
+            "SELECT id FROM daily_entries ORDER BY id LIMIT 1"
+        ).fetchone()[0]
+        manager_id = connection.execute(
+            "SELECT id FROM users WHERE username = 'manager'"
+        ).fetchone()[0]
+        connection.execute(
+            "INSERT INTO notifications (recipient_user_id, actor_user_id, category,"
+            " entity_type, entity_id, title, summary, link_url, is_read, created_at)"
+            " VALUES (?, NULL, 'coverage', 'axe', 0, 'Accessibility sweep', '',"
+            " '/notifications', 0, CURRENT_TIMESTAMP)",
+            (manager_id,),
+        )
+
+    login(page, live_server, "manager")
+    page.evaluate("theme => localStorage.setItem('dt-theme', theme)", theme)
+    axe = Axe()
+    paths = [
+        "/",
+        "/entries",
+        f"/entries/{entry_id}",
+        "/entries/new?work_date=2026-11-30",
+        "/projects",
+        f"/projects/{project_id}",
+        "/raid?tab=risks",
+        "/followups",
+        "/search/activity",
+        "/reports",
+        "/capacity",
+        "/notifications",
+    ]
+    failures: list[tuple[str, str]] = []
+    for path in paths:
+        page.goto(f"{live_server}{path}", wait_until="networkidle")
+        results = axe.run(page)
+        if results.violations_count:
+            failures.append((path, results.generate_report()))
+    assert not failures, "\n\n".join(f"{path} ({theme})\n{report}" for path, report in failures)
+    assert console_errors == []
+
+
 def test_notification_bell_dropdown_and_inbox(
     page: Page, live_server: str, live_database: Path, console_errors: list[str]
 ) -> None:

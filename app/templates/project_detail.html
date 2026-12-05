@@ -22,7 +22,7 @@
     {% endif %}
   </div>
 </div>
-<ul class="nav nav-tabs my-3" role="tablist">
+<ul class="nav nav-tabs my-3">
   {% for t in tabs %}<li class="nav-item"><a class="nav-link {% if tab == t %}active{% endif %}" href="/projects/{{ project.id }}?tab={{ t }}" {% if tab == t %}aria-current="page"{% endif %}>{{ {'raid': 'Risks and actions'}.get(t, t|capitalize) }}</a></li>{% endfor %}
 </ul>
 {% if child.get('errors') %}{{ error_summary(child.errors) }}{% endif %}

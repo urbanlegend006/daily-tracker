@@ -41,7 +41,7 @@
     <div class="small text-secondary">
       Oldest: <a href="/entries/new?work_date={{ p.missing_days[0].isoformat() }}">{{ p.missing_days[0]|date }}</a>
       <details class="d-inline-block ms-1">
-        <summary class="d-inline text-primary">all {{ p.missing_days|length }} dates</summary>
+        <summary class="d-inline fw-semibold text-decoration-underline">all {{ p.missing_days|length }} dates</summary>
         <span class="d-block mt-1">
           {% for day in p.missing_days %}<a href="/entries/new?work_date={{ day.isoformat() }}">{{ day|date }}</a>{% if not loop.last %}, {% endif %}{% endfor %}
         </span>
