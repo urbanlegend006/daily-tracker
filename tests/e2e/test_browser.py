@@ -1573,6 +1573,31 @@ def test_entry_source_lookup_toggles_and_confirmed_work_ui(
     assert console_errors == []
 
 
+def test_role_permission_denials_ui(
+    page: Page, live_server: str, console_errors: list[str]
+) -> None:
+    # Anonymous visitors are redirected to sign in rather than shown an admin page.
+    page.goto(f"{live_server}/admin")
+    expect(page.locator("h1")).to_contain_text("Sign in")
+
+    # Every non-admin role is denied the admin-only permission with a 403 page.
+    for username in ("john", "validation-lead", "manager"):
+        login(page, live_server, username)
+        response = page.goto(f"{live_server}/admin")
+        assert response is not None and response.status == 403
+        expect(page.locator("h1")).to_contain_text("Not allowed")
+        sign_out(page)
+
+    # Admin holds the permission and reaches the page.
+    login(page, live_server, "admin1")
+    response = page.goto(f"{live_server}/admin")
+    assert response is not None and response.status == 200
+    expect(page.locator("h1")).to_contain_text("Administration")
+    sign_out(page)
+    # A denied page deliberately returns 403, which the browser logs as a resource error.
+    assert all("403 (Forbidden)" in error for error in console_errors)
+
+
 def test_record_rendered_templates(page: Page, live_server: str) -> None:
     response = page.request.get(f"{live_server}/__coverage/templates")
     assert response.ok
