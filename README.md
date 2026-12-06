@@ -307,7 +307,13 @@ Install the optional development and browser-test dependencies once:
 The backend suite enforces **100% line coverage for every `app/**/*.py` module**. The Playwright suite covers every
 non-API UI route and records each flow in `tests/e2e/ui_coverage_manifest.json`; `test_ui_manifest_covers_every_ui_route`
 fails if a new UI route is added without a manifest entry, and `test_ui_manifest_pages_load` opens every manifest page in a
-real browser. Run `scripts\test.ps1` for the complete quality gate (lint, format, types, AI-prohibition check, demo seed script `scripts\seed.ps1`, full backend coverage and browser tests; pass `-SkipSeed` to skip re-seeding).
+real browser. Run `scripts\test.ps1` for the complete quality gate (lint, format, types, AI-prohibition check, demo seed script `scripts\seed.ps1`, full backend coverage and browser tests).
+
+**Demo database reset is intentional:** `scripts\test.ps1` runs `scripts\seed.ps1 -Reset` by default, which **recreates `data.db`** and reseeds it with randomized demo users, projects and activity so dashboards and charts look realistic on every run. Pass `-SkipSeed` to keep your existing local database:
+
+```powershell
+.\scripts\test.ps1 -SkipSeed
+```
 
 Browser tests use Playwright (`pip install -e ".[dev,e2e]"` and then
 `python -m playwright install chromium`). If Chromium downloads are blocked but Chrome or Edge is installed, run

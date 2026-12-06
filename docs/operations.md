@@ -58,6 +58,8 @@ Development bootstrap creates `admin` / `admin` only under `APP_ENV=development`
 ```powershell
 .\scripts\seed.ps1                                             # backup + migrate + seed demo data (or scripts\seed.bat)
 .\scripts\seed.ps1 -CleanOnly                                  # reset back to a clean slate before .\scripts\run.ps1
+.\scripts\test.ps1                                             # full gate; resets data.db and reseeds random demo data
+.\scripts\test.ps1 -SkipSeed                                   # full gate against the existing data.db
 .\.venv\Scripts\python.exe -m ruff format --check app tests
 .\.venv\Scripts\python.exe -m ruff check app tests
 .\.venv\Scripts\python.exe -m mypy app
@@ -65,6 +67,8 @@ Development bootstrap creates `admin` / `admin` only under `APP_ENV=development`
 .\.venv\Scripts\python.exe -m pytest
 Invoke-RestMethod http://127.0.0.1:8000/health
 ```
+
+`scripts\test.ps1` deliberately resets the local `data.db` via `seed.ps1 -Reset` so each run starts with randomized demo data. The automated suites still use their own temporary migrated databases. Use `-SkipSeed` to preserve the current development database.
 
 ## Logging
 

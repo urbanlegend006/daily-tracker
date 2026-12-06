@@ -21,6 +21,8 @@ if ($LASTEXITCODE -ne 0) { throw "AI-prohibition check failed" }
 
 if (-not $SkipSeed) {
     Write-Host "Resetting and running random demo seed script before tests..."
+    # Intentional: every default gate run recreates data.db with randomized demo data.
+    # Pass -SkipSeed to keep the existing local database.
     & "$PSScriptRoot\seed.ps1" -Reset
     if ($LASTEXITCODE -ne 0) { throw "demo seed failed" }
 }

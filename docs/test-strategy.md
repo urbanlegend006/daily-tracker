@@ -14,6 +14,10 @@
 
 Run the format, lint, mypy, AI-scan and pytest commands in the [README](../README.md).
 
+### Local demo database during the full gate
+
+`scripts/test.ps1` intentionally runs `scripts/seed.ps1 -Reset` before the suites: it recreates the local `data.db` and seeds randomized demo users, projects and activity so dashboards and charts have realistic data on every run. The automated suites continue to use their own temporary migrated databases. Pass `-SkipSeed` to preserve the current `data.db`.
+
 ## 2. Test layers
 
 | Layer | Files | Covers |
