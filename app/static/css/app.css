@@ -1081,6 +1081,28 @@ a.card:hover {
   border-color: var(--dt-green);
 }
 
+#totals-panel:not(.is-dirty) .summary-problems {
+  display: none;
+}
+
+.matrix-summary {
+  flex: 1 1 240px;
+  min-width: 220px;
+}
+
+.matrix-total {
+  color: var(--dt-primary-fill);
+  font-family: "JetBrains Mono", "Cascadia Code", "Fira Code", monospace;
+  font-size: 2.25rem;
+  font-weight: 700;
+  line-height: 1;
+  margin-bottom: 0.35rem;
+}
+
+.export-link {
+  white-space: nowrap;
+}
+
 .table-danger {
   --bs-table-color: var(--dt-text-primary);
   --bs-table-bg: var(--dt-red-bg);

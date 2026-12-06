@@ -20,7 +20,7 @@
       {% else %}
       <label class="form-label small" for="s-{{ key }}">{{ spec.description }}</label>
       <input class="form-control form-control-sm{% if invalid %} is-invalid{% endif %}" id="s-{{ key }}" name="{{ key }}" value="{{ raw }}" {% if spec.kind in ['number', 'integer'] %}type="number" step="{{ '1' if spec.kind == 'integer' else 'any' }}"{% if spec.minimum is not none %} min="{{ spec.minimum }}"{% endif %}{% if spec.maximum is not none %} max="{{ spec.maximum }}"{% endif %}{% elif spec.kind == 'time' %}type="time"{% endif %}>
-      <div class="form-text"><code>{{ key }}</code>{% if spec.kind == 'list' %} — comma-separated weekdays, 0 = Monday{% endif %}</div>
+      <div class="form-text text-secondary small">{{ key }}{% if spec.kind == 'list' %} — comma-separated weekdays, 0 = Monday{% endif %}</div>
       {% for message in field_errors.get(key, []) %}<div class="invalid-feedback d-block">{{ message }}</div>{% endfor %}
       {% endif %}
     </div>

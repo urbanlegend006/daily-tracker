@@ -19,8 +19,15 @@
     <div class="col-md-8"><label class="form-label" for="rq-name">Name</label><input class="form-control" id="rq-name" name="name" maxlength="200" required></div>
     <div class="col-md-6"><label class="form-label" for="rq-start">Start date</label><input class="form-control" type="date" id="rq-start" name="start_date" required></div>
     <div class="col-md-6"><label class="form-label" for="rq-end">Planned end date</label><input class="form-control" type="date" id="rq-end" name="planned_end_date" required></div>
-    <div class="col-12"><label class="form-label" for="rq-desc">Description</label><textarea class="form-control" id="rq-desc" name="description" rows="2" maxlength="8000"></textarea></div>
-    <div class="col-12"><label class="form-label" for="rq-reason">Reason</label><input class="form-control" id="rq-reason" name="reason" maxlength="500"></div>
+    <div class="col-12">
+      <details>
+        <summary class="text-primary fw-semibold small">More details (optional)</summary>
+        <div class="row g-3 mt-1">
+          <div class="col-12"><label class="form-label" for="rq-desc">Description</label><textarea class="form-control" id="rq-desc" name="description" rows="2" maxlength="8000"></textarea></div>
+          <div class="col-12"><label class="form-label" for="rq-reason">Reason</label><input class="form-control" id="rq-reason" name="reason" maxlength="500"></div>
+        </div>
+      </details>
+    </div>
     <div class="col-12"><button class="btn btn-primary" type="submit">Submit request</button></div>
   </form>
 </section>

@@ -523,6 +523,42 @@ def test_theme_toggle_persists_across_pages_and_rethemes_charts(
     assert console_errors == []
 
 
+def test_ux_page_patterns(page: Page, live_server: str, console_errors: list[str]) -> None:
+    login(page, live_server, "john")
+
+    # Untouched entry shows a neutral readiness state; problems appear after an attempt.
+    page.goto(f"{live_server}/entries/new?work_date=2026-11-27")
+    expect(page.locator("#totals-panel dl.summary-list").first).to_be_visible()
+    problems = page.locator("#totals-panel .summary-problems")
+    expect(problems).to_have_count(1)
+    expect(problems).to_be_hidden()
+    page.once("dialog", lambda dialog: dialog.accept())
+    page.click("button[value='submit']")
+    expect(problems).to_be_visible()
+
+    page.goto(f"{live_server}/raid?tab=risks")
+    expect(page.locator(".matrix-summary")).to_contain_text("Open risks in scope")
+    expect(page.locator(".matrix-summary .matrix-total")).to_be_visible()
+    sign_out(page)
+
+    login(page, live_server, "manager")
+    page.goto(f"{live_server}/reports")
+    assert (
+        page.evaluate("getComputedStyle(document.querySelector('.export-link')).whiteSpace")
+        == "nowrap"
+    )
+
+    page.goto(f"{live_server}/project-requests")
+    details = page.locator("form details").first
+    expect(details.locator("summary")).to_contain_text("More details")
+    expect(page.locator("#rq-desc")).to_be_hidden()
+    details.locator("summary").click()
+    expect(page.locator("#rq-desc")).to_be_visible()
+    sign_out(page)
+    # Attempting an empty entry deliberately produces a validation response.
+    assert all("422 (Unprocessable Content)" in error for error in console_errors)
+
+
 def test_design_system_surfaces_and_controls(
     page: Page, live_server: str, console_errors: list[str]
 ) -> None:

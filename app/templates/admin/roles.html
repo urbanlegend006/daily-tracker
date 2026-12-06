@@ -14,7 +14,7 @@
       {% for req in role_requests %}
         <tr>
           <td><strong>{{ req.name }}</strong> <code class="ms-1">{{ req.code }}</code>{% if req.description %}<div class="small text-secondary">{{ req.description }}</div>{% endif %}</td>
-          <td class="small">{% for pcode, pscope in req.requested_permissions.items() %}<span class="badge bg-light text-dark border me-1 mb-1">{{ pcode }}: {{ pscope }}</span>{% endfor %}</td>
+          <td class="small">{% for pcode, pscope in req.requested_permissions.items() %}<span class="badge bg-light text-dark border me-1 mb-1" title="{{ pcode }}">{{ pcode|replace('.', ' ')|replace('_', ' ')|title }}: {{ pscope }}</span>{% endfor %}</td>
           <td class="small">{{ req.requested_by.display_name }}</td>
           <td><span class="badge bg-{{ 'warning text-dark' if req.status == 'pending' else ('success' if req.status == 'approved' else 'secondary') }}">{{ req.status|capitalize }}</span></td>
           <td>
@@ -49,7 +49,7 @@
   <div class="table-responsive"><table class="table table-sm mb-0">
     <thead><tr><th scope="col">Permission</th><th scope="col">Scope</th></tr></thead>
     <tbody>{% for code, (description, admin_only) in permissions.items() %}{% set current = grants.get((role.id, code)) %}
-      <tr><td>{% if role.code == privileged or admin_only %}<span id="g-{{ role.id }}-{{ code }}"><code>{{ code }}</code>{% if admin_only %} 🛡{% endif %}<span class="d-block small text-secondary">{{ description }}</span></span>{% else %}<label for="g-{{ role.id }}-{{ code }}"><code>{{ code }}</code>{% if admin_only %} 🛡{% endif %}<span class="d-block small text-secondary">{{ description }}</span></label>{% endif %}</td>
+      <tr><td>{% if role.code == privileged or admin_only %}<span id="g-{{ role.id }}-{{ code }}"><span class="d-block">{{ description }}</span><span class="small text-secondary">{{ code }}{% if admin_only %} · Admin only{% endif %}</span></span>{% else %}<label for="g-{{ role.id }}-{{ code }}"><span class="d-block">{{ description }}</span><span class="small text-secondary">{{ code }}{% if admin_only %} · Admin only{% endif %}</span></label>{% endif %}</td>
         <td>{% if role.code == privileged or admin_only %}<span class="small">{{ current or '—' }}</span>
           {% else %}<select class="form-select form-select-sm" id="g-{{ role.id }}-{{ code }}" name="scope_{{ code }}"><option value="">Not granted</option>{% for s in scopes %}<option value="{{ s }}" {% if current == s %}selected{% endif %}>{{ s }}</option>{% endfor %}</select>{% endif %}</td></tr>
     {% endfor %}</tbody>

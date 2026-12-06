@@ -10,6 +10,14 @@
   const options = readJson("entry-options", {});
   const initial = readJson("entry-initial", []);
   const serverErrors = readJson("entry-errors", {});
+  const totalsPanel = document.getElementById("totals-panel");
+  const markDirty = () => {
+    if (totalsPanel) totalsPanel.classList.add("is-dirty");
+  };
+  form.addEventListener("input", markDirty, true);
+  form.addEventListener("change", markDirty, true);
+  form.addEventListener("submit", markDirty, true);
+  if (Object.keys(serverErrors || {}).length) markDirty();
   const list = document.getElementById("work-list");
   const emptyNote = document.getElementById("work-empty");
   const hidden = document.getElementById("works-json");

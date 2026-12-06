@@ -44,7 +44,7 @@
 {% endif %}
 {% endif %}
 {% if problems %}
-<div class="px-3 pb-2" role="alert">
+<div class="px-3 pb-2 summary-problems" role="alert">
   <h3 class="h6 text-danger"><i class="bi bi-x-octagon" aria-hidden="true"></i> Must be fixed before submission</h3>
   <ul class="small text-danger mb-0">{% for item in problems %}<li>{{ item.message }}</li>{% endfor %}</ul>
 </div>
