@@ -27,33 +27,36 @@
   color-scheme: light;
 
   /* Surfaces */
-  --dt-bg-app: #f7f7fa;
+  --dt-bg-app: #f5f5f9;
   --dt-bg-card: #ffffff;
-  --dt-bg-card-hover: #f1f0fc;
+  --dt-bg-card-hover: #e8f2ff;
   --dt-bg-sidebar: #ffffff;
   --dt-bg-header: #ffffff;
   --dt-bg-input: #ffffff;
-  --dt-bg-muted: #f3f4f7;
+  --dt-bg-muted: #f2f9fc;
 
   /* Text */
-  --dt-text-primary: #20212a;
-  --dt-text-secondary: #4f5260;
-  --dt-text-tertiary: #666979;
+  --dt-text-primary: #0a0a0a;
+  --dt-text-secondary: #525252;
+  --dt-text-tertiary: #666666;
   --dt-text-inverse: #ffffff;
-  --dt-text-link: #6558d9;
-  --dt-text-link-hover: #574bc5;
+  --dt-text-link: #0000c9;
+  --dt-text-link-hover: #00009d;
 
   /* Borders */
-  --dt-border-default: #e4e5eb;
-  --dt-border-strong: #cdd0da;
+  --dt-border-default: #e0e0e0;
+  --dt-border-strong: #c9c9c9;
 
   /* Brand & Accent */
-  --dt-accent: #6558d9;
-  --dt-accent-hover: #574bc5;
-  --dt-accent-subtle: #eeecfc;
-  --dt-accent-purple: #7c6fe6;
-  --dt-focus: #6558d9;
-  --dt-focus-ring: rgba(101, 88, 217, 0.22);
+  --dt-accent: #2e29ff;
+  --dt-accent-hover: #00009d;
+  --dt-accent-subtle: #e8f2ff;
+  --dt-accent-purple: #006eb2;
+  --dt-primary-fill: #2e29ff;
+  --dt-primary-hover: #00009d;
+  --dt-on-primary: #ffffff;
+  --dt-focus: #2e29ff;
+  --dt-focus-ring: rgba(46, 41, 255, 0.22);
 
   /* Status Tones (WCAG AA >= 4.5:1 contrast) */
   --dt-green: #187d5a;
@@ -133,8 +136,8 @@
   --bs-border-color: var(--dt-border-default);
   --bs-link-color: var(--dt-text-link);
   --bs-link-hover-color: var(--dt-text-link-hover);
-  --bs-primary: #6558d9;
-  --bs-primary-rgb: 101, 88, 217;
+  --bs-primary: var(--dt-primary-fill);
+  --bs-primary-rgb: 46, 41, 255;
   --bs-success: var(--dt-green);
   --bs-success-rgb: 24, 125, 90;
   --bs-danger: var(--dt-red);
@@ -149,7 +152,7 @@
   --bs-card-bg: var(--dt-bg-card);
   --bs-card-border-color: var(--dt-border-default);
   --bs-card-cap-bg: var(--dt-bg-card);
-  --bs-code-color: #b02a63;
+  --bs-code-color: #0000c9;
 }
 
 /* --------------------------------------------------------------------------
@@ -157,33 +160,36 @@
    -------------------------------------------------------------------------- */
 [data-theme="dark"] {
   color-scheme: dark;
-  --bs-primary: var(--dt-accent);
-  --bs-primary-rgb: 149, 135, 245;
+  --bs-primary: #6397ff;
+  --bs-primary-rgb: 99, 151, 255;
 
-  --dt-bg-app: #111218;
-  --dt-bg-card: #191a22;
-  --dt-bg-card-hover: #232433;
-  --dt-bg-sidebar: #191a22;
-  --dt-bg-header: #191a22;
-  --dt-bg-input: #20212b;
-  --dt-bg-muted: #20212b;
+  --dt-bg-app: #000024;
+  --dt-bg-card: #00003a;
+  --dt-bg-card-hover: #000067;
+  --dt-bg-sidebar: #00003a;
+  --dt-bg-header: #00003a;
+  --dt-bg-input: #000024;
+  --dt-bg-muted: #000067;
 
-  --dt-text-primary: #f3f3f7;
-  --dt-text-secondary: #c4c5cf;
-  --dt-text-tertiary: #a6a8b6;
-  --dt-text-inverse: #15131f;
-  --dt-text-link: #a99df8;
-  --dt-text-link-hover: #bdb4fa;
+  --dt-text-primary: #ffffff;
+  --dt-text-secondary: #cfdfff;
+  --dt-text-tertiary: #9cc0ff;
+  --dt-text-inverse: #00003a;
+  --dt-text-link: #9cc0ff;
+  --dt-text-link-hover: #e8f2ff;
 
-  --dt-border-default: #30313d;
-  --dt-border-strong: #444653;
+  --dt-border-default: #000067;
+  --dt-border-strong: #2e29ff;
 
-  --dt-accent: #9587f5;
-  --dt-accent-hover: #a99df8;
-  --dt-accent-subtle: #302d4e;
-  --dt-accent-purple: #a99df8;
-  --dt-focus: #a99df8;
-  --dt-focus-ring: rgba(169, 157, 248, 0.30);
+  --dt-accent: #6397ff;
+  --dt-accent-hover: #9cc0ff;
+  --dt-accent-subtle: #000067;
+  --dt-accent-purple: #35b6ff;
+  --dt-primary-fill: #2e29ff;
+  --dt-primary-hover: #0000c9;
+  --dt-on-primary: #ffffff;
+  --dt-focus: #9cc0ff;
+  --dt-focus-ring: rgba(99, 151, 255, 0.32);
 
   --dt-green: #58c99a;
   --dt-green-bg: #173c31;
@@ -215,6 +221,8 @@
   --dt-shadow-lg: 0 12px 32px rgba(0, 0, 0, 0.6);
   --dt-shadow-card: 0 1px 2px rgba(0, 0, 0, 0.35);
 
+  --bs-primary: #6397ff;
+  --bs-primary-rgb: 99, 151, 255;
   --bs-body-bg: var(--dt-bg-app);
   --bs-body-color: var(--dt-text-primary);
   --bs-secondary-color: var(--dt-text-secondary);
@@ -236,7 +244,7 @@
   --bs-card-bg: var(--dt-bg-card);
   --bs-card-border-color: var(--dt-border-default);
   --bs-card-cap-bg: var(--dt-bg-card);
-  --bs-code-color: #e685b5;
+  --bs-code-color: #9cc0ff;
 }
 
 /* --------------------------------------------------------------------------
@@ -354,8 +362,8 @@ summary:focus-visible,
   width: 2rem;
   height: 2rem;
   border-radius: 9px;
-  background: var(--dt-accent);
-  color: var(--dt-text-inverse);
+  background: var(--dt-primary-fill);
+  color: var(--dt-on-primary);
   font-weight: 700;
   font-size: 0.85rem;
   box-shadow: none;
@@ -598,8 +606,8 @@ summary:focus-visible,
 }
 
 .app-sidebar .nav-link.active i {
-  background: var(--dt-accent);
-  color: #ffffff;
+  background: var(--dt-primary-fill);
+  color: var(--dt-on-primary);
 }
 
 .attention-panel {
@@ -980,16 +988,16 @@ a.card:hover {
 }
 
 .btn-primary {
-  background-color: var(--dt-accent);
-  border-color: var(--dt-accent);
-  color: var(--dt-text-inverse);
+  background-color: var(--dt-primary-fill);
+  border-color: var(--dt-primary-fill);
+  color: var(--dt-on-primary);
 }
 
 .btn-primary:hover,
 .btn-primary:focus {
-  background-color: var(--dt-accent-hover);
-  border-color: var(--dt-accent-hover);
-  color: var(--dt-text-inverse);
+  background-color: var(--dt-primary-hover);
+  border-color: var(--dt-primary-hover);
+  color: var(--dt-on-primary);
   transform: translateY(-1px);
   box-shadow: var(--dt-shadow-sm);
 }
@@ -1040,8 +1048,8 @@ a.card:hover {
 }
 
 .text-bg-primary {
-  color: var(--dt-text-inverse) !important;
-  background-color: var(--dt-accent) !important;
+  color: var(--dt-on-primary) !important;
+  background-color: var(--dt-primary-fill) !important;
 }
 
 .text-bg-secondary {
@@ -1158,8 +1166,8 @@ a.card:hover {
 }
 
 .auth-hero {
-  background: var(--dt-accent);
-  color: #ffffff;
+  background: var(--dt-primary-fill);
+  color: var(--dt-on-primary);
   padding: 2.5rem;
   display: flex;
   flex-direction: column;
@@ -1169,7 +1177,7 @@ a.card:hover {
 .auth-hero h2,
 .auth-hero p,
 .auth-hero li {
-  color: #ffffff;
+  color: var(--dt-on-primary);
 }
 
 .auth-hero-list {
@@ -1196,7 +1204,7 @@ a.card:hover {
   height: 1.75rem;
   border-radius: 8px;
   background: rgba(255, 255, 255, 0.14);
-  color: #93c5fd;
+  color: #e8f2ff;
   flex-shrink: 0;
 }
 
@@ -1601,9 +1609,9 @@ details > summary {
   padding: 0.45rem 0.6rem;
   border: 1px solid var(--dt-border-default);
   border-radius: var(--dt-radius-md);
-  background: var(--dt-bg-surface, #fff);
+  background: var(--dt-bg-card);
   box-shadow: 0 0.35rem 0.9rem rgb(0 0 0 / 0.16);
-  color: var(--dt-text-default, #212529);
+  color: var(--dt-text-primary);
   font-size: 0.78rem;
   font-weight: 400;
   line-height: 1.35;

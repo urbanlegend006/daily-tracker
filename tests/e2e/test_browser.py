@@ -458,6 +458,26 @@ def test_theme_toggle_persists_across_pages_and_rethemes_charts(
     expect(html).to_have_attribute("data-theme", "light")
     expect(html).to_have_attribute("data-bs-theme", "light")
     expect(toggle).to_have_attribute("aria-pressed", "false")
+    light_tokens = page.evaluate(
+        """() => {
+          const root = getComputedStyle(document.documentElement);
+          const button = getComputedStyle(document.querySelector('.btn-primary'));
+          return {
+            app: root.getPropertyValue('--dt-bg-app').trim(),
+            link: root.getPropertyValue('--dt-text-link').trim(),
+            themeColor: document.querySelector('meta[name="theme-color"]').content,
+            buttonBackground: button.backgroundColor,
+            buttonColor: button.color,
+          };
+        }"""
+    )
+    assert light_tokens == {
+        "app": "#f5f5f9",
+        "link": "#0000c9",
+        "themeColor": "#F5F5F9",
+        "buttonBackground": "rgb(46, 41, 255)",
+        "buttonColor": "rgb(255, 255, 255)",
+    }
 
     light_bg = page.evaluate("getComputedStyle(document.body).backgroundColor")
     toggle.click()
@@ -465,6 +485,26 @@ def test_theme_toggle_persists_across_pages_and_rethemes_charts(
     expect(html).to_have_attribute("data-bs-theme", "dark")
     expect(toggle).to_have_attribute("aria-pressed", "true")
     assert page.evaluate("localStorage.getItem('dt-theme')") == "dark"
+    dark_tokens = page.evaluate(
+        """() => {
+          const root = getComputedStyle(document.documentElement);
+          const button = getComputedStyle(document.querySelector('.btn-primary'));
+          return {
+            app: root.getPropertyValue('--dt-bg-app').trim(),
+            link: root.getPropertyValue('--dt-text-link').trim(),
+            themeColor: document.querySelector('meta[name="theme-color"]').content,
+            buttonBackground: button.backgroundColor,
+            buttonColor: button.color,
+          };
+        }"""
+    )
+    assert dark_tokens == {
+        "app": "#000024",
+        "link": "#9cc0ff",
+        "themeColor": "#00003A",
+        "buttonBackground": "rgb(46, 41, 255)",
+        "buttonColor": "rgb(255, 255, 255)",
+    }
     dark_bg = page.evaluate("getComputedStyle(document.body).backgroundColor")
     assert dark_bg != light_bg
 
