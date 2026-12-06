@@ -52,7 +52,7 @@
         <div class="kpi-value">{{ (p.entry.calc_total_recorded_min if p.entry else 0)|hours }}</div>
       </div>
     </div></div></div>
-    <div class="col-6 col-xl-3"><div class="card kpi-card kpi-purple h-100"><div class="card-body d-flex align-items-center gap-3">
+    <div class="col-6 col-xl-3"><div class="card kpi-card kpi-cyan h-100"><div class="card-body d-flex align-items-center gap-3">
       <div class="kpi-icon"><i class="bi bi-battery-charging" aria-hidden="true"></i></div>
       <div>
         <div class="kpi-label">Available capacity</div>
@@ -104,7 +104,7 @@
       {% for title, value, help, tone in [
         ('Recorded hours', p.history.recorded_min|hours ~ ' h', 'Project and non-project hours in reportable entries.', ''),
         ('Productive hours', p.history.productive_min|hours ~ ' h', 'Project work plus configured productive non-project activities.', 'kpi-green'),
-        ('Capacity utilization', p.history.utilization|pct('—'), 'Productive hours divided by available capacity.', 'kpi-purple'),
+        ('Capacity utilization', p.history.utilization|pct('—'), 'Productive hours divided by available capacity.', 'kpi-cyan'),
         ('Entry completeness', p.history.submission_rate|pct('—'), p.history.submission_count ~ ' of ' ~ p.history.expected_count ~ ' expected workdays submitted.', 'kpi-green'),
         ('Overtime', p.history.overtime_min|hours ~ ' h', 'Recorded hours above available capacity.', 'kpi-amber'),
         ('Unaccounted capacity', p.history.unaccounted_min|hours ~ ' h', 'Available capacity not covered by recorded work.', '')
