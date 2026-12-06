@@ -984,13 +984,29 @@ a.card:hover {
 }
 
 .form-control,
-.form-select {
+.form-select,
+.form-check-input {
   background-color: var(--dt-bg-input);
   border: 1.5px solid var(--dt-border-default);
   border-radius: var(--dt-radius-sm);
   color: var(--dt-text-primary);
   min-height: 2.5rem;
   transition: border-color var(--dt-transition), box-shadow var(--dt-transition), background-color var(--dt-transition);
+}
+
+.form-control::placeholder {
+  color: var(--dt-text-tertiary);
+  opacity: 1;
+}
+
+.form-select:disabled,
+.form-control:disabled {
+  background-color: var(--dt-bg-muted);
+  color: var(--dt-text-tertiary);
+}
+
+[data-theme="dark"] .form-select {
+  --bs-form-select-bg-img: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3e%3cpath fill='none' stroke='%23CFDFFF' stroke-linecap='round' stroke-linejoin='round' stroke-width='2' d='m2 5 6 6 6-6'/%3e%3c/svg%3e");
 }
 
 .form-control:focus,
