@@ -84,6 +84,62 @@ SPECS: dict[str, SettingSpec] = {
 }
 
 
+SETTING_GROUPS: tuple[tuple[str, tuple[str, ...]], ...] = (
+    (
+        "Capacity and time",
+        (
+            "standard_workday_hours",
+            "hour_increment_minutes",
+            "max_daily_hours",
+            "overtime_explanation_threshold_hours",
+            "max_future_days",
+            "back_entry_window_days",
+            "working_weekdays",
+        ),
+    ),
+    (
+        "Productive time",
+        (
+            "productive_meeting",
+            "productive_training",
+            "productive_admin",
+            "productive_support",
+            "productive_other",
+            "require_followup_for_failures",
+        ),
+    ),
+    (
+        "Project health",
+        (
+            "health_amber_lag_pp",
+            "health_red_lag_pp",
+            "health_failure_rate_pct",
+            "health_failure_window_days",
+            "health_failure_min_executed",
+            "health_effort_variance_pct",
+            "health_forecast_red_grace_days",
+        ),
+    ),
+    (
+        "Risk and reporting",
+        (
+            "risk_band_low_max",
+            "risk_band_medium_max",
+            "risk_band_high_max",
+            "max_report_range_days",
+        ),
+    ),
+)
+
+
+def grouped_specs() -> list[tuple[str, list[tuple[str, SettingSpec]]]]:
+    """Settings grouped into task-oriented sections for the admin page."""
+    return [
+        (title, [(key, SPECS[key]) for key in keys if key in SPECS])
+        for title, keys in SETTING_GROUPS
+    ]
+
+
 @dataclass(frozen=True)
 class RuntimeSettings:
     values: dict[str, Any]

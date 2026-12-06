@@ -19,7 +19,7 @@
         <tr>
           <td class="small text-nowrap">{{ h.occurred_at|datetime }}</td>
           <td class="small"><strong>{{ h.actor_name }}</strong>{% if h.actor_role %}<span class="d-block text-secondary">{{ h.actor_role }}</span>{% endif %}</td>
-          <td class="small"><span class="badge bg-light text-dark border text-capitalize">{{ h.action }}</span>{% if h.reason %}<div class="text-secondary mt-1">{{ h.reason }}</div>{% endif %}</td>
+          <td class="small"><span class="tag-primary text-capitalize">{{ h.action|replace('_', ' ') }}</span>{% if h.reason %}<div class="text-secondary mt-1">{{ h.reason }}</div>{% endif %}</td>
           <td class="small">
             {% if h.changes %}
               <ul class="list-unstyled mb-0">

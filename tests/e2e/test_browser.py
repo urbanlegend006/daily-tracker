@@ -577,7 +577,7 @@ def test_design_system_surfaces_and_controls(
         """() => {
           const header = getComputedStyle(document.querySelector('.app-header'));
           const primary = getComputedStyle(document.querySelector('.btn-primary'));
-          const card = getComputedStyle(document.querySelector('.card'));
+          const card = getComputedStyle(document.querySelector('.dashboard-toolbar'));
           return {
             headerShadow: header.boxShadow,
             primaryRadius: primary.borderRadius,
@@ -1124,6 +1124,13 @@ def test_axe_sweep_across_screens_both_themes(
         manager_id = connection.execute(
             "SELECT id FROM users WHERE username = 'manager'"
         ).fetchone()[0]
+        john_id = connection.execute("SELECT id FROM users WHERE username = 'john'").fetchone()[0]
+        followup_row = connection.execute(
+            "SELECT id FROM failure_follow_ups ORDER BY id LIMIT 1"
+        ).fetchone()
+        risk_row = connection.execute("SELECT id FROM risks ORDER BY id LIMIT 1").fetchone()
+        followup_id = followup_row[0] if followup_row else None
+        risk_id = risk_row[0] if risk_row else None
         connection.execute(
             "INSERT INTO notifications (recipient_user_id, actor_user_id, category,"
             " entity_type, entity_id, title, summary, link_url, is_read, created_at)"
@@ -1165,7 +1172,12 @@ def test_axe_sweep_across_screens_both_themes(
         "/capacity",
         "/notifications",
         "/roles/request",
+        "/account/password",
     ]
+    if followup_id is not None:
+        manager_paths.append(f"/followups/{followup_id}")
+    if risk_id is not None:
+        manager_paths.append(f"/raid/risks/{risk_id}")
     failures: list[tuple[str, str]] = []
 
     def audit(paths: list[str]) -> None:
@@ -1176,6 +1188,23 @@ def test_axe_sweep_across_screens_both_themes(
                 failures.append((path, results.generate_report()))
 
     audit(manager_paths)
+
+    # Notification dropdown and expanded details are audited too.
+    page.goto(f"{live_server}/notifications", wait_until="networkidle")
+    page.click("#notification-bell-btn")
+    expect(page.locator("#notifications-dropdown-body")).to_be_visible()
+    page.wait_for_timeout(400)
+    results = axe.run(page)
+    if results.violations_count:
+        failures.append(("/notifications (dropdown)", results.generate_report()))
+
+    page.goto(f"{live_server}/projects/{project_id}?tab=plan", wait_until="networkidle")
+    details = page.locator("#deliverables details")
+    if details.count():
+        details.first.locator("summary").click()
+        results = axe.run(page)
+        if results.violations_count:
+            failures.append(("/projects/{id}?tab=plan (expanded)", results.generate_report()))
 
     # Open menus and expanded details are audited too.
     page.goto(f"{live_server}/", wait_until="networkidle")
@@ -1196,7 +1225,11 @@ def test_axe_sweep_across_screens_both_themes(
             "/admin/settings",
             "/admin/calendar",
             "/admin/backups",
+            "/admin/users/" + str(john_id),
+            "/admin/lookups/testing-categories",
+            "/admin/project-requests",
             "/audit",
+            "/audit?tab=requests",
         ]
     )
     audit(["/entries/999999"])
@@ -2017,11 +2050,23 @@ def test_success_flash_can_be_dismissed(
             (engineer_id,),
         )
     login(page, live_server, "admin1")
+    page.click("#theme-toggle")
+    expect(page.locator("html")).to_have_attribute("data-theme", "dark")
     page.goto(f"{live_server}/admin/users/{engineer_id}")
     page.locator("button:has-text('Unlock')").click()
     flash = page.locator(".flash-area .alert-success")
     expect(flash).to_contain_text("can sign in again.")
-    flash.locator(".btn-close").click()
+    close = flash.locator(".btn-close")
+    close.focus()
+    outline = page.evaluate(
+        """() => {
+          const style = getComputedStyle(document.activeElement);
+          return {style: style.outlineStyle, width: style.outlineWidth, color: style.outlineColor};
+        }"""
+    )
+    assert outline["style"] != "none"
+    assert outline["width"] != "0px"
+    close.click()
     expect(flash).to_be_hidden()
     sign_out(page)
     assert console_errors == []
@@ -2582,6 +2627,14 @@ def test_entry_project_dropdown_hides_expired_assignment(
         expect(
             row_locator.locator('[data-field="project_id"] option', has_text="P2")
         ).to_have_count(0)
+
+        # A backdated entry inside the assignment window still offers the project.
+        backdated = (date.today() - timedelta(days=2)).isoformat()
+        page.goto(f"{live_server}/entries/new?work_date={backdated}")
+        row_locator = page.locator(".work-row").first
+        expect(
+            row_locator.locator('[data-field="project_id"] option', has_text="P2")
+        ).to_have_count(1)
         sign_out(page)
         assert console_errors == []
     finally:

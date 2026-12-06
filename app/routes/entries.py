@@ -17,7 +17,6 @@ from app.models import (
     Blocker,
     DailyEntry,
     Dependency,
-    Project,
     ProjectPhase,
     Risk,
     Team,
@@ -51,7 +50,7 @@ from app.services.daily_entries import (
 from app.services.entry_transitions import allowed_actions, transition_entry
 from app.services.followups import followups_for_entry
 from app.services.lookups import active_activity_types, active_testing_categories
-from app.services.project_visibility import active_visible_projects
+from app.services.project_visibility import loggable_projects
 from app.services.search import Page
 from app.utils.timeutil import local_today
 
@@ -75,13 +74,22 @@ def _team_for(session: Session, actor: User) -> Team:
     return team
 
 
-def _form_options(ctx: PageContext) -> dict[str, Any]:
+def _entry_work_date(form: dict[str, Any], entry: DailyEntry | None) -> date:
+    raw = form.get("work_date")
+    if isinstance(raw, str):
+        try:
+            return date.fromisoformat(raw)
+        except ValueError:
+            pass
+    return entry.work_date if entry is not None else local_today()
+
+
+def _form_options(
+    ctx: PageContext, *, work_date: date, entry: DailyEntry | None = None
+) -> dict[str, Any]:
     session = ctx.session
-    visible_projects = list(
-        session.scalars(
-            select(Project).where(*active_visible_projects(ctx.access)).order_by(Project.code)
-        ).all()
-    )
+    include_ids = {work.project_id for work in entry.works} if entry is not None else set()
+    visible_projects = loggable_projects(session, ctx.access, work_date, include_ids=include_ids)
     visible_project_ids = [project.id for project in visible_projects] or [-1]
     phases = session.scalars(
         select(ProjectPhase)
@@ -133,7 +141,11 @@ def _form_page(
     status_code: int = 200,
 ) -> Response:
     context = {
-        **_form_options(ctx),
+        **_form_options(
+            ctx,
+            work_date=_entry_work_date(form, entry),
+            entry=entry,
+        ),
         "form": form,
         "entry": entry,
         "form_token": issue_form_token(ctx.session, ctx.actor, "entry") if entry is None else "",

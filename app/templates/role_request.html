@@ -52,7 +52,7 @@
       {% for req in role_requests %}
         <tr>
           <td><strong>{{ req.name }}</strong> <code class="ms-1">{{ req.code }}</code>{% if req.description %}<div class="small text-secondary">{{ req.description }}</div>{% endif %}</td>
-          <td class="small">{% for pcode, pscope in req.requested_permissions.items() %}<span class="badge bg-light text-dark border me-1 mb-1">{{ pcode }}: {{ pscope }}</span>{% endfor %}</td>
+          <td class="small">{% for pcode, pscope in req.requested_permissions.items() %}<span class="tag-primary me-1 mb-1" title="{{ pcode }}">{{ pcode }}: {{ pscope }}</span>{% endfor %}</td>
           <td><span class="badge bg-{{ 'warning text-dark' if req.status == 'pending' else ('success' if req.status == 'approved' else 'secondary') }}">{{ req.status|capitalize }}</span></td>
           <td class="small text-secondary">{% if req.reviewed_by %}{{ req.reviewed_by.display_name }}{% if req.review_notes %} · {{ req.review_notes }}{% endif %}{% else %}Waiting for Admin{% endif %}</td>
         </tr>

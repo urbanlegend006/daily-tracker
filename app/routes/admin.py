@@ -574,6 +574,7 @@ def _settings_page(
         "admin/settings.html",
         {
             "specs": app_settings.SPECS,
+            "spec_groups": app_settings.grouped_specs(),
             "values": values,
             "form": form or {},
             "breadcrumbs": _crumbs(("Application settings", None)),

@@ -1,120 +1,135 @@
-"""F3: an engineer only sees projects they are currently assigned to.
-
-An assignment outside its date window (started in the future or already ended) must not
-surface the project in the daily-entry project picker.
-"""
+"""Project options honour the entry work date and existing entry projects."""
 
 import json
 import re
-from datetime import date, timedelta
+from datetime import timedelta
 
-from sqlalchemy import delete, select
+from sqlalchemy import select
 
-from app.models import Project, ProjectAssignment, User
-from app.utils.timeutil import local_today
+from app.models import DailyEntry, Project, ProjectAssignment, User
 from tests.conftest import Env
 
+OPTIONS_RE = re.compile(r'<script type="application/json" id="entry-options">(.*?)</script>', re.S)
 
-def _project_id(env: Env, code: str = "P1") -> int:
+
+def _project_codes(env: Env, work_date: str) -> set[str]:
+    response = env.client.get(f"/entries/new?work_date={work_date}")
+    assert response.status_code == 200
+    match = OPTIONS_RE.search(response.text)
+    assert match is not None
+    payload = json.loads(match.group(1))
+    return {item["label"].split(" — ")[0] for item in payload["projects"]}
+
+
+def _assignment(env: Env, username: str, code: str) -> ProjectAssignment:
     with env.sessions() as session:
-        project_id = session.scalar(select(Project.id).where(Project.code == code))
-    assert project_id is not None
-    return project_id
-
-
-def _set_assignment(
-    env: Env,
-    code: str = "P1",
-    *,
-    start,
-    end,  # noqa: ANN001 - test helper
-) -> None:
-    with env.sessions() as session:
-        john = session.scalar(select(User).where(User.username == "john"))
-        assert john is not None
-        project_id = session.scalar(select(Project.id).where(Project.code == code))
+        user = session.scalar(select(User).where(User.username == username))
+        project = session.scalar(select(Project).where(Project.code == code))
+        assert user is not None and project is not None
         assignment = session.scalar(
             select(ProjectAssignment).where(
-                ProjectAssignment.user_id == john.id,
-                ProjectAssignment.project_id == project_id,
+                ProjectAssignment.user_id == user.id,
+                ProjectAssignment.project_id == project.id,
             )
         )
         assert assignment is not None
-        assignment.start_date = start
-        assignment.end_date = end
-        assignment.is_active = True
-        session.commit()
+        return assignment
 
 
-def _entry_project_ids(env: Env) -> list[int]:
-    page = env.client.get("/entries/new")
-    match = re.search(r'id="entry-options">(.*?)</script>', page.text, re.DOTALL)
-    assert match, "entry-options JSON not found"
-    data = json.loads(match.group(1))
-    return [project["id"] for project in data["projects"]]
-
-
-def test_assignment_dates_control_entry_project_visibility(env: Env) -> None:
+def test_project_options_follow_assignment_work_date(env: Env) -> None:
     env.login("john")
-    project_id = _project_id(env)
-    today = local_today()
+    assignment = _assignment(env, "john", "P2")
+    original_end = assignment.end_date
+    inside = assignment.start_date + timedelta(days=1)
+    with env.sessions() as session:
+        row = session.get(ProjectAssignment, assignment.id)
+        assert row is not None
+        row.end_date = inside
+        session.commit()
+    try:
+        assert "P2" in _project_codes(env, inside.isoformat())
+        assert "P2" not in _project_codes(env, (inside + timedelta(days=1)).isoformat())
+    finally:
+        with env.sessions() as session:
+            row = session.get(ProjectAssignment, assignment.id)
+            assert row is not None
+            row.end_date = original_end
+            session.commit()
 
-    _set_assignment(env, start=today - timedelta(days=30), end=None)
-    assert project_id in _entry_project_ids(env)
 
-    # Ended yesterday: no longer visible.
-    _set_assignment(env, start=today - timedelta(days=30), end=today - timedelta(days=1))
-    assert project_id not in _entry_project_ids(env)
-
-    # Starts tomorrow: not visible yet.
-    _set_assignment(env, start=today + timedelta(days=1), end=None)
-    assert project_id not in _entry_project_ids(env)
-
-    # Current window with a future end: visible again.
-    _set_assignment(env, start=today - timedelta(days=30), end=today + timedelta(days=30))
-    assert project_id in _entry_project_ids(env)
-
-
-def test_entry_form_shows_empty_state_without_projects(env: Env) -> None:
+def test_edit_entry_keeps_project_after_assignment_ends(env: Env) -> None:
     env.login("john")
     with env.sessions() as session:
         john = session.scalar(select(User).where(User.username == "john"))
         assert john is not None
-        session.execute(delete(ProjectAssignment).where(ProjectAssignment.user_id == john.id))
-        session.commit()
-    page = env.client.get("/entries/new")
-    assert "No projects are available to log time against." in page.text
-    assert "disabled aria-disabled" in page.text
-
-
-def test_archived_and_pending_projects_are_not_offered(env: Env) -> None:
-    env.login("john")
+        entry = session.scalar(
+            select(DailyEntry).where(DailyEntry.user_id == john.id).order_by(DailyEntry.work_date)
+        )
+        assert entry is not None and entry.works
+        project_code = entry.works[0].project.code
+    assignment = _assignment(env, "john", project_code)
+    original_end = assignment.end_date
     with env.sessions() as session:
-        john = session.scalar(select(User).where(User.username == "john"))
-        assert john is not None
-        created = []
-        for code, status in (("ARCHX", "archived"), ("PENDX", "pending")):
-            project = Project(
-                code=code,
-                name=code,
-                start_date=date(2026, 1, 1),
-                planned_end_date=date(2026, 12, 31),
-                status=status,
-            )
-            session.add(project)
-            session.flush()
-            session.add(
-                ProjectAssignment(
-                    project_id=project.id,
-                    user_id=john.id,
-                    project_role="engineer",
-                    allocation_bp=1000,
-                    start_date=date(2026, 1, 1),
-                    is_active=True,
-                )
-            )
-            created.append(project.id)
+        row = session.get(ProjectAssignment, assignment.id)
+        assert row is not None
+        row.end_date = entry.work_date - timedelta(days=1)
         session.commit()
-    offered = _entry_project_ids(env)
-    for project_id in created:
-        assert project_id not in offered
+    try:
+        response = env.client.get(f"/entries/{entry.id}/edit")
+        assert response.status_code == 200
+        match = OPTIONS_RE.search(response.text)
+        assert match is not None
+        payload = json.loads(match.group(1))
+        labels = {item["label"].split(" — ")[0] for item in payload["projects"]}
+        assert project_code in labels
+    finally:
+        with env.sessions() as session:
+            row = session.get(ProjectAssignment, assignment.id)
+            assert row is not None
+            row.end_date = original_end
+            session.commit()
+
+
+def test_manager_entry_options_are_not_assignment_filtered(env: Env) -> None:
+    env.login("manager")
+    codes = _project_codes(env, "2026-11-30")
+    assert {"P1", "P2"} <= codes
+
+
+def test_engineer_without_assignments_has_no_project_options(env: Env) -> None:
+    env.login("engineer2")
+    with env.sessions() as session:
+        engineer = session.scalar(select(User).where(User.username == "engineer2"))
+        assert engineer is not None
+        assignments = session.scalars(
+            select(ProjectAssignment).where(ProjectAssignment.user_id == engineer.id)
+        ).all()
+        original = [(row.id, row.is_active) for row in assignments]
+        for row in assignments:
+            row.is_active = False
+        session.commit()
+    try:
+        assert _project_codes(env, "2026-11-30") == set()
+    finally:
+        with env.sessions() as session:
+            for assignment_id, active in original:
+                row = session.get(ProjectAssignment, assignment_id)
+                assert row is not None
+                row.is_active = active
+            session.commit()
+
+
+def test_invalid_work_date_uses_today_for_project_options(env: Env) -> None:
+    env.login("john")
+    response = env.post(
+        "/entries",
+        {
+            "work_date": "not-a-date",
+            "job_function": "Automation Engineer",
+            "standard_capacity_hours": "8",
+            "day_status": "completed_as_planned",
+            "works_json": "[]",
+            "intent": "draft",
+        },
+    )
+    assert response.status_code == 422

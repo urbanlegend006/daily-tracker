@@ -17,23 +17,6 @@
   {% endif %}
 </div>
 {{ error_summary(errors) }}
-<form class="card card-body mb-3" method="get" action="/" data-dashboard-filters data-today="{{ p.today.isoformat() }}">
-  {% for key, value in query.items() if key not in ['personal_period', 'personal_start_date', 'personal_end_date'] %}<input type="hidden" name="{{ key }}" value="{{ value }}">{% endfor %}
-  {% set personal_period = query.get('personal_period', p.filters.period) if personal_filter_error else p.filters.period %}
-  {% set personal_start = query.get('personal_start_date', '') if personal_filter_error else (p.filters.start.isoformat() if p.filters.period == 'custom' else '') %}
-  {% set personal_end = query.get('personal_end_date', '') if personal_filter_error else (p.filters.end.isoformat() if p.filters.period == 'custom' else '') %}
-  <div class="row g-2 align-items-end">
-    <div class="col-6 col-md-3"><label class="form-label small" for="p-period">My analytics period</label>
-      <select class="form-select form-select-sm" id="p-period" name="personal_period">
-        {% for value, title in [('7', 'Last 7 days'), ('30', 'Last 30 days'), ('90', 'Last 90 days'), ('custom', 'Custom range')] %}<option value="{{ value }}" {% if personal_period == value %}selected{% endif %}>{{ title }}</option>{% endfor %}
-      </select>
-    </div>
-    <div class="col-6 col-md-3"><label class="form-label small" for="p-start">From</label><input class="form-control form-control-sm" type="date" id="p-start" name="personal_start_date" value="{{ personal_start }}"></div>
-    <div class="col-6 col-md-3"><label class="form-label small" for="p-end">To</label><input class="form-control form-control-sm" type="date" id="p-end" name="personal_end_date" value="{{ personal_end }}"></div>
-    <div class="col-6 col-md-3"><button class="btn btn-sm btn-primary w-100" type="submit">Update my dashboard</button></div>
-  </div>
-  <p class="form-text mb-0 mt-2">Historical KPIs use submitted, reviewed, and locked entries. Your current draft appears in “My day”.</p>
-</form>
 {% if p.missing_days %}
 <section class="attention-panel mb-3" role="region" aria-labelledby="missing-heading">
   <span class="attention-icon" aria-hidden="true"><i class="bi bi-calendar-x"></i></span>
@@ -90,14 +73,31 @@
       <h2 class="h5 mb-0" id="personal-analytics-heading">My work and project overview</h2>
       <span class="small text-secondary">{{ p.filters.start|date }} – {{ p.filters.end|date }}</span>
     </div>
+    <form class="card card-body dashboard-toolbar mb-3" method="get" action="/" data-dashboard-filters data-today="{{ p.today.isoformat() }}">
+      {% for key, value in query.items() if key not in ['personal_period', 'personal_start_date', 'personal_end_date'] %}<input type="hidden" name="{{ key }}" value="{{ value }}">{% endfor %}
+      {% set personal_period = query.get('personal_period', p.filters.period) if personal_filter_error else p.filters.period %}
+      {% set personal_start = query.get('personal_start_date', '') if personal_filter_error else (p.filters.start.isoformat() if p.filters.period == 'custom' else '') %}
+      {% set personal_end = query.get('personal_end_date', '') if personal_filter_error else (p.filters.end.isoformat() if p.filters.period == 'custom' else '') %}
+      <div class="row g-2 align-items-end">
+        <div class="col-6 col-md-3"><label class="form-label small" for="p-period">My analytics period</label>
+          <select class="form-select form-select-sm" id="p-period" name="personal_period">
+            {% for value, title in [('7', 'Last 7 days'), ('30', 'Last 30 days'), ('90', 'Last 90 days'), ('custom', 'Custom range')] %}<option value="{{ value }}" {% if personal_period == value %}selected{% endif %}>{{ title }}</option>{% endfor %}
+          </select>
+        </div>
+        <div class="col-6 col-md-3"><label class="form-label small" for="p-start">From</label><input class="form-control form-control-sm" type="date" id="p-start" name="personal_start_date" value="{{ personal_start }}"></div>
+        <div class="col-6 col-md-3"><label class="form-label small" for="p-end">To</label><input class="form-control form-control-sm" type="date" id="p-end" name="personal_end_date" value="{{ personal_end }}"></div>
+        <div class="col-6 col-md-3"><button class="btn btn-sm btn-primary w-100" type="submit">Update my dashboard</button></div>
+      </div>
+      <p class="form-text mb-0 mt-2">Historical KPIs use submitted, reviewed, and locked entries. Your current draft appears in “My day”.</p>
+    </form>
     {% if p.history.recorded_min == 0 %}
-    <div class="attention-panel mb-3" role="status">
-      <span class="attention-icon" aria-hidden="true"><i class="bi bi-graph-up"></i></span>
-      <div class="attention-copy">
+    <div class="dashboard-note mb-3" role="status">
+      <i class="bi bi-graph-up text-primary" aria-hidden="true"></i>
+      <div class="flex-grow-1">
         <div class="fw-semibold">No activity recorded for this period</div>
         <div class="small text-secondary">Add or submit a work entry to begin tracking recorded time and capacity utilization.</div>
       </div>
-      {% if access.can('entry.create') %}<a class="btn btn-sm btn-primary attention-action" href="/entries/new">Add work entry</a>{% endif %}
+      {% if access.can('entry.create') %}<a class="btn btn-sm btn-outline-primary text-nowrap" href="/entries/new">Add work entry</a>{% endif %}
     </div>
     {% endif %}
     <div class="row g-3 mb-3">
@@ -163,7 +163,7 @@
   <div class="row g-3 mt-1">
     <div class="col-12 col-xl-4">
       <section class="card h-100"><div class="card-header bg-white"><h3 class="h6 mb-0">Projects worked on today</h3></div>
-        <div class="card-body">{% if p.projects_today %}{% for code in p.projects_today %}<span class="badge text-bg-light border me-1">{{ code }}</span>{% endfor %}{% else %}<span class="text-secondary">None recorded yet.</span>{% endif %}</div>
+        <div class="card-body">{% if p.projects_today %}{% for code in p.projects_today %}<span class="tag-primary me-1">{{ code }}</span>{% endfor %}{% else %}<span class="text-secondary">None recorded yet.</span>{% endif %}</div>
       </section>
     </div>
     <div class="col-12 col-xl-4">

@@ -47,7 +47,7 @@
           <div class="d-flex align-items-center gap-2 flex-wrap">
             <span class="fw-semibold">{{ n.title }}</span>
             {% if not n.is_read %}<span class="badge text-bg-primary">Unread</span>{% endif %}
-            <span class="badge text-bg-secondary">{{ 'Risks & Actions' if n.category == 'raid' else n.category|replace('_', ' ')|title }}</span>
+            <span class="tag-primary">{{ 'Risks & Actions' if n.category == 'raid' else n.category|replace('_', ' ')|title }}</span>
           </div>
           {% if n.summary %}<p class="mb-1 text-secondary small">{{ n.summary }}</p>{% endif %}
           <div class="small text-secondary">{{ n.created_at|datetime }}</div>

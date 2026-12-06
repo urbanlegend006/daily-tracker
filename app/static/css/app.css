@@ -1121,6 +1121,26 @@ a.card:hover {
   display: none;
 }
 
+.dashboard-toolbar {
+  background: var(--dt-bg-muted);
+  border-color: var(--dt-border-default);
+  box-shadow: none;
+}
+
+.dashboard-note {
+  display: flex;
+  align-items: center;
+  gap: 0.8rem;
+  padding: 0.8rem 1rem;
+  border: 1px solid var(--dt-border-default);
+  border-radius: 12px;
+  background: var(--dt-bg-card);
+}
+
+.dashboard-note > i {
+  font-size: 1.15rem;
+}
+
 .tag-primary {
   display: inline-flex;
   align-items: center;
@@ -1765,8 +1785,9 @@ details > summary {
   border-radius: 50%;
 }
 
-[data-theme="dark"] .alert .btn-close:focus-visible {
-  outline-color: var(--dt-text-primary);
+[data-theme="dark"] .alert .btn-close:focus {
+  outline: 2px solid var(--dt-text-primary);
+  outline-offset: 2px;
 }
 
 /* Auth hero: keep helper text at full opacity so it meets 4.5:1 on the solid accent. */
