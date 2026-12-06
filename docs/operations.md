@@ -16,7 +16,8 @@ The launcher checks database readiness, initializes and seeds a new database if 
 .\.venv\Scripts\python.exe -m app.cli seed                    # idempotent: roles, permissions, lookups,
                                                               # settings and the default team (no users)
 .\.venv\Scripts\python.exe -m app.cli create-admin            # Admin account + one-time password
-.\.venv\Scripts\python.exe -m app.cli seed-dev-data           # development only: test account and data
+.\.venv\Scripts\python.exe -m app.cli seed-demo               # development only: 5 demo users, 12 projects, 2 months activity
+.\.venv\Scripts\python.exe -m app.cli seed-dev-data           # development only: single test account and data
 .\.venv\Scripts\python.exe -m app.cli remove-sample-data --yes  # development only: remove old samples
 .\.venv\Scripts\python.exe -m app.cli prune-activity --days 30  # archive and remove old request activity
 .\.venv\Scripts\python.exe -m app.cli reset-dev --yes         # development only
@@ -55,6 +56,8 @@ Development bootstrap creates `admin` / `admin` only under `APP_ENV=development`
 ## Verification
 
 ```powershell
+.\scripts\seed.ps1                                             # backup + migrate + seed demo data (or scripts\seed.bat)
+.\scripts\seed.ps1 -CleanOnly                                  # reset back to a clean slate before .\scripts\run.ps1
 .\.venv\Scripts\python.exe -m ruff format --check app tests
 .\.venv\Scripts\python.exe -m ruff check app tests
 .\.venv\Scripts\python.exe -m mypy app

@@ -24,7 +24,7 @@ from app.database import Base, SessionLocal, build_engine, engine, write_intent
 from app.domain.errors import DomainError
 from app.models import AppSetting, User
 from app.services import admin as admin_service
-from app.services import dev_data
+from app.services import demo_seed, dev_data
 from app.services.retention import prune_activity
 from app.services.seed import CATALOG_MARKER, PERMISSION_CATALOG_VERSION, seed_defaults
 
@@ -533,6 +533,22 @@ def cmd_remove_sample_data(
 def cmd_seed_dev_data() -> None:
     """Development only: create the test account and realistic data."""
     _exit_code(seed_dev())
+
+
+@cli_app.command("seed-demo")
+def cmd_seed_demo() -> None:
+    """Development only: seed 5 demo users, 12 projects, and 2 months of daily activity."""
+    _require_development("seed-demo")
+    with write_intent(), SessionLocal() as session:
+        seed_defaults(session)
+        summary = demo_seed.seed_demo_data(session)
+        session.commit()
+    console.print(
+        f"[green]Demo data ready:[/green] {summary['projects']} projects, "
+        f"5 users (password: [bold]{summary['password']}[/bold])."
+    )
+    for account in summary["users"]:
+        console.print(f"  - {account}")
 
 
 @cli_app.command("backup")

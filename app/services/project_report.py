@@ -9,7 +9,12 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.calculations.capacity import ratio_pct
-from app.calculations.rates import format_percent, metric_rates
+from app.calculations.rates import (
+    automation_savings_hours,
+    defect_density_per_100,
+    format_percent,
+    metric_rates,
+)
 from app.domain.choices import TERMINAL, label
 from app.models import (
     ActionItem,
@@ -28,6 +33,7 @@ from app.models import (
     User,
 )
 from app.schemas.entries import COUNT_FIELDS
+from app.services import app_settings
 from app.services.progress import REPORTABLE_STATUSES, latest_snapshot
 from app.utils.timeutil import local_today
 
@@ -118,22 +124,41 @@ def project_report(
     trend_rows = session.execute(
         work_query(
             DailyEntry.work_date,
+            TestMetricEntry.execution_type,
+            func.sum(TestMetricEntry.designed),
+            func.sum(TestMetricEntry.reviewed),
+            func.sum(TestMetricEntry.automated),
             func.sum(TestMetricEntry.executed),
             func.sum(TestMetricEntry.passed),
             func.sum(TestMetricEntry.failed),
             func.sum(TestMetricEntry.defects_raised),
             func.sum(TestMetricEntry.defects_closed),
+            func.sum(TestMetricEntry.scripts_executed),
         )
         .join(TestMetricEntry, TestMetricEntry.work_entry_id == ProjectWorkEntry.id)
-        .group_by(DailyEntry.work_date)
+        .group_by(DailyEntry.work_date, TestMetricEntry.execution_type)
         .order_by(DailyEntry.work_date)
     ).all()
-    weekly_tests: dict[date, list[int]] = defaultdict(lambda: [0, 0, 0, 0, 0])
-    for day, *values in trend_rows:
+    # [designed, reviewed, automated, executed, passed, failed,
+    #  defects_raised, defects_closed, auto_exec, manual_exec, mixed_exec, scripts_exec]
+    weekly_tests: dict[date, list[int]] = defaultdict(lambda: [0] * 12)
+    for day, exec_type, *values in trend_rows:
         bucket = weekly_tests[_week(day)]
-        for index, value in enumerate(values):
+        for index, value in enumerate(values[:-1]):
             bucket[index] += int(value or 0)
+        executed_count = int(values[3] or 0)
+        scripts_count = int(values[8] or 0)
+        if exec_type == "automated":
+            bucket[8] += executed_count
+        elif exec_type == "manual":
+            bucket[9] += executed_count
+        else:
+            bucket[10] += executed_count
+        bucket[11] += scripts_count
     weeks = sorted(set(weekly_effort) | set(weekly_tests))
+    cfg = app_settings.load(session)
+    manual_min = int(cfg.manual_minutes_per_test_case)
+    auto_min = int(cfg.automated_minutes_per_test_case)
 
     snapshots = list(
         session.scalars(
@@ -253,11 +278,11 @@ def project_report(
             "series": [
                 {
                     "name": "Pass rate",
-                    "data": [_rate(weekly_tests[w][1], weekly_tests[w][0]) for w in weeks],
+                    "data": [_rate(weekly_tests[w][4], weekly_tests[w][3]) for w in weeks],
                 },
                 {
                     "name": "Failure rate",
-                    "data": [_rate(weekly_tests[w][2], weekly_tests[w][0]) for w in weeks],
+                    "data": [_rate(weekly_tests[w][5], weekly_tests[w][3]) for w in weeks],
                 },
             ],
         },
@@ -268,8 +293,78 @@ def project_report(
             "y_label": "Defects",
             "categories": week_labels,
             "series": [
-                {"name": "Raised", "data": [weekly_tests[w][3] for w in weeks]},
-                {"name": "Closed", "data": [weekly_tests[w][4] for w in weeks]},
+                {"name": "Raised", "data": [weekly_tests[w][6] for w in weeks]},
+                {"name": "Closed", "data": [weekly_tests[w][7] for w in weeks]},
+            ],
+        },
+        "automation_savings": {
+            "type": "line",
+            "title": "Automation savings trend",
+            "x_label": "Week starting",
+            "y_label": "Hours saved",
+            "categories": week_labels,
+            "series": [
+                {
+                    "name": "Weekly hours saved",
+                    "data": [
+                        float(
+                            automation_savings_hours(
+                                weekly_tests[w][8] or weekly_tests[w][11],
+                                manual_minutes_per_case=manual_min,
+                                automated_minutes_per_case=auto_min,
+                            )
+                        )
+                        for w in weeks
+                    ],
+                },
+            ],
+        },
+        "test_dev_exec": {
+            "type": "bar",
+            "title": "Test development and execution trend",
+            "x_label": "Week starting",
+            "y_label": "Tests",
+            "categories": week_labels,
+            "series": [
+                {"name": "Designed", "data": [weekly_tests[w][0] for w in weeks]},
+                {"name": "Reviewed", "data": [weekly_tests[w][1] for w in weeks]},
+                {"name": "Automated", "data": [weekly_tests[w][2] for w in weeks]},
+                {"name": "Executed", "data": [weekly_tests[w][3] for w in weeks]},
+            ],
+        },
+        "execution_velocity": {
+            "type": "stacked",
+            "title": "Test execution velocity",
+            "x_label": "Week starting",
+            "y_label": "Executed tests",
+            "categories": week_labels,
+            "series": [
+                {"name": "Automated", "data": [weekly_tests[w][8] for w in weeks]},
+                {"name": "Manual", "data": [weekly_tests[w][9] for w in weeks]},
+                {"name": "Mixed", "data": [weekly_tests[w][10] for w in weeks]},
+            ],
+        },
+        "defect_density": {
+            "type": "bar",
+            "title": "Defect density by category (per 100 tests)",
+            "x_label": "Testing category",
+            "y_label": "Defects / 100 tests",
+            "categories": [c["label"] for c in categories],
+            "series": [
+                {
+                    "name": "Defects per 100 tests",
+                    "data": [
+                        float(dd)
+                        if (
+                            dd := defect_density_per_100(
+                                c["counts"]["defects_raised"], c["counts"]["executed"]
+                            )
+                        )
+                        is not None
+                        else 0
+                        for c in categories
+                    ],
+                }
             ],
         },
         "allocation": {
@@ -298,6 +393,11 @@ def project_report(
         "actions": _pie("Action-item status", action_counts, "action_status"),
     }
     automation_progress = ratio_pct(totals["automated"], project.planned_automation_candidates)
+    total_auto_runs = sum(weekly_tests[w][8] or weekly_tests[w][11] for w in weeks)
+    auto_savings_h = automation_savings_hours(
+        total_auto_runs, manual_minutes_per_case=manual_min, automated_minutes_per_case=auto_min
+    )
+    overall_defect_density = defect_density_per_100(totals["defects_raised"], totals["executed"])
     return {
         "start": start,
         "end": end,
@@ -308,6 +408,8 @@ def project_report(
         "totals": totals,
         "total_rates": total_rates,
         "automation_progress": automation_progress,
+        "automation_savings_hours": auto_savings_h,
+        "defect_density": overall_defect_density,
         "snapshots": snapshots,
         "current": current,
         "health_history": health_history,
@@ -414,4 +516,25 @@ def _summaries(
         ),
         "risks": _describe(risk_counts, "severity", "No active risks."),
         "actions": _describe(action_counts, "action_status", "No action items."),
+        "automation_savings": (
+            "Estimated gross manual-equivalent hours saved by automated test execution."
+            if totals["executed"] or totals["scripts_executed"]
+            else "No automated runs recorded in this period."
+        ),
+        "test_dev_exec": (
+            f"{totals['designed']} designed, {totals['reviewed']} reviewed, "
+            f"{totals['automated']} automated, {totals['executed']} executed."
+            if any(totals[k] for k in ("designed", "reviewed", "automated", "executed"))
+            else "No test authoring or execution recorded in this period."
+        ),
+        "execution_velocity": (
+            f"{totals['executed']} executed across {len(weekly_effort) or 1} active week(s)."
+            if totals["executed"]
+            else "No tests executed in this period."
+        ),
+        "defect_density": (
+            f"{totals['defects_raised']} defects raised across {totals['executed']} executed tests."
+            if totals["executed"]
+            else "No tests executed in this period."
+        ),
     }

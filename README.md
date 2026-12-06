@@ -94,8 +94,11 @@ The `.bat` scripts in `scripts/` mirror the `.ps1` scripts: `setup.bat`, `run.ba
 - **Risks, blockers, dependencies, action items** — probability × impact matrix, severity bands, ownership rules,
   overdue logic, "assigned to me" views.
 - **Activity Search** — 17 structured filters, sorting, pagination, expandable full detail, CSV export.
-- **Project Search and Progress** — onboarding details, team, effort by engineer/activity/week, test metrics by
-  category, pass/fail and defect trends, RAID, overdue milestones, health history; ten accessible charts.
+- **Leave Tracker** — self-service planned leaves (no approval workflow) alongside organization holidays, plus an
+  Admin/Manager consolidated **Week** and **Month** calendar view across all employees.
+- **Project Dashboard** — tagged-project overview, onboarding details, team, effort by engineer/activity/week, test
+  development & execution trends, test execution velocity, automation savings trend, defect density, pass/fail trends,
+  RAID, health history and accessible ECharts visualizations.
 - **Dashboards** — personal, and lead/manager (submission status, missing entries, utilization, capacity exceptions,
   project allocation, health, at-risk projects, blockers, pending reviews, overdue actions, test volume and rates,
   planned vs actual) with deterministic template-based summaries.
@@ -241,18 +244,27 @@ and shown under **Audit History** (*Changes* and *Activity log* tabs). Static as
 request activity. Request activity older than 30 days is exported to `ARCHIVE_DIR` and removed daily; change history is
 kept permanently.
 
-### Development test data
+### Development & demo seed data
 
-```text
-.\.venv\Scripts\python.exe -m app.cli seed-dev-data
+For rich charts, dashboards, and Leave Tracker previews, run the standalone seed script (kept separate from `run.ps1` / `run.bat` so normal app startup stays clean):
+
+```powershell
+.\scripts\seed.ps1            # backs up data.db if present, migrates, and seeds 5 demo users + 12 projects + 2 months of weekday entries
+.\scripts\seed.ps1 -Reset     # recreates a fresh DB first, then seeds demo data
+.\scripts\seed.ps1 -CleanOnly # restores a clean slate before launching .\scripts\run.ps1
 ```
 
-Creates the test account **anitkumar.sarkar@pfizer.com** (Automation Engineer) with a one-time temporary password,
-plus two projects (LIMS-UPG and CDP-API), last week's daily entries (four submitted, one draft), UI and API test
-metrics, a failed-test follow-up and a risk. It also creates the Admin account if it doesn't exist. To remove the
-original sample users and projects (John, Validation Lead, Team Manager, P1, P2…) from an existing database, run
-`.\.venv\Scripts\python.exe -m app.cli remove-sample-data --yes`; it takes a backup first and keeps audit history.
-Both commands only run when `APP_ENV=development`.
+(Or use `scripts\seed.bat` from Command Prompt.)
+
+Demo accounts (password **`Demo-Pass-123`**, immediate login):
+- `admin` (Admin — 0 daily entries)
+- `demo.manager@pfizer.com` (Automation Manager)
+- `demo.lead@pfizer.com` (Automation Lead)
+- `demo.eng1@pfizer.com`, `demo.eng2@pfizer.com` (Automation Engineers)
+
+Legacy single-user helper commands remain available under `APP_ENV=development`:
+- `.\.venv\Scripts\python.exe -m app.cli seed-dev-data` (single test account `anitkumar.sarkar@pfizer.com` + 2 projects)
+- `.\.venv\Scripts\python.exe -m app.cli remove-sample-data --yes` (removes legacy test samples)
 
 ### Account commands (run on the host)
 
@@ -295,8 +307,7 @@ Install the optional development and browser-test dependencies once:
 The backend suite enforces **100% line coverage for every `app/**/*.py` module**. The Playwright suite covers every
 non-API UI route and records each flow in `tests/e2e/ui_coverage_manifest.json`; `test_ui_manifest_covers_every_ui_route`
 fails if a new UI route is added without a manifest entry, and `test_ui_manifest_pages_load` opens every manifest page in a
-real browser. Run `scripts\test.ps1` for the complete quality gate (lint, format, types, AI-prohibition check, full
-backend coverage and browser tests).
+real browser. Run `scripts\test.ps1` for the complete quality gate (lint, format, types, AI-prohibition check, demo seed script `scripts\seed.ps1`, full backend coverage and browser tests; pass `-SkipSeed` to skip re-seeding).
 
 Browser tests use Playwright (`pip install -e ".[dev,e2e]"` and then
 `python -m playwright install chromium`). If Chromium downloads are blocked but Chrome or Edge is installed, run

@@ -1,10 +1,10 @@
 {% extends "base.html" %}
 {% from "_macros.html" import badge, chart, empty, error_summary, metric_help, overdue_badge %}
-{% block title %}Project search and progress{% endblock %}
+{% block title %}Project dashboard{% endblock %}
 {% block content %}
-<span class="text-eyebrow">Insights</span>
-<h1 class="h2 mb-1">Project search and progress</h1>
-<p class="text-secondary">Select a project to see its progress from onboarding to today, or within a date range.</p>
+<span class="text-eyebrow">Projects</span>
+<h1 class="h2 mb-1">Project dashboard</h1>
+<p class="text-secondary">Select a tagged project to view delivery progress, automation savings, test velocity, and defect density.</p>
 {{ error_summary(errors) }}
 {% set q = query %}
 <form class="card card-body shadow-sm mb-3" method="get" action="/projects/progress">
@@ -15,12 +15,36 @@
     <div class="col-6 col-md-2"><label class="form-label small" for="pp-phase">Phase</label><select class="form-select form-select-sm" id="pp-phase" name="phase_id"><option value="">All phases</option>{% for ph in phases %}<option value="{{ ph.id }}" {% if q.get('phase_id') == ph.id|string %}selected{% endif %}>{{ ph.name }}</option>{% endfor %}</select></div>
     <div class="col-6 col-md-1"><label class="form-label small" for="pp-health">Health</label><select class="form-select form-select-sm" id="pp-health" name="health"><option value="">Any</option>{% for code, text in choices.PROJECT_HEALTH %}<option value="{{ code }}" {% if q.get('health') == code %}selected{% endif %}>{{ text }}</option>{% endfor %}</select></div>
     <div class="col-6 col-md-1"><label class="form-label small" for="pp-status">Status</label><select class="form-select form-select-sm" id="pp-status" name="status"><option value="">Any</option>{% for code, text in choices.PROJECT_STATUSES %}<option value="{{ code }}" {% if q.get('status') == code %}selected{% endif %}>{{ text }}</option>{% endfor %}</select></div>
-    <div class="col-12 col-md-1 d-flex gap-1"><button class="btn btn-sm btn-primary" type="submit">Show</button><a class="btn btn-sm btn-outline-secondary" href="/projects/progress">Clear</a></div>
+    <div class="col-12 col-md-auto d-flex gap-2"><button class="btn btn-sm btn-primary" type="submit">Show</button><a class="btn btn-sm btn-outline-secondary" href="/projects/progress">Clear</a></div>
   </div>
   <p class="form-text mb-0">Health and status narrow the project list. Phase narrows effort and test metrics.</p>
 </form>
 {% if not project %}
-{{ empty('Choose a project to view its progress.' if projects else 'No projects match these filters.', 'graph-up') }}
+{% if projects %}
+<div class="row g-3 mb-3">
+  {% for p in projects %}
+  <div class="col-12 col-md-6 col-xl-4">
+    <div class="card h-100 shadow-sm">
+      <div class="card-body d-flex flex-column justify-content-between gap-2">
+        <div>
+          <div class="d-flex justify-content-between align-items-start gap-2 mb-1">
+            <h2 class="h6 mb-0">{{ p.code }} — {{ p.name }}</h2>
+            {{ badge('health', p.current_health) }}
+          </div>
+          <p class="small text-secondary mb-2">{{ p.current_phase or 'No active phase' }} · {{ badge('project_status', p.status) }}</p>
+        </div>
+        <div class="d-flex justify-content-between align-items-center">
+          <span class="small text-secondary">{{ p.start_date|date }} – {{ p.planned_end_date|date }}</span>
+          <a class="btn btn-sm btn-outline-primary" href="/projects/progress?project_id={{ p.id }}">Open dashboard</a>
+        </div>
+      </div>
+    </div>
+  </div>
+  {% endfor %}
+</div>
+{% else %}
+{{ empty('No projects match these filters.', 'graph-up') }}
+{% endif %}
 {% elif report %}
 {% set r = report %}{% set s = r.current %}
 <div class="d-flex flex-wrap gap-2 align-items-center mb-3">
@@ -34,11 +58,13 @@
     ('Actual progress', (s.approved_bp|bp_pct ~ ' / ' ~ s.calculated_bp|bp_pct) if s else 'No snapshot', 'Approved progress / calculated progress from the latest snapshot. Admin overrides persist until changed.'),
     ('Progress variance', (s.schedule_variance_bp|bp_plain ~ ' pts') if s and s.schedule_variance_bp is not none else 'Not applicable', 'Approved progress minus planned progress, in percentage points.'),
     ('Effort consumed', r.total_effort_min|hours ~ ' h', 'Recorded effort in the selected period from submitted, reviewed, and locked work.'),
-    ('Automation progress', r.automation_progress|pct, 'Automated test cases completed divided by planned automation candidates.'),
-    ('Forecast completion', s.forecast_completion_date|date('Insufficient data') if s else 'Insufficient data', 'Projected completion date from recent progress and effort trends. Insufficient data means no usable trend is available.')
+    ('Test pass rate', r.total_rates.pass_rate|pct, 'Passed tests divided by executed tests in the selected period.'),
+    ('Automation coverage', r.automation_progress|pct, 'Automated test cases completed divided by planned automation candidates.'),
+    ('Automation savings', r.automation_savings_hours ~ ' h', 'Estimated gross manual-equivalent hours saved by automated test runs (configurable in Admin Settings).'),
+    ('Defect density', (r.defect_density ~ ' / 100') if r.defect_density is not none else 'Not applicable', 'Defects raised per 100 executed tests in the selected period.')
   ] %}
   {% for title, value, help_text in metrics %}
-  <div class="col-6 col-xl-2"><div class="card kpi-card h-100"><div class="card-body"><div class="small text-secondary">{{ title }} {{ metric_help(title, help_text) }}</div><div class="fs-5 fw-semibold">{{ value }}</div></div></div></div>
+  <div class="col-6 col-xl-3"><div class="card kpi-card h-100"><div class="card-body"><div class="small text-secondary d-flex align-items-center gap-1 flex-nowrap"><span>{{ title }}</span>{{ metric_help(title, help_text) }}</div><div class="fs-5 fw-semibold">{{ value }}</div></div></div></div>
   {% endfor %}
 </div>
 <div class="row g-3">
@@ -61,12 +87,16 @@
       {% else %}<tr><td colspan="11" class="text-secondary">No test metrics recorded in this period.</td></tr>{% endfor %}</tbody>
       {% if r.categories %}<tfoot><tr class="fw-semibold"><th scope="row">Total</th><td class="num">{{ r.totals.planned }}</td><td class="num">{{ r.totals.designed }}</td><td class="num">{{ r.totals.automated }}</td><td class="num" data-total="executed">{{ r.totals.executed }}</td><td class="num">{{ r.totals.passed }}</td><td class="num">{{ r.totals.failed }}</td><td class="num">{{ r.totals.blocked }}</td><td class="num">{{ r.total_rates.pass_rate|pct }}</td><td class="num">{{ r.total_rates.failure_rate|pct }}</td><td class="num">{{ r.totals.defects_raised }} / {{ r.totals.defects_closed }}</td></tr></tfoot>{% endif %}
     </table></div></section></div>
+  <div class="col-12 col-xl-6"><section class="card h-100"><div class="card-body">{{ chart('c-automation-savings', r.charts.automation_savings, r.summaries.automation_savings) }}</div></section></div>
+  <div class="col-12 col-xl-6"><section class="card h-100"><div class="card-body">{{ chart('c-test-dev-exec', r.charts.test_dev_exec, r.summaries.test_dev_exec) }}</div></section></div>
+  <div class="col-12 col-xl-6"><section class="card h-100"><div class="card-body">{{ chart('c-execution-velocity', r.charts.execution_velocity, r.summaries.execution_velocity) }}</div></section></div>
+  <div class="col-12 col-xl-6"><section class="card h-100"><div class="card-body">{{ chart('c-defect-density', r.charts.defect_density, r.summaries.defect_density) }}</div></section></div>
   <div class="col-12 col-xl-6"><section class="card h-100"><div class="card-body">{{ chart('c-execution', r.charts.execution, r.summaries.execution) }}</div></section></div>
   <div class="col-12 col-xl-6"><section class="card h-100"><div class="card-body">{{ chart('c-pass', r.charts.pass_trend, r.summaries.pass_trend) }}</div></section></div>
   <div class="col-12 col-xl-6"><section class="card h-100"><div class="card-body">{{ chart('c-defects', r.charts.defects, r.summaries.defects) }}</div></section></div>
   <div class="col-12 col-xl-6"><section class="card h-100"><div class="card-body">{{ chart('c-health', r.charts.health, r.summaries.health) }}</div></section></div>
-  <div class="col-12 col-xl-4"><section class="card h-100"><div class="card-body">{{ chart('c-risks', r.charts.risks, r.summaries.risks) }}</div></section></div>
-  <div class="col-12 col-xl-4"><section class="card h-100"><div class="card-body">{{ chart('c-actions', r.charts.actions, r.summaries.actions) }}</div></section></div>
+  <div class="col-12 col-xl-6"><section class="card h-100"><div class="card-body">{{ chart('c-risks', r.charts.risks, r.summaries.risks) }}</div></section></div>
+  <div class="col-12 col-xl-6"><section class="card h-100"><div class="card-body">{{ chart('c-actions', r.charts.actions, r.summaries.actions) }}</div></section></div>
   <div class="col-12 col-xl-6"><section class="card h-100"><div class="card-header bg-white"><h3 class="h6 mb-0">Current risks and blockers</h3></div>
     <ul class="list-group list-group-flush small">
       {% for item in r.risks %}<li class="list-group-item"><a href="/raid/risks/{{ item.id }}">Risk: {{ item.title }}</a> {{ badge('severity', item.severity) }}</li>{% endfor %}

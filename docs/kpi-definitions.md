@@ -26,6 +26,8 @@ separately. Expected-entry counts exclude configured shared non-working days as 
 | Test-design progress | designed / planned × 100 | N/A | |
 | Review progress | reviewed / designed × 100 | N/A | |
 | Automation progress | automated / automation_candidates × 100 | N/A | |
+| Automation savings (h) | automated_runs × max(0, manual_min − automated_min) / 60 | 0.0 h | Baselines configurable in Admin Settings (`15` / `1` min default). |
+| Defect density (per 100 tests) | defects_raised / executed × 100 | N/A | |
 | Defect closure rate | defects_closed / defects_raised × 100 | N/A | May exceed 100 % (closing older defects). |
 | Tests executed / passed / failed / blocked / skipped / not run | Σ counts | 0 is valid | Not-run never added to executed. |
 

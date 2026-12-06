@@ -16,7 +16,7 @@
   </div>
   <div class="d-flex flex-wrap gap-2">
     {% if can['project.onboard'] and not project.archived_at %}<a class="btn btn-outline-primary" href="/projects/{{ project.id }}/edit"><i class="bi bi-pencil" aria-hidden="true"></i> Edit onboarding</a>{% endif %}
-    <a class="btn btn-outline-secondary" href="/projects/progress?project_id={{ project.id }}"><i class="bi bi-graph-up" aria-hidden="true"></i> Progress view</a>
+    <a class="btn btn-outline-secondary" href="/projects/progress?project_id={{ project.id }}"><i class="bi bi-graph-up" aria-hidden="true"></i> Project dashboard</a>
     {% if can_archive %}
     <form method="post" action="/projects/{{ project.id }}/archive"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><input type="hidden" name="archived" value="{{ 'no' if project.archived_at else 'yes' }}">
       <button class="btn btn-outline-danger" type="submit" data-confirm="{{ 'Restore' if project.archived_at else 'Archive' }} this project?">{{ 'Restore' if project.archived_at else 'Archive' }}</button></form>
@@ -24,7 +24,7 @@
   </div>
 </div>
 <ul class="nav nav-tabs my-3">
-  {% for t in tabs %}<li class="nav-item"><a class="nav-link {% if tab == t %}active{% endif %}" href="/projects/{{ project.id }}?tab={{ t }}" {% if tab == t %}aria-current="page"{% endif %}>{{ {'raid': 'Risks and actions'}.get(t, t|capitalize) }}</a></li>{% endfor %}
+  {% for t in tabs %}<li class="nav-item"><a class="nav-link {% if tab == t %}active{% endif %}" href="/projects/{{ project.id }}?tab={{ t }}" {% if tab == t %}aria-current="page"{% endif %}>{{ {'raid': 'Risks and actions', 'followups': 'Follow-ups'}.get(t, t|capitalize) }}</a></li>{% endfor %}
 </ul>
 {% if child.get('errors') %}{{ error_summary(child.errors) }}{% endif %}
 

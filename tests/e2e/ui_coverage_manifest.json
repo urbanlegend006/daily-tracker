@@ -468,6 +468,36 @@
     },
     {
       "method": "GET",
+      "path": "/leaves",
+      "covered_by": [
+        "test_leave_tracker_personal_and_team_calendar_ui",
+        "test_ui_manifest_pages_load"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/leaves",
+      "covered_by": [
+        "test_leave_tracker_personal_and_team_calendar_ui"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/leaves/{leave_id}/delete",
+      "covered_by": [
+        "test_leave_tracker_personal_and_team_calendar_ui"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/leaves/team",
+      "covered_by": [
+        "test_leave_tracker_personal_and_team_calendar_ui",
+        "test_ui_manifest_pages_load"
+      ]
+    },
+    {
+      "method": "GET",
       "path": "/login",
       "covered_by": [
         "test_registration_activation_and_forced_password_change",

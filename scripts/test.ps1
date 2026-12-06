@@ -1,5 +1,6 @@
 param(
     [switch]$SkipBrowser,
+    [switch]$SkipSeed,
     [ValidateSet("chrome", "msedge")]
     [string]$BrowserChannel = ""
 )
@@ -17,6 +18,12 @@ if ($LASTEXITCODE -ne 0) { throw "ruff lint failed" }
 if ($LASTEXITCODE -ne 0) { throw "mypy failed" }
 & $Python tools\check_no_ai.py
 if ($LASTEXITCODE -ne 0) { throw "AI-prohibition check failed" }
+
+if (-not $SkipSeed) {
+    Write-Host "Resetting and running random demo seed script before tests..."
+    & "$PSScriptRoot\seed.ps1" -Reset
+    if ($LASTEXITCODE -ne 0) { throw "demo seed failed" }
+}
 
 # Backend suite in parallel. Coverage is measured in-process by the TestClient tests;
 # the browser suite runs the app in a subprocess and adds no coverage, so it is excluded.

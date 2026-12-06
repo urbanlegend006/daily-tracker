@@ -5,7 +5,7 @@
 <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-3">
   <div><span class="text-eyebrow">Portfolio</span><h1 class="h2 mb-1">Projects</h1><p class="text-secondary mb-0">Projects in your scope.</p></div>
   <div class="d-flex gap-2">
-    {% if access.can('report.view') %}<a class="btn btn-outline-primary" href="/projects/progress"><i class="bi bi-graph-up" aria-hidden="true"></i> Search and progress</a>{% endif %}
+    {% if access.can('report.view') %}<a class="btn btn-outline-primary" href="/projects/progress"><i class="bi bi-graph-up" aria-hidden="true"></i> Project dashboard</a>{% endif %}
     {% if access.can('project.request_create') and not access.can('project.create') %}<a class="btn btn-primary" href="/project-requests"><i class="bi bi-plus-lg" aria-hidden="true"></i> Request project</a>{% endif %}
     {% if access.can('project.create') %}<a class="btn btn-primary" href="/projects/onboard"><i class="bi bi-plus-lg" aria-hidden="true"></i> Onboard project</a>{% endif %}
   </div>

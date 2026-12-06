@@ -44,6 +44,8 @@ diverge. The Admin can change non-🛡 grants for the three Automation roles on 
 | `entry.review` | Review, return and comment on entries | — | team | team | all |
 | `entry.lock` | Lock reviewed entries | — | team | team | all |
 | `entry.unlock` | Return Reviewed or Locked entries | — | — | — | all 🛡 |
+| `leave.manage_own` | Create, edit, and remove own leave plans | own | own | own | all |
+| `leave.view_team` | View consolidated team leave calendar | — | — | all | all |
 | `followup.create` | Create failed-test follow-ups | all | team | team | all |
 | `followup.update` | Update failed-test follow-ups | own | team | team | all |
 | `followup.review` | Resolve or close follow-ups | — | team | team | all |
@@ -87,7 +89,7 @@ to the Admin.
 | Activity Search, Follow-ups | `entry.view` |
 | Projects | `project.view` |
 | Project Onboarding | `project.onboard` |
-| Project Search and Progress, Reports | `report.view` |
+| Project Dashboard, Reports | `report.view` |
 | Risks and Actions | `raid.create` or `raid.manage` |
 | Administration | any of `admin.users`, `admin.roles`, `admin.settings`, `admin.lookups`, `admin.backup` |
 | Audit History | `audit.view` |

@@ -35,7 +35,7 @@
     <thead><tr><th scope="col">When</th><th scope="col">Who</th><th scope="col">Entity</th><th scope="col">Action</th><th scope="col">Changes</th><th scope="col">Reason</th></tr></thead>
     <tbody>{% for log in page.items %}<tr>
       <td class="small">{{ log.occurred_at|datetime }}</td>
-      <td class="small">{{ log.actor_name or users.get(log.actor_user_id, 'System') }}{% if log.actor_role %}<div class="text-secondary">{{ log.actor_role }}</div>{% endif %}{% if log.authenticated_windows_principal %}<div class="text-secondary">🛡 {{ log.authenticated_windows_principal }}</div>{% endif %}</td>
+      <td class="small">{{ log.actor_name or users.get(log.actor_user_id, 'System') }}{% if log.actor_role %}<div class="text-secondary">{{ log.actor_role }}</div>{% endif %}{% if log.authenticated_windows_principal %}<div class="text-secondary"><i class="bi bi-shield-lock" aria-hidden="true"></i> {{ log.authenticated_windows_principal }}</div>{% endif %}</td>
       <td class="small">{{ log.entity_type|humanize_entity }}{% if log.entity_id %} #{{ log.entity_id }}{% endif %}</td>
       <td>{{ log.action|humanize_action }}</td>
       <td class="small">

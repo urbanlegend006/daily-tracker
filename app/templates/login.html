@@ -28,8 +28,8 @@
           <input type="hidden" name="next" value="{{ next_path }}">
           <div class="mb-3">
             <label for="f-email" class="form-label">Email or username</label>
-            <input id="f-email" name="email" class="form-control form-control-lg{% if 'email' in field_errors %} is-invalid{% endif %}" maxlength="254" autocomplete="username" value="{{ form.get('email', '') }}" required autofocus {% if 'email' in field_errors %}aria-invalid="true" aria-describedby="email-error"{% else %}aria-describedby="email-help"{% endif %}>
-            <div id="email-help" class="form-text">Your @{{ settings.allowed_email_domain }} address. The Admin signs in with the username <code>admin</code>.</div>
+            <input id="f-email" name="email" class="form-control form-control-lg{% if 'email' in field_errors %} is-invalid{% endif %}" maxlength="254" autocomplete="username" placeholder="name@{{ settings.allowed_email_domain }}" value="{{ form.get('email', '') }}" required autofocus {% if 'email' in field_errors %}aria-invalid="true" aria-describedby="email-error"{% else %}aria-describedby="email-help"{% endif %}>
+            <div id="email-help" class="form-text">Your @{{ settings.allowed_email_domain }} address. Initial setup uses <code>admin</code>.</div>
             {{ errors_for(field_errors, 'email') }}
           </div>
           <div class="mb-3">

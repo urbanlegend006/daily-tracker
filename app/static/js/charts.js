@@ -42,7 +42,22 @@
   const isEmpty = (spec) => {
     if (spec.type === "pie") return !(spec.data || []).some((item) => item.value > 0);
     return !(spec.categories || []).length
-      || !(spec.series || []).some((series) => (series.data || []).some((value) => value !== null && value !== undefined));
+      || !(spec.series || []).some((series) =>
+        (series.data || []).some((value) => value !== null && value !== undefined)
+      );
+  };
+
+  const semanticSeriesColor = (name, dark) => {
+    const key = String(name || "").trim().toLowerCase();
+    if (key === "passed" || key === "pass rate" || key === "defects closed") {
+      return dark ? "#58C99A" : "#187D5A";
+    }
+    if (key === "failed" || key === "failure rate" || key === "defects raised") {
+      return dark ? "#F07888" : "#C3384A";
+    }
+    if (key === "blocked") return dark ? "#E7B45A" : "#A96508";
+    if (key === "skipped") return dark ? "#9698A7" : "#707382";
+    return undefined;
   };
 
   const optionFor = (spec) => {
@@ -99,13 +114,13 @@
     const line = spec.type === "line";
     return {
       ...base,
-      grid: { left: 56, right: 16, top: 48, bottom: 64 },
+      grid: { left: 56, right: 16, top: 48, bottom: 84 },
       xAxis: {
         type: "category",
         data: spec.categories,
         name: spec.x_label,
         nameLocation: "middle",
-        nameGap: 28,
+        nameGap: 32,
         nameTextStyle: { color: t.textColor },
         axisLine: { lineStyle: { color: t.axisLineColor } },
         axisLabel: { color: t.textColor },
@@ -120,17 +135,25 @@
         axisLabel: { color: t.textColor },
         splitLine: { lineStyle: { color: t.splitLineColor } },
       },
-      series: (spec.series || []).map((series) => ({
-        name: series.name,
-        type: line ? "line" : "bar",
-        stack: stacked ? "total" : undefined,
-        data: series.data,
-        connectNulls: true,
-        smooth: line ? 0.2 : false,
-        symbolSize: 7,
-        itemStyle: !line ? { borderRadius: stacked ? 0 : [4, 4, 0, 0] } : undefined,
-        emphasis: { focus: "series" },
-      })),
+      series: (spec.series || []).map((series) => {
+        const color = semanticSeriesColor(series.name, t.dark);
+        return {
+          name: series.name,
+          type: line ? "line" : "bar",
+          stack: stacked ? "total" : undefined,
+          barMaxWidth: !line ? 44 : undefined,
+          data: series.data,
+          connectNulls: true,
+          smooth: line ? 0.2 : false,
+          symbol: line ? "circle" : undefined,
+          symbolSize: 7,
+          itemStyle: !line
+            ? { borderRadius: stacked ? 0 : [4, 4, 0, 0], ...(color ? { color } : {}) }
+            : (color ? { color } : undefined),
+          lineStyle: line && color ? { color } : undefined,
+          emphasis: { focus: "series" },
+        };
+      }),
     };
   };
 

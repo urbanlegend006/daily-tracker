@@ -1,0 +1,121 @@
+{% extends "base.html" %}
+{% from "_macros.html" import empty %}
+{% block title %}Team leave calendar{% endblock %}
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-3">
+  <div>
+    <span class="text-eyebrow">Leave tracker</span>
+    <h1 class="h2 mb-1">Team leave calendar</h1>
+    <p class="text-secondary mb-0">Consolidated employee leaves and organization holidays by week or month.</p>
+  </div>
+  <div class="d-flex flex-wrap gap-2">
+    <a class="btn btn-outline-secondary" href="/leaves"><i class="bi bi-person" aria-hidden="true"></i> My leaves</a>
+    <a class="btn btn-sm {{ 'btn-primary' if matrix.view == 'week' else 'btn-outline-primary' }}" href="/leaves/team?view=week&anchor={{ query.anchor }}&team_id={{ query.team_id }}&user_id={{ query.user_id }}&leave_type={{ query.leave_type }}">Week view</a>
+    <a class="btn btn-sm {{ 'btn-primary' if matrix.view == 'month' else 'btn-outline-primary' }}" href="/leaves/team?view=month&anchor={{ query.anchor }}&team_id={{ query.team_id }}&user_id={{ query.user_id }}&leave_type={{ query.leave_type }}">Month view</a>
+  </div>
+</div>
+
+<form class="card card-body shadow-sm mb-3" method="get" action="/leaves/team">
+  <input type="hidden" name="view" value="{{ matrix.view }}">
+  <input type="hidden" name="anchor" value="{{ query.anchor }}">
+  <div class="row g-2 align-items-end">
+    <div class="col-md-3">
+      <label class="form-label small" for="lt-team">Team</label>
+      <select class="form-select form-select-sm" id="lt-team" name="team_id">
+        <option value="">All teams</option>
+        {% for t in matrix.teams %}
+        <option value="{{ t.id }}" {% if query.team_id == t.id|string %}selected{% endif %}>{{ t.name }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="col-md-3">
+      <label class="form-label small" for="lt-user">Employee</label>
+      <select class="form-select form-select-sm" id="lt-user" name="user_id">
+        <option value="">All employees</option>
+        {% for u in matrix.all_users %}
+        <option value="{{ u.id }}" {% if query.user_id == u.id|string %}selected{% endif %}>{{ u.display_name }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="col-md-3">
+      <label class="form-label small" for="lt-type">Leave type</label>
+      <select class="form-select form-select-sm" id="lt-type" name="leave_type">
+        <option value="">All types</option>
+        {% for code, text in leave_types %}
+        <option value="{{ code }}" {% if query.leave_type == code %}selected{% endif %}>{{ text }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="col-md-3 d-flex gap-2">
+      <button class="btn btn-sm btn-primary" type="submit">Apply</button>
+      <a class="btn btn-sm btn-outline-secondary" href="/leaves/team?view={{ matrix.view }}">Clear</a>
+    </div>
+  </div>
+</form>
+
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+  <div class="d-flex align-items-center gap-2">
+    <a class="btn btn-sm btn-outline-secondary" href="/leaves/team?view={{ matrix.view }}&anchor={{ matrix.prev_anchor.isoformat() }}&team_id={{ query.team_id }}&user_id={{ query.user_id }}&leave_type={{ query.leave_type }}"><i class="bi bi-chevron-left" aria-hidden="true"></i> Prev</a>
+    <a class="btn btn-sm btn-outline-secondary" href="/leaves/team?view={{ matrix.view }}&anchor={{ today.isoformat() }}&team_id={{ query.team_id }}&user_id={{ query.user_id }}&leave_type={{ query.leave_type }}">Today</a>
+    <a class="btn btn-sm btn-outline-secondary" href="/leaves/team?view={{ matrix.view }}&anchor={{ matrix.next_anchor.isoformat() }}&team_id={{ query.team_id }}&user_id={{ query.user_id }}&leave_type={{ query.leave_type }}">Next <i class="bi bi-chevron-right" aria-hidden="true"></i></a>
+    <span class="fw-semibold ms-2">{{ matrix.period_label }}</span>
+  </div>
+  <div class="small text-secondary">
+    Total planned leave: <strong>{{ matrix.total_person_days }}</strong> person-day(s)
+  </div>
+</div>
+
+<section class="card shadow-sm">
+  {% if matrix.rows %}
+  <div class="table-responsive">
+    <table class="table table-bordered table-sm align-middle mb-0">
+      <thead>
+        <tr>
+          <th scope="col" class="text-nowrap">Employee</th>
+          {% for d in matrix.days %}
+          <th scope="col" class="text-center small {% if d == today %}table-primary{% elif d in matrix.holidays %}table-warning{% endif %}">
+            <div>{{ d.strftime('%a') }}</div>
+            <div>{{ d.strftime('%d') }}</div>
+          </th>
+          {% endfor %}
+          <th scope="col" class="num text-nowrap">Total</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for row in matrix.rows %}
+        <tr>
+          <th scope="row" class="text-nowrap small">{{ row.user.display_name }}</th>
+          {% for cell in row.cells %}
+          <td class="text-center small {% if cell.is_holiday %}table-warning{% elif cell.is_weekend %}bg-body-secondary{% endif %}"
+              {% if cell.is_holiday %}title="Holiday: {{ cell.holiday_label }}"{% elif cell.plan %}title="{{ cell.plan.leave_type|replace('_', ' ')|capitalize }} ({{ cell.plan.day_portion }}){% if cell.plan.notes %} — {{ cell.plan.notes }}{% endif %}"{% endif %}>
+            {% if cell.is_holiday %}
+              <span class="text-secondary">H</span>
+            {% elif cell.is_weekend %}
+              <span class="text-secondary">·</span>
+            {% elif cell.plan %}
+              <span class="status-badge {{ 'tone-amber' if cell.plan.day_portion != 'full' else 'tone-blue' }}">
+                {{ '½' if cell.plan.day_portion != 'full' else 'L' }}
+              </span>
+            {% endif %}
+          </td>
+          {% endfor %}
+          <td class="num small fw-semibold">{{ row.total_days }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+      <tfoot>
+        <tr class="fw-semibold small">
+          <th scope="row">Out of office</th>
+          {% for d in matrix.days %}
+          <td class="text-center">{{ matrix.daily_counts[d] or '' }}</td>
+          {% endfor %}
+          <td class="num">{{ matrix.total_person_days }}</td>
+        </tr>
+      </tfoot>
+    </table>
+  </div>
+  {% else %}
+  <div class="card-body">{{ empty('No employees match the selected filters.', 'people') }}</div>
+  {% endif %}
+</section>
+{% endblock %}

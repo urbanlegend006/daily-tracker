@@ -242,7 +242,7 @@ def project_progress(ctx: PageContext = Depends(page_context)) -> Response:
         "project": None,
         "phases": [],
         "phase_map": phase_map,
-        "breadcrumbs": [("Project Search and Progress", None)],
+        "breadcrumbs": [("Project Dashboard", None)],
     }
     project_id = params.get("project_id")
     if project_id and project_id.isdigit():

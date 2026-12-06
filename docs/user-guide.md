@@ -65,8 +65,11 @@ Returned entries come back to the engineer with your comment; locked entries can
   follow-ups. Sort by column, choose page size, expand **Details** for the full day, or export CSV.
 - **Projects** — onboarding details, team, plan (phases, milestones, deliverables), progress history, health with the
   rules that produced it, risks and actions, recent activity.
-- **Project Search and Progress** — choose a project and optional date range for progress, effort, test trends,
-  defects, RAID and health charts. Each chart has a text summary.
+- **Project Dashboard** — view tagged projects, choose a project and optional date range for progress, effort,
+  automation savings trend, test development & execution trend, test execution velocity, defect density, defects, RAID
+  and health charts. Each chart has a text summary.
+- **Leave Tracker** — record planned leaves (no approval workflow) alongside organization holidays; Admin and Automation
+  Managers also get a consolidated **Week** / **Month** team leave calendar.
 - **Risks and Actions** — risks (with the probability × impact matrix), blockers, dependencies and action items;
   *Assigned to me* and *Overdue only* filters.
 - **Reports** — ten CSV exports using the selected filters ([column definitions](./csv-data-dictionary.md)).

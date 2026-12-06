@@ -139,10 +139,11 @@ def live_server(live_database: Path, live_audit_database: Path) -> Iterator[str]
         stderr=subprocess.DEVNULL,
     )
     base = f"http://127.0.0.1:{port}"
+    opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
     try:
-        for _ in range(100):
+        for _ in range(300):
             try:
-                with urllib.request.urlopen(f"{base}/health", timeout=1) as response:
+                with opener.open(f"{base}/health", timeout=1) as response:
                     if response.status == 200:
                         break
             except OSError:
@@ -2731,6 +2732,38 @@ def test_audit_deep_filters_and_empty_state(
     expect(page.locator("#a-status")).to_have_value("200")
     expect(page.locator("#a-path")).to_have_value("/entries")
     expect(page.locator("main")).to_be_visible()
+    sign_out(page)
+    assert console_errors == []
+
+
+def test_leave_tracker_personal_and_team_calendar_ui(
+    page: Page, live_server: str, console_errors: list[str]
+) -> None:
+    login(page, live_server, "john")
+    page.goto(f"{live_server}/leaves")
+    expect(page.locator("h1")).to_contain_text("Leave tracker")
+    page.fill("#f-start_date", "2026-12-14")
+    page.fill("#f-end_date", "2026-12-15")
+    page.select_option("#f-leave_type", "pto")
+    page.select_option("#f-day_portion", "full")
+    page.fill("#f-notes", "Browser leave plan")
+    page.click("button:has-text('Save leave plan')")
+    expect(page.locator(".alert-success")).to_contain_text("Leave plan saved.")
+    expect(page.locator("table")).to_contain_text("Browser leave plan")
+    page.once("dialog", lambda d: d.accept())
+    page.click("button:has-text('Remove')")
+    expect(page.locator(".alert-success")).to_contain_text("Leave plan removed.")
+    sign_out(page)
+
+    login(page, live_server, "manager")
+    page.goto(f"{live_server}/leaves/team?view=week&anchor=2026-12-14")
+    expect(page.locator("h1")).to_contain_text("Team leave calendar")
+    page.select_option("#lt-team", "")
+    page.select_option("#lt-user", "")
+    page.select_option("#lt-type", "pto")
+    page.click("button:has-text('Apply')")
+    page.click("a:has-text('Month view')")
+    expect(page.locator("main")).to_contain_text("December 2026")
     sign_out(page)
     assert console_errors == []
 

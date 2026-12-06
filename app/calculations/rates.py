@@ -37,3 +37,25 @@ def format_percent(value: Decimal | float | int | None, empty: str = "Not applic
     if rounded == rounded.to_integral():
         return f"{rounded:.0f}%"
     return f"{rounded:.1f}%"
+
+
+def defect_density_per_100(defects_raised: int, executed: int) -> Decimal | None:
+    """Defects raised per 100 executed tests; None when executed is zero."""
+    if executed <= 0:
+        return None
+    return (Decimal(defects_raised) * Decimal(100) / Decimal(executed)).quantize(
+        Decimal("0.1"), rounding=ROUND_HALF_UP
+    )
+
+
+def automation_savings_hours(
+    automated_runs: int,
+    *,
+    manual_minutes_per_case: int = 15,
+    automated_minutes_per_case: int = 1,
+) -> Decimal:
+    """Estimated gross manual-equivalent hours saved by automated test runs."""
+    if automated_runs <= 0:
+        return Decimal("0.0")
+    net_minutes = max(0, manual_minutes_per_case - automated_minutes_per_case) * automated_runs
+    return (Decimal(net_minutes) / Decimal(60)).quantize(Decimal("0.1"), rounding=ROUND_HALF_UP)

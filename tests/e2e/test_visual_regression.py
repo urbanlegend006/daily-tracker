@@ -73,10 +73,11 @@ def visual_server(visual_database: Path) -> Iterator[str]:
         stderr=subprocess.DEVNULL,
     )
     base = f"http://127.0.0.1:{port}"
+    opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
     try:
-        for _ in range(100):
+        for _ in range(300):
             try:
-                with urllib.request.urlopen(f"{base}/health", timeout=1) as response:
+                with opener.open(f"{base}/health", timeout=1) as response:
                     if response.status == 200:
                         break
             except OSError:

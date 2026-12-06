@@ -30,6 +30,8 @@ Run the format, lint, mypy, AI-scan and pytest commands in the [README](../READM
 | Integration | `tests/integration/test_search_exports.py` | Search filters, sorting, pagination, empty state, reverse date range, leave days, scoping, HTMX partial, all CSV exports and values |
 | Integration | `tests/integration/test_projects_raid.py` | Onboarding, assignments (overlap, allocation), milestones, weights, deliverables, snapshots, health history, Admin-only overrides, archive, risks, actions, overdue, ownership, follow-ups, milestone cycles |
 | Integration | `tests/integration/test_platform.py` | Clean-database migration and no model drift, FK/UNIQUE/CHECK enforcement, rollback, backup/restore round trip via CLI, JSON API, administration, audit |
+| Integration | `tests/integration/test_demo_seed.py` | 5 demo users, 12 projects, 2 months of weekday-only entries, Admin 0-entry rule, leaves, non-project work, snapshots, RAID, and idempotency |
+| Integration | `tests/integration/test_project_dashboard_and_leaves.py` | Project Dashboard KPIs (automation savings, defect density, velocity), Leave Tracker self-service CRUD, overlap 409, and Admin/Manager-only team week/month calendar |
 | End-to-end | `tests/e2e/test_acceptance.py` | The 20-step John scenario through the application routes, including CSV values |
 | Browser | `tests/e2e/test_browser.py` | Dynamic work sections and metric groups, inline validation, server totals, draft save, unsaved-change warning, search, role visibility, mobile navigation, charts, zero console/CSP errors |
 

@@ -78,6 +78,16 @@ SPECS: dict[str, SettingSpec] = {
     "risk_band_low_max": SettingSpec(4, "integer", "Highest risk score rated Low.", 1, 25),
     "risk_band_medium_max": SettingSpec(9, "integer", "Highest risk score rated Medium.", 1, 25),
     "risk_band_high_max": SettingSpec(14, "integer", "Highest risk score rated High.", 1, 25),
+    "manual_minutes_per_test_case": SettingSpec(
+        15,
+        "integer",
+        "Estimated manual execution minutes per test case (for automation savings).",
+        1,
+        480,
+    ),
+    "automated_minutes_per_test_case": SettingSpec(
+        1, "integer", "Estimated automated execution overhead minutes per test case.", 0, 120
+    ),
     "max_report_range_days": SettingSpec(
         366, "integer", "Maximum date range for expensive reports and exports.", 1, 3660
     ),

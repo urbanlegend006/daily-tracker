@@ -13,7 +13,7 @@
   {% if project %}<input type="hidden" name="version" value="{{ form.get('version') or project.version }}">{% endif %}
   <section class="card shadow-sm mb-3" aria-labelledby="s1"><div class="card-header bg-white"><h2 class="h5 mb-0" id="s1">Project essentials</h2></div>
     <div class="card-body"><div class="row g-3">
-      {{ input('code', 'Project code', form, field_errors, required=true, col='col-md-3', attrs='maxlength="32" pattern="[A-Za-z0-9_.-]+"', help='Letters, numbers, dot, dash, underscore.') }}
+      {{ input('code', 'Project code', form, field_errors, required=true, col='col-md-3', attrs='maxlength="32" pattern="[A-Za-z0-9_.\\-]+"', help='Letters, numbers, dot, dash, underscore.') }}
       {{ input('name', 'Project name', form, field_errors, required=true, col='col-md-5', attrs='maxlength="200"') }}
       {{ select('status', 'Status', choices.PROJECT_STATUSES|rejectattr('0', 'equalto', 'archived')|list, form, field_errors, blank=None, col='col-md-2') }}
       {{ select('priority', 'Priority', choices.PRIORITIES, form, field_errors, blank=None, col='col-md-2') }}

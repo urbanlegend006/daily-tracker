@@ -127,11 +127,11 @@
     row.append(field("Testing category", selectControl("testing_category_id",
       (options.categories || []).map((c) => [c.id, c.label]), data.testing_category_id, "Select…"), "col-sm-4", true));
     row.append(field("Execution type", selectControl("execution_type", options.executionTypes || [], data.execution_type || "manual"), "col-sm-4"));
-    row.append(field("Test suite", inputControl("test_suite", data.test_suite, "text", { maxlength: 120, placeholder: "e.g. Smoke / API Regression" }), "col-sm-4"));
+    row.append(field("Test suite", inputControl("test_suite", data.test_suite, "text", { maxlength: 120, placeholder: "e.g. Smoke / API suite" }), "col-sm-4"));
     CORE_COUNTS.forEach((name) => {
       const input = inputControl(name, data[name] ?? 0, "number", { min: 0, step: 1, inputmode: "numeric" });
       input.classList.add("metric-count");
-      row.append(field(countLabels[name] || name, input, "col-6 col-md-3"));
+      row.append(field(countLabels[name] || name, input, "col-6 col-sm-4 col-md"));
     });
 
     const extraFields = (options.countFields || []).filter((name) => !CORE_COUNTS.includes(name));
@@ -350,7 +350,7 @@
       });
       updateSummary(row);
     });
-    emptyNote.hidden = rows.filter((row) => !isEmptyRow(row)).length > 0;
+    emptyNote.hidden = rows.length > 0;
   };
 
   const own = (scope, name) => [...scope.querySelectorAll(`[data-field="${name}"]`)]
@@ -426,7 +426,8 @@
   }
 
   const sync = () => {
-    hidden.value = JSON.stringify(collect());
+    const complete = collect().filter((w) => w.project_id && w.activity_type_id && w.title);
+    hidden.value = JSON.stringify(complete);
     if (window.htmx) window.htmx.trigger(form, "recalc");
   };
 
@@ -538,7 +539,8 @@
   form.addEventListener("change", sync);
 
   form.addEventListener("submit", (event) => {
-    hidden.value = JSON.stringify(collect());
+    const complete = collect().filter((w) => w.project_id && w.activity_type_id && w.title);
+    hidden.value = JSON.stringify(complete);
     const problems = [];
     [...list.querySelectorAll(".work-row")]
       .filter((row) => !isEmptyRow(row))

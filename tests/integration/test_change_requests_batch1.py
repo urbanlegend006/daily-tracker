@@ -49,7 +49,7 @@ def test_project_filter_label_and_onboarding_pattern(env: Env) -> None:
     assert "Code or name" not in projects.text
 
     form = env.client.get("/projects/onboard")
-    assert 'pattern="[A-Za-z0-9_.-]+"' in form.text
+    assert 'pattern="[A-Za-z0-9_.\\-]+"' in form.text
     rejected = env.post(
         "/projects/onboard",
         {

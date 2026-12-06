@@ -1,0 +1,97 @@
+{% extends "base.html" %}
+{% from "_macros.html" import empty, error_summary, input, select %}
+{% block title %}Leave tracker{% endblock %}
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-3">
+  <div>
+    <span class="text-eyebrow">Daily work</span>
+    <h1 class="h2 mb-1">Leave tracker</h1>
+    <p class="text-secondary mb-0">Plan your upcoming time off and view organization-wide holidays. No approval workflow is required.</p>
+  </div>
+  {% if access.can('leave.view_team') %}
+  <a class="btn btn-outline-primary" href="/leaves/team"><i class="bi bi-calendar3" aria-hidden="true"></i> Team leave calendar</a>
+  {% endif %}
+</div>
+{{ error_summary(errors) }}
+<div class="row g-4">
+  <div class="col-12 col-xl-4">
+    <section class="card shadow-sm mb-3">
+      <div class="card-header bg-white"><h2 class="h5 mb-0">Add leave plan</h2></div>
+      <form class="card-body row g-3" method="post" action="/leaves" novalidate>
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        {{ input('start_date', 'Start date', form, field_errors, type='date', required=true, col='col-sm-6') }}
+        {{ input('end_date', 'End date', form, field_errors, type='date', required=true, col='col-sm-6') }}
+        {{ select('leave_type', 'Leave type', leave_types, form, field_errors, required=true, blank=None, col='col-12') }}
+        {{ select('day_portion', 'Day portion', leave_portions, form, field_errors, required=true, blank=None, col='col-12') }}
+        {{ input('notes', 'Notes (optional)', form, field_errors, type='textarea', col='col-12', attrs='maxlength="500"') }}
+        <div class="col-12">
+          <button class="btn btn-primary w-100" type="submit"><i class="bi bi-calendar-plus" aria-hidden="true"></i> Save leave plan</button>
+        </div>
+      </form>
+    </section>
+  </div>
+  <div class="col-12 col-xl-8">
+    <section class="card shadow-sm mb-3">
+      <div class="card-header bg-white"><h2 class="h5 mb-0">My planned leaves</h2></div>
+      {% if plan_rows %}
+      <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0">
+          <thead>
+            <tr>
+              <th scope="col">Dates</th>
+              <th scope="col">Type</th>
+              <th scope="col">Portion</th>
+              <th scope="col" class="num">Working days</th>
+              <th scope="col">Notes</th>
+              <th scope="col"><span class="visually-hidden">Actions</span></th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for row in plan_rows %}
+            {% set item = row.plan %}
+            <tr>
+              <td>{{ item.start_date|date }}{% if item.end_date != item.start_date %} – {{ item.end_date|date }}{% endif %}</td>
+              <td>{{ item.leave_type|replace('_', ' ')|capitalize }}</td>
+              <td>{{ {'full': 'Full day', 'half_am': 'Half (AM)', 'half_pm': 'Half (PM)'}.get(item.day_portion, item.day_portion) }}</td>
+              <td class="num">{{ row.days }}</td>
+              <td class="small text-secondary">{{ item.notes or '—' }}</td>
+              <td class="text-end">
+                <form method="post" action="/leaves/{{ item.id }}/delete" class="d-inline">
+                  <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                  <button class="btn btn-sm btn-outline-danger" type="submit" data-confirm="Remove this leave plan?">Remove</button>
+                </form>
+              </td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% else %}
+      <div class="card-body">{{ empty('No leave plans recorded yet.', 'calendar2-week') }}</div>
+      {% endif %}
+    </section>
+    <section class="card shadow-sm">
+      <div class="card-header bg-white d-flex justify-content-between align-items-center">
+        <h2 class="h5 mb-0">Organization holidays</h2>
+        {% if access.can('admin.settings') %}
+        <a class="btn btn-sm btn-outline-secondary" href="/admin/calendar">Manage holidays</a>
+        {% endif %}
+      </div>
+      {% if holidays %}
+      <div class="table-responsive">
+        <table class="table table-sm align-middle mb-0">
+          <thead><tr><th scope="col">Date</th><th scope="col">Holiday</th></tr></thead>
+          <tbody>
+            {% for h in holidays %}
+            <tr><td>{{ h.work_date|date }}</td><td>{{ h.label }}</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% else %}
+      <div class="card-body text-secondary small">No organization holidays configured.</div>
+      {% endif %}
+    </section>
+  </div>
+</div>
+{% endblock %}

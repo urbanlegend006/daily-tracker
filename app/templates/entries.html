@@ -4,9 +4,12 @@
 {% block content %}
 <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-3">
   <div><span class="text-eyebrow">Daily work</span><h1 class="h2 mb-1">My daily activity</h1><p class="text-secondary mb-0">All of your daily entries, newest first.</p></div>
-  <a class="btn btn-primary" href="/entries/new"><i class="bi bi-plus-lg" aria-hidden="true"></i> New entry</a>
+  <div class="d-flex flex-wrap gap-2">
+    <a class="btn btn-outline-secondary" href="/entries?week=today"><i class="bi bi-calendar-week" aria-hidden="true"></i> Week view</a>
+    <a class="btn btn-primary" href="/entries/new"><i class="bi bi-plus-lg" aria-hidden="true"></i> New entry</a>
+  </div>
 </div>
-<form class="d-flex flex-wrap gap-2 align-items-end mb-3" method="get" action="/entries" data-autosubmit>
+<form class="card card-body shadow-sm d-flex flex-row flex-wrap gap-2 align-items-end mb-3" method="get" action="/entries" data-autosubmit>
   <div><label class="form-label small" for="status-filter">Status</label>
     <select class="form-select form-select-sm" id="status-filter" name="status"><option value="">All statuses</option>
       {% for code, text in choices.ENTRY_STATUSES %}<option value="{{ code }}" {% if status == code %}selected{% endif %}>{{ text }}</option>{% endfor %}</select></div>

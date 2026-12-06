@@ -28,7 +28,7 @@
       <thead><tr><th scope="col">P \ I</th>{% for i in range(1, 6) %}<th scope="col">{{ i }}</th>{% endfor %}</tr></thead>
       <tbody>{% for row in matrix %}{% set p = 5 - loop.index0 %}<tr><th scope="row">{{ p }}</th>
         {% for severity in row %}{% set i = loop.index %}{% set n = matrix_counts.get((p, i), 0) %}
-        <td class="tone-{{ {'low': 'gray', 'medium': 'amber', 'high': 'red', 'critical': 'red'}[severity] }}" title="{{ label('severity', severity) }}: score {{ p * i }}"><span class="visually-hidden">{{ label('severity', severity) }}, score {{ p * i }}, </span>{{ severity[0]|upper }}{% if n %} · {{ n }}{% endif %}</td>
+        <td class="tone-{{ {'low': 'gray', 'medium': 'amber', 'high': 'red', 'critical': 'critical'}[severity] }}" title="{{ label('severity', severity) }}: score {{ p * i }}"><span class="visually-hidden">{{ label('severity', severity) }}, score {{ p * i }}, </span>{{ severity[0]|upper }}{% if n %} · {{ n }}{% endif %}</td>
         {% endfor %}</tr>{% endfor %}</tbody>
     </table>
     <div class="matrix-summary">

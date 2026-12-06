@@ -14,6 +14,7 @@ from app.models.identity import (
     UserTeamAssignment,
     user_roles,
 )
+from app.models.leave import LeavePlan
 from app.models.lookups import ActivityType, TestingCategory
 from app.models.metrics import FailureFollowUp, TestMetricEntry
 from app.models.projects import (
@@ -60,6 +61,7 @@ __all__ = [
     "FormSubmissionToken",
     "IdFloor",
     "IdempotencyKey",
+    "LeavePlan",
     "LoginAttemptWindow",
     "NonWorkingDay",
     "Notification",
