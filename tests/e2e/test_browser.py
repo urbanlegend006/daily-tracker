@@ -11,6 +11,7 @@ import sys
 import time
 import urllib.request
 from collections.abc import Iterator
+from datetime import date, timedelta
 from pathlib import Path
 
 import pytest
@@ -2551,6 +2552,132 @@ def test_dashboard_team_charts_palette_and_resize(
         "document.getElementById('chart-tests')).getOption().color"
     )
     assert dark == ["#6397FF", "#35B6FF", "#9CC0FF", "#68D1FF", "#3578FF", "#E8F2FF"]
+    sign_out(page)
+    assert console_errors == []
+
+
+def test_entry_project_dropdown_hides_expired_assignment(
+    page: Page, live_server: str, live_database: Path, console_errors: list[str]
+) -> None:
+    with sqlite3.connect(live_database) as connection:
+        row = connection.execute(
+            "SELECT a.id, a.end_date FROM project_assignments a"
+            " JOIN projects p ON p.id = a.project_id"
+            " JOIN users u ON u.id = a.user_id"
+            " WHERE p.code = 'P2' AND u.username = 'john'"
+        ).fetchone()
+        assert row is not None
+        assignment_id, original_end = row
+        connection.execute(
+            "UPDATE project_assignments SET end_date = ? WHERE id = ?",
+            ((date.today() - timedelta(days=1)).isoformat(), assignment_id),
+        )
+    try:
+        login(page, live_server, "john")
+        page.goto(f"{live_server}/entries/new")
+        row_locator = page.locator(".work-row").first
+        expect(
+            row_locator.locator('[data-field="project_id"] option', has_text="P1")
+        ).to_have_count(1)
+        expect(
+            row_locator.locator('[data-field="project_id"] option', has_text="P2")
+        ).to_have_count(0)
+        sign_out(page)
+        assert console_errors == []
+    finally:
+        with sqlite3.connect(live_database) as connection:
+            connection.execute(
+                "UPDATE project_assignments SET end_date = ? WHERE id = ?",
+                (original_end, assignment_id),
+            )
+
+
+def test_project_capacity_tab_kpis_and_empty_state(
+    page: Page, live_server: str, live_database: Path, console_errors: list[str]
+) -> None:
+    login(page, live_server, "manager")
+    page.goto(f"{live_server}/projects/1?tab=capacity")
+    expect(page.locator("#capacity-heading")).to_be_visible()
+    for label_text in (
+        "Team capacity utilization",
+        "Project allocation",
+        "Project hours",
+        "Available hours",
+    ):
+        expect(page.locator("main")).to_contain_text(label_text)
+    expect(page.locator("table tbody tr").first).to_be_visible()
+
+    with sqlite3.connect(live_database) as connection:
+        assignments = connection.execute(
+            "SELECT id FROM project_assignments WHERE project_id = 1 AND is_active = 1"
+        ).fetchall()
+        assert assignments
+        connection.executemany(
+            "UPDATE project_assignments SET is_active = 0 WHERE id = ?",
+            assignments,
+        )
+    try:
+        page.goto(f"{live_server}/projects/1?tab=capacity")
+        expect(page.locator("main")).to_contain_text("No active assignments overlap this period.")
+    finally:
+        with sqlite3.connect(live_database) as connection:
+            connection.executemany(
+                "UPDATE project_assignments SET is_active = 1 WHERE id = ?",
+                assignments,
+            )
+    sign_out(page)
+    assert console_errors == []
+
+
+def test_admin_backup_creation_lists_file(
+    page: Page, live_server: str, live_database: Path, console_errors: list[str]
+) -> None:
+    backups_dir = live_database.with_name("backups")
+    before = {path.name for path in backups_dir.glob("*.db")} if backups_dir.exists() else set()
+    try:
+        login(page, live_server, "admin1")
+        page.goto(f"{live_server}/admin/backups")
+        if page.locator("text=No backups found.").count():
+            expect(page.locator("text=No backups found.")).to_be_visible()
+        page.click("button:has-text('Create backup now')")
+        expect(page.locator(".alert-success")).to_contain_text("Backup created:")
+        expect(page.locator("table")).to_contain_text(".db")
+        expect(page.locator("main")).to_contain_text("Size (KB)")
+        page.reload()
+        expect(page.locator("table")).to_contain_text(".db")
+        sign_out(page)
+        assert console_errors == []
+    finally:
+        if backups_dir.exists():
+            created = {path.name for path in backups_dir.glob("*.db")} - before
+            for name in created:
+                (backups_dir / name).unlink(missing_ok=True)
+
+
+def test_audit_deep_filters_and_empty_state(
+    page: Page, live_server: str, console_errors: list[str]
+) -> None:
+    login(page, live_server, "admin1")
+    page.goto(f"{live_server}/audit")
+    page.fill("#a-start", "2026-12-30")
+    page.fill("#a-end", "2026-12-01")
+    page.click("button:has-text('Filter')")
+    expect(page.locator("#error-summary")).to_contain_text(
+        "The start date must be on or before the end."
+    )
+
+    page.goto(f"{live_server}/audit")
+    page.fill("#a-id", "999999")
+    page.click("button:has-text('Filter')")
+    expect(page.locator("main")).to_contain_text("No audit records match.")
+
+    page.goto(f"{live_server}/audit?tab=requests")
+    page.fill("#a-status", "200")
+    page.fill("#a-path", "/entries")
+    page.click("button:has-text('Filter')")
+    expect(page.locator("#a-status")).to_have_value("200")
+    expect(page.locator("#a-path")).to_have_value("/entries")
+    expect(page.locator("main")).to_be_visible()
     sign_out(page)
     assert console_errors == []
 
