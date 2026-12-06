@@ -1,8 +1,8 @@
 (() => {
   "use strict";
-  // UI_Improvment_Prompt.md 6-colour categorical palette plus theme-aware semantic colours.
-  const lightPalette = ["#6558D9", "#2F6FC2", "#168C84", "#187D5A", "#B8730A", "#C44E66"];
-  const darkPalette  = ["#A99DF8", "#72A8F5", "#58C5BC", "#58C99A", "#E7B45A", "#F28A9A"];
+  // Pfizer-derived 6-colour categorical palette plus theme-aware semantic colours.
+  const lightPalette = ["#0000C9", "#2E29FF", "#3578FF", "#0095FF", "#68D1FF", "#006EB2"];
+  const darkPalette  = ["#6397FF", "#35B6FF", "#9CC0FF", "#68D1FF", "#3578FF", "#E8F2FF"];
 
   const healthLight = {
     green: "#187D5A",
@@ -28,13 +28,13 @@
       dark,
       palette: dark ? darkPalette : lightPalette,
       health: dark ? healthDark : healthLight,
-      titleColor: dark ? "#F3F3F7" : "#20212A",
-      textColor: dark ? "#C4C5CF" : "#4F5260",
-      axisLineColor: dark ? "#444653" : "#CDD0DA",
-      splitLineColor: dark ? "#30313D" : "#E4E5EB",
-      tooltipBg: dark ? "#252631" : "#FFFFFF",
-      tooltipBorder: dark ? "#30313D" : "#E4E5EB",
-      pieBorder: dark ? "#191A22" : "#FFFFFF",
+      titleColor: dark ? "#FFFFFF" : "#0A0A0A",
+      textColor: dark ? "#CFDFFF" : "#525252",
+      axisLineColor: dark ? "#000067" : "#C9C9C9",
+      splitLineColor: dark ? "#000067" : "#E0E0E0",
+      tooltipBg: dark ? "#00003A" : "#FFFFFF",
+      tooltipBorder: dark ? "#000067" : "#E0E0E0",
+      pieBorder: dark ? "#000024" : "#FFFFFF",
       animate: !reducedMotion,
     };
   };

@@ -523,6 +523,40 @@ def test_theme_toggle_persists_across_pages_and_rethemes_charts(
     assert console_errors == []
 
 
+def test_design_system_surfaces_and_controls(
+    page: Page, live_server: str, console_errors: list[str]
+) -> None:
+    page.goto(f"{live_server}/login")
+    hero = page.locator(".auth-hero")
+    expect(hero).to_be_visible()
+    assert "linear-gradient" in page.evaluate(
+        "getComputedStyle(document.querySelector('.auth-hero')).backgroundImage"
+    )
+
+    login(page, live_server, "manager")
+    page.goto(f"{live_server}/")
+    expect(page.locator(".text-eyebrow").first).to_be_visible()
+    styles = page.evaluate(
+        """() => {
+          const header = getComputedStyle(document.querySelector('.app-header'));
+          const primary = getComputedStyle(document.querySelector('.btn-primary'));
+          const card = getComputedStyle(document.querySelector('.card'));
+          return {
+            headerShadow: header.boxShadow,
+            primaryRadius: primary.borderRadius,
+            primaryBorder: primary.borderTopWidth,
+            cardRadius: card.borderRadius,
+          };
+        }"""
+    )
+    assert styles["headerShadow"] != "none"
+    assert styles["primaryRadius"] == "9999px"
+    assert styles["primaryBorder"] == "2px"
+    assert styles["cardRadius"] == "16px"
+    sign_out(page)
+    assert console_errors == []
+
+
 def test_os_dark_preference_auto_detected_without_saved_preference(
     browser: playwright_api.Browser, live_server: str
 ) -> None:
@@ -547,11 +581,15 @@ def test_auth_split_layout_and_login_error_feedback(page: Page, live_server: str
     page.set_viewport_size({"width": 1280, "height": 800})
     page.goto(f"{live_server}/login")
     expect(page.locator(".auth-hero")).to_be_visible()
+    expect(page.locator("label[for='f-email']")).to_have_text("Email or username")
 
     page.fill("#f-email", "unknown.user@pfizer.com")
     page.fill("#f-password", "Wrong-Password-123")
     page.click("button:has-text('Sign in')")
     expect(page.locator("#error-summary")).to_be_visible()
+    expect(page.locator("#error-summary")).to_contain_text("Check the highlighted fields")
+    expect(page.locator("#email-error")).to_contain_text("No account uses this email")
+    expect(page.locator("#error-summary")).not_to_contain_text("No account uses this email")
     expect(page.locator("#f-email")).to_have_attribute("aria-invalid", "true")
 
     page.set_viewport_size({"width": 390, "height": 800})
@@ -2084,6 +2122,7 @@ def test_registration_validation_rules(page: Page, live_server: str) -> None:
     expect(page.locator("#f-requested_role option[value='admin']")).to_have_attribute(
         "disabled", ""
     )
+    expect(page.locator("#role-help")).to_contain_text("pending Admin approval")
     page.fill("#f-display_name", "Validation User")
     page.fill("#f-email", "validation.user@pfizer.com")
 
@@ -2458,7 +2497,7 @@ def test_dashboard_team_charts_palette_and_resize(
         "() => window.echarts.getInstanceByDom("
         "document.getElementById('chart-tests')).getOption().color"
     )
-    assert light == ["#6558D9", "#2F6FC2", "#168C84", "#187D5A", "#B8730A", "#C44E66"]
+    assert light == ["#0000C9", "#2E29FF", "#3578FF", "#0095FF", "#68D1FF", "#006EB2"]
 
     page.set_viewport_size({"width": 1440, "height": 900})
     page.wait_for_timeout(400)
@@ -2475,7 +2514,7 @@ def test_dashboard_team_charts_palette_and_resize(
         "() => window.echarts.getInstanceByDom("
         "document.getElementById('chart-tests')).getOption().color"
     )
-    assert dark == ["#A99DF8", "#72A8F5", "#58C5BC", "#58C99A", "#E7B45A", "#F28A9A"]
+    assert dark == ["#6397FF", "#35B6FF", "#9CC0FF", "#68D1FF", "#3578FF", "#E8F2FF"]
     sign_out(page)
     assert console_errors == []
 

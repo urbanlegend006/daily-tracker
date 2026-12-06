@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "_macros.html" import error_summary, errors_for %}
+{% from "_macros.html" import auth_error_summary, errors_for %}
 {% block title %}Sign in{% endblock %}
 {% block content %}
 <div class="auth-shell">
@@ -22,12 +22,12 @@
         <h1 class="h2 mb-1">Sign in</h1>
         <p class="text-secondary small mb-3">Welcome back. Enter your credentials to open your workspace.</p>
         {% if notice %}<div class="alert alert-{{ notice.level }}" role="{{ 'alert' if notice.level in ['warning', 'danger'] else 'status' }}">{{ notice.message }}</div>{% endif %}
-        {{ error_summary(errors) }}
+        {{ auth_error_summary(errors) }}
         <form method="post" action="/login" novalidate>
           <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
           <input type="hidden" name="next" value="{{ next_path }}">
           <div class="mb-3">
-            <label for="f-email" class="form-label">Email</label>
+            <label for="f-email" class="form-label">Email or username</label>
             <input id="f-email" name="email" class="form-control form-control-lg{% if 'email' in field_errors %} is-invalid{% endif %}" maxlength="254" autocomplete="username" value="{{ form.get('email', '') }}" required autofocus {% if 'email' in field_errors %}aria-invalid="true" aria-describedby="email-error"{% else %}aria-describedby="email-help"{% endif %}>
             <div id="email-help" class="form-text">Your @{{ settings.allowed_email_domain }} address. The Admin signs in with the username <code>admin</code>.</div>
             {{ errors_for(field_errors, 'email') }}
@@ -40,8 +40,7 @@
           <button type="submit" class="btn btn-primary btn-lg w-100 mt-2">Sign in</button>
         </form>
         <hr class="my-4">
-        <p class="mb-1 small">New to Daily Tracker? <a href="/register" class="fw-semibold">Register for an account</a>.</p>
-        <p class="small text-secondary mb-0">Forgot your password? <a href="/forgot-password" class="fw-semibold">Request a password reset</a> from the Admin.</p>
+        <p class="small text-secondary mb-0">New to Daily Tracker? <a href="/register" class="fw-semibold">Register</a> · Forgot your password? <a href="/forgot-password" class="fw-semibold">Request a reset</a></p>
       </div>
     </div>
   </div>

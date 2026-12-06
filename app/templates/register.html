@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "_macros.html" import error_summary, errors_for %}
+{% from "_macros.html" import auth_error_summary, errors_for %}
 {% block title %}Register{% endblock %}
 {% block content %}
 <div class="auth-shell">
@@ -16,12 +16,12 @@
             <li><i class="bi bi-graph-up" aria-hidden="true"></i><span>Instant personal analytics once active</span></li>
           </ul>
         </div>
-        <p class="small opacity-75 mb-0">Already registered? <a href="/login" class="text-white fw-semibold">Sign in</a>.</p>
+        <p class="small opacity-75 mb-0">Your role request is reviewed by the Admin before access is granted.</p>
       </div>
       <div class="col-12 col-lg-7 auth-panel">
         <h1 class="h2 mb-1">Register</h1>
         <p class="text-secondary small mb-3">The Admin activates new accounts and confirms your role. You can sign in after activation.</p>
-        {{ error_summary(errors) }}
+        {{ auth_error_summary(errors) }}
         <form method="post" action="/register" novalidate>
           <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
           <div class="mb-3">
@@ -41,7 +41,7 @@
               {% for code, name in role_options %}<option value="{{ code }}" {% if form.get('requested_role', 'engineer') == code %}selected{% endif %}>{{ name }}</option>{% endfor %}
               <option value="admin" disabled>Admin (reserved)</option>
             </select>
-            <div id="role-help" class="form-text">You start as Automation Engineer. The Admin grants Lead or Manager roles after checking your request.</div>
+            <div id="role-help" class="form-text">Your requested role is pending Admin approval.</div>
             {{ errors_for(field_errors, 'requested_role') }}
           </div>
           <div class="row g-3 mb-3">
@@ -60,7 +60,7 @@
           {% if request.url.scheme == 'http' %}<div class="alert alert-warning small mb-3" role="note">This development version sends passwords over plain HTTP. Don't reuse your network password.</div>{% endif %}
           <button type="submit" class="btn btn-primary btn-lg w-100">Register</button>
         </form>
-        <p class="mt-3 mb-0 small d-lg-none">Already registered? <a href="/login">Sign in</a>.</p>
+        <p class="small text-secondary mb-0">Already have an account? <a href="/login" class="fw-semibold">Sign in</a> · Forgot your password? <a href="/forgot-password" class="fw-semibold">Request a reset</a></p>
       </div>
     </div>
   </div>

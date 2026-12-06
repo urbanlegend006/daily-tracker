@@ -2,7 +2,7 @@
 {% from "_macros.html" import empty %}
 {% block title %}Users{% endblock %}
 {% block content %}
-<div class="d-flex justify-content-between align-items-center mb-3"><h1 class="h2 mb-0">Users</h1><a class="btn btn-primary" href="/admin/users/new"><i class="bi bi-person-plus" aria-hidden="true"></i> New user</a></div>
+<div class="d-flex justify-content-between align-items-center mb-3"><div><span class="text-eyebrow">Administration</span><h1 class="h2 mb-0">Users</h1></div><a class="btn btn-primary" href="/admin/users/new"><i class="bi bi-person-plus" aria-hidden="true"></i> New user</a></div>
 {% if pending_resets %}
 <section class="card border-warning shadow-sm mb-3">
   <div class="card-header bg-warning-subtle d-flex justify-content-between align-items-center">

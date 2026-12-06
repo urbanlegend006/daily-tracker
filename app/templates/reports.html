@@ -2,6 +2,7 @@
 {% from "_macros.html" import error_summary %}
 {% block title %}Reports{% endblock %}
 {% block content %}
+<span class="text-eyebrow">Reporting</span>
 <h1 class="h2 mb-1">Reports and CSV exports</h1>
 <p class="text-secondary">Exports are UTF-8 CSV with ISO dates and respect the filters below and your access scope. Column definitions are in the CSV data dictionary.</p>
 {% if not can_export %}<p class="alert alert-info">Your current role cannot export CSV files. {{ role_access_help }}</p>{% endif %}
