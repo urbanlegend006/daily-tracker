@@ -52,6 +52,8 @@
   --dt-accent-hover: #00009d;
   --dt-accent-subtle: #e8f2ff;
   --dt-accent-purple: #006eb2;
+  --dt-brand: #0000c9;
+  --dt-on-brand: #ffffff;
   --dt-primary-fill: #2e29ff;
   --dt-primary-hover: #00009d;
   --dt-on-primary: #ffffff;
@@ -88,7 +90,7 @@
   --dt-shadow-sm: 0 1px 2px rgba(20, 21, 30, 0.05);
   --dt-shadow-md: 0 6px 18px rgba(20, 21, 30, 0.08);
   --dt-shadow-lg: 0 12px 32px rgba(20, 21, 30, 0.12);
-  --dt-shadow-card: 0 0 24px rgba(20, 21, 30, 0.06);
+  --dt-shadow-card: 0 0 32px rgba(0, 0, 0, 0.08);
   --dt-header-shadow: 0 4px 10px rgba(20, 21, 30, 0.05);
 
   /* Radii & Motion */
@@ -139,6 +141,15 @@
   --bs-link-hover-color: var(--dt-text-link-hover);
   --bs-primary: var(--dt-primary-fill);
   --bs-primary-rgb: 46, 41, 255;
+  --bs-secondary-bg: var(--dt-bg-muted);
+  --bs-tertiary-color: var(--dt-text-tertiary);
+  --bs-emphasis-color: var(--dt-text-primary);
+  --bs-heading-color: var(--dt-text-primary);
+  --bs-focus-ring-color: var(--dt-focus-ring);
+  --bs-form-valid-color: var(--dt-green);
+  --bs-form-invalid-color: var(--dt-red);
+  --bs-highlight-bg: var(--dt-amber-bg);
+  --bs-highlight-color: var(--dt-text-primary);
   --bs-success: var(--dt-green);
   --bs-success-rgb: 24, 125, 90;
   --bs-danger: var(--dt-red);
@@ -163,6 +174,15 @@
   color-scheme: dark;
   --bs-primary: #6397ff;
   --bs-primary-rgb: 99, 151, 255;
+  --bs-secondary-bg: var(--dt-bg-muted);
+  --bs-tertiary-color: var(--dt-text-tertiary);
+  --bs-emphasis-color: var(--dt-text-primary);
+  --bs-heading-color: var(--dt-text-primary);
+  --bs-focus-ring-color: var(--dt-focus-ring);
+  --bs-form-valid-color: var(--dt-green);
+  --bs-form-invalid-color: var(--dt-red);
+  --bs-highlight-bg: var(--dt-amber-bg);
+  --bs-highlight-color: var(--dt-text-primary);
 
   --dt-bg-app: #000024;
   --dt-bg-card: #00003a;
@@ -186,6 +206,8 @@
   --dt-accent-hover: #9cc0ff;
   --dt-accent-subtle: #000067;
   --dt-accent-purple: #35b6ff;
+  --dt-brand: #2e29ff;
+  --dt-on-brand: #ffffff;
   --dt-primary-fill: #2e29ff;
   --dt-primary-hover: #0000c9;
   --dt-on-primary: #ffffff;
@@ -220,11 +242,9 @@
   --dt-shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.35);
   --dt-shadow-md: 0 6px 18px rgba(0, 0, 0, 0.45);
   --dt-shadow-lg: 0 12px 32px rgba(0, 0, 0, 0.6);
-  --dt-shadow-card: 0 0 24px rgba(0, 0, 0, 0.35);
+  --dt-shadow-card: 0 0 32px rgba(0, 0, 0, 0.5);
   --dt-header-shadow: 0 4px 14px rgba(0, 0, 0, 0.5);
 
-  --bs-primary: #6397ff;
-  --bs-primary-rgb: 99, 151, 255;
   --bs-body-bg: var(--dt-bg-app);
   --bs-body-color: var(--dt-text-primary);
   --bs-secondary-color: var(--dt-text-secondary);
@@ -398,8 +418,8 @@ summary:focus-visible,
   width: 2rem;
   height: 2rem;
   border-radius: 9px;
-  background: var(--dt-primary-fill);
-  color: var(--dt-on-primary);
+  background: var(--dt-brand);
+  color: var(--dt-on-brand);
   font-weight: 700;
   font-size: 0.85rem;
   box-shadow: none;
@@ -1099,6 +1119,20 @@ a.card:hover {
 
 #totals-panel:not(.is-dirty) .summary-problems {
   display: none;
+}
+
+.tag-primary {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0.2rem 0.55rem;
+  border: 1px solid var(--dt-accent);
+  border-radius: var(--dt-radius-full);
+  background: var(--dt-accent-subtle);
+  color: var(--dt-text-primary);
+  font-size: 0.75rem;
+  font-weight: 600;
+  line-height: 1.35;
 }
 
 .matrix-summary {

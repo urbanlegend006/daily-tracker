@@ -2,6 +2,7 @@
 {% from "_macros.html" import input, checkbox, error_summary %}
 {% block title %}Lookup values{% endblock %}
 {% block content %}
+<span class="text-eyebrow">Administration</span>
 <h1 class="h2 mb-1">Lookup values</h1>
 <ul class="nav nav-tabs my-3">{% for key in tables %}<li class="nav-item"><a class="nav-link {% if key == table %}active{% endif %}" href="/admin/lookups/{{ key }}" {% if key == table %}aria-current="page"{% endif %}>{{ key|replace('-', ' ')|capitalize }}</a></li>{% endfor %}</ul>
 <p class="text-secondary small">Codes are permanent identifiers. Deactivate values instead of deleting them; existing records keep their values.</p>

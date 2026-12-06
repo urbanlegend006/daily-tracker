@@ -6,6 +6,7 @@
 {% block content %}
 <div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-2">
   <div>
+    <span class="text-eyebrow">Governance</span>
     <h1 class="h2 mb-1">{{ meta.singular|capitalize }} #{{ item.id }}</h1>
     <p class="mb-2">{{ badge(meta.status_kind, item.status) }}{% if item.severity is defined %} {{ badge('severity', item.severity) }}{% endif %}{% if item.priority is defined %} {{ badge('priority', item.priority) }}{% endif %}</p>
   </div>

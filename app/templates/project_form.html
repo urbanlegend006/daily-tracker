@@ -2,6 +2,7 @@
 {% from "_macros.html" import input, select, error_summary %}
 {% block title %}{{ 'Edit ' ~ project.code if project else 'Project onboarding' }}{% endblock %}
 {% block content %}
+<span class="text-eyebrow">Portfolio</span>
 <h1 class="h2 mb-1">{{ 'Edit project ' ~ project.code if project else 'Project onboarding' }}</h1>
 <p class="text-secondary">Capture the project's identity, automation lead and dates. The seven standard automation phases are created automatically.</p>
 {{ error_summary(errors) }}
