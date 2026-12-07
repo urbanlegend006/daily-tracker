@@ -24,7 +24,7 @@
 <div class="alert alert-warning" role="alert"><strong>Returned for correction:</strong> {{ entry.review_comments }}</div>
 {% endif %}
 {{ error_summary(errors) }}
-<form id="entry-form" method="post" action="{{ '/entries/' ~ entry.id if entry else '/entries' }}" novalidate
+<form id="entry-form" method="post" action="{{ '/entries/' ~ entry.id if entry else '/entries/new' }}" novalidate
       data-dirty-warning="true"
       hx-post="/entries/partials/totals" hx-trigger="recalc delay:350ms, load" hx-target="#totals-panel" hx-swap="innerHTML" hx-indicator="#loading">
   <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
@@ -93,4 +93,4 @@
 <script type="application/json" id="entry-initial">{{ form.get('works', [])|json_script }}</script>
 <script type="application/json" id="entry-errors">{{ field_errors|json_script }}</script>
 {% endblock %}
-{% block scripts %}<script src="/static/js/entry-form.js"></script>{% endblock %}
+{% block scripts %}<script src="/static/js/entry-form.js?v={{ asset_version }}"></script>{% endblock %}

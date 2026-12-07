@@ -35,6 +35,14 @@ class RiskInput(BaseModel):
     closed_date: date | None = None
     version: int | None = None
 
+    @model_validator(mode="after")
+    def check(self) -> "RiskInput":
+        if self.target_date and self.target_date < self.identified_date:
+            raise ValueError("Target date cannot be before the identified date.")
+        if self.closed_date and self.closed_date < self.identified_date:
+            raise ValueError("Closed date cannot be before the identified date.")
+        return self
+
 
 class BlockerInput(BaseModel):
     model_config = ConfigDict(extra="ignore", str_strip_whitespace=True)
@@ -123,7 +131,7 @@ class FollowUpInput(BaseModel):
     daily_entry_id: int | None = None
     work_entry_id: int | None = None
     failure_summary: str = Field(min_length=10, max_length=1000)
-    affected_tests: int = Field(default=0, ge=0)
+    affected_tests: int = Field(default=0, ge=0, le=100_000)
     failure_category: Literal[
         "product_defect_suspected",
         "script_failure",

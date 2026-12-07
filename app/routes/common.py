@@ -40,10 +40,28 @@ env.filters["bp_plain"] = formatting.bp_plain
 env.filters["date"] = formatting.fmt_date
 env.filters["datetime"] = formatting.fmt_datetime
 env.filters["text"] = formatting.text
+env.filters["number"] = formatting.number
+env.filters["audit_value"] = formatting.audit_value
 env.globals["label"] = choices.label
 env.globals["choices"] = choices
 env.globals["settings"] = get_settings()
 env.globals["role_access_help"] = ROLE_ACCESS_HELP
+
+
+def _asset_version() -> str:
+    static_root = Path(__file__).resolve().parents[1] / "static"
+    newest = max(
+        (
+            path.stat().st_mtime_ns
+            for path in static_root.rglob("*")
+            if path.suffix in {".js", ".css"}
+        ),
+        default=0,
+    )
+    return str(newest)
+
+
+env.globals["asset_version"] = _asset_version()
 
 
 def _json_script(value: Any) -> Markup:
@@ -97,7 +115,7 @@ PASSWORD_CHANGE_PATHS = frozenset({"/account/password", "/logout"})
 NAVIGATION: tuple[tuple[str, str, str, str | None], ...] = (
     ("Dashboard", "/", "speedometer2", "dashboard.personal"),
     ("My Daily Activity", "/entries", "calendar-check", "entry.create"),
-    ("New Daily Entry", "/entries/new", "plus-circle", "entry.create"),
+    ("New daily entry", "/entries/new", "plus-circle", "entry.create"),
     ("Leave Tracker", "/leaves", "calendar2-week", "leave.manage_own"),
     ("Activity Search", "/search/activity", "search", "entry.view"),
     ("Projects", "/projects", "kanban", "project.view"),

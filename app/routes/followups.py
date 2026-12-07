@@ -282,7 +282,7 @@ def followup_new(ctx: PageContext = Depends(page_context)) -> Response:
             "daily_entry_id": work.daily_entry_id,
             "work_entry_id": work.id,
             "metric_id": metric.id if metric else "",
-            "affected_tests": (metric.failed or 1) if metric else 1,
+            "affected_tests": (metric.failed or "") if metric else "",
             "review_owner_id": project.engineering_lead_id or ctx.actor.id,
             "action_owner_id": work.daily_entry.user_id,
             "target_review_date": work.daily_entry.work_date.isoformat(),
@@ -297,7 +297,7 @@ def followup_new(ctx: PageContext = Depends(page_context)) -> Response:
         "daily_entry_id": int(entry_id) if entry_id.isdigit() else "",
         "work_entry_id": "",
         "metric_id": "",
-        "affected_tests": 1,
+        "affected_tests": "",
         "review_owner_id": (selected_project.engineering_lead_id if selected_project else None)
         or ctx.actor.id,
         "action_owner_id": ctx.actor.id,
@@ -322,6 +322,8 @@ async def followup_create(ctx: PageContext = Depends(form_context)) -> Response:
     )
     try:
         consume_form_token(ctx.session, ctx.actor, raw.get("form_token"), "followup")
+        if str(form.get("affected_tests") or "").strip() == "":
+            form["affected_tests"] = "0"
         data = parse(FollowUpInput, form)
         if work is not None and not ctx.access.can_on_entry("followup.create", work.daily_entry):
             raise DomainError(
@@ -446,6 +448,8 @@ async def followup_update(followup_id: int, ctx: PageContext = Depends(form_cont
     if "project_id" not in form or not form.get("project_id"):
         form["project_id"] = followup.project_id
     try:
+        if str(form.get("affected_tests") or "").strip() == "":
+            form["affected_tests"] = "0"
         data = parse(FollowUpInput, form)
         if data.review_status in CLOSED_STATUSES and followup.review_status != data.review_status:
             ctx.access.require("followup.review")

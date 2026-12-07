@@ -37,4 +37,4 @@
 </form>
 <div id="results">{% include "partials/activity_results.html" %}</div>
 {% endblock %}
-{% block scripts %}<script src="/static/js/activity-search.js"></script>{% endblock %}
+{% block scripts %}<script src="/static/js/activity-search.js?v={{ asset_version }}"></script>{% endblock %}

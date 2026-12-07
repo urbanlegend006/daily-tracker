@@ -73,6 +73,34 @@
     initDisclosures(event.target instanceof Element ? event.target : document);
   });
 
+  // Keep metric-help tooltips inside the main content area at narrow/edge cards.
+  const alignHelpTooltip = (button) => {
+    const main = document.getElementById("main-content");
+    if (!main) return;
+    const buttonRect = button.getBoundingClientRect();
+    const mainRect = main.getBoundingClientRect();
+    const halfTooltip = 160;
+    button.classList.toggle(
+      "tooltip-align-start",
+      buttonRect.left - halfTooltip < mainRect.left
+    );
+    button.classList.toggle(
+      "tooltip-align-end",
+      buttonRect.left + halfTooltip > mainRect.right
+    );
+  };
+  document.querySelectorAll(".metric-help").forEach((button) => {
+    button.addEventListener("mouseenter", () => alignHelpTooltip(button));
+    button.addEventListener("focus", () => alignHelpTooltip(button));
+  });
+  document.body.addEventListener("htmx:afterSwap", (event) => {
+    const root = event.target instanceof Element ? event.target : document;
+    root.querySelectorAll(".metric-help").forEach((button) => {
+      button.addEventListener("mouseenter", () => alignHelpTooltip(button));
+      button.addEventListener("focus", () => alignHelpTooltip(button));
+    });
+  });
+
   // Auto-dismiss non-error flash alerts after 6 seconds for a cleaner UX.
   document.querySelectorAll(".flash-area .alert-success, .flash-area .alert-info").forEach((alertEl) => {
     window.setTimeout(() => {
@@ -143,6 +171,12 @@
   // Move focus to a server-side error summary so screen-reader users hear it.
   const summary = document.getElementById("error-summary");
   if (summary) summary.focus();
+
+  // HTMX out-of-band updates can leave a hidden clone of the header badge behind.
+  document.body.addEventListener("htmx:afterSwap", () => {
+    const badges = [...document.querySelectorAll("#nav-bell-badge")];
+    badges.slice(1).forEach((badge) => badge.remove());
+  });
 
   // Send the CSRF token with every HTMX request.
   document.addEventListener("htmx:configRequest", (event) => {

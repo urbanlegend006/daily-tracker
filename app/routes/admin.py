@@ -16,6 +16,7 @@ from app.models import (
     NonWorkingDay,
     PasswordResetRequest,
     Permission,
+    Project,
     RequestLog,
     Role,
     RolePermission,
@@ -728,7 +729,11 @@ def admin_calendar_delete(day_id: int, ctx: PageContext = Depends(form_context))
 def admin_backups(ctx: PageContext = Depends(page_context)) -> Response:
     ctx.access.require("admin.backup")
     directory = Path(get_settings().backup_dir)
-    files = sorted(directory.glob("*.db"), reverse=True) if directory.exists() else []
+    files = (
+        sorted(directory.glob("*.db"), key=lambda path: path.stat().st_mtime, reverse=True)
+        if directory.exists()
+        else []
+    )
     backups = [
         {
             "name": f.name,
@@ -907,6 +912,10 @@ def audit_page(ctx: PageContext = Depends(page_context)) -> Response:
             "entity_types": entity_types,
             "actions": actions,
             "users": {u.id: u.display_name for u in ctx.session.scalars(user_stmt).all()},
+            "projects": {
+                p.id: p.code
+                for p in ctx.session.scalars(select(Project).order_by(Project.code)).all()
+            },
             "breadcrumbs": [("Audit History", None)],
             **errors,
         },

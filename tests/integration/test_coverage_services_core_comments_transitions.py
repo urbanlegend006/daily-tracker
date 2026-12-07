@@ -137,7 +137,7 @@ def test_history_handles_changed_field_shapes_and_extra_targets(env: Env) -> Non
         history = comments.list_history(session, "coverage_entity", 1)
         assert history[0]["changes"] == [
             {"field": "Name", "old": "Old", "new": "New"},
-            {"field": "Status", "old": "open", "new": "closed"},
+            {"field": "Status", "old": "Open", "new": "Closed"},
         ]
         assert actor.id is not None
 

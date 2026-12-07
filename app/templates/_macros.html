@@ -67,10 +67,10 @@
 {% endif %}
 {%- endmacro %}
 
-{% macro auth_error_summary(errors) -%}
+{% macro auth_error_summary(errors, title='Sign-in problem') -%}
 {% if errors %}
 <div class="alert alert-danger" role="alert" tabindex="-1" id="error-summary">
-  <h2 class="h6 mb-2"><i class="bi bi-exclamation-octagon" aria-hidden="true"></i> Sign-in problem</h2>
+  <h2 class="h6 mb-2"><i class="bi bi-exclamation-octagon" aria-hidden="true"></i> {{ title }}</h2>
   {% for item in errors if not item.field %}<div>{{ item.message }}</div>{% endfor %}
   {% if errors|selectattr('field')|list %}<div>Check the highlighted fields and try again.</div>{% endif %}
 </div>

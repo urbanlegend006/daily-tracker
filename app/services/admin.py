@@ -44,7 +44,7 @@ class UserInput(BaseModel):
     display_name: str = Field(min_length=1, max_length=120)
     email: str | None = Field(default=None, max_length=254)
     role_code: str | None = None
-    standard_daily_hours: Decimal | None = Field(default=None, ge=0, le=24)
+    standard_daily_hours: Decimal | None = Field(default=None, ge=Decimal("0.5"), le=24)
     version: int | None = None
 
 

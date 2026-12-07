@@ -43,7 +43,7 @@
     {% endif %}
     {% if can_override_progress %}
     <section class="card shadow-sm mb-3 border-warning"><div class="card-header bg-white"><h2 class="h6 mb-0"><i class="bi bi-shield-lock" aria-hidden="true"></i> Override progress</h2></div>
-      <form class="card-body row g-2" method="post" action="/projects/{{ project.id }}/progress-override">
+      <form class="card-body row g-2" method="post" action="/projects/{{ project.id }}/progress-override" novalidate>
         <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
         {{ input('value', 'Override value (%)', of, fe, type='number', required=true, col='col-md-3', attrs='min="0" max="100" step="0.01"') }}
         {{ input('reason', 'Reason (10+ characters)', of, fe, required=true, col='col-md-9', attrs='minlength="10" maxlength="1000"') }}

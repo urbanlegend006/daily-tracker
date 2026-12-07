@@ -48,7 +48,9 @@ def test_manager_submits_and_admin_approves_create_request(env: Env) -> None:
 def test_invalid_request_is_rejected_gracefully(env: Env) -> None:
     env.login("manager")
     response = env.post("/project-requests", {"code": "BAD", "name": ""})
-    assert response.status_code == 303
+    assert response.status_code == 422
+    assert "Name is required." in response.text
+    assert 'value="BAD"' in response.text
     assert not _pending(env)
 
 

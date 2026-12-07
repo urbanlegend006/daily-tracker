@@ -1,8 +1,8 @@
 (() => {
   "use strict";
-  // Pfizer-derived 6-colour categorical palette plus theme-aware semantic colours.
-  const lightPalette = ["#0000C9", "#2E29FF", "#3578FF", "#0095FF", "#68D1FF", "#006EB2"];
-  const darkPalette  = ["#6397FF", "#35B6FF", "#9CC0FF", "#68D1FF", "#3578FF", "#E8F2FF"];
+  // Accessible categorical palette: distinct hue and luminance, with semantic overrides below.
+  const lightPalette = ["#0000C9", "#006EB2", "#187D5A", "#A96508", "#6B4FBB", "#707382"];
+  const darkPalette  = ["#6397FF", "#68D1FF", "#58C99A", "#E7B45A", "#B9A6FF", "#9698A7"];
 
   const healthLight = {
     green: "#187D5A",
@@ -49,15 +49,72 @@
 
   const semanticSeriesColor = (name, dark) => {
     const key = String(name || "").trim().toLowerCase();
-    if (key === "passed" || key === "pass rate" || key === "defects closed") {
+    if (key === "planned" || key.startsWith("planned ")) {
+      return dark ? "#AEB7D6" : "#525252";
+    }
+    if (key === "actual" || key.startsWith("actual ")) {
+      return dark ? "#35B6FF" : "#0000C9";
+    }
+    if (
+      key === "passed" ||
+      key === "pass rate" ||
+      key === "closed" ||
+      key === "defects closed"
+    ) {
       return dark ? "#58C99A" : "#187D5A";
     }
-    if (key === "failed" || key === "failure rate" || key === "defects raised") {
+    if (
+      key === "failed" ||
+      key === "failure rate" ||
+      key === "raised" ||
+      key === "defects raised"
+    ) {
       return dark ? "#F07888" : "#C3384A";
     }
-    if (key === "blocked") return dark ? "#E7B45A" : "#A96508";
+    if (key === "blocked" || key === "mixed") return dark ? "#E7B45A" : "#A96508";
     if (key === "skipped") return dark ? "#9698A7" : "#707382";
+    if (key === "designed") return dark ? "#9698A7" : "#707382";
+    if (key === "reviewed") return dark ? "#68D1FF" : "#006EB2";
+    if (key === "automated") return dark ? "#58C99A" : "#187D5A";
+    if (key === "manual") return dark ? "#72A8F5" : "#3578FF";
+    if (key === "project work") return dark ? "#35B6FF" : "#0000C9";
+    if (key === "non-project") return dark ? "#E7B45A" : "#A96508";
+    if (key === "automated executed") return dark ? "#58C99A" : "#187D5A";
+    if (key === "scripts created") return dark ? "#E7B45A" : "#A96508";
+    if (key === "scripts updated") return dark ? "#68D1FF" : "#006EB2";
+    if (key === "other work" || key === "other projects") {
+      return dark ? "#9698A7" : "#707382";
+    }
     return undefined;
+  };
+
+  const semanticPieColor = (name, dark) => {
+    const key = String(name || "").trim().toLowerCase();
+    if (key === "critical" || key === "high" || key === "red") {
+      return dark ? "#F07888" : "#C3384A";
+    }
+    if (key === "medium" || key === "amber" || key === "in progress") {
+      return dark ? "#E7B45A" : "#A96508";
+    }
+    if (key === "low" || key === "green" || key === "closed") {
+      return dark ? "#58C99A" : "#187D5A";
+    }
+    if (key === "open" || key === "blue") return dark ? "#72A8F5" : "#0000C9";
+    if (key === "pending" || key === "skipped" || key === "not assessed") {
+      return dark ? "#9698A7" : "#707382";
+    }
+    return undefined;
+  };
+
+  const axisTooltipFormatter = (params) => {
+    const rows = Array.isArray(params) ? params : [params];
+    if (!rows.length) return "";
+    const title = rows[0].axisValueLabel ?? rows[0].name ?? "";
+    const lines = rows.map((item) => {
+      const value = Array.isArray(item.value) ? item.value.join(" – ") : item.value;
+      return `${item.marker || ""}${item.seriesName}: ${value}`;
+    });
+    return [title, ...lines].filter(Boolean).join("<br/>");
   };
 
   const optionFor = (spec) => {
@@ -80,6 +137,7 @@
         backgroundColor: t.tooltipBg,
         borderColor: t.tooltipBorder,
         textStyle: { color: t.titleColor },
+        formatter: spec.type === "pie" ? undefined : axisTooltipFormatter,
       },
       legend: {
         bottom: 0,
@@ -94,6 +152,10 @@
     if (spec.type === "pie") {
       return {
         ...base,
+        tooltip: {
+          ...base.tooltip,
+          formatter: "{b}: {c} ({d}%)",
+        },
         series: [{
           type: "pie",
           radius: ["38%", "66%"],
@@ -101,11 +163,16 @@
           bottom: 28,
           label: { formatter: "{b}: {c}", color: t.textColor },
           itemStyle: { borderRadius: 4, borderColor: t.pieBorder, borderWidth: 2 },
-          data: (spec.data || []).map((item) => ({
-            name: item.name,
-            value: item.value,
-            itemStyle: item.key && t.health[item.key] ? { color: t.health[item.key] } : undefined,
-          })),
+          data: (spec.data || []).map((item) => {
+            const color = item.key && t.health[item.key]
+              ? t.health[item.key]
+              : semanticPieColor(item.name, t.dark);
+            return {
+              name: item.name,
+              value: item.value,
+              itemStyle: color ? { color } : undefined,
+            };
+          }),
         }],
       };
     }
@@ -113,7 +180,7 @@
     const line = spec.type === "line";
     return {
       ...base,
-      grid: { left: 56, right: 16, top: 48, bottom: 84 },
+      grid: { left: 56, right: 32, top: 48, bottom: 84 },
       xAxis: {
         type: "category",
         data: spec.categories,
@@ -135,6 +202,7 @@
         splitLine: { lineStyle: { color: t.splitLineColor } },
       },
       series: (spec.series || []).map((series) => {
+        const key = String(series.name || "").trim().toLowerCase();
         const color = semanticSeriesColor(series.name, t.dark);
         return {
           name: series.name,
@@ -144,12 +212,18 @@
           data: series.data,
           connectNulls: true,
           smooth: line ? 0.2 : false,
-          symbol: line ? "circle" : undefined,
+          symbol: line ? (key === "planned" || key.startsWith("planned ") ? "diamond" : "circle") : undefined,
           symbolSize: 7,
           itemStyle: !line
             ? { borderRadius: stacked ? 0 : [4, 4, 0, 0], ...(color ? { color } : {}) }
             : (color ? { color } : undefined),
-          lineStyle: line && color ? { color } : undefined,
+          lineStyle: line
+            ? {
+                color,
+                width: 2,
+                type: key === "planned" || key.startsWith("planned ") ? "dashed" : "solid",
+              }
+            : undefined,
           emphasis: { focus: "series" },
         };
       }),

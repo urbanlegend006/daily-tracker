@@ -48,23 +48,23 @@ class MetricInput(BaseModel):
     module: str | None = Field(default=None, max_length=120)
     feature: str | None = Field(default=None, max_length=120)
     component: str | None = Field(default=None, max_length=120)
-    planned: int = Field(default=0, ge=0)
-    designed: int = Field(default=0, ge=0)
-    reviewed: int = Field(default=0, ge=0)
-    automation_candidates: int = Field(default=0, ge=0)
-    automated: int = Field(default=0, ge=0)
-    executed: int = Field(default=0, ge=0)
-    passed: int = Field(default=0, ge=0)
-    failed: int = Field(default=0, ge=0)
-    blocked: int = Field(default=0, ge=0)
-    skipped: int = Field(default=0, ge=0)
-    not_run: int = Field(default=0, ge=0)
-    defects_raised: int = Field(default=0, ge=0)
-    defects_retested: int = Field(default=0, ge=0)
-    defects_closed: int = Field(default=0, ge=0)
-    scripts_created: int = Field(default=0, ge=0)
-    scripts_updated: int = Field(default=0, ge=0)
-    scripts_executed: int = Field(default=0, ge=0)
+    planned: int = Field(default=0, ge=0, le=1_000_000)
+    designed: int = Field(default=0, ge=0, le=1_000_000)
+    reviewed: int = Field(default=0, ge=0, le=1_000_000)
+    automation_candidates: int = Field(default=0, ge=0, le=1_000_000)
+    automated: int = Field(default=0, ge=0, le=1_000_000)
+    executed: int = Field(default=0, ge=0, le=1_000_000)
+    passed: int = Field(default=0, ge=0, le=1_000_000)
+    failed: int = Field(default=0, ge=0, le=1_000_000)
+    blocked: int = Field(default=0, ge=0, le=1_000_000)
+    skipped: int = Field(default=0, ge=0, le=1_000_000)
+    not_run: int = Field(default=0, ge=0, le=1_000_000)
+    defects_raised: int = Field(default=0, ge=0, le=1_000_000)
+    defects_retested: int = Field(default=0, ge=0, le=1_000_000)
+    defects_closed: int = Field(default=0, ge=0, le=1_000_000)
+    scripts_created: int = Field(default=0, ge=0, le=1_000_000)
+    scripts_updated: int = Field(default=0, ge=0, le=1_000_000)
+    scripts_executed: int = Field(default=0, ge=0, le=1_000_000)
     notes: str | None = Field(default=None, max_length=4000)
     variance_explanation: str | None = Field(default=None, max_length=1000)
 
@@ -225,6 +225,31 @@ FIELD_LABELS = {
     "testing_category_id": "Testing category",
     "work_date": "Work date",
     "job_function": "Role or job function",
+    "display_name": "Full name",
+    "email": "Email",
+    "role_code": "Role",
+    "code": "Code",
+    "label": "Label",
+    "sort_order": "Order",
+    "name": "Name",
+    "start_date": "Start date",
+    "planned_end_date": "Planned end date",
+    "standard_daily_hours": "Standard daily hours",
+    "reason": "Reason",
+    "affected_tests": "Affected tests",
+    "target_review_date": "Target review date",
+    "failure_summary": "Follow-up summary",
+    "failure_category": "Category",
+    "review_owner_id": "Owner",
+    "priority": "Priority",
+    "description": "Description",
+    "value": "Override value",
+    "health": "Health",
+    "target_date": "Target date",
+    "identified_date": "Identified date",
+    "closed_date": "Closed date",
+    "probability": "Probability",
+    "impact": "Impact",
 }
 
 
@@ -235,12 +260,24 @@ def validation_details(error: ValidationError) -> list[FieldError]:
         field_name = _location(loc) if loc else None
         message = str(item["msg"]).removeprefix("Value error, ")
         leaf = loc[-1] if loc else None
-        if isinstance(leaf, str) and leaf in FIELD_LABELS:
-            message = f"{FIELD_LABELS[leaf]}: {message}"
-        if item["type"] in {"greater_than", "missing", "string_too_short", "int_parsing"} and (
-            isinstance(leaf, str) and leaf in FIELD_LABELS
-        ):
-            message = f"{FIELD_LABELS[leaf]} is required."
+        label = FIELD_LABELS.get(leaf) if isinstance(leaf, str) else None
+        if label and item["type"] in {
+            "missing",
+            "string_too_short",
+            "string_type",
+            "int_parsing",
+            "int_type",
+            "greater_than",
+        }:
+            message = f"{label} is required."
+        elif label and item["type"] in {"literal_error", "enum"}:
+            message = f"Choose a valid {label.lower()}."
+        elif label and item["type"] == "greater_than_equal":
+            message = f"{label} must be at least {item.get('ctx', {}).get('ge')}."
+        elif label and item["type"] == "less_than_equal":
+            message = f"{label} must be at most {item.get('ctx', {}).get('le')}."
+        elif label:
+            message = f"{label}: {message}"
         details.append(FieldError("validation_error", message, field_name))
     return details
 

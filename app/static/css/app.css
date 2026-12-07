@@ -598,7 +598,7 @@ summary:focus-visible,
   border-radius: var(--dt-radius-sm);
   padding: 0.45rem 0.65rem;
   background: transparent;
-  color: var(--dt-text-secondary);
+  color: var(--dt-text-primary);
   font-size: 0.85rem;
   text-align: left;
   text-decoration: none;
@@ -823,10 +823,13 @@ a.card:hover {
 .kpi-card {
   border-radius: var(--dt-radius-md);
   box-shadow: inset 4px 0 0 var(--dt-accent), var(--dt-shadow-sm);
-  overflow: hidden;
+  overflow: visible;
 }
 
-.kpi-card:hover {
+.kpi-card:hover,
+.kpi-card:focus-within {
+  position: relative;
+  z-index: 1090;
   transform: translateY(-2px);
   box-shadow: inset 4px 0 0 var(--dt-accent), var(--dt-shadow-md);
 }
@@ -1263,7 +1266,7 @@ a.card:hover {
 }
 
 .matrix-total {
-  color: var(--dt-primary-fill);
+  color: var(--dt-text-primary);
   font-family: "JetBrains Mono", "Cascadia Code", "Fira Code", monospace;
   font-size: 2.25rem;
   font-weight: 700;
@@ -1963,6 +1966,17 @@ details>summary {
   display: block;
 }
 
+.metric-help.tooltip-align-start::after {
+  left: 0;
+  transform: none;
+}
+
+.metric-help.tooltip-align-end::after {
+  right: 0;
+  left: auto;
+  transform: none;
+}
+
 .metric-help:focus-visible {
   outline: 2px solid var(--dt-accent);
   outline-offset: 2px;
@@ -2021,4 +2035,39 @@ details>summary {
 
 .dashboard-disclosure[open] > summary {
   border-bottom: 1px solid var(--dt-border-default);
+}
+
+/* --------------------------------------------------------------------------
+   Long-text resilience, notification layout and mobile leave calendar
+   -------------------------------------------------------------------------- */
+.notification-row-content,
+.notification-row-text {
+  min-width: 0;
+}
+
+.notification-row-title,
+.notification-row-summary {
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+
+.app-main h1,
+.app-main h2,
+.app-main h3,
+.summary-list dd,
+.table td,
+.table th {
+  overflow-wrap: anywhere;
+}
+
+.team-leave-table th:first-child,
+.team-leave-table td:first-child {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  background: var(--dt-bg-card);
+}
+
+.team-leave-table thead th:first-child {
+  z-index: 2;
 }

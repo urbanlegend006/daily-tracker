@@ -1,7 +1,7 @@
 """Project progress snapshots, configuration and overrides (business-rules §5)."""
 
 from dataclasses import dataclass
-from datetime import date
+from datetime import date, timedelta
 from decimal import Decimal
 
 from fastapi import Request
@@ -273,6 +273,47 @@ def active_override(
     return latest
 
 
+def ensure_daily_snapshots(
+    session: Session,
+    request: Request | None,
+    actor: User,
+    project: Project,
+    *,
+    days: int = 30,
+) -> int:
+    """Backfill the recent daily snapshots a project is missing, then keep them current."""
+    today = local_today()
+    if project.start_date > today:
+        return 0
+    end = min(today, project.planned_end_date)
+    start = max(project.start_date, today - timedelta(days=max(1, days) - 1))
+    existing = set(
+        session.scalars(
+            select(ProjectProgressSnapshot.snapshot_date).where(
+                ProjectProgressSnapshot.project_id == project.id,
+                ProjectProgressSnapshot.snapshot_date >= start,
+                ProjectProgressSnapshot.snapshot_date <= end,
+            )
+        ).all()
+    )
+    created = 0
+    day = start
+    while day <= end:
+        if day not in existing:
+            snapshot = compute_snapshot(session, project, day)
+            snapshot.accomplishments = "Progress snapshot recorded automatically."
+            snapshot.created_by_id = actor.id
+            session.add(snapshot)
+            session.flush()
+            created += 1
+        day += timedelta(days=1)
+    if created:
+        from app.services.health import assess_health
+
+        assess_health(session, request, actor, project, as_of=today, trigger_source="snapshot")
+    return created
+
+
 def create_snapshot(
     session: Session,
     request: Request | None,
@@ -296,6 +337,15 @@ def create_snapshot(
         raise DomainError(
             "snapshot_in_future", "Snapshot date cannot be in the future.", field="snapshot_date"
         )
+    existing = session.scalar(
+        select(ProjectProgressSnapshot).where(
+            ProjectProgressSnapshot.project_id == project.id,
+            ProjectProgressSnapshot.snapshot_date == as_of,
+        )
+    )
+    if existing is not None:
+        session.delete(existing)
+        session.flush()
     snapshot = compute_snapshot(session, project, as_of, manual_values)
     snapshot.accomplishments = accomplishments
     snapshot.work_pending = work_pending

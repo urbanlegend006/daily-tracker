@@ -46,6 +46,17 @@ before deleting the QE chart entry (`backups/daily-tracker_pre-qe-cleanup_202612
 | Dashboard layout audit | Personal dashboard: 6 personal charts, then Visible project health and four non-chart cards. Admin/team section: 8 charts interleaved with Team submission status, Capacity exceptions, At-risk, Active blockers, Pending reviews, Overdue actions and Recent health changes. Project dashboard: 13 charts interleaved with 8 non-chart sections (Onboarding/team, Effort by engineer, Effort by activity, Test metrics, Current risks/blockers, Dependencies/actions, Historical progress, Recent daily activity). QE-017 defines the charts-first reorder. |
 | KPI arithmetic audit | Independently recomputed from `data.db` and matched the UI: demo.eng2 7-day recorded 41.00 h, productive 30.00 h, available 40 h (75%), overtime 1.00 h, unaccounted 0, tests 125/116/6/2/1, pass 92.8%, failure 4.8%; 30-day 151.50 h, 130.50 h, 85.9%, 100%, 2.50 h, 3.00 h, tests 882/813/53/7/9, pass 92.2%, failure 6%. Team 7-day utilization 84.5% (7710/9120 min), submission 38% (19/50), missing 31, over-capacity 7 entries/4 engineers, tests 1280/1185/81/10/4, pass 92.6%, failure 6.3%. VEEVA-REG default 112.50 h, tests 941/851/75/8/7, pass 90.4%, failure 8%, savings 78.6 h, density 7.1/100, progress 70/70; Dec 1–7 10.50 h, tests 169/155/10/2/2, pass 91.7%, failure 5.9%, density 4.7/100. |
 | Filter data audit | Activity search: exact 07 Dec = 4 results, 01–07 Dec = 20 results, project VEEVA + Submitted = 1, all match SQL row counts; red-health project list = 4 projects matches DB; reversed project date range rejected; personal 30-day and custom 01–07 Dec match DB; team exact-date values match DB (3/10 submitted, 30%, missing 7, 204 tests). CSV daily-activity: 20 rows for 01–07 Dec, 6 rows for project 5, 1 row for project 5 + Demo Engineer 1, matching SQL. |
+| KPI tooltip | Hovering/focusing the KPI info icon shows the complete `::after` tooltip after `.kpi-card` overflow was changed from `hidden` to `visible`; edge cards align inside the main column and the hovered card stacks above neighbours. Automated assertion checks overflow, alignment, z-index, display and content. |
+| Live range label | Selecting Last 30 days changes the From/To inputs and the right-hand range label immediately, before “Update my dashboard”; selecting Last 7 days restores the 01–07 Dec label. Browser test covers both. |
+| Static assets | Every local CSS/JS URL carries `?v=<mtime-derived version>` so a normal reload picks up tooltip/range fixes without a hard refresh; browser assertion covers it. |
+| KPI test tooltips | Tests executed, pass rate and failure rate each have one focusable info icon/tooltip; browser assertion covers all three. |
+| Daily snapshots | Opening a project dashboard backfills the recent daily snapshot window; the progress chart shows multiple dates and the DB contains multiple snapshots. Manual same-day snapshots replace the automatic record. |
+| Chart accessibility sweep | Planned/Actual, Raised/Closed, Designed/Reviewed/Automated/Executed, Automated/Manual/Mixed and risk/action pie categories now use distinct semantic colours, dashed/diamond planned lines and distinct markers in light and dark modes; last x-axis label has extra grid padding. Browser test checks colour/dash separation in both themes. | 
+| Pie tooltips | Risk/action pie tooltips render as “High: 1 (100%)”, not “High1”; browser test dispatches the tooltip and checks the separator. |
+| Axis tooltips | Line/bar tooltips render as “Health level: 3” / “Planned %: 70” with the axis date/value group; the same browser test dispatches a dashboard trend tooltip and checks the separator. |
+| Dark contrast | Sampled dark-mode contrast scan across dashboard, project, RAID, leave, reports, admin, search, entries, follow-ups and audit found the risk-matrix total at 2.71:1; fixed to primary text (white) and browser-tested at ≥3:1. |
+| Chart CSP | ECharts tooltip inline styles are now permitted by `style-src 'self' 'unsafe-inline'` (scripts stay self-only); tooltip tests assert no console errors. |
+| My Profile | Account menu shows My Profile; profile displays email/mobile/role/team/job title and saves optional mobile with validation and audit; browser reload and integration round-trip pass. |
 | Auth layout | `/login` remains centered at 1920 after the fixed-shell change (`main` left 160, panel 980 px centered); the sidebar gutter is applied only when the signed-in shell renders the navigation. Print media hides the header/sidebar and resets body and shell offsets. |
 | Theme | Light/dark toggle changes colours immediately and survives a reload (`localStorage` and `data-theme` agree). Visible label is wrong in both modes (QE-008). |
 | Chart data update | Draft entry on 05 Dec excluded from charts. After submit on VEEVA-REG (2.5 h, API metrics 10/8/7/1): personal effort 05 Dec 0→2.5 h, allocation VEEVA-REG 3.5→6.0 h, tests 116/6→123/7; project effort week 30 Nov 8.5→11.0 h, engineer 2 31.5→34.0 h, designed 149→161, reviewed 142→152, executed 142→150, API passed 255→262, failed 25→26, raised 7→8, closed 4→5. After Admin unlock/return the same values reverted exactly to baseline. |
@@ -67,7 +78,7 @@ before deleting the QE chart entry (`backups/daily-tracker_pre-qe-cleanup_202612
 
 ### 10.3 Defect register
 
-#### QE-001 - Demo seed RAID distribution was sparse and had no dependencies (FIXED)
+#### QE-001 - Demo seed RAID distribution was sparse and had no dependencies (DONE)
 
 - Severity: Major (data quality / demo credibility)
 - Category: Functional / Seed data
@@ -80,7 +91,7 @@ before deleting the QE chart entry (`backups/daily-tracker_pre-qe-cleanup_202612
 - Retest: `pytest tests/integration/test_demo_seed.py` passed; live dev data refreshed idempotently and
   counts verified.
 
-#### QE-002 - Duplicate warning alerts after entry resubmission (OPEN)
+#### QE-002 - Duplicate warning alerts after entry resubmission (DONE)
 
 - Severity: Minor
 - Category: Functional / UX
@@ -92,7 +103,7 @@ before deleting the QE chart entry (`backups/daily-tracker_pre-qe-cleanup_202612
 - Resolution: deduplicate warning messages in the flash/warning rendering path (for example, key by
   message/type before flashing), and add a browser assertion for repeated failed-test groups.
 
-#### QE-003 - Team leave calendar has no symbol legend (OPEN)
+#### QE-003 - Team leave calendar has no symbol legend (DONE)
 
 - Severity: Minor
 - Category: Visual / Accessibility
@@ -103,7 +114,7 @@ before deleting the QE chart entry (`backups/daily-tracker_pre-qe-cleanup_202612
 - Resolution: add a legend beneath the filters and a table caption/aria description; add a browser test
   for the legend text.
 
-#### QE-004 - Leave type label "Pto" is not an acronym (OPEN)
+#### QE-004 - Leave type label "Pto" is not an acronym (DONE)
 
 - Severity: Cosmetic
 - Category: Content
@@ -113,7 +124,7 @@ before deleting the QE chart entry (`backups/daily-tracker_pre-qe-cleanup_202612
 - Resolution: provide the display label from the choices/catalog (`PTO`) instead of title-casing the code;
   add an assertion for the label.
 
-#### QE-005 - Admin personal dashboard looks empty despite team data (OPEN)
+#### QE-005 - Admin personal dashboard looks empty despite team data (DONE)
 
 - Severity: Minor
 - Category: UX
@@ -127,7 +138,7 @@ before deleting the QE chart entry (`backups/daily-tracker_pre-qe-cleanup_202612
 - Resolution: add a role-aware empty-state note and link; keep the personal sections available but
   de-emphasized for Admin. Add a browser assertion for the note.
 
-#### QE-006 - CSP console messages from the Grammarly extension (OBSERVATION, NOT A DEFECT)
+#### QE-006 - CSP console messages from the Grammarly extension (ACCEPTED)
 
 - In the user's Chrome, every page reports `style-src 'self'` violations for inline styles injected by
   the Grammarly extension (`grammarly-desktop-integration`). The application's own headless Playwright
@@ -135,12 +146,12 @@ before deleting the QE chart entry (`backups/daily-tracker_pre-qe-cleanup_202612
 - Resolution: no application change. Use a clean QA browser profile or disable Grammarly while collecting
   console evidence. Optionally document this in the QA runbook.
 
-#### QE-007 - Existing-date new entry redirects to the saved entry (OBSERVATION, EXPECTED)
+#### QE-007 - Existing-date new entry redirects to the saved entry (ACCEPTED)
 
 - `/entries/new` with a date that already has an entry redirects to `/entries/{id}` and shows
   "An entry already exists for that date; opening it." This is intentional and was verified as expected.
 
-#### QE-008 - Theme toggle label shows the current theme, not the action (OPEN)
+#### QE-008 - Theme toggle label shows the current theme, not the action (DONE)
 
 - Severity: Minor
 - Category: Consistency / Accessibility
@@ -156,7 +167,7 @@ before deleting the QE chart entry (`backups/daily-tracker_pre-qe-cleanup_202612
   add a browser test asserting the label, `aria-label`, `aria-pressed` and icon after toggling and after
   a reload in both themes.
 
-#### QE-009 - Chart legends paginate and truncate series names at 1440/1280/1024 (OPEN)
+#### QE-009 - Chart legends paginate and truncate series names at 1440/1280/1024 (DONE)
 
 - Severity: Minor
 - Category: Visual / Data comprehension
@@ -169,7 +180,7 @@ before deleting the QE chart entry (`backups/daily-tracker_pre-qe-cleanup_202612
 - Resolution: switch to a bounded plain legend that wraps, or render a custom legend above the chart;
   add a 1440 screenshot/assertion that every series name is visible and none is ellipsized.
 
-#### QE-010 - Blank project code exposes a raw Pydantic message (OPEN)
+#### QE-010 - Blank project code exposes a raw Pydantic message (DONE)
 
 - Severity: Minor
 - Category: Validation / UX
@@ -182,7 +193,7 @@ before deleting the QE chart entry (`backups/daily-tracker_pre-qe-cleanup_202612
 - Resolution: map the Pydantic string/regex error to a domain message or add an explicit required check
   before schema validation; add an integration/browser test for the blank field.
 
-#### QE-011 - Standard daily hours accepts 0 (OPEN, needs product decision)
+#### QE-011 - Standard daily hours accepts 0 (DONE)
 
 - Severity: Minor (data-integrity risk)
 - Category: Settings validation
@@ -192,24 +203,25 @@ before deleting the QE chart entry (`backups/daily-tracker_pre-qe-cleanup_202612
   utilization ratios would have no positive denominator.
 - Expected: require a positive value (for example at least 0.5 h), or show an explicit warning and
   confirmation if a zero-capacity default is a supported case.
-- Resolution: decide whether 0 is supported; if not, raise the `SettingSpec` minimum and add a test; if
-  yes, document it and test the zero-capacity dashboard/entry state.
+- Resolution implemented: the global `SettingSpec` minimum and the per-user capacity form now reject
+  values below 0.5 h (`Project code`-style native validation plus server-side validation); tests cover
+  both settings and `/capacity`.
 
-#### QE-012 - Project "Recent daily activity" includes returned entries while KPIs/charts exclude them (OBSERVATION)
+#### QE-012 - Project "Recent daily activity" includes returned entries while KPIs/charts exclude them (ACCEPTED - not reproducible)
 
-- The returned QE entry still appeared in the project dashboard's "Recent daily activity" list while all
-  KPI cards and charts had reverted to the pre-submission values. This may be intentional (activity feed
-  vs approved metrics), but the two views can look inconsistent. Resolution: either label returned rows
-  in the activity table or exclude them; no change made during QE.
+- Re-tested during the Section 10 implementation: `project_report` builds `recent` from the same
+  reportable-status work query used by the charts (`submitted`, `reviewed`, `locked`), so a returned
+  entry is excluded. A browser regression test now returns the sample entry and asserts its work row
+  is absent from the project dashboard. No application change was required.
 
-#### QE-013 - Dark-mode chart bars use high-contrast ARIA decal stripes (OBSERVATION, accessibility feature)
+#### QE-013 - Dark-mode chart bars use high-contrast ARIA decal stripes (ACCEPTED)
 
 - `charts.js` enables `aria.decal.show`, so bar series render diagonal patterns. In dark mode the white
   decals are very prominent and can look like a rendering artifact. This is intentional colour-blind
   support; no change is recommended unless design wants subtler decal opacity. The light theme remains
   the visual baseline.
 
-#### QE-014 - Sticky header/sidebar could be painted at the wrong scroll offset, covering the page (FIXED)
+#### QE-014 - Sticky header/sidebar could be painted at the wrong scroll offset, covering the page (DONE)
 
 - Severity: **Critical / Blocker**
 - Category: Layout / Scrolling
@@ -241,7 +253,7 @@ before deleting the QE chart entry (`backups/daily-tracker_pre-qe-cleanup_202612
   opened the drawer while at the bottom; header stayed at y=0, desktop sidebar at y=60, and the drawer
   did not move the page scroll position.
 
-#### QE-015 - Admin "Capacity exceptions" block pushes six charts below the fold (OPEN)
+#### QE-015 - Admin "Capacity exceptions" block pushes six charts below the fold (DONE)
 
 - Severity: Major (dashboard usability)
 - Category: Information architecture / Layout
@@ -262,7 +274,7 @@ before deleting the QE chart entry (`backups/daily-tracker_pre-qe-cleanup_202612
   top of every team `[data-chart]`, that the first chart after effort/utilization is now
   `chart-allocation`, and that Capacity exceptions still contains the expected 14 rows.
 
-#### QE-016 - Long non-chart dashboard sections need expand/collapse (OPEN)
+#### QE-016 - Long non-chart dashboard sections need expand/collapse (DONE)
 
 - Severity: Minor (UX / scan-ability)
 - Category: Interaction design / Accessibility
@@ -291,7 +303,7 @@ before deleting the QE chart entry (`backups/daily-tracker_pre-qe-cleanup_202612
 - Tests: browser assertions for default collapsed state, count text, toggle open/closed, keyboard
   Enter/Space, persisted state after reload, axe checks in light/dark, and no console errors.
 
-#### QE-017 - Charts and non-chart sections are interleaved on personal and project dashboards (OPEN)
+#### QE-017 - Charts and non-chart sections are interleaved on personal and project dashboards (DONE)
 
 - Severity: Major (scan-ability and visual hierarchy)
 - Category: Information architecture / Layout
@@ -370,7 +382,7 @@ before deleting the QE chart entry (`backups/daily-tracker_pre-qe-cleanup_202612
   - Visual regression: capture the collapsed default at 1920 and 1024, then one expanded long table to
     prove neighboring cards do not stretch.
 
-#### QE-018 - Team project filter does not scope the effort and automation charts (OPEN)
+#### QE-018 - Team project filter does not scope the effort and automation charts (DONE)
 
 - Severity: **Major (filter data correctness)**
 - Category: Functional / Filtering
@@ -390,7 +402,7 @@ before deleting the QE chart entry (`backups/daily-tracker_pre-qe-cleanup_202612
   automation velocity from `TestMetricEntry` joined to `ProjectWorkEntry.project_id`. Add a browser or
   integration test with an entry that spans multiple projects and assert chart values against SQL.
 
-#### QE-019 - Project dashboard can show a project while its selector is empty (OPEN)
+#### QE-019 - Project dashboard can show a project while its selector is empty (DONE)
 
 - Severity: Minor (filter state / UX)
 - Category: Functional / Filter consistency
@@ -404,7 +416,7 @@ before deleting the QE chart entry (`backups/daily-tracker_pre-qe-cleanup_202612
   the selected project against health/status and redirect with a message. Add a test for
   `project_id` + mismatching health/status.
 
-#### QE-020 - Project phase filter returns zero for all demo projects because work rows have no phase (OPEN)
+#### QE-020 - Project phase filter returns zero for all demo projects because work rows have no phase (DONE)
 
 - Severity: **Major (filter unusable in demo data)**
 - Category: Data quality / Filter coverage
@@ -418,7 +430,7 @@ before deleting the QE chart entry (`backups/daily-tracker_pre-qe-cleanup_202612
   one project deliberately without phases for the empty-state case); add an integration assertion that
   a phase filter returns non-zero effort for at least one demo project.
 
-#### QE-021 - Team exact-date filter leaves the period selector showing “Last 7 days” (OPEN)
+#### QE-021 - Team exact-date filter leaves the period selector showing “Last 7 days” (DONE)
 
 - Severity: Minor (filter state / UX)
 - Category: Functional / Filter consistency
@@ -430,7 +442,7 @@ before deleting the QE chart entry (`backups/daily-tracker_pre-qe-cleanup_202612
 - Resolution: add an exact-date state to the select (or disable it) and mirror the same rule in the
   personal/team filter JavaScript; test the UI state after submit and reload.
 
-#### QE-022 - “Over capacity” KPI is counted in entries but the summary says engineers (OPEN)
+#### QE-022 - "Over capacity" KPI is counted in entries but the summary says engineers (DONE)
 
 - Severity: Cosmetic / clarity
 - Category: Content / KPI labelling
@@ -439,51 +451,568 @@ before deleting the QE chart entry (`backups/daily-tracker_pre-qe-cleanup_202612
   “Four engineers are over capacity.” Both numbers are correct but the unit changes without warning.
 - Expected: rename the KPI to “Over-capacity entries” (or show both “7 entries / 4 engineers”) and make
   the summary use the same unit.
-- Resolution: update the label/help and team summary input to expose both counts; add an assertion for
-  the label and both values.
+- Resolution: KPI and summary now show both counts (“N entries / M engineers” and “N entries are over
+  capacity across M engineers”); a browser test asserts the label.
+
+#### QE-023 - KPI help tooltip was clipped by the KPI card (DONE)
+
+- Severity: Minor (visual/accessibility)
+- Category: UI / Tooltip
+- Route: `/` and `/projects/progress` KPI cards, hover or keyboard-focus the info icon.
+- Actual: the custom `::after` tooltip was rendered inside `.kpi-card`, which had `overflow: hidden`;
+  the tooltip was visibly cut off and could not be read.
+- Expected: the complete tooltip is visible above the KPI card without being clipped, in light and
+  dark themes, for both mouse hover and keyboard focus.
+- Resolution: changed `.kpi-card` to `overflow: visible`, added edge-aware alignment (`tooltip-
+  align-start` / `tooltip-align-end`) so tooltips on the first/last KPI cards stay inside the dashboard
+  content area, and raised the hovered/focused KPI card to `z-index: 1090` so its tooltip paints above
+  neighbouring cards. Added `test_section10_kpi_help_tooltip_is_not_clipped`, which hovers the first,
+  middle and last KPI help icons and asserts overflow, alignment classes, stacking, pseudo-element
+  display and text. Manual hover confirmed the full tooltip on all six analytics KPI cards.
+
+#### QE-024 - Personal dashboard date-range label did not update until submit (DONE)
+
+- Severity: Minor (feedback/UI state)
+- Category: Interactive filter feedback
+- Route: `/` → “My work and project overview”.
+- Actual: changing the period from Last 30 days to Last 7 days updated the From/To inputs immediately,
+  but the range label on the right still showed the previously submitted range until “Update my
+  dashboard” was clicked.
+- Expected: the range label updates live whenever the period or either date input changes, before the
+  request is submitted.
+- Resolution: added `#personal-range` and extended `dashboard.js` to format the current From/To values
+  on period/date changes; added a browser test that selects 30 days, verifies the live label/input
+  values, submits, then selects 7 days again.
+
+#### QE-025 - Browser reused stale CSS/JS because static URLs had no version (DONE)
+
+- Severity: Minor (deployment correctness; made fixed UI appear unfixed until a hard refresh)
+- Category: Static asset caching
+- Route: all pages, especially `/` after dashboard/JS/CSS changes.
+- Actual: `/static/js/dashboard.js`, `/static/js/app.js` and `/static/css/app.css` were referenced without
+  a version query. Chrome reused the old JavaScript/CSS, so the live-range label and tooltip fixes did
+  not appear until a forced cache-bypassing reload.
+- Expected: changed static assets are fetched automatically after an application update.
+- Resolution: added an `asset_version` template global derived from the newest local CSS/JS mtime and
+  appended `?v={{ asset_version }}` to local scripts/styles; added a browser assertion that every local
+  JS/CSS asset URL carries `?v=`.
+
+#### QE-026 - Tests executed / pass rate / failure rate KPI cards lacked help tooltips (DONE)
+
+- Severity: Minor (consistency/accessibility)
+- Category: UI / KPI help
+- Route: `/` personal analytics KPI row.
+- Actual: the first six KPI cards had info icons, but “Tests executed”, “Pass rate” and “Failure rate”
+  did not.
+- Expected: every KPI has the same focusable info icon and explanatory tooltip.
+- Resolution: added `metric_help` to all three cards with period-scoped definitions; the tooltip
+  regression test asserts each card has exactly one help control.
+
+#### QE-027 - Project progress snapshots were only created manually (DONE)
+
+- Severity: Major (chart usability / data completeness)
+- Category: Functional / Progress history
+- Route: `/projects/progress?project_id=...`.
+- Actual: a project with one manual snapshot showed a one-point “Planned versus actual progress” chart;
+  users had to click “Record snapshot” every day and many projects had no daily history.
+- Expected: snapshots are recorded automatically each day for active projects, while a manual snapshot
+  remains valid and replaces/updates that day's automatic record instead of creating a duplicate.
+- Resolution: added `progress.ensure_daily_snapshots`, which backfills missing daily snapshots for the
+  recent 30-day window and records today's snapshot on project-dashboard load; `create_snapshot` now
+  replaces an existing same-day snapshot. Added an integration backfill test and a browser test that
+  asserts the progress chart has multiple snapshot points.
+
+#### QE-028 - Chart series relied on near-identical blues and had no non-colour distinction (DONE)
+
+- Severity: Major (accessibility, especially colour-vision deficiency)
+- Category: Visual / Charts / Accessibility
+- Routes audited with Browse at 1920, 1440 and 1024, light and dark, across `/` with 7/30/90-day
+  filters, team project/health filters, every `/projects/progress` project-phase/health variation,
+  reports, RAID tabs, follow-ups, activity search, entries, leaves, administration and audit.
+- Actual: `c-progress`, the two progress-trend charts and team progress all used `#0000C9` and
+  `#2E29FF` for Planned and Actual; `c-defects` used the same pair for Raised and Closed;
+  `c-execution-velocity` and `c-test-dev-exec` used only blue palette shades; line charts had no dash or
+  marker distinction. Several pie charts also used blue-only palette colors for severity/status
+  categories. The result was visually ambiguous in both light and dark mode.
+- Expected: each series/category is distinguishable without relying on colour alone; planned/actual,
+  raised/closed, automated/manual/mixed, designed/reviewed/automated/executed and risk/action categories
+  use semantic colours plus line style/marker or pattern differentiation.
+- Resolution implemented in `charts.js`: Planned is neutral grey dashed/diamond; Actual is solid blue;
+  Raised/Closed and Passed/Failed use red/green; Designed/Reviewed/Automated/Executed and
+  Automated/Manual/Mixed use distinct semantic colours; project/non-project and automation-velocity
+  series are separated; risk/action pies use semantic severity/status colours. The chart grid now
+  reserves 32px on the right so the last x-axis label is not clipped.
+- Tests: `test_section10_chart_series_colors_are_distinguishable` checks multiple distinct strokes,
+  the planned dash and distinct dark-mode colors for the project progress and defect charts; semantic
+  mappings cover velocity and other series.
+
+#### QE-029 - Pie-chart tooltips concatenated label and value without a separator (DONE)
+
+- Severity: Minor (readability/accessibility)
+- Category: Chart tooltip
+- Route: `/projects/progress?project_id=...` “Risk distribution” and “Action-item status” pies.
+- Actual: hovering a pie segment showed concatenated text such as `High1` / `Open1`, while the pie label
+  itself used `High: 1`.
+- Expected: every pie tooltip separates category and value, for example `High: 1 (100%)`.
+- Resolution: added an explicit ECharts pie tooltip formatter (`"{b}: {c} ({d}%)"`); added a browser
+  regression test that dispatches a pie tooltip and asserts the label/value separator.
+
+#### QE-030 - Axis/line/bar tooltips also concatenated series label and value (DONE)
+
+- Severity: Minor (readability/accessibility)
+- Category: Chart tooltip
+- Route: `/projects/progress` “Project-health history”, progress, trend, velocity and other axis charts.
+- Actual: the default axis tooltip rendered `Health level3` / similar concatenations for every series,
+  while the pie issue was fixed separately.
+- Expected: `Health level: 3` with the axis date/value group, and the same `series: value` separator on
+  every line/bar tooltip.
+- Resolution: added an explicit axis tooltip formatter with axis title plus `seriesName: value` lines;
+  the browser regression dispatches pie and axis tooltips and checks both separators.
+
+#### QE-031 - Risk-matrix total count had low contrast in dark mode (DONE)
+
+- Severity: Minor (dark-theme accessibility)
+- Category: Colour contrast / Risk matrix
+- Route: `/raid` in dark mode.
+- Actual: the large total risk count (`9`) used `--dt-primary-fill` (`#2E29FF`) on the dark navy
+  surface; measured contrast was about **2.71:1**, below the 3:1 large-text minimum. The rest of the
+  dark-theme pages and chart labels passed the sampled contrast scan.
+- Expected: the total uses a high-contrast foreground in both themes.
+- Resolution: changed `.matrix-total` to `color: var(--dt-text-primary)` (near-black in light, white in
+  dark); added a dark-mode browser test that computes the contrast ratio.
+
+#### QE-032 - ECharts tooltip inline styles were blocked by the CSP (DONE)
+
+- Severity: Minor (console errors; tooltip positioning may be incomplete)
+- Category: Security policy / Chart tooltip
+- Route: any chart with a tooltip, light and dark.
+- Actual: showing a chart tooltip caused a CSP `style-src 'self'` violation for the inline positioning
+  styles ECharts writes; the browser console filled with refusals even though the tooltip text rendered.
+- Expected: chart tooltips render without console errors while scripts remain strictly self-hosted.
+- Resolution: allowed inline **styles** in the CSP (`style-src 'self' 'unsafe-inline'`); script-src
+  remains `'self'` and the rest of the policy is unchanged. The chart tooltip browser test now asserts
+  zero console errors.
+
+#### QE-033 - No My Profile page for users (DONE)
+
+- Severity: Minor (account/self-service)
+- Category: Account / Navigation
+- Route: sidebar user menu on every page.
+- Actual: the account menu exposed only Change password and Sign out; users had no profile view or
+  place to see/store basic contact details such as email and mobile.
+- Expected: every signed-in user has a My Profile entry in the expanded user menu and a profile page
+  showing name, username, email, mobile, role, team, job title and standard hours; mobile is optional
+  but editable.
+- Resolution: added the nullable `users.mobile` column/migration, `/account/profile` GET/POST, an
+  accessible profile template, and the My Profile menu link. Mobile is validated (up to 32 characters,
+  phone characters only) and audited. Browser and integration tests cover the menu, email display,
+  mobile save/reload and invalid input.
+
+#### QE-034 - Invalid report dates show a false "role cannot export" warning (DONE)
+
+- Severity: Major (misleading permission message)
+- Category: Reports / Validation / Authorisation feedback
+- Route: `/reports?start_date=abc`, `/reports?start_date=2030-01-01&end_date=2020-01-01` as Admin
+  and Manager.
+- Actual: with a malformed date or a reversed range, every Export CSV button disappears and the page
+  shows “Your current role cannot export CSV files. Ask the Admin to change your role” directly above
+  the real validation error, even though the same Admin can export with a valid range.
+- Expected: invalid filters should show only the date error; the export list should remain visible
+  (disabled or shown with a “fix the filters first” note). A permission warning must never appear for a
+  role that has export permission.
+- Reproduce: sign in as Admin; open `/reports?start_date=abc&end_date=2026-12-07`.
+
+#### QE-035 - Settings page leaks raw internal field keys as visible helper text (DONE)
+
+- Severity: Minor (copy / polish)
+- Category: Administration / Forms
+- Route: `/admin/settings`.
+- Actual: under several inputs the visible sub-label is the internal key, e.g.
+  `standard_workday_hours`, `hour_increment_minutes`, `max_daily_hours`,
+  `overtime_explanation_threshold_hours`; other fields have friendly help text.
+- Expected: all helper text should be human-readable. Internal keys belong in code/docs, not the UI.
+- Reproduce: Admin → Application settings; inspect the Capacity and time card.
+
+#### QE-036 - New follow-up silently defaults “Affected tests” to 1 (DONE)
+
+- Severity: Major (data quality)
+- Category: Follow-ups / Form defaults
+- Route: `/followups/new`.
+- Actual: the optional numeric field `affected_tests` is pre-filled with `1`; submitting without
+  touching it records one affected test and writes `Affected tests: 1` into history/audit.
+- Expected: optional numeric fields start empty; only an explicit value should be stored.
+- Reproduce: open `/followups/new`, leave “Affected tests” untouched, create any follow-up.
+
+#### QE-037 - “Affected tests” accepts absurd values (DONE)
+
+- Severity: Minor (validation)
+- Category: Follow-ups / Validation
+- Route: `/followups/new` and edit.
+- Actual: entering `999999999` is accepted, displayed and audited, with no upper bound or warning.
+- Expected: a sane maximum (e.g. the number of tests in scope) and/or server-side cap with a field
+  error.
+- Reproduce: create a follow-up with Affected tests `999999999`.
+
+#### QE-038 - Risk dates/status accepted in inconsistent states (DONE)
+
+- Severity: Minor (data integrity)
+- Category: Risks / Validation
+- Route: `/raid/new?kind=risks`.
+- Actual: a risk can be saved with `Target date` earlier than `Identified date`, and with
+  `Status = closed` without entering a closed date (the app silently stamps one). Neither case shows
+  a warning.
+- Expected: reject target dates before the identified date; require or clearly auto-explain the closed
+  date when closing.
+- Reproduce: create a risk with identified `2026-12-07`, target `2026-01-01`, status closed.
+
+#### QE-039 - Change history/audit shows raw keys, IDs and enum codes (DONE)
+
+- Severity: Minor (readability / governance)
+- Category: Audit, Follow-up history
+- Route: `/audit` → expand “Values”; `/followups/<id>` → Change history.
+- Actual: rows read like `Project id — → 1`, `Owner id — → 4`, `Category — → schedule`,
+  `Severity — → medium`, `Due at: 2020-01-01T16:30:00+00:00`; user IDs and snake_case keys are shown
+  instead of names and readable labels (while the page header says times are in Asia/Kolkata).
+- Expected: human-readable field labels, names for owners/projects, display enum labels, and
+  localised timestamps.
+- Reproduce: view any audit change or the created follow-up’s history.
+
+#### QE-040 - Notifications are indistinguishable duplicates (ACCEPTED)
+
+- Note: after the follow-up/blocker seed activity, notification rows show the subject line
+  (“MES-CORE staging credentials pending”, etc.); the earlier generic duplicates could not be
+  reproduced. No app change.
+
+#### QE-041 - Validation UX is inconsistent (native bubbles vs error summary) (DONE)
+
+- Severity: Minor (consistency / accessibility)
+- Category: Forms / Validation
+- Route: `/followups/new`, `/admin/users/new`, project Health “Record override” versus
+  `/projects/onboard`, `/entries/new`, `/admin/settings`.
+- Actual: some forms rely on native HTML validation (the browser bubble appears and disappears, no
+  persistent inline message or error summary); others re-render with an error summary and inline
+  messages. Examples: `/followups/new` blank focuses Project with a native bubble; the health override
+  reason shorter than 10 characters focuses the field with a native bubble; `/admin/users/new` blank
+  does the same. `/projects/onboard` and `/admin/settings` show a persistent error summary instead.
+- Expected: one consistent validation pattern with a persistent summary, inline field messages and
+  focus management, or explicit native validation with `novalidate` removed consistently.
+- Reproduce: submit `/followups/new` blank, type a 5-character override reason, or submit the new-user
+  form blank.
+
+#### QE-042 - Team leave pluralisation reads “person-day(s)” (DONE)
+
+- Severity: Trivial (copy)
+- Category: Leave calendar
+- Route: `/leaves/team`.
+- Actual: “Total planned leave: 6.0 person-day(s).”
+- Expected: “6.0 person-days” (or “1.0 person-day”) without the parenthesised suffix.
+- Reproduce: open Team leave calendar.
+
+#### QE-043 - CSV exports lack a UTF-8 BOM despite the UTF-8 claim (ACCEPTED)
+
+- Severity: Minor (interoperability)
+- Category: Reports / Export
+- Route: any `/reports/export/*.csv`.
+- Actual: the body starts directly with `entry_id,...` (no `EF BB BF`), yet the page says “Exports are
+  UTF-8 CSV”. Excel on Windows commonly mis-decodes non-ASCII text (em dashes in project names).
+- Expected: prepend a UTF-8 BOM or document the encoding/import steps.
+- Accepted: the exporter already writes `\ufeff` before the header (`app/services/exports.py`); the
+  original check decoded the response as text, which strips the BOM. Verified the raw first bytes are
+  `EF BB BF`. No change.
+
+#### QE-044 - Mobile month calendar requires hidden horizontal scrolling (DONE)
+
+- Severity: Minor (mobile usability)
+- Category: Leave calendar / Responsive
+- Route: `/leaves/team?view=month` at 375 px.
+- Actual: the 31-day table is 1,303 px wide inside a 346 px scroller; the employee column scrolls
+  away and there is no visual scroll hint or sticky first column.
+- Expected: sticky employee column and/or a scroll affordance; keep the employee name visible while
+  scrolling the dates.
+- Reproduce: resize to 375 px and open Month view.
+
+#### QE-045 - Entry “Copy to date” input has no visible label (DONE)
+
+- Severity: Minor (UX / accessibility for sighted users)
+- Category: Daily entry / Actions
+- Route: `/entries/<id>`.
+- Actual: a bare date input sits between “Add RAID” and “Copy to new draft”; its label “Copy to date”
+  exists only for assistive tech (not visible), so sighted users cannot tell what the date controls.
+- Expected: show the label (or a labelled button such as “Copy to date…”).
+- Reproduce: open any submitted entry’s action bar.
+
+#### QE-046 - Lookup “Add” shows raw framework validation errors (DONE)
+
+- Severity: Minor (validation UX)
+- Category: Administration / Lookup values
+- Route: `/admin/lookups/activity-types`, `/admin/lookups/testing-categories` → Add.
+- Actual: submitting the add form blank shows “Input should be a valid string” repeated three times;
+  an uppercase/invalid code shows “String should match pattern '^[a-z0-9_]+$'” (raw Pydantic text).
+  The form has `novalidate`, so native hints never appear. Creating a user with a whitespace-only
+  display name shows “String should have at least 1 character” instead of “Full name is required.”
+- Expected: field-level messages such as “Code is required.” and “Use lowercase letters, numbers and
+  underscores.” in the normal error summary, without internal validation-library wording.
+- Also: malformed path ids (`/projects/abc`, `/entries/abc`, `/followups/abc`, `/admin/users/abc`)
+  return a 422 page reading “Input should be a valid integer, unable to parse string as an integer”;
+  it should say the item was not found or the address is invalid.
+- Reproduce: open Activity types and press Add with the form blank, or visit `/projects/abc`.
+
+#### QE-047 - Project request errors lose every entered value (DONE)
+
+- Severity: Major (data loss)
+- Category: Project requests / Validation
+- Route: `/project-requests`.
+- Actual: requesting a project with an end date before the start date re-renders the page with a single
+  generic “Check the request details.” message, and Code, Name, Start date and Planned end date are all
+  blank, so the requester must retype everything. No field-level message identifies the problem.
+- Expected: preserve all submitted values (including the invalid ones), show the specific field error,
+  and focus the error summary.
+- Reproduce: fill all four fields with start `2026-12-20`, end `2026-12-10`, submit.
+
+#### QE-048 - Notification titles overflow and hide their actions (DONE)
+
+- Severity: Major (layout / mobile)
+- Category: Notifications / Responsive
+- Route: `/notifications` and the bell dropdown.
+- Actual: a notification whose subject contains a long unbroken string expands the list item to
+  `scrollWidth` ≈ 1,986 px inside a 1,534 px card; the text is clipped at the card edge and the
+  notification’s “Mark read” / “Open” buttons are pushed off-screen (first action at x ≈ 2,148 px on a
+  1,920 px viewport). No wrapping/word-break or min-width:0 on the flex child.
+- Expected: wrap long words (overflow-wrap:anywhere), keep the action buttons visible, and never let a
+  row exceed the card width.
+- Reproduce: create a follow-up/notification with a 300-character unbroken summary and open
+  Notifications.
+
+#### QE-049 - Login fields disable browser/password-manager autofill (ACCEPTED)
+
+- Severity: Minor (accessibility / usability)
+- Category: Authentication
+- Route: `/login`.
+- Actual: both Email and Password have `autocomplete="off"`; none of `username`, `current-password`
+  or `webauthn` is offered, so browsers and password managers cannot fill or save the credentials.
+- Expected: `autocomplete="username"` on the identifier and `current-password` on the password.
+- Accepted: the served markup already has `autocomplete="username"` and `autocomplete="current-password"`;
+  the observed `off` value came from the test browser/password-manager state, not the app. No change.
+
+#### QE-050 - Register errors are headed “Sign-in problem” (DONE)
+
+- Severity: Minor (copy)
+- Category: Registration / Validation
+- Route: `/register`.
+- Actual: every registration validation failure uses the login error banner heading
+  “Sign-in problem” and the text “Check the highlighted fields and try again.” (plus the HTTP warning
+  repeated on every attempt).
+- Expected: “Registration problem” / “Check your details” wording, with the HTTP warning shown once
+  rather than on each failed submit.
+- Reproduce: submit `/register` with a Gmail address or mismatched passwords.
+
+#### QE-051 - “Offline-ready” is claimed but there is no service worker (DONE)
+
+- Severity: Minor (feature/copy accuracy)
+- Category: Landing page / PWA
+- Route: `/login` marketing panel.
+- Actual: the panel lists “Offline-ready · WCAG 2.1 AA · Light & Dark mode”, but the tab reports zero
+  service-worker registrations and no controller; only a manifest and favicon are present, so the app
+  cannot load offline.
+- Expected: remove the “Offline-ready” claim or add a service worker and an offline fallback.
+- Reproduce: open `/login` and run `navigator.serviceWorker.getRegistrations()`.
+
+#### QE-052 - Admin per-user standard hours accept 0 (DONE)
+
+- Severity: Minor (data integrity / capacity)
+- Category: Administration / Users
+- Route: `/admin/users/new`, `/admin/users/<id>`.
+- Actual: entering `0` in Standard daily hours saves successfully (“User saved.”) and stores 0, even
+  though the app rejects 0 for the global capacity setting (QE-011) and 0 capacity makes every
+  utilization calculation divide by zero or show 0 %.
+- Expected: the same ≥ 0.5 minimum as the global setting, with a field error.
+- Reproduce: edit a user, set Standard daily hours to 0, save.
+
+#### QE-053 - Backup list is not ordered by creation time (DONE)
+
+- Severity: Trivial (clarity)
+- Category: Administration / Backups
+- Route: `/admin/backups`.
+- Actual: after “Create backup now”, the new backup (`..._115713.db`) appears third, below older
+  files (`..._102631.db`, `..._080549.db`), because the list is sorted by filename rather than by
+  created time; the flash names the file but the row is hard to find.
+- Expected: newest first, or highlight the row that was just created.
+- Reproduce: create a backup and compare timestamps with row order.
+
+#### QE-054 - Entry action labels differ across the app (DONE)
+
+- Severity: Trivial (consistency)
+- Category: Navigation / Copy
+- Route: dashboard, sidebar, entries list, week view.
+- Actual: the same action is labelled “Start today's entry” (dashboard), “New Daily Entry”
+  (sidebar), “New entry” (entries list), “Add work entry”/“Add entry” (week view), and “New daily
+  entry” (form title). “My daily activity” / “My Daily Activity” / “Daily entry” also vary in case.
+- Expected: one primary label and one capitalisation convention.
+- Reproduce: compare the four routes.
+
+#### QE-055 - Completed entry validation redirects to `/entries` (DONE)
+
+- Severity: Trivial (URL/state)
+- Category: Daily entry / Validation
+- Route: `/entries/new` → Submit entry.
+- Actual: when submission fails (e.g. overtime explanation missing), the form is re-rendered with the
+  values intact but the address bar changes to `/entries`; refresh or “back” then leads to the list,
+  not the form.
+- Expected: keep `/entries/new` (or a stable edit URL) on validation failure.
+- Reproduce: submit 11 hours against 8 capacity without an overtime explanation.
+
+#### QE-056 - Lookup editor rows have no visible field labels (DONE)
+
+- Severity: Minor (clarity)
+- Category: Administration / Lookup values
+- Route: `/admin/lookups/activity-types`, `/admin/lookups/testing-categories`.
+- Actual: each row shows a code badge, an unlabelled text input, an unlabelled number input, the
+  Active checkbox and Save. “Label for …” and “Order” exist only as visually hidden labels, so a
+  sighted admin has to infer what the text and number inputs mean. The layout has no column header.
+- Expected: show the field labels (or a header row) and keep the visually hidden copy for screen
+  readers.
+- Reproduce: open either lookup page and inspect a row.
+
+#### QE-057 - Test-metric counts accept absurd values and are unformatted (DONE)
+
+- Severity: Minor (data integrity / formatting)
+- Category: Daily entry / Test metrics
+- Route: `/entries/new`, test-metric counts.
+- Actual: planned/executed/passed each accept `999999999`; the entry is submitted and the dashboard
+  shows `Tests executed 1000000009` with no thousand separators or cap.
+- Expected: cap counts to a plausible maximum with a field error, and format large KPI numbers with
+  thousands separators.
+- Reproduce: submit a test-metric group with `999999999` for planned, executed and passed.
+
+#### QE-058 - Long unbroken names break table and header layouts (DONE)
+
+- Severity: Major (responsive / readability)
+- Category: Projects, Users, long text
+- Route: `/projects` after a 200-character single-word project name; `/admin/users/<id>` with a
+  120-character single-word display name.
+- Actual: the projects table grows to 2,153 px inside a 1,534 px scroller and pushes status/health/
+  dates off-screen; the user detail `<h1>` is 2,554 px wide and clipped; the users list scrolls to
+  1,968 px. No `overflow-wrap`/`word-break` or column max-width.
+- Expected: wrap or ellipsize long words inside their cells/headings and keep all table columns
+  reachable without a hidden horizontal scroll.
+- Reproduce: create a project named `L` × 200 or set a display name to `N` × 120, then open the list.
+
+#### QE-059 - Team dashboard shows mojibake from corrupted template encoding (DONE)
+
+- Severity: Major (visible copy defect on every dashboard)
+- Category: Dashboard / Encoding
+- Route: `/` team section.
+- Actual: the team partial renders `Showing 01 Dec 2026 â€” 07 Dec 2026`, `Missing — 5` as
+  `Missing â€” 5`, and project links as `BIO-DATA â€” Biomarker Analytics Pipeline`. The source
+  `app/templates/partials/team_dashboard.html` contains the byte sequence `�?"` in place of the em
+  dash in the date range and separators, and in the `pct('�?"')` empty-value fallback.
+- Expected: correct UTF-8 em dashes (—) in the date range, table fallbacks and project separators.
+- Reproduce: open the dashboard with the team section visible (Admin/Manager) and read the
+  “Showing …” line.
+
+#### QE-060 - Duplicate `nav-bell-badge` id in the header (DONE)
+
+- Severity: Trivial (HTML validity / a11y)
+- Category: Header / Notifications
+- Route: any page after the notification dropdown partial loads.
+- Actual: two elements share `id="nav-bell-badge"` — the visible header badge and a hidden copy inside
+  the dropdown body. Duplicate ids are invalid and make id-based updates/assistive references
+  ambiguous.
+- Expected: unique ids (or no id on the hidden copy).
+- Reproduce: after the dropdown loads, query `#nav-bell-badge` and count matches (2).
 
 ### 10.4 Resolution plan (ordered)
 
 1. **QE-001 (done):** seed distribution and dependency coverage; keep the one empty project and the
    integration test. Commit the seed fix and test.
-2. **QE-002:** deduplicate warning flashes; add a browser test with multiple failed metric groups.
-3. **QE-003:** add the team-calendar legend and accessible description; assert it in the browser suite.
-4. **QE-004:** map `pto` to `PTO` in the display label; assert in the leave tests.
-5. **QE-005:** add the Admin empty-state guidance/link; assert it with an Admin browser test.
-6. **QE-006:** no app change; document the clean-profile requirement for console capture.
-7. **QE-007:** no app change; keep the redirect behavior and its flash.
-8. **QE-008 (highest UX priority of the new items):** flip the visible theme label to the action
+2. **QE-002 (done):** deduplicate warning flashes; add a browser test with multiple failed metric groups.
+3. **QE-003 (done):** add the team-calendar legend and accessible description; assert it in the browser suite.
+4. **QE-004 (done):** map `pto` to `PTO` in the display label; assert in the leave tests.
+5. **QE-005 (done):** add the Admin empty-state guidance/link; assert it with an Admin browser test.
+6. **QE-006 (accepted):** no app change; document the clean-profile requirement for console capture.
+7. **QE-007 (accepted):** no app change; keep the redirect behavior and its flash.
+8. **QE-008 (done):** flip the visible theme label to the action
    ("Dark"/"Light"), update the static fallback, and add a toggle + reload browser test.
-9. **QE-009:** replace the scrolling legend with a wrapping/full-width legend and verify at 1440, 1280
+9. **QE-009 (done):** replace the scrolling legend with a wrapping/full-width legend and verify at 1440, 1280
    and 1024; keep 1920 unchanged.
-10. **QE-010:** return a field-level required/regex message for a blank project code; test create and
+10. **QE-010 (done):** return a field-level required/regex message for a blank project code; test create and
     edit forms.
-11. **QE-011:** confirm the intended zero-capacity policy; if 0 is not supported, enforce a positive
+11. **QE-011 (done):** confirm the intended zero-capacity policy; if 0 is not supported, enforce a positive
     minimum and test settings save + new-entry defaults.
-12. **QE-012/QE-013:** no blocking change; document the activity-feed/approved-metric distinction and
+12. **QE-012/QE-013 (accepted):** no blocking change; document the activity-feed/approved-metric distinction and
     keep the ARIA decals as the accessibility baseline.
 13. **QE-014 (done):** fixed the header and desktop sidebar to the viewport, reserved their space in the
     document flow, added scroll padding and print resets, and added a scroll regression test. Recheck
     natively at 1920×1080 after a hard reload and in the 960 drawer.
-14. **QE-015:** move the paired Team submission status + Capacity exceptions cards below the last
-    team chart and add a DOM-order/row-count browser test. (Not implemented; awaiting the owner's
-    section-10 go-ahead.)
-15. **QE-016:** introduce the native `<details>` collapsible-card macro and apply it to every
+14. **QE-015 (done):** move the paired Team submission status + Capacity exceptions cards below the last
+    team chart and add a DOM-order/row-count browser test.
+15. **QE-016 (done):** introduce the native `<details>` collapsible-card macro and apply it to every
     non-chart dashboard section; add keyboard, persistence, light/dark accessibility and console
-    tests. (Not implemented.)
-16. **QE-017 (after QE-015/016 are agreed):** reorder both dashboards into one contiguous Charts region
+    tests.
+16. **QE-017 (done):** reorder both dashboards into one contiguous Charts region
     and one contiguous Details region, with every Details section closed by default and clear
-    title/count/Show-Hide headers. No code change has been made for this item.
-17. **QE-018:** scope the team effort and automation-velocity chart series to the selected project;
+    title/count/Show-Hide headers.
+17. **QE-018 (done):** scope the team effort and automation-velocity chart series to the selected project;
     add a multi-project-entry test comparing chart values to SQL.
-18. **QE-019:** keep a selected project visible in the dropdown or reject/clear incompatible
+18. **QE-019 (done):** keep a selected project visible in the dropdown or reject/clear incompatible
     health/status filters; test the mixed state.
-19. **QE-020:** seed phase ids on project work or suppress the phase filter when no phase-tagged data
+19. **QE-020 (done):** seed phase ids on project work or suppress the phase filter when no phase-tagged data
     exists; assert a non-zero phase result.
-20. **QE-021:** add an exact-date state to the team period selector and keep UI state consistent with
+20. **QE-021 (done):** add an exact-date state to the team period selector and keep UI state consistent with
     the query.
-21. **QE-022:** rename the over-capacity KPI or expose both entry and engineer counts; align the team
-    summary wording.
+21. **QE-022 (done):** expose both entry and engineer counts and align the team summary wording.
+22. **QE-023 (done):** allow KPI help tooltips to overflow the card, keep edge cards aligned inside the
+    main column, and raise the hovered card above neighbours; add a hover/focus regression test.
+23. **QE-024 (done):** update the personal date-range label live from the period/date controls and add
+    a browser test for pre-submit feedback.
+24. **QE-025 (done):** version local CSS/JS URLs from asset mtimes and assert every asset carries `?v=`
+    in the browser suite.
+25. **QE-026 (done):** add info icons/tooltips to tests executed, pass rate and failure rate; assert
+    each card owns one help control.
+26. **QE-027 (done):** backfill daily project snapshots on project-dashboard load, replace same-day
+    manual snapshots, and assert multi-point progress charts.
+27. **QE-028 (done):** replace near-identical chart blues with semantic colours, dashed/diamond planned
+    lines, distinct markers, semantic pie colours and extra right-axis padding; add colour regression
+    coverage in light and dark modes.
+28. **QE-029 (done):** format pie tooltips as `Label: value (percent%)` and add a browser assertion.
+29. **QE-030 (done):** add the same `series: value` separator to axis/line/bar tooltips and assert a
+    line-chart tooltip in the browser suite.
+30. **QE-031 (done):** use the primary text colour for the risk-matrix total and assert dark-mode
+    contrast.
+31. **QE-032 (done):** allow ECharts tooltip inline styles in the CSP without relaxing script-src, and
+    assert chart-tooltip console cleanliness.
+32. **QE-033 (done):** add the optional mobile field/migration, My Profile page and account-menu link,
+    with browser and integration tests.
+33. **QE-034 (done):** separate filter validity from export permission; keep export buttons visible and show
+    only the date error, with tests for malformed and reversed ranges as Admin.
+34. **QE-035 (done):** replace the raw setting keys with human help text.
+35. **QE-036/QE-037 (done):** remove the `1` default from Affected tests and cap the value server-side.
+36. **QE-038 (done):** validate target date against identified date and require an explicit closed date or a
+    clear auto-close rule.
+37. **QE-039 (done):** render human field labels, names instead of IDs and display enum labels in audit and
+    change-history details; format timestamps consistently.
+38. **QE-041 (done):** adopt one validation pattern across forms (persistent summary + inline messages), or
+    remove native-only validation where server messages exist.
+39. **QE-042 (done):** pluralise “person-day(s)” correctly.
+40. **QE-043 (accepted):** the CSV exporter already writes a UTF-8 BOM; the original check decoded the response as text, which strips it. No change.
+41. **QE-044 (done):** make the first calendar column sticky and add a scroll affordance on small screens.
+42. **QE-045 (done):** show the “Copy to date” label visibly.
+43. **QE-046 (done):** use friendly lookup field errors and remove the raw Pydantic wording.
+44. **QE-047 (done):** preserve project-request values on error and show field-level messages.
+45. **QE-048 (done):** add `min-width: 0` / `overflow-wrap: anywhere` to notification text and keep actions
+    visible; cover with a long-word browser test.
+46. **QE-049 (accepted):** the sign-in markup already has the correct autocomplete tokens; the browser/password-manager state produced the observed "off". No change.
+47. **QE-050 (done):** give registration its own error heading and dedupe the HTTP warning.
+48. **QE-051 (done):** remove the “Offline-ready” claim or add a service worker.
+49. **QE-052 (done):** enforce the ≥ 0.5 per-user hours minimum in the form and service.
+50. **QE-053 (done):** sort backups newest-first or highlight the new row.
+51. **QE-054 (done):** unify the entry action label and capitalisation.
+52. **QE-055 (done):** keep the new-entry URL on submission errors.
+53. **QE-056 (done):** show Label/Order labels (or a header row) in the lookup editors.
+54. **QE-057 (done):** cap test-metric counts and add thousands separators for large KPI figures.
+55. **QE-058 (done):** wrap/ellipsize long unbroken names in projects/users tables and headings.
+56. **QE-059 (done):** repair the `team_dashboard.html` encoding (em dashes and empty-value fallback).
+57. **QE-060 (done):** give the hidden notification badge a unique id.
 
 ### 10.5 Retest and exit criteria
 
@@ -524,6 +1053,27 @@ before deleting the QE chart entry (`backups/daily-tracker_pre-qe-cleanup_202612
   deactivated; QE risk/follow-up archived; QE activity type deactivated; QE holiday removed; the QE
   chart entry (id 170) deleted after the pre-cleanup backup; `QE-REQ-2026` project created for the
   workflow test and left Active; entry 42 was returned and resubmitted during the earlier pass.
+
+Second manual review round (Browse-only: route/layout/visual, functional/edge data, accessibility,
+responsive and performance passes):
+
+- Backend gate: `scripts/test.ps1 -SkipSeed -SkipBrowser` → **503 passed, 100.00% coverage**, lint,
+  format and mypy clean.
+- Browser suite after Section 11 fixes: 104 tests incl. the Axe light/dark sweep. Added Section 11
+  browser tests for the team-dashboard encoding, notification long-word wrapping/actions, long project
+  names, settings/lookup copy, the false reports permission warning, project-request value retention,
+  readable follow-up errors, and the unique notification badge id.
+- Integration coverage added for report filter validity, UTF-8 team copy, follow-up defaults/caps,
+  risk date validation, per-user hours, friendly lookup/user/422 messages, audit value formatting,
+  metric caps and the new-entry validation URL.
+- Manual checks after fixes: team dashboard shows `Showing … — …` with no mojibake; long notification
+  subject wraps and keeps Mark read/Open on screen; 200-character project names and 120-character user
+  names wrap instead of widening tables/headings; settings no longer print raw keys; lookup rows show
+  Label/Order; reports invalid dates say “Fix the filters” instead of a permission error; project
+  request preserves all four fields on error; risk target-before-identified is rejected; admin user
+  hours 0 is rejected; lookup blank shows “Code is required.”/“Label is required.”; audit Values shows
+  project codes, user names, enum labels and localised dates; backups list newest-first; team leave
+  reads “person-days”.
 
 ### 10.6 Remaining QE coverage gaps (not defects)
 

@@ -6,6 +6,6 @@
   "allowed_missing": [],
   "allowed_fields_missing": [],
   "expected_server_errors": [
-    ["POST", 503, "/entries"]
+    ["POST", 503, "/entries/new"]
   ]
 }

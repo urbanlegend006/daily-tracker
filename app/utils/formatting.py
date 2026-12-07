@@ -54,3 +54,72 @@ def text(value: object, empty: str = "—") -> str:
     if value is None or value == "":
         return empty
     return str(value)
+
+
+def number(value: object) -> str:
+    if isinstance(value, bool):
+        return str(value)
+    if isinstance(value, int):
+        return f"{value:,}"
+    return str(value)
+
+
+ENUM_KEYS = {
+    "status",
+    "category",
+    "severity",
+    "priority",
+    "review_status",
+    "root_cause_status",
+    "job_function",
+    "execution_type",
+    "health",
+    "day_status",
+    "entry_status",
+    "work_status",
+    "account_status",
+    "project_role",
+    "leave_type",
+    "day_portion",
+}
+
+
+def audit_value(
+    value: object,
+    key: str | None = None,
+    users: dict[int, str] | None = None,
+    projects: dict[int, str] | None = None,
+) -> object:
+    """Render an audit value as a label/name/date instead of a raw id or enum code."""
+    if value is None or value == "":
+        return "—"
+    if isinstance(value, bool):
+        return "Yes" if value else "No"
+    if key:
+        if key == "project_id" and projects:
+            try:
+                numeric = int(str(value))
+            except (TypeError, ValueError):
+                numeric = None
+            return projects.get(numeric, value) if numeric is not None else value
+        if key.endswith("_id") and users:
+            try:
+                numeric = int(str(value))
+            except (TypeError, ValueError):
+                numeric = None
+            return users.get(numeric, value) if numeric is not None else value
+        if key.endswith("_date"):
+            try:
+                return fmt_date(date.fromisoformat(str(value)[:10]))
+            except ValueError:
+                pass
+        if key.endswith("_at") or key.endswith("_time"):
+            try:
+                parsed = datetime.fromisoformat(str(value))
+            except ValueError:
+                parsed = None
+            if parsed is not None:
+                return fmt_datetime(parsed)
+        if key in ENUM_KEYS and isinstance(value, str):
+            return value.replace("_", " ").capitalize()
+    return value

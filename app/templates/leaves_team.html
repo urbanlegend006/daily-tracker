@@ -68,14 +68,15 @@
     <span class="fw-semibold ms-2">{{ matrix.period_label }}</span>
   </div>
   <div class="small text-secondary">
-    Total planned leave: <strong>{{ matrix.total_person_days }}</strong> person-day(s)
+    Total planned leave: <strong>{{ matrix.total_person_days }}</strong> {% if matrix.total_person_days|float == 1 %}person-day{% else %}person-days{% endif %}
   </div>
 </div>
 
 <section class="card shadow-sm">
   {% if matrix.rows %}
+  <p class="small text-secondary px-3 pt-3 mb-0 d-lg-none">Scroll horizontally to see the full month. The employee column stays visible.</p>
   <div class="table-responsive">
-    <table class="table table-bordered table-sm align-middle mb-0">
+    <table class="table table-bordered table-sm align-middle mb-0 team-leave-table">
       <thead>
         <tr>
           <th scope="col" class="text-nowrap">Employee</th>

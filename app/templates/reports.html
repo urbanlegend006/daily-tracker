@@ -7,6 +7,7 @@
 <p class="text-secondary">Exports are UTF-8 CSV with ISO dates and respect the filters below and your access scope. Column definitions are in the CSV data dictionary.</p>
 {% if not can_export %}<p class="alert alert-info">Your current role cannot export CSV files. {{ role_access_help }}</p>{% endif %}
 {{ error_summary(errors) }}
+{% if can_export and not filters_valid %}<p class="alert alert-info">Fix the filters above, then export.</p>{% endif %}
 {% set q = query %}
 {% set export_query = q|dictsort|selectattr('1')|list %}
 <form class="card card-body shadow-sm mb-3" method="get" action="/reports" data-reports-form data-applied="{{ export_query|urlencode }}">
@@ -25,10 +26,10 @@
     <tbody>{% for key, spec in datasets.items() %}<tr>
       <th scope="row">{{ spec.title }}</th><td class="small">{{ spec.description }} ({{ spec.header|length }} columns)</td>
       <td class="small">{{ filter_support.get(key, 'Project scope') }}</td>
-      <td class="text-end">{% if can_export %}<a class="btn btn-sm btn-outline-success export-link" href="/reports/export/{{ key }}.csv?{{ export_query|urlencode }}" data-export-href="/reports/export/{{ key }}.csv?{{ export_query|urlencode }}"><i class="bi bi-download" aria-hidden="true"></i> Export CSV</a>{% else %}<span class="small text-secondary">Export not permitted</span>{% endif %}</td>
+      <td class="text-end">{% if can_export and filters_valid %}<a class="btn btn-sm btn-outline-success export-link" href="/reports/export/{{ key }}.csv?{{ export_query|urlencode }}" data-export-href="/reports/export/{{ key }}.csv?{{ export_query|urlencode }}"><i class="bi bi-download" aria-hidden="true"></i> Export CSV</a>{% elif can_export %}<span class="small text-secondary">Fix filters to export</span>{% else %}<span class="small text-secondary">Export not permitted</span>{% endif %}</td>
     </tr>{% endfor %}</tbody>
   </table></div>
 </section>
 <p class="small text-secondary mt-2">Utilization and effort exports summarise reportable entries (Submitted, Reviewed and Locked) in the date range. Other exports include every status you can see. Only the supported filters listed above affect each dataset.</p>
 {% endblock %}
-{% block scripts %}<script src="/static/js/reports.js"></script>{% endblock %}
+{% block scripts %}<script src="/static/js/reports.js?v={{ asset_version }}"></script>{% endblock %}

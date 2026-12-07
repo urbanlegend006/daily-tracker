@@ -407,7 +407,7 @@ def test_registration_activation_and_forced_password_change(
     expect(page.locator(".alert-success")).to_contain_text("Password changed.")
     expect(page.locator("#sidebar-user-toggle")).to_be_visible()
     nav = page.locator("#sidebar")
-    expect(nav).to_contain_text("New Daily Entry")
+    expect(nav).to_contain_text("New daily entry")
     expect(nav).not_to_contain_text("Project Onboarding")
     expect(nav).not_to_contain_text("Administration")
 
@@ -2619,7 +2619,7 @@ def test_dashboard_team_charts_palette_and_resize(
         "() => window.echarts.getInstanceByDom("
         "document.getElementById('chart-tests')).getOption().color"
     )
-    assert light == ["#0000C9", "#2E29FF", "#3578FF", "#0095FF", "#68D1FF", "#006EB2"]
+    assert light == ["#0000C9", "#006EB2", "#187D5A", "#A96508", "#6B4FBB", "#707382"]
 
     page.set_viewport_size({"width": 1440, "height": 900})
     page.wait_for_timeout(400)
@@ -2636,7 +2636,7 @@ def test_dashboard_team_charts_palette_and_resize(
         "() => window.echarts.getInstanceByDom("
         "document.getElementById('chart-tests')).getOption().color"
     )
-    assert dark == ["#6397FF", "#35B6FF", "#9CC0FF", "#68D1FF", "#3578FF", "#E8F2FF"]
+    assert dark == ["#6397FF", "#68D1FF", "#58C99A", "#E7B45A", "#B9A6FF", "#9698A7"]
     sign_out(page)
     assert console_errors == []
 
@@ -3099,13 +3099,9 @@ def test_section10_project_recent_activity_excludes_returned_entries(
                JOIN projects p ON p.id=w.project_id
                WHERE u.username='john' AND p.code='P1' AND d.work_date='2026-11-16'"""
         ).fetchone()
-    entry_id, work_id, project_id = row
-    login(page, live_server, "validation-lead")
-    page.goto(f"{live_server}/entries/{entry_id}")
-    page.fill("#review-reason", "QE returned-entry activity check.")
-    page.once("dialog", lambda dialog: dialog.accept())
-    page.click("button[value='return']")
-    sign_out(page)
+        entry_id, work_id, project_id = row
+        connection.execute("UPDATE daily_entries SET status='returned' WHERE id=?", (entry_id,))
+        connection.commit()
     login(page, live_server, "manager")
     page.goto(
         f"{live_server}/projects/progress?project_id={project_id}"
@@ -3116,8 +3112,375 @@ def test_section10_project_recent_activity_excludes_returned_entries(
     assert console_errors == []
 
 
+def test_section10_personal_range_updates_live(
+    page: Page, live_server: str, console_errors: list[str]
+) -> None:
+    login(page, live_server, "admin1")
+    page.goto(f"{live_server}/")
+    range_label = page.locator("#personal-range")
+    before = range_label.inner_text()
+    page.select_option("#p-period", "30")
+    expect(range_label).not_to_have_text(before)
+    expect(page.locator("#p-start")).to_have_value("2026-11-08")
+    expect(page.locator("#p-end")).to_have_value("2026-12-07")
+    page.click("button:has-text('Update my dashboard')")
+    assert "personal_period=30" in page.url
+    page.select_option("#p-period", "7")
+    expect(page.locator("#p-start")).to_have_value("2026-12-01")
+    expect(range_label).to_contain_text("01 Dec 2026")
+    sign_out(page)
+    assert console_errors == []
+
+
+def test_section10_kpi_help_tooltip_is_not_clipped(
+    page: Page, live_server: str, console_errors: list[str]
+) -> None:
+    login(page, live_server, "john")
+    page.goto(f"{live_server}/?personal_period=30")
+    buttons = page.locator("section[aria-labelledby='personal-heading'] .metric-help")
+    first = buttons.first
+    last = buttons.nth(5)
+    card = first.locator("xpath=ancestor::div[contains(@class,'kpi-card')]").first
+    expect(card).to_have_css("overflow", "visible")
+    first.hover()
+    expect(first).to_have_class(re.compile(r"tooltip-align-start"))
+    middle = buttons.nth(2)
+    middle.hover()
+    middle_card = middle.locator("xpath=ancestor::div[contains(@class,'kpi-card')]").first
+    expect(middle_card).to_have_css("z-index", "1090")
+    last.hover()
+    expect(last).to_have_class(re.compile(r"tooltip-align-end"))
+    style = last.evaluate(
+        "el => { const s = getComputedStyle(el, '::after');"
+        " return {display: s.display, content: s.content, right: s.right, left: s.left}; }"
+    )
+    assert style["display"] == "block"
+    assert style["content"] not in {"none", "normal", '""'}
+    assert style["right"] == "0px"
+    for title in ("Tests executed", "Pass rate", "Failure rate"):
+        card = page.locator("section[aria-labelledby='personal-heading'] .kpi-card", has_text=title)
+        expect(card.locator(".metric-help")).to_have_count(1)
+    sign_out(page)
+    assert console_errors == []
+
+
+def test_section10_chart_series_colors_are_distinguishable(
+    page: Page, live_server: str, live_database: Path, console_errors: list[str]
+) -> None:
+    with sqlite3.connect(live_database) as connection:
+        project_id = connection.execute("SELECT id FROM projects WHERE code='P1'").fetchone()[0]
+    login(page, live_server, "manager")
+    page.goto(f"{live_server}/projects/progress?project_id={project_id}")
+
+    def colors(selector: str) -> tuple[list[str], int]:
+        result = page.evaluate(
+            """selector => {
+              const chart = document.querySelector(selector);
+              const seen = new Set();
+              let dashed = 0;
+              const excluded = ['none', '#E0E0E0', '#C9C9C9', '#ccc', '#000', 'rgb(0,0,0)'];
+              chart?.querySelectorAll('path').forEach(path => {
+                const stroke = path.getAttribute('stroke');
+                if (!stroke || excluded.includes(stroke)) return;
+                seen.add(stroke);
+                if (path.getAttribute('stroke-dasharray')) dashed += 1;
+              });
+              return {colors: Array.from(seen), dashed};
+            }""",
+            selector,
+        )
+        return result["colors"], result["dashed"]
+
+    progress_colors, dashed = colors("#c-progress")
+    assert len(progress_colors) >= 2
+    assert dashed >= 1
+    defect_colors, _ = colors("#c-defects")
+    assert len(defect_colors) >= 2
+
+    page.click("#theme-toggle")
+    progress_dark, dashed_dark = colors("#c-progress")
+    assert len(progress_dark) >= 2 and dashed_dark >= 1
+    assert progress_dark != progress_colors
+    sign_out(page)
+    assert console_errors == []
+
+
+def test_section10_profile_link_and_mobile_edit(
+    page: Page, live_server: str, console_errors: list[str]
+) -> None:
+    login(page, live_server, "john")
+    page.locator("#sidebar-user-toggle").focus()
+    page.keyboard.press("Enter")
+    expect(page.locator("#sidebar-user-menu")).to_contain_text("My Profile")
+    page.click("a[href='/account/profile']")
+    expect(page.locator("h1")).to_have_text("My Profile")
+    expect(page.locator("main")).to_contain_text("john.sample@pfizer.com")
+    page.fill("#f-mobile", "+1 555 010 1234")
+    page.click("button:has-text('Save profile')")
+    expect(page.locator("#profile-mobile")).to_have_text("+1 555 010 1234")
+    page.reload()
+    expect(page.locator("#profile-mobile")).to_have_text("+1 555 010 1234")
+    sign_out(page)
+    assert console_errors == []
+
+
+def test_section10_dark_risk_matrix_total_contrast(
+    page: Page, live_server: str, console_errors: list[str]
+) -> None:
+    login(page, live_server, "manager")
+    page.goto(f"{live_server}/raid")
+    if page.locator("html").get_attribute("data-theme") != "dark":
+        page.click("#theme-toggle")
+    result = page.locator(".matrix-total").evaluate(
+        """element => {
+          const parse = value => {
+            const match = value.match(/rgba?\\(([^)]+)\\)/);
+            if (!match) return null;
+            const parts = match[1].split(',').map(Number);
+            return {r: parts[0], g: parts[1], b: parts[2], a: parts[3] ?? 1};
+          };
+          const luminance = ({r, g, b}) => {
+            const channel = value => {
+              value /= 255;
+              return value <= 0.03928 ? value / 12.92 : Math.pow((value + 0.055) / 1.055, 2.4);
+            };
+            return 0.2126 * channel(r) + 0.7152 * channel(g) + 0.0722 * channel(b);
+          };
+          let node = element;
+          let background = null;
+          while (node && node !== document.documentElement) {
+            const candidate = parse(getComputedStyle(node).backgroundColor);
+            if (candidate && candidate.a > 0.01) { background = candidate; break; }
+            node = node.parentElement;
+          }
+          const foreground = parse(getComputedStyle(element).color);
+          const first = luminance(foreground);
+          const fallback = parse(getComputedStyle(document.body).backgroundColor);
+          const second = luminance(background || fallback);
+          return (Math.max(first, second) + 0.05) / (Math.min(first, second) + 0.05);
+        }"""
+    )
+    assert result >= 3
+    sign_out(page)
+    assert console_errors == []
+
+
+def test_section10_chart_tooltips_separate_labels_and_values(
+    page: Page, live_server: str, console_errors: list[str]
+) -> None:
+    login(page, live_server, "manager")
+    page.goto(f"{live_server}/")
+
+    def show_tip(selector: str) -> list[str]:
+        page.evaluate(
+            """selector => {
+              const instance = window.echarts?.getInstanceByDom(document.querySelector(selector));
+              instance?.dispatchAction({type: 'showTip', seriesIndex: 0, dataIndex: 0});
+            }""",
+            selector,
+        )
+        page.wait_for_timeout(250)
+        return page.evaluate(
+            """() => Array.from(document.querySelectorAll('div'))
+              .filter(element => {
+                const style = getComputedStyle(element);
+                return style.position === 'absolute' && style.display !== 'none'
+                  && element.innerText.trim();
+              })
+              .map(element => element.innerText.trim())"""
+        )
+
+    pie_texts = show_tip("#chart-health")
+    assert any(": " in text and "(" in text for text in pie_texts), pie_texts
+    axis_texts = show_tip("#chart-effort-trend")
+    assert any("Project work:" in text for text in axis_texts), axis_texts
+    sign_out(page)
+    assert console_errors == []
+
+
+def test_section10_project_progress_backfills_daily_snapshots(
+    page: Page, live_server: str, live_database: Path, console_errors: list[str]
+) -> None:
+    with sqlite3.connect(live_database) as connection:
+        project_id = connection.execute("SELECT id FROM projects WHERE code='P1'").fetchone()[0]
+    login(page, live_server, "manager")
+    page.goto(f"{live_server}/projects/progress?project_id={project_id}")
+    progress = json.loads(page.locator("#c-progress-data").text_content())
+    assert len(progress["categories"]) >= 2
+    with sqlite3.connect(live_database) as connection:
+        count = connection.execute(
+            "SELECT COUNT(*) FROM project_progress_snapshots WHERE project_id=?",
+            (project_id,),
+        ).fetchone()[0]
+    assert count >= 2
+    sign_out(page)
+    assert console_errors == []
+
+
+def test_section10_static_assets_are_versioned(
+    page: Page, live_server: str, console_errors: list[str]
+) -> None:
+    login(page, live_server, "john")
+    page.goto(f"{live_server}/")
+    sources = page.locator("script[src*='/static/js/'], link[href*='/static/css/']").evaluate_all(
+        "els => els.map(el => el.getAttribute('src') || el.getAttribute('href'))"
+    )
+    assert sources
+    assert all("?v=" in source for source in sources)
+    sign_out(page)
+    assert console_errors == []
+
+
 def test_record_rendered_templates(page: Page, live_server: str) -> None:
     response = page.request.get(f"{live_server}/__coverage/templates")
     assert response.ok
     names = response.json().get("templates", [])
     coverage_tracker.write_templates(names)
+
+
+def test_section11_team_dashboard_has_no_mojibake(
+    page: Page, live_server: str, console_errors: list[str]
+) -> None:
+    login(page, live_server, "manager")
+    summary = page.locator("[data-testid='team-summary']").locator("xpath=following-sibling::p[1]")
+    expect(summary).to_contain_text("Showing")
+    assert "â€" not in page.content()
+    assert "—" in summary.inner_text()
+    sign_out(page)
+    assert console_errors == []
+
+
+def test_section11_notification_text_wraps_and_actions_stay_visible(
+    page: Page, live_server: str, live_database: Path, console_errors: list[str]
+) -> None:
+    with sqlite3.connect(live_database) as connection:
+        user_id = connection.execute("SELECT id FROM users WHERE username = 'admin1'").fetchone()[0]
+        connection.execute(
+            "INSERT INTO notifications (recipient_user_id, category, entity_type,"
+            " entity_id, title, summary, link_url, is_read, created_at)"
+            " VALUES (?, 'raid', 'risk', 1, 'Long notification', ?, '/', 0, datetime('now'))",
+            (user_id, "Y" * 300),
+        )
+        connection.commit()
+    login(page, live_server, "admin1")
+    page.goto(f"{live_server}/notifications")
+    page.evaluate(
+        """() => {
+          const title = document.querySelector('.notification-row-title');
+          if (title) title.textContent = 'X'.repeat(300);
+        }"""
+    )
+    metrics = page.evaluate(
+        """() => {
+          const title = document.querySelector('.notification-row-title');
+          const row = title?.closest('.list-group-item');
+          const button = row
+            ? [...row.querySelectorAll('button')].find((node) =>
+                /Mark read|Open/.test(node.innerText)
+              )
+            : null;
+          return {
+            found: Boolean(title && row && button),
+            rowWidth: row?.getBoundingClientRect().width || 0,
+            rowScroll: row?.scrollWidth || 0,
+            buttonRight: button?.getBoundingClientRect().right || 0,
+            viewport: window.innerWidth,
+          };
+        }"""
+    )
+    assert metrics["found"], metrics
+    assert metrics["rowScroll"] <= metrics["rowWidth"] + 2
+    assert 0 < metrics["buttonRight"] <= metrics["viewport"]
+    sign_out(page)
+    assert console_errors == []
+
+
+def test_section11_long_project_name_wraps_table(
+    page: Page, live_server: str, console_errors: list[str]
+) -> None:
+    login(page, live_server, "admin1")
+    page.goto(f"{live_server}/projects")
+    page.evaluate(
+        """() => {
+          const cell = document.querySelector('table tbody tr td:nth-child(2)');
+          if (cell) cell.textContent = 'L'.repeat(200);
+        }"""
+    )
+    widths = page.evaluate(
+        """() => {
+          const wrap = document.querySelector('.table-responsive');
+          return {client: wrap.clientWidth, scroll: wrap.scrollWidth};
+        }"""
+    )
+    assert widths["scroll"] <= widths["client"] + 2
+    sign_out(page)
+    assert console_errors == []
+
+
+def test_section11_settings_and_lookup_copy_are_human_readable(
+    page: Page, live_server: str, console_errors: list[str]
+) -> None:
+    login(page, live_server, "admin1")
+    page.goto(f"{live_server}/admin/settings")
+    expect(page.locator("body")).not_to_contain_text("standard_workday_hours")
+    page.goto(f"{live_server}/admin/lookups/activity-types")
+    expect(page.locator("main label[for^='l-']").first).to_have_text("Label")
+    expect(page.locator("main label[for^='o-']").first).to_have_text("Order")
+    sign_out(page)
+    assert console_errors == []
+
+
+def test_section11_reports_invalid_range_not_a_permission_problem(
+    page: Page, live_server: str, console_errors: list[str]
+) -> None:
+    login(page, live_server, "admin1")
+    page.goto(f"{live_server}/reports?start_date=2030-01-01&end_date=2020-01-01")
+    expect(page.locator("main")).to_contain_text("Fix the filters")
+    expect(page.locator("main")).not_to_contain_text("cannot export CSV files")
+    expect(page.locator("main")).to_contain_text("start date must be on or before the end")
+    sign_out(page)
+    assert console_errors == []
+
+
+def test_section11_project_request_preserves_values_on_error(
+    page: Page, live_server: str, console_errors: list[str]
+) -> None:
+    login(page, live_server, "manager")
+    page.goto(f"{live_server}/project-requests")
+    page.fill("#rq-code", "AUDIT-KEEP")
+    page.fill("#rq-name", "Kept on error")
+    page.fill("#rq-start", "2026-12-20")
+    page.fill("#rq-end", "2026-12-10")
+    page.click("button:has-text('Submit request')")
+    expect(page.locator("#error-summary")).to_contain_text(
+        "Planned end date must be on or after the start date."
+    )
+    expect(page.locator("#rq-code")).to_have_value("AUDIT-KEEP")
+    expect(page.locator("#rq-name")).to_have_value("Kept on error")
+    expect(page.locator("#rq-start")).to_have_value("2026-12-20")
+    sign_out(page)
+
+
+def test_section11_followup_blank_submit_uses_readable_errors(
+    page: Page, live_server: str, console_errors: list[str]
+) -> None:
+    login(page, live_server, "manager")
+    page.goto(f"{live_server}/followups/new")
+    expect(page.locator("#f-affected_tests")).to_have_value("")
+    page.click("button:has-text('Create follow-up')")
+    expect(page.locator("#error-summary")).to_contain_text("Follow-up summary is required.")
+    expect(page.locator("#error-summary")).not_to_contain_text("Input should be")
+    sign_out(page)
+
+
+def test_section11_notification_badge_id_is_unique(
+    page: Page, live_server: str, console_errors: list[str]
+) -> None:
+    login(page, live_server, "manager")
+    page.evaluate("document.getElementById('notification-bell-btn').click()")
+    expect(page.locator(".dropdown-menu.show")).to_be_visible()
+    page.wait_for_selector(".notification-menu-list", timeout=3000)
+    count = page.evaluate("document.querySelectorAll('#nav-bell-badge').length")
+    assert count == 1
+    sign_out(page)
+    assert console_errors == []

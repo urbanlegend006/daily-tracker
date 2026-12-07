@@ -20,7 +20,7 @@
     </section>
     {% if can_override_health %}
     <section class="card shadow-sm border-warning"><div class="card-header bg-white"><h2 class="h6 mb-0"><i class="bi bi-shield-lock" aria-hidden="true"></i> Override health</h2></div>
-      <form class="card-body row g-2" method="post" action="/projects/{{ project.id }}/health-override">
+      <form class="card-body row g-2" method="post" action="/projects/{{ project.id }}/health-override" novalidate>
         <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
         {{ select('health', 'Override health', choices.PROJECT_HEALTH, hf, fe, required=true, col='col-md-4') }}
         {{ input('reason', 'Reason (10+ characters)', hf, fe, required=true, col='col-md-8', attrs='minlength="10" maxlength="1000"') }}

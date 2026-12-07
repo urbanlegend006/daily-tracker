@@ -129,7 +129,7 @@
     row.append(field("Execution type", selectControl("execution_type", options.executionTypes || [], data.execution_type || "manual"), "col-sm-4"));
     row.append(field("Test suite", inputControl("test_suite", data.test_suite, "text", { maxlength: 120, placeholder: "e.g. Smoke / API suite" }), "col-sm-4"));
     CORE_COUNTS.forEach((name) => {
-      const input = inputControl(name, data[name] ?? 0, "number", { min: 0, step: 1, inputmode: "numeric" });
+      const input = inputControl(name, data[name] ?? 0, "number", { min: 0, max: 1_000_000, step: 1, inputmode: "numeric" });
       input.classList.add("metric-count");
       row.append(field(countLabels[name] || name, input, "col-6 col-sm-4 col-md"));
     });
@@ -143,7 +143,7 @@
     extraGrid.append(field("Feature", inputControl("feature", data.feature, "text", { maxlength: 120 }), "col-sm-4"));
     extraGrid.append(field("Component", inputControl("component", data.component, "text", { maxlength: 120 }), "col-sm-4"));
     extraFields.forEach((name) => {
-      const input = inputControl(name, data[name] ?? 0, "number", { min: 0, step: 1, inputmode: "numeric" });
+      const input = inputControl(name, data[name] ?? 0, "number", { min: 0, max: 1_000_000, step: 1, inputmode: "numeric" });
       input.classList.add("metric-count");
       extraGrid.append(field(countLabels[name] || name, input, "col-6 col-md-3"));
     });
@@ -417,8 +417,8 @@
     }
     (options.countFields || []).forEach((name) => {
       const raw = ownValue(group, name);
-      if (raw !== "" && (!Number.isInteger(Number(raw)) || Number(raw) < 0)) {
-        problems.push(`${countLabels[name]} must be a whole number of zero or more.`);
+      if (raw !== "" && (!Number.isInteger(Number(raw)) || Number(raw) < 0 || Number(raw) > 1_000_000)) {
+        problems.push(`${countLabels[name]} must be a whole number between 0 and 1,000,000.`);
       }
     });
     group.querySelector(".metric-check").textContent = problems.join(" ");

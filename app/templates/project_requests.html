@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "_macros.html" import empty %}
+{% from "_macros.html" import empty, error_summary %}
 {% block title %}Project requests{% endblock %}
 {% block content %}
 <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-3">
@@ -11,20 +11,22 @@
   <a class="btn btn-outline-secondary" href="/projects">Back to projects</a>
 </div>
 
+{{ error_summary(errors) }}
+
 <section class="card shadow-sm mb-4" aria-labelledby="new-request-heading">
   <div class="card-header bg-white"><h2 class="h5 mb-0" id="new-request-heading">New project request</h2></div>
   <form class="card-body row g-3" method="post" action="/project-requests">
     <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-    <div class="col-md-4"><label class="form-label" for="rq-code">Code</label><input class="form-control" id="rq-code" name="code" maxlength="32" required></div>
-    <div class="col-md-8"><label class="form-label" for="rq-name">Name</label><input class="form-control" id="rq-name" name="name" maxlength="200" required></div>
-    <div class="col-md-6"><label class="form-label" for="rq-start">Start date</label><input class="form-control" type="date" id="rq-start" name="start_date" required></div>
-    <div class="col-md-6"><label class="form-label" for="rq-end">Planned end date</label><input class="form-control" type="date" id="rq-end" name="planned_end_date" required></div>
+    <div class="col-md-4"><label class="form-label" for="rq-code">Code</label><input class="form-control" id="rq-code" name="code" maxlength="32" value="{{ form.get('code', '') }}" required></div>
+    <div class="col-md-8"><label class="form-label" for="rq-name">Name</label><input class="form-control" id="rq-name" name="name" maxlength="200" value="{{ form.get('name', '') }}" required></div>
+    <div class="col-md-6"><label class="form-label" for="rq-start">Start date</label><input class="form-control" type="date" id="rq-start" name="start_date" value="{{ form.get('start_date', '') }}" required></div>
+    <div class="col-md-6"><label class="form-label" for="rq-end">Planned end date</label><input class="form-control" type="date" id="rq-end" name="planned_end_date" value="{{ form.get('planned_end_date', '') }}" required></div>
     <div class="col-12">
       <details>
         <summary class="text-primary fw-semibold small">More details (optional)</summary>
         <div class="row g-3 mt-1">
-          <div class="col-12"><label class="form-label" for="rq-desc">Description</label><textarea class="form-control" id="rq-desc" name="description" rows="2" maxlength="8000"></textarea></div>
-          <div class="col-12"><label class="form-label" for="rq-reason">Reason</label><input class="form-control" id="rq-reason" name="reason" maxlength="500"></div>
+          <div class="col-12"><label class="form-label" for="rq-desc">Description</label><textarea class="form-control" id="rq-desc" name="description" rows="2" maxlength="8000">{{ form.get('description', '') }}</textarea></div>
+          <div class="col-12"><label class="form-label" for="rq-reason">Reason</label><input class="form-control" id="rq-reason" name="reason" maxlength="500" value="{{ form.get('reason', '') }}"></div>
         </div>
       </details>
     </div>

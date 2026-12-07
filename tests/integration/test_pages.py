@@ -222,7 +222,7 @@ def test_engineers_cannot_reach_lead_and_manager_pages(env: Env) -> None:
 def test_navigation_follows_the_signed_in_role(env: Env) -> None:
     env.login("john")
     nav = env.client.get("/").text
-    for item in ("New Daily Entry", "Reports", "Projects"):
+    for item in ("New daily entry", "Reports", "Projects"):
         assert item in nav
     for item in ("Project Onboarding", "Audit History", "Administration"):
         assert item not in nav
@@ -238,7 +238,8 @@ def test_static_design_assets_and_head_links(env: Env) -> None:
     for ref in (
         'href="/static/favicon.svg"',
         'href="/static/manifest.json"',
-        'src="/static/js/theme-init.js"',
+        'src="/static/js/theme-init.js?v=',
+        'href="/static/css/app.css?v=',
         'id="theme-toggle"',
         'href="/static/vendor/fonts/inter-latin.woff2"',
     ):

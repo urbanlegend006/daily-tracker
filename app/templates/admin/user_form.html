@@ -41,7 +41,7 @@
   {% endif %}
 </div></section>
 {% endif %}
-<form class="card card-body shadow-sm" method="post" action="{{ '/admin/users/' ~ user.id if user else '/admin/users' }}">
+<form class="card card-body shadow-sm" method="post" action="{{ '/admin/users/' ~ user.id if user else '/admin/users' }}" novalidate>
   <h2 class="h5">Profile</h2>
   <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
   {% if user %}<input type="hidden" name="version" value="{{ form.get('version') or user.version }}">{% endif %}
@@ -50,7 +50,7 @@
     {{ input('email', 'Email', form, field_errors, type='email', required=not is_admin_account, attrs='maxlength="254"', help=('The Admin account signs in with the username admin while this is blank.' if is_admin_account else 'An @' ~ settings.allowed_email_domain ~ ' address. The user signs in with it.')) }}
     {% if not user %}{{ select('role_code', 'Role', role_options, form, field_errors, required=true, blank=None, help='The Admin role can only be assigned by an Administrator.') }}{% endif %}
     {% set default_hours = "%g"|format(settings.standard_workday_hours) %}
-    {{ input('standard_daily_hours', 'Standard daily hours (blank = default ' ~ default_hours ~ ' hours)', form, field_errors, type='number', attrs='min="0" max="24" step="0.25"') }}
+    {{ input('standard_daily_hours', 'Standard daily hours (blank = default ' ~ default_hours ~ ' hours)', form, field_errors, type='number', attrs='min="0.5" max="24" step="0.25"') }}
   </div>
   {% if not user %}<p class="small text-secondary mt-3 mb-0">Saving creates an active account and shows a one-time temporary password to give to the user.</p>{% endif %}
   <div class="d-flex gap-2 mt-3"><button class="btn btn-primary" type="submit">{{ 'Save profile' if user else 'Create user' }}</button><a class="btn btn-link text-secondary" href="/admin/users">Cancel</a></div>

@@ -21,7 +21,7 @@
       <div class="col-12 col-lg-7 auth-panel">
         <h1 class="h2 mb-1">Register</h1>
         <p class="text-secondary small mb-3">The Admin activates new accounts and confirms your role. You can sign in after activation.</p>
-        {{ auth_error_summary(errors) }}
+        {{ auth_error_summary(errors, 'Registration problem') }}
         <form method="post" action="/register" novalidate>
           <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
           <div class="mb-3">

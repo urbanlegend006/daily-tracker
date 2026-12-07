@@ -31,7 +31,7 @@
   <div class="list-group list-group-flush">
     {% for n in notifications %}
     <div class="list-group-item d-flex align-items-start justify-content-between gap-3{% if not n.is_read %} notification-row-unread{% endif %}">
-      <div class="d-flex align-items-start gap-3 flex-grow-1">
+      <div class="d-flex align-items-start gap-3 flex-grow-1 notification-row-content">
         <span class="notification-icon notification-cat-{{ n.category }} mt-1" aria-hidden="true">
           <i class="bi bi-{{ {
             'comment': 'chat-left-text',
@@ -43,13 +43,13 @@
             'request': 'shield-check',
           }.get(n.category, 'bell') }}"></i>
         </span>
-        <div>
+        <div class="notification-row-text">
           <div class="d-flex align-items-center gap-2 flex-wrap">
-            <span class="fw-semibold">{{ n.title }}</span>
+            <span class="fw-semibold notification-row-title">{{ n.title }}</span>
             {% if not n.is_read %}<span class="badge text-bg-primary">Unread</span>{% endif %}
             <span class="tag-primary">{{ 'Risks & Actions' if n.category == 'raid' else n.category|replace('_', ' ')|title }}</span>
           </div>
-          {% if n.summary %}<p class="mb-1 text-secondary small">{{ n.summary }}</p>{% endif %}
+          {% if n.summary %}<p class="mb-1 text-secondary small notification-row-summary">{{ n.summary }}</p>{% endif %}
           <div class="small text-secondary">{{ n.created_at|datetime }}</div>
         </div>
       </div>

@@ -323,6 +323,7 @@ def entry_new(ctx: PageContext = Depends(page_context)) -> Response:
     return _form_page(ctx, form=form, entry=None)
 
 
+@router.post("/entries/new", name="entry_create_new")
 @router.post("/entries", name="entry_create")
 async def entry_create(ctx: PageContext = Depends(form_context)) -> Response:
     ctx.access.require("entry.create")

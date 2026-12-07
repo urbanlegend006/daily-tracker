@@ -265,6 +265,10 @@ def project_progress(ctx: PageContext = Depends(page_context)) -> Response:
     }
     if selected_project is not None:
         try:
+            progress_service.ensure_daily_snapshots(
+                ctx.session, ctx.request, ctx.actor, selected_project
+            )
+            ctx.session.commit()
             start = parse_date(params.get("start_date"))
             end = parse_date(params.get("end_date"))
             if start and end and start > end:
@@ -688,7 +692,8 @@ async def project_request_create(ctx: PageContext = Depends(form_context)) -> Re
     ctx.access.require("project.request_create")
     form = form_dict(await ctx.request.form())
     try:
-        data = ProjectInput.model_validate(
+        data = parse(
+            ProjectInput,
             {
                 "code": form.get("code"),
                 "name": form.get("name"),
@@ -696,17 +701,26 @@ async def project_request_create(ctx: PageContext = Depends(form_context)) -> Re
                 "start_date": form.get("start_date"),
                 "planned_end_date": form.get("planned_end_date"),
                 "engineering_lead_id": form.get("engineering_lead_id") or None,
-            }
+            },
         )
         request_service.submit_create_request(
             ctx.session, ctx.request, ctx.actor, data, form.get("reason") or None
         )
         ctx.session.commit()
-    except (DomainError, ValueError) as error:
+    except DomainError as error:
         ctx.session.rollback()
-        message = getattr(error, "message", None) or "Check the request details."
-        flash(ctx.request, message, "error")
-        return redirect("/project-requests")
+        return render(
+            ctx,
+            "project_requests.html",
+            {
+                "requests": request_service.list_requests(ctx.session, ctx.access, mine=True),
+                "user_names": {u.id: u.display_name for u in _users(ctx)},
+                "form": form,
+                "breadcrumbs": [("Projects", "/projects"), ("Project requests", None)],
+                **error_context(error),
+            },
+            status_code=error.status_code,
+        )
     flash(ctx.request, "Project request submitted for Admin approval.")
     return redirect("/project-requests")
 

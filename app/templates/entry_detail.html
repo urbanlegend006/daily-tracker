@@ -29,7 +29,7 @@
     {% endif %}
     {% if is_owner and access.can('entry.create') %}
       <form method="post" action="/entries/copy" class="d-flex gap-1 align-items-center"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><input type="hidden" name="source_id" value="{{ entry.id }}">
-        <label class="visually-hidden" for="copy-to">Copy to date</label><input class="form-control form-control-sm" type="date" id="copy-to" name="work_date" value="{{ today.isoformat() }}" required>
+        <div class="d-flex flex-column"><label class="form-label small mb-1" for="copy-to">Copy to date</label><input class="form-control form-control-sm" type="date" id="copy-to" name="work_date" value="{{ today.isoformat() }}" required></div>
         <button class="btn btn-sm btn-outline-secondary" type="submit"><i class="bi bi-files" aria-hidden="true"></i> Copy to new draft</button></form>
     {% endif %}
   </div>

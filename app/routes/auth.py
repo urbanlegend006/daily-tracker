@@ -1,6 +1,7 @@
 """Sign-in pages: sign in, register, change password, sign out."""
 
 import hmac
+import re
 from typing import Any
 
 from fastapi import APIRouter, Depends, Form, Request
@@ -284,6 +285,79 @@ def change_password_submit(
     ctx.request.session[SESSION_VERSION] = credential.session_version
     flash(ctx.request, "Password changed.")
     return redirect("/")
+
+
+def _profile_page(
+    ctx: PageContext,
+    error: DomainError | None = None,
+    status_code: int = 200,
+) -> Response:
+    roles = [ROLE_NAMES.get(role.code, role.name) for role in ctx.actor.roles]
+    team = next(
+        (
+            assignment.team.name
+            for assignment in ctx.actor.team_assignments
+            if assignment.end_date is None and assignment.team.is_active
+        ),
+        None,
+    )
+    return render(
+        ctx,
+        "profile.html",
+        {
+            "roles": roles,
+            "team_name": team,
+            "breadcrumbs": [("My Profile", None)],
+            **(
+                {"errors": [error], "field_errors": {error.field: [error.message]}} if error else {}
+            ),
+        },
+        status_code=status_code,
+    )
+
+
+@router.get("/account/profile", name="profile")
+def profile_page(ctx: PageContext = Depends(page_context)) -> Response:
+    return _profile_page(ctx)
+
+
+@router.post("/account/profile", name="profile_save")
+def profile_save(
+    csrf_token_value: str = Form("", alias="csrf_token"),
+    mobile: str = Form(""),
+    ctx: PageContext = Depends(page_context),
+) -> Response:
+    if not _csrf_ok(ctx.request, csrf_token_value):
+        return _profile_page(ctx, PAGE_EXPIRED, 403)
+    clean = mobile.strip()
+    if clean and (len(clean) > 32 or not re.fullmatch(r"[0-9+() .-]+", clean)):
+        return _profile_page(
+            ctx,
+            DomainError(
+                "mobile_invalid",
+                "Enter a valid mobile number (up to 32 characters).",
+                field="mobile",
+            ),
+            422,
+        )
+    previous = ctx.actor.mobile
+    new_value = clean or None
+    if previous != new_value:
+        ctx.actor.mobile = new_value
+        ctx.actor.version += 1
+        record(
+            ctx.session,
+            ctx.request,
+            actor=ctx.actor,
+            entity_type="user",
+            entity_id=ctx.actor.id,
+            action="profile_update",
+            previous_values={"mobile": previous},
+            new_values={"mobile": new_value},
+        )
+    ctx.session.commit()
+    flash(ctx.request, "Profile updated.")
+    return redirect("/account/profile")
 
 
 @router.get("/forgot-password", name="forgot_password_page")

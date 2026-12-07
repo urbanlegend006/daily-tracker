@@ -7,9 +7,10 @@ from sqlalchemy import or_, select
 from sqlalchemy.orm import Session, selectinload
 
 from app.domain.errors import DomainError
-from app.models import AuditEvent, EntityComment, User
+from app.models import AuditEvent, EntityComment, Project, User
 from app.services import notifications
 from app.services.audit import record
+from app.utils import formatting
 
 COMMENT_ENTITY_TYPES = frozenset(
     {
@@ -67,8 +68,29 @@ ACTION_LABELS = {
 }
 
 
+KEY_LABELS = {
+    "project_id": "Project",
+    "owner_id": "Owner",
+    "action_owner_id": "Action owner",
+    "review_owner_id": "Review owner",
+    "user_id": "User",
+    "created_by_id": "Created by",
+    "daily_entry_id": "Daily entry",
+    "work_entry_id": "Task",
+    "work_date": "Work date",
+    "due_at": "Due",
+    "target_review_time": "Target review time",
+    "required_by": "Required by",
+    "actual_resolution_date": "Actual resolution",
+    "target_resolution_date": "Target resolution",
+    "planned_end_date": "Planned end date",
+}
+
+
 def humanize_key(key: str) -> str:
     """Turn a stored/audit field key into a readable label without changing stored data."""
+    if key in KEY_LABELS:
+        return KEY_LABELS[key]
     parts = [part.replace("_", " ").strip() for part in key.split(".")]
     text = " · ".join(part.capitalize() for part in parts if part)
     return text or key
@@ -196,6 +218,16 @@ def list_history(
         .limit(100)
     ).all()
 
+    user_names: dict[int, str] = (
+        {row[0]: row[1] for row in session.execute(select(User.id, User.display_name)).all()}
+        if events
+        else {}
+    )
+    project_codes: dict[int, str] = (
+        {row[0]: row[1] for row in session.execute(select(Project.id, Project.code)).all()}
+        if events
+        else {}
+    )
     history: list[dict[str, Any]] = []
     for ev in events:
         prev = ev.previous_values or {}
@@ -216,8 +248,8 @@ def list_history(
         changes = [
             {
                 "field": humanize_key(key),
-                "old": prev.get(key),
-                "new": curr.get(key),
+                "old": formatting.audit_value(prev.get(key), key, user_names, project_codes),
+                "new": formatting.audit_value(curr.get(key), key, user_names, project_codes),
             }
             for key in keys
             if prev.get(key) != curr.get(key) or key in curr

@@ -18,7 +18,7 @@ defaults**.
 | Privilege escalation | Admin-only permissions are granted only to the Admin role; the role can't be requested at registration or assigned through any screen; the Admin can't change their own status or role | Low. |
 | Unauthenticated network read access | Every page and API requires sign-in; optional `ALLOWED_CLIENT_NETWORKS` CIDR allowlist; bind Uvicorn to the corporate address only | Anyone on an allowed network can reach the sign-in page. |
 | SQL injection | SQLAlchemy Core/ORM with bound parameters only; sort/filter fields whitelisted; no string-built SQL from user input | Low |
-| XSS | Jinja2 autoescape on; no `|safe` on user data; CSP `default-src 'self'; script-src 'self'; style-src 'self'; object-src 'none'; frame-ancestors 'none'`; chart and form data passed as escaped JSON in `<script type="application/json">` blocks; dynamic form rows built with DOM APIs (`textContent`), never `innerHTML` | Low |
+| XSS | Jinja2 autoescape on; no `|safe` on user data; CSP `default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; object-src 'none'; frame-ancestors 'none'` (inline styles are required by the bundled chart tooltip); chart and form data passed as escaped JSON in `<script type="application/json">` blocks; dynamic form rows built with DOM APIs (`textContent`), never `innerHTML` | Low |
 | CSRF | Synchronizer token stored in signed session; required on all unsafe methods including sign-in, registration, password change and sign-out (form field or `X-CSRF-Token`); `SameSite=Lax` cookies | Low |
 | CORS | No CORS middleware → cross-origin browser calls blocked by default | Low |
 | Clickjacking | `X-Frame-Options: DENY`, CSP `frame-ancestors 'none'` | Low |

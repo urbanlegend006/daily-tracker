@@ -13,6 +13,22 @@
       ]
     },
     {
+      "method": "POST",
+      "path": "/account/profile",
+      "covered_by": [
+        "test_section10_profile_link_and_mobile_edit",
+        "test_ui_manifest_pages_load"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/account/profile",
+      "covered_by": [
+        "test_section10_profile_link_and_mobile_edit",
+        "test_ui_manifest_pages_load"
+      ]
+    },
+    {
       "method": "GET",
       "path": "/account/password",
       "covered_by": [
@@ -277,6 +293,18 @@
     {
       "method": "POST",
       "path": "/entries",
+      "covered_by": [
+        "test_entry_form_dynamic_sections_validation_and_totals",
+        "test_entry_retry_preserves_values_and_submit_intent",
+        "test_entry_blocker_toggle_confirm_cancel_and_review_workflow",
+        "test_admin_user_creation_capacity_entry_return_feedback_and_lock_flow",
+        "test_daily_entry_quick_hours_capacity_bar_and_risk_preview",
+        "test_notification_bell_dropdown_and_inbox"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/entries/new",
       "covered_by": [
         "test_entry_form_dynamic_sections_validation_and_totals",
         "test_entry_retry_preserves_values_and_submit_intent",

@@ -290,7 +290,8 @@ async def _controlled_response(
     response.headers["X-Frame-Options"] = "DENY"
     response.headers["Referrer-Policy"] = "same-origin"
     response.headers["Content-Security-Policy"] = (
-        "default-src 'self'; img-src 'self' data:; style-src 'self'; script-src 'self'; "
+        "default-src 'self'; img-src 'self' data:; "
+        "style-src 'self' 'unsafe-inline'; script-src 'self'; "
         "font-src 'self'; object-src 'none'; frame-ancestors 'none'; base-uri 'self'; "
         "form-action 'self'"
     )
@@ -474,7 +475,11 @@ async def validation_error(request: Request, error: RequestValidationError) -> R
     details = [
         FieldError(
             "validation_error",
-            str(item.get("msg", "Invalid value")),
+            (
+                "This address is not valid."
+                if item.get("type") in {"int_parsing", "int_type", "float_parsing"}
+                else str(item.get("msg", "Invalid value"))
+            ),
             ".".join(str(part) for part in item.get("loc", ()) if part not in ("body", "query")),
         )
         for item in error.errors()

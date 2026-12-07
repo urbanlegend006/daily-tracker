@@ -146,6 +146,6 @@
 </div>
 {% endif %}
 {% endblock %}
-{% block scripts %}{% if report %}<script src="/static/vendor/echarts/echarts.min.js"></script><script src="/static/js/charts.js"></script>{% endif %}
-<script src="/static/js/project-progress.js"></script>
+{% block scripts %}{% if report %}<script src="/static/vendor/echarts/echarts.min.js"></script><script src="/static/js/charts.js?v={{ asset_version }}"></script>{% endif %}
+<script src="/static/js/project-progress.js?v={{ asset_version }}"></script>
 {% endblock %}

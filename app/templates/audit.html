@@ -41,7 +41,7 @@
       <td class="small">
         {% set changed = (log.changed_fields or {}).get('fields') %}
         {% if log.previous_values or log.new_values %}<details><summary>{{ (changed|join(', ')) if changed else 'Values' }}</summary>
-          <dl class="mb-0">{% for key in ((log.new_values or {}).keys()|list + (log.previous_values or {}).keys()|list)|unique %}<dt>{{ key|humanize_key }}</dt><dd>{{ (log.previous_values or {}).get(key)|text }} → {{ (log.new_values or {}).get(key)|text }}</dd>{% endfor %}</dl>
+          <dl class="mb-0">{% for key in ((log.new_values or {}).keys()|list + (log.previous_values or {}).keys()|list)|unique %}<dt>{{ key|humanize_key }}</dt><dd>{{ (log.previous_values or {}).get(key)|audit_value(key, users, projects) }} → {{ (log.new_values or {}).get(key)|audit_value(key, users, projects) }}</dd>{% endfor %}</dl>
         </details>{% else %}—{% endif %}
       </td>
       <td class="small">{{ log.reason|text }}<div class="text-secondary">req {{ log.correlation_id[:8] }}</div></td>
