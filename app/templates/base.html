@@ -70,7 +70,7 @@
       {% endif %}
     </div>
   </header>
-  <div class="app-shell">
+  <div class="app-shell{% if actor and not password_change_required %} app-shell-with-sidebar{% endif %}">
     {% if actor and not password_change_required %}
     <nav class="offcanvas-lg offcanvas-start app-sidebar" tabindex="-1" id="sidebar" aria-label="Main navigation">
       <div class="offcanvas-header d-lg-none border-bottom">

@@ -274,6 +274,7 @@
    -------------------------------------------------------------------------- */
 html {
   scroll-behavior: smooth;
+  scroll-padding-top: 4.5rem;
 }
 
 body {
@@ -281,6 +282,7 @@ body {
   font-size: 0.9375rem;
   line-height: 1.6;
   letter-spacing: -0.01em;
+  padding-top: 3.75rem;
   background-color: var(--dt-bg-app);
   color: var(--dt-text-primary);
   -webkit-font-smoothing: antialiased;
@@ -409,8 +411,8 @@ summary:focus-visible,
    4. Header & Navigation Shell
    -------------------------------------------------------------------------- */
 .app-header {
-  position: sticky;
-  top: 0;
+  position: fixed;
+  inset: 0 0 auto;
   z-index: 1030;
   background: var(--dt-bg-header);
   color: var(--dt-text-primary);
@@ -609,13 +611,18 @@ summary:focus-visible,
 }
 
 @media (min-width: 992px) {
+  .app-shell-with-sidebar {
+    padding-left: 15rem;
+  }
+
   .app-sidebar {
     width: 15rem;
     flex: 0 0 15rem;
-    position: sticky;
-    top: 3.75rem;
-    height: calc(100vh - 3.75rem);
+    position: fixed;
+    inset: 3.75rem auto 0 0;
+    height: auto;
     overflow-y: auto;
+    z-index: 1020;
   }
 }
 
@@ -1660,6 +1667,7 @@ details>summary {
 
 @media print {
   body {
+    padding-top: 0 !important;
     background: #ffffff !important;
     color: #000000 !important;
   }
@@ -1671,6 +1679,10 @@ details>summary {
   .skip-link,
   .flash-area {
     display: none !important;
+  }
+
+  .app-shell {
+    padding-left: 0 !important;
   }
 
   .app-main {

@@ -1,3 +1,4 @@
+import random
 from datetime import date
 
 from sqlalchemy import func, select
@@ -24,6 +25,8 @@ def test_seed_demo_data_populates_two_months_and_is_idempotent(
     env: Env, monkeypatch: object
 ) -> None:
     anchor = date(2026, 12, 3)
+    # Keep the demo-seed test deterministic so both leave-day status branches are exercised.
+    monkeypatch.setattr(random, "SystemRandom", lambda: random.Random(20261203))  # type: ignore[attr-defined]
     with env.sessions() as session:
         summary = seed_demo_data(session, today=anchor)
         session.commit()

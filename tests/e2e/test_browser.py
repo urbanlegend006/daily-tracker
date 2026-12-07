@@ -1969,6 +1969,45 @@ def test_keyboard_skip_link_and_sidebar_menu(
     assert console_errors == []
 
 
+@pytest.mark.parametrize("size", [(1440, 900), (960, 768)])
+def test_shell_header_and_sidebar_stay_pinned_while_scrolling(
+    page: Page, live_server: str, size: tuple[int, int], console_errors: list[str]
+) -> None:
+    """Regression: sticky shell elements could be painted over the page after scrolling."""
+    page.set_viewport_size({"width": size[0], "height": size[1]})
+    login(page, live_server, "manager")
+    page.goto(f"{live_server}/")
+    header = page.locator(".app-header")
+    sidebar = page.locator("#sidebar")
+    assert header.evaluate("el => getComputedStyle(el).position") == "fixed"
+
+    for scroll in ("bottom", "top", "bottom"):
+        page.evaluate(
+            "where => where === 'bottom' "
+            "? window.scrollTo(0, document.documentElement.scrollHeight) "
+            ": window.scrollTo(0, 0)",
+            scroll,
+        )
+        page.wait_for_timeout(100)
+        box = header.bounding_box()
+        assert box is not None and abs(box["y"]) <= 1, box
+
+    if size[0] >= 992:
+        assert sidebar.evaluate("el => getComputedStyle(el).position") == "fixed"
+        box = sidebar.bounding_box()
+        assert box is not None and abs(box["y"] - 60) <= 1, box
+    else:
+        expect(sidebar).to_be_hidden()
+        page.click("button[aria-controls='sidebar']")
+        expect(sidebar).to_be_visible()
+        page.locator("#sidebar .btn-close").focus()
+        page.keyboard.press("Escape")
+        expect(sidebar).to_be_hidden()
+
+    sign_out(page)
+    assert console_errors == []
+
+
 def test_compact_laptop_offcanvas_drawer(
     page: Page, live_server: str, console_errors: list[str]
 ) -> None:

@@ -1,0 +1,549 @@
+## 10. Manual QE Browser Walkthrough (2026-12-07)
+
+### 10.1 Scope and method
+
+Driven with the OpenCode Browse extension against a real Chrome window and the development app at
+`http://localhost:8000`, using `APP_ENV=development` and the existing `data.db` (no reset). The database
+was backed up before the pass (`backups/daily-tracker_20261207_070447.db`). A second copy was taken
+before deleting the QE chart entry (`backups/daily-tracker_pre-qe-cleanup_20261207_080549.db`).
+
+- Roles: anonymous, Automation Engineer (`demo.eng1` and `demo.eng2`), Automation Lead (`demo.lead`),
+  Automation Manager (`demo.manager`), Admin (`admin`). Sample accounts and `john` were also verified.
+- Coverage: all sidebar navigation targets, all project tabs, the Leave Tracker and Project Dashboard,
+  entry create/draft/submit/review/lock/unlock/return, follow-up create/close/archive, RAID
+  create/edit/archive, project edit/archive/restore, project assignments, role and project requests,
+  user create/temp-password/forced-change/deactivate, registration rejection, password-reset request,
+  lookups, work calendar, capacity, settings, reports/CSV, 403/404 states, and the leave flows.
+- Desktop only: the native Chrome window at **1920×1080 (viewport 1920×855)**, plus the requested
+  width sweep at 1440×900, 1280×800, 1024×768 and 960×768. No mobile viewport testing (owner decision).
+  An earlier screenshot that showed the app stopping around 1400 px was the 1440×900 emulation still
+  active, not a layout defect; after `emulate viewport: reset` the app filled the 1920 px window with no
+  horizontal overflow.
+- Charts were checked before and after a real entry submission on both the personal dashboard and the
+  project dashboard: draft excluded, submitted values added, then returned values removed again.
+- Every result below was observed in the real browser; the automated Playwright suite continues to pass
+  independently with zero console errors.
+
+### 10.2 Coverage results
+
+| Area | Result |
+|---|---|
+| Engineer navigation | Dashboard, My Daily Activity, New Daily Entry, Leave Tracker, Activity Search, Projects, Project Dashboard, Risks and Actions, Follow-ups, Reports. No Admin, Audit, Capacity, Project Requests or Project Onboarding links. |
+| Engineer pages | All primary pages loaded (200). `/projects/1` all 10 tabs loaded. `/entries/new` for an existing date redirected to the existing entry with an info flash (expected). |
+| Engineer denials | `/roles/request`, `/admin`, `/admin/users`, `/capacity`, `/audit`, `/projects/onboard`, `/project-requests` all returned the 403 error page; expected. |
+| Lead | Entry review form showed Mark reviewed, Return and Add comment, with no Lock or Unlock. Return flowed back to the engineer and the engineer resubmitted successfully. |
+| Manager | Dashboard, Leave Tracker, Team leave calendar week/month, Project Requests, Projects, Reports, Audit History, Request Role. No Administration or Onboarding links. |
+| Manager leave | Created a leave plan, rejected an overlapping plan with 409, removed the plan with a confirm dialog. Team calendar filters and week/month views rendered. |
+| Admin | Administration, Users, User detail, Roles, Lookups (activity types and testing categories), Settings, Work calendar, Backups, Project requests, Audit History and the Activity log tab all loaded. |
+| Admin mutations | Settings saved; database backup created and appeared in the list; project request `QE-REQ-2026` approved and the project became Active. |
+| Project dashboard | Selected-project dashboards render KPIs and charts; empty/absent RAID sections correctly reflect data availability. |
+| Project RAID | Project tabs show risks, blockers, dependencies and actions after the seed fix; the empty-state project (CLOUD-MIG) remains intentionally empty. |
+| Sample accounts | `john` signed in with the sample password and received the expected reduced navigation. |
+| Full-screen 1920×1080 | Dashboard and project dashboard use the full window width; no horizontal overflow and no empty right gutter after resetting viewport emulation. Header measured at y=0 and sidebar at y=60 at the top and bottom of an 8,311 px page. |
+| Scroll/interaction matrix | Wheel, PageDown/End, scrollbar drag, programmatic smooth scroll, notification dropdown, sidebar account menu, theme toggle, window resize 1920↔960, offcanvas drawer, HTMX navigation and browser Back all kept the shell pinned after the QE-014 fix. Before the fix, the owner's native Chrome screenshot showed the header/sidebar painted near the bottom with a blank viewport above. |
+| John scroll | Sample engineer `john` at 1920×1080 (page 2,610 px), 1024×768 and 960×768 (3,199 px): header y=0, sidebar y=60 at top and bottom, 960 drawer opened/closed without changing the page scroll position, and dark mode at 1920 also held the shell at y=0/60. |
+| Capacity exceptions block | Admin dashboard currently renders 7 “Over capacity” + 7 “Under recorded capacity” rows in a 464 px card at 1920/1440 and 447 px at 1024. It shares the 464 px row with the 10-row Team submission status card, before six chart cards (`chart-allocation`, `chart-tests`, `chart-health`, `chart-progress`, `chart-progress-trend`, `chart-automation-velocity`), so both panels push them down (QE-015). |
+| Dashboard layout audit | Personal dashboard: 6 personal charts, then Visible project health and four non-chart cards. Admin/team section: 8 charts interleaved with Team submission status, Capacity exceptions, At-risk, Active blockers, Pending reviews, Overdue actions and Recent health changes. Project dashboard: 13 charts interleaved with 8 non-chart sections (Onboarding/team, Effort by engineer, Effort by activity, Test metrics, Current risks/blockers, Dependencies/actions, Historical progress, Recent daily activity). QE-017 defines the charts-first reorder. |
+| KPI arithmetic audit | Independently recomputed from `data.db` and matched the UI: demo.eng2 7-day recorded 41.00 h, productive 30.00 h, available 40 h (75%), overtime 1.00 h, unaccounted 0, tests 125/116/6/2/1, pass 92.8%, failure 4.8%; 30-day 151.50 h, 130.50 h, 85.9%, 100%, 2.50 h, 3.00 h, tests 882/813/53/7/9, pass 92.2%, failure 6%. Team 7-day utilization 84.5% (7710/9120 min), submission 38% (19/50), missing 31, over-capacity 7 entries/4 engineers, tests 1280/1185/81/10/4, pass 92.6%, failure 6.3%. VEEVA-REG default 112.50 h, tests 941/851/75/8/7, pass 90.4%, failure 8%, savings 78.6 h, density 7.1/100, progress 70/70; Dec 1–7 10.50 h, tests 169/155/10/2/2, pass 91.7%, failure 5.9%, density 4.7/100. |
+| Filter data audit | Activity search: exact 07 Dec = 4 results, 01–07 Dec = 20 results, project VEEVA + Submitted = 1, all match SQL row counts; red-health project list = 4 projects matches DB; reversed project date range rejected; personal 30-day and custom 01–07 Dec match DB; team exact-date values match DB (3/10 submitted, 30%, missing 7, 204 tests). CSV daily-activity: 20 rows for 01–07 Dec, 6 rows for project 5, 1 row for project 5 + Demo Engineer 1, matching SQL. |
+| Auth layout | `/login` remains centered at 1920 after the fixed-shell change (`main` left 160, panel 980 px centered); the sidebar gutter is applied only when the signed-in shell renders the navigation. Print media hides the header/sidebar and resets body and shell offsets. |
+| Theme | Light/dark toggle changes colours immediately and survives a reload (`localStorage` and `data-theme` agree). Visible label is wrong in both modes (QE-008). |
+| Chart data update | Draft entry on 05 Dec excluded from charts. After submit on VEEVA-REG (2.5 h, API metrics 10/8/7/1): personal effort 05 Dec 0→2.5 h, allocation VEEVA-REG 3.5→6.0 h, tests 116/6→123/7; project effort week 30 Nov 8.5→11.0 h, engineer 2 31.5→34.0 h, designed 149→161, reviewed 142→152, executed 142→150, API passed 255→262, failed 25→26, raised 7→8, closed 4→5. After Admin unlock/return the same values reverted exactly to baseline. |
+| Width sweep | 1440, 1280 and 1024 widths keep one sidebar and a 2-column chart grid; 1024 stacks charts; 960 shows the hamburger drawer. No horizontal page overflow. Chart legends paginate at 1440/1280/1024 (QE-009). |
+| Entry lifecycle | Lead marked reviewed, then locked. Admin saw Unlock and return; unlock without a comment returned a 422 with the required-comment message, and with a 10+ character comment it returned the entry to the engineer. Locked entries hide Edit/New follow-up/Add RAID. |
+| Leave validation | End date before start date rejected with “End date must be on or after the start date”; overlap rejected with 409; removal uses a confirm dialog. |
+| Activity search | Exact-date filter returned the expected single returned entry; invalid start/end range showed a field-level error; clear filters worked. |
+| Reports/CSV | Date filters applied; CSV links query string includes the range; a browser navigation to the daily-activity export triggered a file download (aborted navigation, no error page). |
+| Admin users | Created `qe.user`, received a one-time password, signed in and was forced to `/account/password`, weak password rejected, 12-character change accepted, then deactivated. Role change John→Lead→Engineer succeeded and was reverted. Invalid email was blocked by native validation. |
+| Registration/password reset | Registration created a pending account, sign-in blocked with “waiting for Admin activation”, Admin rejected it. Forgot-password request created an Admin notification and appeared under “Pending Password Reset Requests”; Admin rejected it. |
+| Role request | Manager submitted a QE role request with two permissions; Admin rejected it with notes. Engineer URL access correctly returned 403. |
+| Follow-up | Created a QE follow-up, closing without resolution was rejected, resolution allowed close, then archived. |
+| RAID | Created a QE risk, edited impact/status/mitigation, archived it. All tabs rendered. |
+| Project admin | Edited QE project, invalid blank code exposed raw validation (QE-010); archived and restored the project; added an assignment (warnings shown), then deactivated it. |
+| Admin lookups/calendar | Added/deactivated a QE activity type; added and removed a QE holiday. |
+| Settings/capacity | Settings saved; setting standard hours to 0 was accepted (QE-011); restored to 8. Per-user capacity set to 7.5 and cleared back to default. |
+| Project request validation | Submitting a request with an existing code showed “A project or pending request already uses this code.” |
+| Dark charts | ARIA decals render as diagonal stripes on bars in dark mode; this is the intentional colour-blind pattern but is visually strong (observation). |
+
+### 10.3 Defect register
+
+#### QE-001 - Demo seed RAID distribution was sparse and had no dependencies (FIXED)
+
+- Severity: Major (data quality / demo credibility)
+- Category: Functional / Seed data
+- Evidence: 12 demo projects, but risks/actions only on the first 8 by list index, blockers only on the
+  first 4, and zero dependencies anywhere. Several dashboards looked empty.
+- Cause: prefix conditions `p_idx < 8` / `p_idx < 4` and no dependency branch.
+- Resolution implemented: deliberate distribution in `app/services/demo_seed.py`; risks on 9 projects,
+  actions on 8, blockers on 4, dependencies on 4, exactly one demo project (CLOUD-MIG) intentionally
+  empty for the empty-state UI. Added integration assertions in `tests/integration/test_demo_seed.py`.
+- Retest: `pytest tests/integration/test_demo_seed.py` passed; live dev data refreshed idempotently and
+  counts verified.
+
+#### QE-002 - Duplicate warning alerts after entry resubmission (OPEN)
+
+- Severity: Minor
+- Category: Functional / UX
+- Route: `/entries/{id}` after submitting an entry with several failed metric groups.
+- Steps: Lead returns an entry; engineer edits and resubmits; page displays warnings.
+- Actual: "Failed tests have no follow-up yet. Create one from the saved entry." appears three times as
+  three separate alerts.
+- Expected: each distinct warning once, with an optional count.
+- Resolution: deduplicate warning messages in the flash/warning rendering path (for example, key by
+  message/type before flashing), and add a browser assertion for repeated failed-test groups.
+
+#### QE-003 - Team leave calendar has no symbol legend (OPEN)
+
+- Severity: Minor
+- Category: Visual / Accessibility
+- Route: `/leaves/team` week and month views.
+- Actual: cells use `L`, `1/2`, `H` and `.`; no visible legend explains them. Screen-reader users are also
+  not given a legend in the page copy.
+- Expected: a compact legend (Leave, Half day, Holiday, Weekend) with accessible text.
+- Resolution: add a legend beneath the filters and a table caption/aria description; add a browser test
+  for the legend text.
+
+#### QE-004 - Leave type label "Pto" is not an acronym (OPEN)
+
+- Severity: Cosmetic
+- Category: Content
+- Route: `/leaves` and `/leaves/team`.
+- Actual: the leave type renders as "Pto" in the table.
+- Expected: "PTO".
+- Resolution: provide the display label from the choices/catalog (`PTO`) instead of title-casing the code;
+  add an assertion for the label.
+
+#### QE-005 - Admin personal dashboard looks empty despite team data (OPEN)
+
+- Severity: Minor
+- Category: UX
+- Route: `/` signed in as `admin`.
+- Actual: the demo seed intentionally gives Admin zero personal entries, so "My day" and "My work and
+  project overview" lead with an empty personal state. The team dashboard and all project data are below,
+  but the first screen suggests no seeded data. During this QE the owner initially asked why the seed
+  data was missing for exactly this reason.
+- Expected: an admin-specific note such as "Admin has no personal entries; review team data below" with a
+  link to the team dashboard, or an admin default that surfaces team data first.
+- Resolution: add a role-aware empty-state note and link; keep the personal sections available but
+  de-emphasized for Admin. Add a browser assertion for the note.
+
+#### QE-006 - CSP console messages from the Grammarly extension (OBSERVATION, NOT A DEFECT)
+
+- In the user's Chrome, every page reports `style-src 'self'` violations for inline styles injected by
+  the Grammarly extension (`grammarly-desktop-integration`). The application's own headless Playwright
+  runs remain free of console errors, and the app HTML uses no disallowed inline styles.
+- Resolution: no application change. Use a clean QA browser profile or disable Grammarly while collecting
+  console evidence. Optionally document this in the QA runbook.
+
+#### QE-007 - Existing-date new entry redirects to the saved entry (OBSERVATION, EXPECTED)
+
+- `/entries/new` with a date that already has an entry redirects to `/entries/{id}` and shows
+  "An entry already exists for that date; opening it." This is intentional and was verified as expected.
+
+#### QE-008 - Theme toggle label shows the current theme, not the action (OPEN)
+
+- Severity: Minor
+- Category: Consistency / Accessibility
+- Route: header on every page, including `/login`; control `#theme-toggle`.
+- Actual: in light mode the button shows a moon icon and the text **Light**; in dark mode it shows a sun
+  icon and the text **Dark**. The icon, `aria-label` and `title` describe the action
+  ("Switch to dark mode" / "Switch to light mode"), so the visible text contradicts the control's
+  accessible action and is the opposite of what the user expects to click. Reload persistence works.
+- Expected: the visible label matches the action — **Dark** while in light mode, **Light** while in dark
+  mode — or the text is removed and the icon/ARIA action is the only affordance.
+- Resolution: change `app.js` line 26 to `isDark ? "Light" : "Dark"`; change the server-rendered
+  fallback in `base.html` line 38 to **Dark** so the no-JS/first-paint state also describes the action;
+  add a browser test asserting the label, `aria-label`, `aria-pressed` and icon after toggling and after
+  a reload in both themes.
+
+#### QE-009 - Chart legends paginate and truncate series names at 1440/1280/1024 (OPEN)
+
+- Severity: Minor
+- Category: Visual / Data comprehension
+- Route: `/` "Recorded effort by period (hours)" (7 series); other multi-series charts behave the same.
+- Actual: ECharts `legend.type: "scroll"` collapses the legend behind paging arrows. At 1440 only five of
+  seven series are visible, "PV…" is truncated and the pager reads `1/2`; at 1280 it reads `1/3`; at 1024
+  it reads `1/2`. At 1920 all seven fit. Screenshots and first-time users therefore miss series/colours.
+- Expected: all series are readable without paging at common desktop widths, either by wrapping the
+  legend or by moving it to a full-width row.
+- Resolution: switch to a bounded plain legend that wraps, or render a custom legend above the chart;
+  add a 1440 screenshot/assertion that every series name is visible and none is ellipsized.
+
+#### QE-010 - Blank project code exposes a raw Pydantic message (OPEN)
+
+- Severity: Minor
+- Category: Validation / UX
+- Route: `/projects/{id}/edit` (same risk on `/projects/onboard`).
+- Steps: clear **Project code** and select **Save changes**.
+- Actual: the form posts despite `novalidate`, and the page shows
+  "Please correct the following: Input should be a valid string" instead of a field-level message.
+- Expected: "Project code is required" (or "must match letters, numbers, dot, dash, underscore") beside
+  the field, consistent with other forms.
+- Resolution: map the Pydantic string/regex error to a domain message or add an explicit required check
+  before schema validation; add an integration/browser test for the blank field.
+
+#### QE-011 - Standard daily hours accepts 0 (OPEN, needs product decision)
+
+- Severity: Minor (data-integrity risk)
+- Category: Settings validation
+- Route: `/admin/settings`, **Default standard daily capacity (hours)**.
+- Actual: setting the value to `0` saved successfully ("1 setting(s) updated"); the value persisted and
+  was only restored to `8` after the test. New entries would default to zero capacity and capacity /
+  utilization ratios would have no positive denominator.
+- Expected: require a positive value (for example at least 0.5 h), or show an explicit warning and
+  confirmation if a zero-capacity default is a supported case.
+- Resolution: decide whether 0 is supported; if not, raise the `SettingSpec` minimum and add a test; if
+  yes, document it and test the zero-capacity dashboard/entry state.
+
+#### QE-012 - Project "Recent daily activity" includes returned entries while KPIs/charts exclude them (OBSERVATION)
+
+- The returned QE entry still appeared in the project dashboard's "Recent daily activity" list while all
+  KPI cards and charts had reverted to the pre-submission values. This may be intentional (activity feed
+  vs approved metrics), but the two views can look inconsistent. Resolution: either label returned rows
+  in the activity table or exclude them; no change made during QE.
+
+#### QE-013 - Dark-mode chart bars use high-contrast ARIA decal stripes (OBSERVATION, accessibility feature)
+
+- `charts.js` enables `aria.decal.show`, so bar series render diagonal patterns. In dark mode the white
+  decals are very prominent and can look like a rendering artifact. This is intentional colour-blind
+  support; no change is recommended unless design wants subtler decal opacity. The light theme remains
+  the visual baseline.
+
+#### QE-014 - Sticky header/sidebar could be painted at the wrong scroll offset, covering the page (FIXED)
+
+- Severity: **Critical / Blocker**
+- Category: Layout / Scrolling
+- Route: `/` and other tall pages, full-screen 1920×1080, light theme.
+- Evidence: the owner's native Chrome screenshot shows the whole app shell rendered around y=672 with a
+  blank white viewport above it; the header and left navigation cover the dashboard content and the
+  page appears unusable until reload. This was not visible in the viewport-only screenshots taken
+  before the scroll pass because those screenshots were not captured during the failing interaction.
+- Investigation: programmatic scroll, mouse-wheel bursts, PageDown/End, scrollbar drag, top↔bottom
+  loops, notification dropdown, account menu, theme toggle, 1920↔960 resize, offcanvas drawer, HTMX
+  navigation, browser Back and chart pages all measured `header.top = 0` and `sidebar.top = 60` in
+  this session. That points to an intermittent Chromium paint/sticky-offset failure rather than a
+  deterministic CSS arithmetic error; the shell was nevertheless built on two `position: sticky`
+  elements over an 8,000 px page with late chart rendering and scroll anchoring.
+- Fix implemented: `.app-header` is now `position: fixed` (`inset: 0 0 auto`), `body` reserves the 60 px
+  header height, the desktop `.app-sidebar` is `position: fixed` (`inset: 3.75rem auto 0 0`) with the
+  shell reserving 15 rem **only when a sidebar is rendered** (`.app-shell-with-sidebar`, set from the
+  same `actor and not password_change_required` condition in `base.html`), `html` gets
+  `scroll-padding-top: 4.5rem`, and print resets both offsets. This removes reliance on sticky
+  positioning entirely and keeps `/login` and the forced-password-change page centered without a blank
+  sidebar gutter.
+- Regression test: `tests/e2e/test_browser.py::test_shell_header_and_sidebar_stay_pinned_while_scrolling`
+  scrolls top→bottom→top at 1440×900 and 960×768 and asserts the header stays at y=0, the desktop
+  sidebar at y=60, and the drawer opens/closes. Targeted run: `3 passed in 15.04s`.
+- Residual risk: the owner should repeat a native manual scroll on the real Chrome window after a hard
+  reload; automation cannot prove a one-off compositor artifact is gone, but the fixed shell removes
+  the sticky-offset mechanism that produced it.
+- John retest: `john` at 1920×1080, 1024×768 and 960×768, light and dark, scrolled top→bottom→top and
+  opened the drawer while at the bottom; header stayed at y=0, desktop sidebar at y=60, and the drawer
+  did not move the page scroll position.
+
+#### QE-015 - Admin "Capacity exceptions" block pushes six charts below the fold (OPEN)
+
+- Severity: Major (dashboard usability)
+- Category: Information architecture / Layout
+- Route: `/` signed in as Admin (team section).
+- Actual: the block renders 7 over-capacity and 7 under-recorded rows (14 total) in a 464 px card at
+  1920/1440 and 447 px at 1024. It shares a 464 px row with **Team submission status** (10 rows), before
+  `chart-allocation`, `chart-tests`, `chart-health`, `chart-progress`, `chart-progress-trend` and
+  `chart-automation-velocity`, so a manager must scroll past both status panels to reach most of the
+  team charts. Moving only Capacity exceptions would leave the equally tall submission table in place
+  and would not move the charts up.
+- Expected: the chart grid starts directly after the primary effort/utilization charts; both long
+  non-chart status panels move below the chart grid (or collapse by default), with visible counts and a
+  link to the full exception view if one exists.
+- Resolution: in `app/templates/partials/team_dashboard.html` (currently lines 26–48), move **both**
+  “Team submission status” and “Capacity exceptions” after the last team chart
+  (`chart-automation-velocity`, currently around line 72), placing them side by side in the non-chart
+  alerts/actions area. Add a browser test that asserts the top of both status cards is greater than the
+  top of every team `[data-chart]`, that the first chart after effort/utilization is now
+  `chart-allocation`, and that Capacity exceptions still contains the expected 14 rows.
+
+#### QE-016 - Long non-chart dashboard sections need expand/collapse (OPEN)
+
+- Severity: Minor (UX / scan-ability)
+- Category: Interaction design / Accessibility
+- Route: `/` personal and team dashboard sections and `/projects/progress?project_id=...`.
+- Current state: non-chart sections (Capacity exceptions, Team submission status, At-risk projects,
+  Active blockers, Pending reviews, Overdue actions, Recent project-health changes, Visible project
+  health and progress, Recent entries, and the eight project-dashboard detail panels) are always fully
+  expanded. Long lists dominate the page even when the user is looking for charts or KPIs. QE-017
+  defines the charts-first order; this item defines the disclosure control used in the Details region.
+- Feasibility: **Yes.** The app already uses native `<details>/<summary>` for “View data table” and
+  other disclosures, so no JavaScript framework is required. Native details gives keyboard and
+  screen-reader toggle behaviour for free.
+- Proposed implementation:
+  - Add a reusable Jinja macro in `app/templates/_macros.html` (for example
+    `collapsible_card(id, title, count, body, open=False)`) that renders a
+    `<details class="card dashboard-disclosure">` with a `<summary class="card-header">` containing a
+    span heading and a count badge; keep a visually-hidden real heading or `aria-labelledby` for
+    document structure.
+  - Apply it first to Capacity exceptions (collapsed by default), then to the other long non-chart
+    sections; leave chart cards untouched.
+  - Default rule: collapse sections whose visible rows exceed 5; keep short alert cards expanded.
+    Persist the user's choice in `localStorage` keyed by section id (and restore after HTMX dashboard
+    filter swaps), or allow per-session state if persistence is not wanted.
+  - Provide a visible “Show/Hide” affordance, keep the count visible when collapsed, and ensure the
+    focus outline is visible in both themes.
+- Tests: browser assertions for default collapsed state, count text, toggle open/closed, keyboard
+  Enter/Space, persisted state after reload, axe checks in light/dark, and no console errors.
+
+#### QE-017 - Charts and non-chart sections are interleaved on personal and project dashboards (OPEN)
+
+- Severity: Major (scan-ability and visual hierarchy)
+- Category: Information architecture / Layout
+- Routes: `/` personal and team sections; `/projects/progress?project_id=...`.
+- Current order:
+  - Personal: heading/actions → My day KPI cards → analytics filter → six chart cards
+    (`personal-effort`, `personal-utilization`, `personal-allocation`, `personal-tests`,
+    `personal-progress-trend`, `personal-automation-velocity`) → Visible project health table →
+    Projects worked on today / Pending follow-ups / My overdue actions → Recent entries.
+  - Admin/team section: KPI band → effort/utilization charts → Team submission status + Capacity
+    exceptions → allocation/tests/health/progress/progress-trend/velocity charts → At-risk projects →
+    Active blockers → Pending reviews → Overdue actions → Recent project-health changes.
+  - Project dashboard: filter → metric band → Onboarding and team → `c-progress` → `c-effort` →
+    `c-allocation` → Effort by engineer → Effort by activity type → Test metrics by category →
+    `c-automation-savings`, `c-test-dev-exec`, `c-execution-velocity`, `c-defect-density`,
+    `c-execution`, `c-pass`, `c-defects`, `c-health`, `c-risks`, `c-actions` → Current risks and
+    blockers → Dependencies and pending actions → Historical progress → Recent daily activity.
+- Expected:
+  - One contiguous **Charts** region per dashboard, followed by one contiguous **Details** region.
+  - No chart appears after a non-chart panel; no non-chart panel sits between two charts.
+  - Every non-chart section/column in the Details region is a collapsed disclosure by default.
+  - The KPI bands and filter forms remain visible as dashboard chrome (explicit exception); they are
+    summaries/controls, not expandable detail content.
+  - Disclosure headers are unambiguous: full-width title, row/item count, “Show details” / “Hide
+    details” text and a chevron; when collapsed the count and a one-line preview remain visible.
+- Proposed order:
+  - **Personal**: header/actions → My day KPI band → analytics filter → **Charts** (effort,
+    utilization, allocation, tests, progress trend, automation velocity) → **Details** (Visible project
+    health and progress, Projects worked on today, Pending follow-ups, My overdue actions, Recent
+    entries), all closed by default.
+  - **Team**: KPI band → **Charts** (effort trend, utilization trend, allocation, tests, health,
+    progress, progress trend, automation velocity) → **Details** (Team submission status, Capacity
+    exceptions, At-risk projects, Active blockers, Pending reviews, Overdue actions, Recent
+    project-health changes), all closed by default.
+  - **Project**: filter → metric band → **Charts** (`c-progress`, `c-effort`, `c-allocation`,
+    `c-automation-savings`, `c-test-dev-exec`, `c-execution-velocity`, `c-defect-density`,
+    `c-execution`, `c-pass`, `c-defects`, `c-health`, `c-risks`, `c-actions`) → **Details**
+    (Onboarding and team, Effort by engineer, Effort by activity type, Test metrics by category,
+    Current risks and blockers, Dependencies and pending actions, Historical progress, Recent daily
+    activity), all closed by default.
+- Layout mechanics:
+  - Wrap chart cards in a `<section aria-labelledby="...">` containing a `row g-3`; keep the existing
+    `col-12 col-xl-6` chart sizing so ECharts still renders two columns on wide screens and one below
+    1200 px.
+  - Wrap the details in a separate `<section aria-labelledby="...">` with `row g-3 align-items-start`
+    so an expanded long table does not stretch every collapsed sibling to the same height. Use a
+    full-width row for long tables (Test metrics by category, Historical progress, Recent daily
+    activity) and two columns for compact lists where practical.
+  - Use native `<details class="card dashboard-disclosure">` with a full-width `<summary>`; no `h-100`
+    on disclosure cards. Keep the existing chart ids, data attributes and form controls unchanged so
+    current chart tests and filter behaviour stay stable; this is a DOM-order and disclosure change,
+    not a data/KPI change.
+  - Move the existing Team submission status and Capacity exceptions cards as a pair (QE-015) rather
+    than moving only Capacity exceptions.
+- Disclosure defaults and state:
+  - All Details sections are closed on first render. If persistence is implemented, store per user,
+    dashboard and section id in `localStorage`; a first-time user still sees everything closed.
+  - Empty sections stay in the Details region with a `0` count and a “None” preview, or are hidden by a
+    documented rule; do not leave an orphan empty card in the chart grid.
+  - Re-apply the closed default after dashboard HTMX filter swaps unless the user has explicitly
+    opened that section and persistence is enabled.
+- Accessibility:
+  - `<summary>` handles Enter/Space and exposes the expanded state. Use a visually hidden heading or
+    `aria-labelledby` so the document structure still contains real headings; avoid placing a real
+    `<h3>` inside `<summary>` if it breaks the summary content model.
+  - Keep a visible focus ring in both themes, ensure the count and Show/Hide text are in the accessible
+    name, and verify collapsed content is not focusable or read until opened.
+- Tests:
+  - DOM-order assertion: every `[data-chart]` in each dashboard appears before every non-chart Details
+    section; the first team chart after effort/utilization is `chart-allocation`; all 13 project charts
+    are present.
+  - Assert every Details section is closed by default, shows its title and count, and toggles by click,
+    Enter and Space.
+  - Assert persistence (if implemented), HTMX filter swaps, chart rendering after reorder, light/dark
+    axe checks, no console errors and no horizontal overflow at 1920, 1440, 1280 and 1024.
+  - Visual regression: capture the collapsed default at 1920 and 1024, then one expanded long table to
+    prove neighboring cards do not stretch.
+
+#### QE-018 - Team project filter does not scope the effort and automation charts (OPEN)
+
+- Severity: **Major (filter data correctness)**
+- Category: Functional / Filtering
+- Route: `/?team_period=7&project_id=5` (VEEVA-REG) signed in as Admin.
+- Actual: the page note says project hours, allocation and automation/test metrics are scoped to the
+  selected project. Allocation is correct (10.5 h) and the test-outcomes chart is correct (169 tests),
+  but:
+  - “Recorded effort” `Project work`: `0, 14, 2, 13, 0, 0, 8` h/day (37 h total), while actual
+    VEEVA-REG work in that period is only `0, 4.5, 0.5, 3.5, 0, 0, 2` h (10.5 h total). The chart
+    includes every project on each daily entry that also touched VEEVA-REG.
+  - “Automation execution velocity”: `0, 137, 71, 231, 0, 0, 93`, while VEEVA-REG-only metrics are
+    `0, 31, 31, 31, 0, 0, 27`. The chart includes metrics from all projects on those entries.
+- Expected: when a project filter is active, project-work and automation series contain only the
+  selected project's work/test metrics. Capacity/non-project series can remain whole-day, as the page
+  note states.
+- Resolution: build the effort series from `ProjectWorkEntry` rows filtered by `project_id`; build
+  automation velocity from `TestMetricEntry` joined to `ProjectWorkEntry.project_id`. Add a browser or
+  integration test with an entry that spans multiple projects and assert chart values against SQL.
+
+#### QE-019 - Project dashboard can show a project while its selector is empty (OPEN)
+
+- Severity: Minor (filter state / UX)
+- Category: Functional / Filter consistency
+- Route: `/projects/progress?project_id=5&health=red&status=archived`.
+- Actual: the VEEVA-REG dashboard renders, but the Project dropdown contains only “Select a project”
+  because the health/status filters narrowed the option list and excluded VEEVA. The URL still shows
+  `project_id=5`, and the filters look active even though they do not apply to the displayed project.
+- Expected: the selected project remains in the dropdown, the incompatible filters are disabled with
+  an explanation, or the page clears the project and shows the filtered project list.
+- Resolution: include the selected project in the option list regardless of list filters, or validate
+  the selected project against health/status and redirect with a message. Add a test for
+  `project_id` + mismatching health/status.
+
+#### QE-020 - Project phase filter returns zero for all demo projects because work rows have no phase (OPEN)
+
+- Severity: **Major (filter unusable in demo data)**
+- Category: Data quality / Filter coverage
+- Route: `/projects/progress?project_id=5&phase_id=32` (and any project phase).
+- Actual: all **395** project-work rows in `data.db` have `phase_id = NULL`, although each project has
+  configured phases. Choosing any phase (Initiation through Final Verification) shows 0.00 h effort
+  and an empty test table; “All phases” is the only useful option.
+- Expected: demo/sample work entries carry a valid phase, or the phase filter is hidden/disabled when
+  no phase-tagged work exists, with an explanation.
+- Resolution: seed `ProjectWorkEntry.phase_id` deterministically from the project phase list (keeping
+  one project deliberately without phases for the empty-state case); add an integration assertion that
+  a phase filter returns non-zero effort for at least one demo project.
+
+#### QE-021 - Team exact-date filter leaves the period selector showing “Last 7 days” (OPEN)
+
+- Severity: Minor (filter state / UX)
+- Category: Functional / Filter consistency
+- Route: `/?team_period=7&work_date=2026-12-07`.
+- Actual: the KPI and charts correctly use the exact date, but the Team period dropdown still shows
+  “Last 7 days”. A user cannot tell that the exact date is overriding the period.
+- Expected: show an “Exact date” state, clear/disable the period selector when a date is present, or
+  clear the exact date when the user changes the preset.
+- Resolution: add an exact-date state to the select (or disable it) and mirror the same rule in the
+  personal/team filter JavaScript; test the UI state after submit and reload.
+
+#### QE-022 - “Over capacity” KPI is counted in entries but the summary says engineers (OPEN)
+
+- Severity: Cosmetic / clarity
+- Category: Content / KPI labelling
+- Route: `/` team dashboard.
+- Actual: the KPI reads “Over capacity 7”, the help text says reportable entries, and the summary says
+  “Four engineers are over capacity.” Both numbers are correct but the unit changes without warning.
+- Expected: rename the KPI to “Over-capacity entries” (or show both “7 entries / 4 engineers”) and make
+  the summary use the same unit.
+- Resolution: update the label/help and team summary input to expose both counts; add an assertion for
+  the label and both values.
+
+### 10.4 Resolution plan (ordered)
+
+1. **QE-001 (done):** seed distribution and dependency coverage; keep the one empty project and the
+   integration test. Commit the seed fix and test.
+2. **QE-002:** deduplicate warning flashes; add a browser test with multiple failed metric groups.
+3. **QE-003:** add the team-calendar legend and accessible description; assert it in the browser suite.
+4. **QE-004:** map `pto` to `PTO` in the display label; assert in the leave tests.
+5. **QE-005:** add the Admin empty-state guidance/link; assert it with an Admin browser test.
+6. **QE-006:** no app change; document the clean-profile requirement for console capture.
+7. **QE-007:** no app change; keep the redirect behavior and its flash.
+8. **QE-008 (highest UX priority of the new items):** flip the visible theme label to the action
+   ("Dark"/"Light"), update the static fallback, and add a toggle + reload browser test.
+9. **QE-009:** replace the scrolling legend with a wrapping/full-width legend and verify at 1440, 1280
+   and 1024; keep 1920 unchanged.
+10. **QE-010:** return a field-level required/regex message for a blank project code; test create and
+    edit forms.
+11. **QE-011:** confirm the intended zero-capacity policy; if 0 is not supported, enforce a positive
+    minimum and test settings save + new-entry defaults.
+12. **QE-012/QE-013:** no blocking change; document the activity-feed/approved-metric distinction and
+    keep the ARIA decals as the accessibility baseline.
+13. **QE-014 (done):** fixed the header and desktop sidebar to the viewport, reserved their space in the
+    document flow, added scroll padding and print resets, and added a scroll regression test. Recheck
+    natively at 1920×1080 after a hard reload and in the 960 drawer.
+14. **QE-015:** move the paired Team submission status + Capacity exceptions cards below the last
+    team chart and add a DOM-order/row-count browser test. (Not implemented; awaiting the owner's
+    section-10 go-ahead.)
+15. **QE-016:** introduce the native `<details>` collapsible-card macro and apply it to every
+    non-chart dashboard section; add keyboard, persistence, light/dark accessibility and console
+    tests. (Not implemented.)
+16. **QE-017 (after QE-015/016 are agreed):** reorder both dashboards into one contiguous Charts region
+    and one contiguous Details region, with every Details section closed by default and clear
+    title/count/Show-Hide headers. No code change has been made for this item.
+17. **QE-018:** scope the team effort and automation-velocity chart series to the selected project;
+    add a multi-project-entry test comparing chart values to SQL.
+18. **QE-019:** keep a selected project visible in the dropdown or reject/clear incompatible
+    health/status filters; test the mixed state.
+19. **QE-020:** seed phase ids on project work or suppress the phase filter when no phase-tagged data
+    exists; assert a non-zero phase result.
+20. **QE-021:** add an exact-date state to the team period selector and keep UI state consistent with
+    the query.
+21. **QE-022:** rename the over-capacity KPI or expose both entry and engineer counts; align the team
+    summary wording.
+
+### 10.5 Retest and exit criteria
+
+- `pytest tests/integration/test_demo_seed.py` green, with the new RAID distribution assertions.
+- Full `scripts/test.ps1 -SkipSeed` **green after the shell fix**: backend coverage, browser suite and
+  9-axis UI gate all passed (`All quality checks passed`). The four visual-regression key-page cases
+  were refreshed with `UPDATE_VISUAL_BASELINES=1` and now pass; baselines are git-ignored.
+- Axe light/dark sweep remains clean after QE-002/003/004/005/008/009/010/014 changes.
+- Scroll regression (QE-014): hard-reload `/` at 1920×1080 and at 960×768 as **both Admin and John**,
+  then scroll with the wheel, PageDown/End, the scrollbar, and browser Back. Header must remain at y=0,
+  desktop sidebar at y=60, and the drawer must open/close without shifting the page. The automated
+  `test_shell_header_and_sidebar_stay_pinned_while_scrolling` plus
+  `test_compact_laptop_offcanvas_drawer` and `test_desktop_geometry_no_horizontal_overflow` pass
+  (`3 passed in 15.04s`).
+- Visual baselines: the four key-page cases (`size0/size1`, light/dark) must be refreshed after the
+  fixed-shell change with `UPDATE_VISUAL_BASELINES=1`; the previous run failed only on those four
+  expected geometry diffs. Baselines are git-ignored, so this is a local refresh, not a source change.
+- QE-015/QE-016/QE-017/QE-018/QE-019/QE-020/QE-021/QE-022: not implemented yet. After the reorder,
+  assert both Team submission status and Capacity exceptions follow `chart-automation-velocity`;
+  assert every non-chart Details section is closed by default on `/` and
+  `/projects/progress?project_id=...`; and assert keyboard toggling, counts, persistence and chart
+  rendering.
+- KPI arithmetic: no discrepancy was found in the sampled calculations. Re-run the independent SQL
+  comparison after any dashboard/seed change for personal 7/30-day, team 7-day/exact-date, VEEVA-REG
+  default/date-filtered, and project defect-density/automation-savings values.
+- Filter data: recheck activity-search exact/range/project/status counts, project health/status lists,
+  team exact-date state, project phase data, project `project_id` + health/status state, and CSV row
+  counts/filters after fixes QE-018 through QE-021.
+- CSV: daily-activity export 01–07 Dec = 20 rows, project 5 = 6 rows, project 5 + Demo Engineer 1 = 1
+  row; keep these as fixture assertions.
+- Manual recheck: `/` and `/login` theme label (Dark in light mode, Light in dark mode); `/` at 1440
+  chart legend shows every series; `/projects/{id}/edit` blank code; `/admin/settings` zero hours;
+  `/leaves` PTO label; `/leaves/team` legend; `/entries/{id}` after a multi-group failed-test
+  resubmission (one warning); `/` as Admin (guidance visible); John dashboard scroll at 1920 and 960.
+- Chart regression: create a draft, confirm draft excluded; submit, confirm the personal/project values
+  move by the expected amount; return, confirm exact baseline restoration.
+- QE artifacts: QE leave plan removed; QE role request rejected; QE registration rejected; `qe.user`
+  deactivated; QE risk/follow-up archived; QE activity type deactivated; QE holiday removed; the QE
+  chart entry (id 170) deleted after the pre-cleanup backup; `QE-REQ-2026` project created for the
+  workflow test and left Active; entry 42 was returned and resubmitted during the earlier pass.
+
+### 10.6 Remaining QE coverage gaps (not defects)
+
+The KPI arithmetic and filter rows above are now verified for the sampled cases, but these areas are
+not yet fully covered and should not be claimed as complete:
+
+- KPI arithmetic was recomputed manually for demo.eng2 7/30-day, team 7-day/exact-date, VEEVA-REG
+  default and 01–07 Dec. Every remaining project, status mix, phase, leave/holiday and zero-capacity
+  case still needs the same SQL-vs-UI check.
+- Filter audit covered exact date, range, project, status, user, health, reverse dates and CSV row
+  counts. It did not exhaust every combination, every lookup value, every custom range or every page
+  size; QE-018/QE-019/QE-021 show why combination testing matters.
+- Project phase filtering cannot be accepted until QE-020 gives demo work real phase data.
+- Not yet exercised manually: concurrent submissions/optimistic-lock conflicts, session/CSRF expiry,
+  ten-attempt lockout plus Admin unlock, backup restore/download, SMTP/reset delivery, every CSV
+  dataset's column values, audit retention, timezone/DST boundaries, very large tables and
+  performance under load.
+- Accessibility: automated axe light/dark and keyboard smoke tests pass, but no manual screen-reader
+  pass has been recorded.
+- Browser/viewport: Chrome at 1920/1440/1280/1024/960 (drawer) was covered; Firefox/Safari and mobile
+  viewports are out of scope for this pass.
+- This audit made **no code/template/test changes**; findings QE-015 through QE-022 are plan-only until
+  the owner approves implementation.
