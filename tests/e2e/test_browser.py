@@ -2807,6 +2807,315 @@ def test_leave_tracker_personal_and_team_calendar_ui(
     assert console_errors == []
 
 
+def test_section10_theme_label_describes_action(
+    page: Page, live_server: str, console_errors: list[str]
+) -> None:
+    login(page, live_server, "john")
+    page.goto(f"{live_server}/")
+    label = page.locator("#theme-label")
+    expect(label).to_have_text("Dark")
+    page.click("#theme-toggle")
+    expect(label).to_have_text("Light")
+    expect(page.locator("#theme-toggle")).to_have_attribute("aria-label", "Switch to light mode")
+    page.reload()
+    expect(label).to_have_text("Light")
+    page.click("#theme-toggle")
+    expect(label).to_have_text("Dark")
+    assert console_errors == []
+
+
+def test_section10_leave_legend_and_pto_label(
+    page: Page, live_server: str, console_errors: list[str]
+) -> None:
+    login(page, live_server, "manager")
+    page.goto(f"{live_server}/leaves/team")
+    legend = page.locator("[aria-label='Calendar legend']")
+    expect(legend).to_contain_text("Leave")
+    expect(legend).to_contain_text("Half day")
+    expect(legend).to_contain_text("Holiday")
+    expect(legend).to_contain_text("Weekend")
+
+    page.goto(f"{live_server}/leaves")
+    page.fill("#f-start_date", "2027-03-01")
+    page.fill("#f-end_date", "2027-03-01")
+    page.select_option("#f-leave_type", label="Paid time off (PTO)")
+    page.fill("#f-notes", "QE PTO label check")
+    page.click("button:has-text('Save leave plan')")
+    expect(page.locator("main")).to_contain_text("Paid time off (PTO)")
+    sign_out(page)
+    assert console_errors == []
+
+
+def test_section10_admin_empty_personal_guidance(
+    page: Page, live_server: str, console_errors: list[str]
+) -> None:
+    login(page, live_server, "admin1")
+    page.goto(f"{live_server}/")
+    expect(
+        page.locator(".dashboard-note", has_text="Admin account has no personal entries")
+    ).to_be_visible()
+    expect(page.locator("a[href='#team-heading']")).to_have_text("View team data")
+    sign_out(page)
+    assert console_errors == []
+
+
+def test_section10_project_code_required_message(
+    page: Page, live_server: str, live_database: Path, console_errors: list[str]
+) -> None:
+    with sqlite3.connect(live_database) as connection:
+        project_id = connection.execute("SELECT id FROM projects WHERE code='P1'").fetchone()[0]
+    login(page, live_server, "admin1")
+    page.goto(f"{live_server}/projects/{project_id}/edit")
+    page.fill("#f-code", "")
+    page.click("button:has-text('Save changes')")
+    expect(page.locator("#code-error")).to_contain_text("Project code is required.")
+    expect(page.locator("main")).not_to_contain_text("Input should be a valid string")
+    sign_out(page)
+    assert all("422 (Unprocessable Content)" in error for error in console_errors)
+
+
+def test_section10_zero_hours_are_rejected(
+    page: Page, live_server: str, live_database: Path, console_errors: list[str]
+) -> None:
+    with sqlite3.connect(live_database) as connection:
+        john_id = connection.execute("SELECT id FROM users WHERE username='john'").fetchone()[0]
+    login(page, live_server, "admin1")
+    page.goto(f"{live_server}/admin/settings")
+    page.fill("#s-standard_workday_hours", "0")
+    valid = page.locator("#s-standard_workday_hours").evaluate(
+        "el => ({valid: el.checkValidity(), message: el.validationMessage})"
+    )
+    assert valid["valid"] is False
+    assert valid["message"]
+
+    page.goto(f"{live_server}/capacity")
+    page.fill(f"#cap-{john_id}", "0")
+    valid = page.locator(f"#cap-{john_id}").evaluate(
+        "el => ({valid: el.checkValidity(), message: el.validationMessage})"
+    )
+    assert valid["valid"] is False
+    assert valid["message"]
+    sign_out(page)
+    assert console_errors == []
+
+
+def test_section10_dashboard_charts_precede_collapsed_details_and_toggle(
+    page: Page, live_server: str, console_errors: list[str]
+) -> None:
+    login(page, live_server, "admin1")
+    page.goto(f"{live_server}/")
+    details = page.locator("details.dashboard-disclosure")
+    expect(details).to_have_count(12)
+    assert page.evaluate(
+        "Array.from(document.querySelectorAll('details.dashboard-disclosure')).every(d => !d.open)"
+    )
+    assert page.evaluate(
+        "() => {"
+        " const d = document.querySelector('#personal-details').getBoundingClientRect().top;"
+        " return Array.from(document.querySelectorAll('[data-chart]'))"
+        "   .filter(n => n.id.startsWith('personal-'))"
+        "   .every(n => n.getBoundingClientRect().top < d);"
+        "}"
+    )
+    assert page.evaluate(
+        "() => {"
+        " const d = document.querySelector('#team-details').getBoundingClientRect().top;"
+        " return Array.from(document.querySelectorAll('#team-charts [data-chart]'))"
+        "   .every(n => n.getBoundingClientRect().top < d);"
+        "}"
+    )
+    assert page.evaluate(
+        "() => document.querySelector('#team-capacity').getBoundingClientRect().top >"
+        " document.querySelector('#chart-automation-velocity').getBoundingClientRect().top"
+    )
+    page.locator("#team-capacity summary").click()
+    expect(page.locator("#team-capacity")).to_have_attribute("open", "")
+    page.reload()
+    expect(page.locator("#team-capacity")).to_have_attribute("open", "")
+    page.locator("#team-capacity summary").focus()
+    page.keyboard.press("Enter")
+    expect(page.locator("#team-capacity")).not_to_have_attribute("open", "")
+    sign_out(page)
+    assert console_errors == []
+
+
+def test_section10_project_charts_precede_collapsed_details(
+    page: Page, live_server: str, live_database: Path, console_errors: list[str]
+) -> None:
+    with sqlite3.connect(live_database) as connection:
+        project_id = connection.execute("SELECT id FROM projects WHERE code='P1'").fetchone()[0]
+    login(page, live_server, "manager")
+    page.goto(f"{live_server}/projects/progress?project_id={project_id}")
+    expect(page.locator("details.dashboard-disclosure")).to_have_count(8)
+    expect(page.locator("[data-chart]")).to_have_count(13)
+    assert page.evaluate(
+        "() => {"
+        " const d = document.querySelector('#project-details').getBoundingClientRect().top;"
+        " return Array.from(document.querySelectorAll('#project-charts [data-chart]'))"
+        "   .every(n => n.getBoundingClientRect().top < d);"
+        "}"
+    )
+    assert page.evaluate(
+        "Array.from(document.querySelectorAll('details.dashboard-disclosure')).every(d => !d.open)"
+    )
+    sign_out(page)
+    assert console_errors == []
+
+
+def test_section10_team_project_filter_scopes_effort_and_automation(
+    page: Page, live_server: str, live_database: Path, console_errors: list[str]
+) -> None:
+    with sqlite3.connect(live_database) as connection:
+        project_id = connection.execute("SELECT id FROM projects WHERE code='P1'").fetchone()[0]
+        project_minutes = connection.execute(
+            """SELECT COALESCE(SUM(w.hours_min), 0)
+               FROM project_work_entries w JOIN daily_entries d ON d.id = w.daily_entry_id
+               WHERE w.project_id=? AND d.work_date BETWEEN '2026-11-10' AND '2026-11-20'
+                 AND d.status IN ('submitted','reviewed','locked')""",
+            (project_id,),
+        ).fetchone()[0]
+        automation_runs = connection.execute(
+            """SELECT COALESCE(SUM(
+                   CASE WHEN m.execution_type IN ('automated','mixed')
+                        THEN CASE WHEN COALESCE(m.scripts_executed, 0) = 0
+                                  THEN m.executed ELSE m.scripts_executed END
+                        ELSE 0 END), 0)
+               FROM test_metric_entries m
+               JOIN project_work_entries w ON w.id = m.work_entry_id
+               JOIN daily_entries d ON d.id = w.daily_entry_id
+               WHERE w.project_id=? AND d.work_date BETWEEN '2026-11-10' AND '2026-11-20'
+                 AND d.status IN ('submitted','reviewed','locked')""",
+            (project_id,),
+        ).fetchone()[0]
+    login(page, live_server, "admin1")
+    page.goto(
+        f"{live_server}/?team_period=custom&start_date=2026-11-10"
+        f"&end_date=2026-11-20&project_id={project_id}"
+    )
+    effort = json.loads(page.locator("#chart-effort-trend-data").text_content())
+    automation = json.loads(page.locator("#chart-automation-velocity-data").text_content())
+    assert sum(effort["series"][0]["data"]) == project_minutes / 60
+    assert sum(automation["series"][0]["data"]) == automation_runs
+    sign_out(page)
+    assert console_errors == []
+
+
+def test_section10_project_selector_survives_mismatched_filters(
+    page: Page, live_server: str, live_database: Path, console_errors: list[str]
+) -> None:
+    with sqlite3.connect(live_database) as connection:
+        project_id = connection.execute("SELECT id FROM projects WHERE code='P1'").fetchone()[0]
+    login(page, live_server, "manager")
+    page.goto(f"{live_server}/projects/progress?project_id={project_id}&health=red&status=archived")
+    expect(page.locator("#pp-project")).to_have_value(str(project_id))
+    expect(page.locator(".alert-info")).to_contain_text("remains visible because it is selected")
+    sign_out(page)
+    assert console_errors == []
+
+
+def test_section10_project_phase_filter_returns_effort(
+    page: Page, live_server: str, live_database: Path, console_errors: list[str]
+) -> None:
+    with sqlite3.connect(live_database) as connection:
+        project_id = connection.execute("SELECT id FROM projects WHERE code='P1'").fetchone()[0]
+        phase_id = connection.execute(
+            "SELECT id FROM project_phases WHERE project_id=? AND name='Test Automation Execution'",
+            (project_id,),
+        ).fetchone()[0]
+    login(page, live_server, "manager")
+    page.goto(f"{live_server}/projects/progress?project_id={project_id}&phase_id={phase_id}")
+    effort = page.locator("main .kpi-card", has_text="Effort consumed").inner_text()
+    assert "0.00 h" not in effort
+    sign_out(page)
+    assert console_errors == []
+
+
+def test_section10_team_exact_date_and_over_capacity_units(
+    page: Page, live_server: str, console_errors: list[str]
+) -> None:
+    login(page, live_server, "admin1")
+    page.goto(f"{live_server}/?team_period=7&work_date=2026-11-16")
+    expect(page.locator("#d-period")).to_have_value("exact")
+    expect(page.locator("#d-work_date")).to_have_value("2026-11-16")
+    kpi = page.locator("#team-dashboard .kpi-card", has_text="Over capacity")
+    expect(kpi).to_contain_text("entries /")
+    expect(kpi).to_contain_text("engineers")
+    sign_out(page)
+    assert console_errors == []
+
+
+def test_section10_chart_legend_has_no_pager(
+    page: Page, live_server: str, console_errors: list[str]
+) -> None:
+    page.set_viewport_size({"width": 1440, "height": 900})
+    login(page, live_server, "admin1")
+    page.goto(f"{live_server}/")
+    texts = page.locator("#chart-effort-trend text").all_text_contents()
+    assert "Project work" in texts
+    assert "Non-project" in texts
+    assert not any(re.fullmatch(r"\d+/\d+", text) for text in texts)
+    sign_out(page)
+    assert console_errors == []
+
+
+def test_section10_entry_warning_deduplication(
+    page: Page, live_server: str, console_errors: list[str]
+) -> None:
+    login(page, live_server, "john")
+    page.goto(f"{live_server}/entries/new?work_date=2026-11-18")
+    row = page.locator(".work-row").first
+    row.locator('[data-field="project_id"]').select_option(label="P1 — Project 1")
+    row.locator('[data-field="activity_type_id"]').select_option(label="UI automation")
+    row.locator('[data-field="title"]').fill("QE duplicate warning check")
+    row.locator('[data-field="hours"]').fill("8")
+    row.locator(".add-metric").click()
+    first = row.locator(".metric-group").first
+    first.locator('[data-field="testing_category_id"]').select_option(label="UI")
+    first.locator('[data-field="executed"]').fill("2")
+    first.locator('[data-field="passed"]').fill("1")
+    first.locator('[data-field="failed"]').fill("1")
+    row.locator(".add-metric").click()
+    second = row.locator(".metric-group").nth(1)
+    second.locator('[data-field="testing_category_id"]').select_option(label="API")
+    second.locator('[data-field="executed"]').fill("2")
+    second.locator('[data-field="passed"]').fill("1")
+    second.locator('[data-field="failed"]').fill("1")
+    page.once("dialog", lambda dialog: dialog.accept())
+    page.click("button[value='submit']")
+    warning = page.locator(".alert-warning", has_text="Failed tests have no follow-up")
+    expect(warning).to_have_count(1)
+    sign_out(page)
+    assert console_errors == []
+
+
+def test_section10_project_recent_activity_excludes_returned_entries(
+    page: Page, live_server: str, live_database: Path, console_errors: list[str]
+) -> None:
+    with sqlite3.connect(live_database) as connection:
+        row = connection.execute(
+            """SELECT d.id, w.id, p.id FROM daily_entries d
+               JOIN users u ON u.id=d.user_id
+               JOIN project_work_entries w ON w.daily_entry_id=d.id
+               JOIN projects p ON p.id=w.project_id
+               WHERE u.username='john' AND p.code='P1' AND d.work_date='2026-11-16'"""
+        ).fetchone()
+    entry_id, work_id, project_id = row
+    login(page, live_server, "validation-lead")
+    page.goto(f"{live_server}/entries/{entry_id}")
+    page.fill("#review-reason", "QE returned-entry activity check.")
+    page.once("dialog", lambda dialog: dialog.accept())
+    page.click("button[value='return']")
+    sign_out(page)
+    login(page, live_server, "manager")
+    page.goto(
+        f"{live_server}/projects/progress?project_id={project_id}"
+        "&start_date=2026-11-10&end_date=2026-11-20"
+    )
+    expect(page.locator(f"tr[data-recent-work='{work_id}']")).to_have_count(0)
+    sign_out(page)
+    assert console_errors == []
+
+
 def test_record_rendered_templates(page: Page, live_server: str) -> None:
     response = page.request.get(f"{live_server}/__coverage/templates")
     assert response.ok

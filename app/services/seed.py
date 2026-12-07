@@ -338,6 +338,18 @@ def _seed_acceptance(
         is not None
     ):
         return
+    p1_phase_id = session.scalar(
+        select(ProjectPhase.id).where(
+            ProjectPhase.project_id == projects[0].id,
+            ProjectPhase.name == "Test Automation Execution",
+        )
+    )
+    p2_phase_id = session.scalar(
+        select(ProjectPhase.id).where(
+            ProjectPhase.project_id == projects[1].id,
+            ProjectPhase.name == "Test Automation Execution",
+        )
+    )
     totals = calculate_capacity(standard_min=480, project_min=480)
     entry = DailyEntry(
         user_id=john.id,
@@ -361,6 +373,7 @@ def _seed_acceptance(
     p1_work = ProjectWorkEntry(
         daily_entry_id=entry.id,
         project_id=projects[0].id,
+        phase_id=p1_phase_id,
         activity_type_id=activity_type_by_code(session, "ui_automation").id,
         title="Project 1 automated test execution",
         hours_min=240,
@@ -371,6 +384,7 @@ def _seed_acceptance(
     p2_work = ProjectWorkEntry(
         daily_entry_id=entry.id,
         project_id=projects[1].id,
+        phase_id=p2_phase_id,
         activity_type_id=activity_type_by_code(session, "regression_testing").id,
         title="Project 2 UI and API test execution",
         hours_min=240,

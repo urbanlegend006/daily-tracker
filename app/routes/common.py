@@ -58,6 +58,15 @@ env.filters["humanize_entity"] = humanize_entity
 env.filters["humanize_key"] = humanize_key
 
 
+def _leave_type_label(code: str) -> str:
+    from app.services.leaves import LEAVE_TYPES
+
+    return dict(LEAVE_TYPES).get(code, code.replace("_", " ").capitalize())
+
+
+env.filters["leave_type"] = _leave_type_label
+
+
 def _overdue_at(kind: str, status: str, due_at: Any) -> bool:
     return is_overdue_at(kind, status, due_at, utc_now())
 
@@ -178,8 +187,15 @@ def flash(request: Request, message: str, level: str = "success") -> None:
 
 
 def flash_warnings(request: Request, warnings: list[FieldError]) -> None:
-    for warning in warnings[:5]:
+    seen: set[tuple[str, str]] = set()
+    for warning in warnings:
+        key = (warning.code, warning.message)
+        if key in seen:
+            continue
+        seen.add(key)
         flash(request, warning.message, "warning")
+        if len(seen) == 5:
+            break
 
 
 def navigation(access: Access | None) -> list[dict[str, str]]:

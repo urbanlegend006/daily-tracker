@@ -1,20 +1,22 @@
-{% from "_macros.html" import badge, chart, empty, error_summary, metric_help %}
+﻿{% from "_macros.html" import badge, chart, empty, error_summary, metric_help, collapsible_card %}
 {% set t = team %}
 {{ error_summary(errors) }}
 {% if team_filter_error %}<div class="alert alert-warning small" role="status">The requested filters are invalid, so the dashboard is showing the default last 7 days. Your filter selections remain above; correct them and apply again.</div>{% endif %}
 <p class="mb-2" data-testid="team-summary">{{ t.summary }}</p>
-<p class="small text-secondary mb-3">Showing {{ t.filters.start|date }} — {{ t.filters.end|date }}. Historical KPIs use submitted, reviewed, and locked entries; holidays are excluded from expected-entry counts.</p>
+<p class="small text-secondary mb-3">Showing {{ t.filters.start|date }} â€” {{ t.filters.end|date }}. Historical KPIs use submitted, reviewed, and locked entries; holidays are excluded from expected-entry counts.</p>
 {% if t.filters.project_id %}<p class="small text-secondary mb-3">Project hours, allocation, and automation/test metrics are scoped to the selected project. Capacity and non-project totals still cover the whole day.</p>{% endif %}
 <div class="row g-3 mb-3">
-  <div class="col-6 col-md-4 col-xl-3"><div class="card kpi-card kpi-cyan h-100"><div class="card-body"><div class="kpi-label">Team utilization {{ metric_help('Team utilization', 'Productive team hours divided by available team capacity for the selected period.') }}</div><div class="kpi-value">{{ t.utilization|pct('—') }}</div></div></div></div>
-  <div class="col-6 col-md-4 col-xl-3"><div class="card kpi-card kpi-green h-100"><div class="card-body"><div class="kpi-label">Submission rate {{ metric_help('Submission rate', 'Reportable entries divided by expected workdays across team members, excluding weekends and holidays.') }}</div><div class="kpi-value">{{ t.submission_rate|pct('—') }}</div></div></div></div>
+  <div class="col-6 col-md-4 col-xl-3"><div class="card kpi-card kpi-cyan h-100"><div class="card-body"><div class="kpi-label">Team utilization {{ metric_help('Team utilization', 'Productive team hours divided by available team capacity for the selected period.') }}</div><div class="kpi-value">{{ t.utilization|pct('â€”') }}</div></div></div></div>
+  <div class="col-6 col-md-4 col-xl-3"><div class="card kpi-card kpi-green h-100"><div class="card-body"><div class="kpi-label">Submission rate {{ metric_help('Submission rate', 'Reportable entries divided by expected workdays across team members, excluding weekends and holidays.') }}</div><div class="kpi-value">{{ t.submission_rate|pct('â€”') }}</div></div></div></div>
   <div class="col-6 col-md-4 col-xl-3"><div class="card kpi-card kpi-amber h-100"><div class="card-body"><div class="kpi-label">Missing entry days {{ metric_help('Missing entry days', 'Expected workdays without a submitted, reviewed, or locked entry for a team member.') }}</div><div class="kpi-value">{{ t.missing_entry_count }}</div></div></div></div>
-  <div class="col-6 col-md-4 col-xl-3"><div class="card kpi-card kpi-red h-100"><div class="card-body"><div class="kpi-label">Over capacity {{ metric_help('Over capacity', 'Reportable entries where recorded hours exceed the available capacity for that day.') }}</div><div class="kpi-value">{{ t.over|length }}</div></div></div></div>
+  <div class="col-6 col-md-4 col-xl-3"><div class="card kpi-card kpi-red h-100"><div class="card-body"><div class="kpi-label">Over capacity {{ metric_help('Over capacity', 'Reportable entries where recorded hours exceed the available capacity for that day, and the number of engineers affected.') }}</div><div class="kpi-value">{{ t.over|length }} entries / {{ t.over_engineer_count }} engineers</div></div></div></div>
   <div class="col-6 col-md-4 col-xl-3"><div class="card kpi-card h-100"><div class="card-body"><div class="kpi-label">Tests executed {{ metric_help('Tests executed', 'Tests executed in reportable entries, scoped to the selected project when one is chosen.') }}</div><div class="kpi-value">{{ t.tests.executed }}</div></div></div></div>
-  <div class="col-6 col-md-4 col-xl-3"><div class="card kpi-card kpi-green h-100"><div class="card-body"><div class="kpi-label">Pass rate {{ metric_help('Pass rate', 'Passed tests divided by executed tests in the selected scope.') }}</div><div class="kpi-value">{{ t.pass_rate|pct('—') }}</div></div></div></div>
-  <div class="col-6 col-md-4 col-xl-3"><div class="card kpi-card kpi-red h-100"><div class="card-body"><div class="kpi-label">Failure rate {{ metric_help('Failure rate', 'Failed tests divided by executed tests in the selected scope.') }}</div><div class="kpi-value">{{ t.failure_rate|pct('—') }}</div></div></div></div>
+  <div class="col-6 col-md-4 col-xl-3"><div class="card kpi-card kpi-green h-100"><div class="card-body"><div class="kpi-label">Pass rate {{ metric_help('Pass rate', 'Passed tests divided by executed tests in the selected scope.') }}</div><div class="kpi-value">{{ t.pass_rate|pct('â€”') }}</div></div></div></div>
+  <div class="col-6 col-md-4 col-xl-3"><div class="card kpi-card kpi-red h-100"><div class="card-body"><div class="kpi-label">Failure rate {{ metric_help('Failure rate', 'Failed tests divided by executed tests in the selected scope.') }}</div><div class="kpi-value">{{ t.failure_rate|pct('â€”') }}</div></div></div></div>
 </div>
-<div class="row g-3">
+
+<h2 class="h5 mt-4 mb-3">Charts</h2>
+<div class="row g-3" id="team-charts">
   <div class="col-12 col-xl-6"><section class="card h-100"><div class="card-body">
     {% set effort_summary %}{{ t.project_min|hours }} project hours and {{ t.nonproject_min|hours }} non-project hours across reportable entries.{% endset %}
     {{ chart('chart-effort-trend', t.charts.effort_trend, effort_summary) }}
@@ -23,29 +25,6 @@
     {% set utilization_summary %}{{ t.utilization|pct('Not applicable') }} capacity utilization across {{ t.productive_min|hours }} productive hours and {{ t.available_min|hours }} available hours.{% endset %}
     {{ chart('chart-utilization-trend', t.charts.utilization_trend, utilization_summary) }}
   </div></section></div>
-  <div class="col-12 col-xl-6">
-    <section class="card h-100"><div class="card-header bg-white"><h3 class="h6 mb-0">Team submission status ({{ t.filters.end|date }})</h3></div>
-      <div class="table-responsive"><table class="table table-sm table-hover mb-0">
-        <thead><tr><th scope="col">Engineer</th><th scope="col">Status</th><th scope="col" class="num">Recorded (h)</th><th scope="col" class="num">Missing days</th></tr></thead>
-        <tbody>{% for row in t.submission_rows %}<tr>
-          <td>{{ row.user.display_name }}</td>
-          <td>{% if row.entry %}<a href="/entries/{{ row.entry.id }}">{{ badge('entry_status', row.entry.status) }}</a>{% else %}<span class="status-badge tone-red"><i class="bi bi-x-octagon" aria-hidden="true"></i> Missing</span>{% endif %}</td>
-          <td class="num">{{ row.entry.calc_total_recorded_min|hours if row.entry else '—' }}</td>
-          <td class="num">{{ row.missing }}</td></tr>
-        {% else %}<tr><td colspan="4">{{ empty('No team members in scope.') }}</td></tr>{% endfor %}</tbody>
-      </table></div>
-    </section>
-  </div>
-  <div class="col-12 col-xl-6">
-    <section class="card h-100"><div class="card-header bg-white"><h3 class="h6 mb-0">Capacity exceptions</h3></div>
-      <div class="card-body">
-        <h4 class="h6">Over capacity</h4>
-        <ul class="small">{% for entry in t.over %}<li><a href="/entries/{{ entry.id }}">{{ t.names.get(entry.user_id) }} · {{ entry.work_date|date }}</a>: {{ entry.calc_total_recorded_min|hours }} h of {{ entry.calc_available_min|hours }} h</li>{% else %}<li class="text-secondary">None.</li>{% endfor %}</ul>
-        <h4 class="h6">Under recorded capacity</h4>
-        <ul class="small mb-0">{% for entry in t.under %}<li><a href="/entries/{{ entry.id }}">{{ t.names.get(entry.user_id) }} · {{ entry.work_date|date }}</a>: {{ entry.calc_unaccounted_min|hours }} h unaccounted</li>{% else %}<li class="text-secondary">None.</li>{% endfor %}</ul>
-      </div>
-    </section>
-  </div>
   <div class="col-12 col-xl-6"><section class="card h-100"><div class="card-body">
     {% set alloc_summary %}{% if t.allocation %}{% for code, minutes in t.allocation %}{{ code }}: {{ minutes|hours }} h{% if not loop.last %}; {% endif %}{% endfor %}.{% else %}No project hours recorded in this period.{% endif %}{% endset %}
     {{ chart('chart-allocation', t.charts.allocation, alloc_summary) }}
@@ -70,33 +49,63 @@
     {% set velocity_summary %}Team automated test executions, scripts created, and scripts updated over this period.{% endset %}
     {{ chart('chart-automation-velocity', t.charts.automation_velocity, velocity_summary) }}
   </div></section></div>
+</div>
+
+<h2 class="h5 mt-4 mb-3">Details</h2>
+<div class="row g-3 align-items-start" id="team-details">
   <div class="col-12 col-xl-6">
-    <section class="card h-100"><div class="card-header bg-white"><h3 class="h6 mb-0">At-risk projects</h3></div>
-      <ul class="list-group list-group-flush">{% for project in t.at_risk %}<li class="list-group-item d-flex justify-content-between align-items-center"><a href="/projects/{{ project.id }}">{{ project.code }} — {{ project.name }}</a>{{ badge('health', project.current_health) }}</li>{% else %}<li class="list-group-item text-secondary">No amber or red projects.</li>{% endfor %}</ul>
-    </section>
+    {% call collapsible_card('team-submission', 'Team submission status (' ~ (t.filters.end|date) ~ ')', t.submission_rows|length, 'Latest reportable entry and missing-day count for each team member.', flush=true) %}
+      <div class="table-responsive"><table class="table table-sm table-hover mb-0">
+        <thead><tr><th scope="col">Engineer</th><th scope="col">Status</th><th scope="col" class="num">Recorded (h)</th><th scope="col" class="num">Missing days</th></tr></thead>
+        <tbody>{% for row in t.submission_rows %}<tr>
+          <td>{{ row.user.display_name }}</td>
+          <td>{% if row.entry %}<a href="/entries/{{ row.entry.id }}">{{ badge('entry_status', row.entry.status) }}</a>{% else %}<span class="status-badge tone-red"><i class="bi bi-x-octagon" aria-hidden="true"></i> Missing</span>{% endif %}</td>
+          <td class="num">{{ row.entry.calc_total_recorded_min|hours if row.entry else 'â€”' }}</td>
+          <td class="num">{{ row.missing }}</td></tr>
+        {% else %}<tr><td colspan="4">{{ empty('No team members in scope.') }}</td></tr>{% endfor %}</tbody>
+      </table></div>
+    {% endcall %}
   </div>
   <div class="col-12 col-xl-6">
-    <section class="card h-100"><div class="card-header bg-white"><h3 class="h6 mb-0">Active blockers</h3></div>
+    {% set capacity_count = t.over|length + t.under|length %}
+    {% call collapsible_card('team-capacity', 'Capacity exceptions', capacity_count, t.over|length ~ ' over capacity and ' ~ t.under|length ~ ' under recorded capacity.', flush=true) %}
+      <div class="card-body">
+        <h4 class="h6">Over capacity</h4>
+        <ul class="small">{% for entry in t.over %}<li><a href="/entries/{{ entry.id }}">{{ t.names.get(entry.user_id) }} Â· {{ entry.work_date|date }}</a>: {{ entry.calc_total_recorded_min|hours }} h of {{ entry.calc_available_min|hours }} h</li>{% else %}<li class="text-secondary">None.</li>{% endfor %}</ul>
+        <h4 class="h6">Under recorded capacity</h4>
+        <ul class="small mb-0">{% for entry in t.under %}<li><a href="/entries/{{ entry.id }}">{{ t.names.get(entry.user_id) }} Â· {{ entry.work_date|date }}</a>: {{ entry.calc_unaccounted_min|hours }} h unaccounted</li>{% else %}<li class="text-secondary">None.</li>{% endfor %}</ul>
+      </div>
+    {% endcall %}
+  </div>
+  <div class="col-12 col-xl-6">
+    {% call collapsible_card('team-at-risk', 'At-risk projects', t.at_risk|length, 'Projects currently assessed amber or red.', flush=true) %}
+      <ul class="list-group list-group-flush">{% for project in t.at_risk %}<li class="list-group-item d-flex justify-content-between align-items-center"><a href="/projects/{{ project.id }}">{{ project.code }} â€” {{ project.name }}</a>{{ badge('health', project.current_health) }}</li>{% else %}<li class="list-group-item text-secondary">No amber or red projects.</li>{% endfor %}</ul>
+    {% endcall %}
+  </div>
+  <div class="col-12 col-xl-6">
+    {% call collapsible_card('team-blockers', 'Active blockers', t.blockers|length, 'Open blockers in the selected project scope.', flush=true) %}
       <ul class="list-group list-group-flush">{% for item in t.blockers %}<li class="list-group-item"><a href="/raid/blockers/{{ item.id }}">{{ item.title }}</a> <span class="small text-secondary">{{ t.project_names.get(item.project_id, '') }}</span> {{ badge('severity', item.severity) }}</li>{% else %}<li class="list-group-item text-secondary">No active blockers.</li>{% endfor %}</ul>
-    </section>
+    {% endcall %}
   </div>
   <div class="col-12 col-xl-6">
-    <section class="card h-100"><div class="card-header bg-white"><h3 class="h6 mb-0">Pending reviews</h3></div>
+    {% set pending_count = t.pending_followups|length + t.awaiting_review|length %}
+    {% call collapsible_card('team-pending', 'Pending reviews', pending_count, 'Follow-ups and entries waiting for review.', flush=true) %}
       <ul class="list-group list-group-flush">
         {% for item in t.pending_followups %}<li class="list-group-item"><a href="/followups/{{ item.id }}">Follow-up: {{ item.failure_summary|truncate(70) }}</a></li>{% endfor %}
-        {% for entry in t.awaiting_review %}<li class="list-group-item"><a href="/entries/{{ entry.id }}">Entry awaiting review: {{ t.names.get(entry.user_id, 'Engineer') }} · {{ entry.work_date|date }}</a></li>{% endfor %}
+        {% for entry in t.awaiting_review %}<li class="list-group-item"><a href="/entries/{{ entry.id }}">Entry awaiting review: {{ t.names.get(entry.user_id, 'Engineer') }} Â· {{ entry.work_date|date }}</a></li>{% endfor %}
         {% if not t.pending_followups and not t.awaiting_review %}<li class="list-group-item text-secondary">Nothing awaiting review.</li>{% endif %}
       </ul>
-    </section>
+    {% endcall %}
   </div>
   <div class="col-12 col-xl-6">
-    <section class="card h-100"><div class="card-header bg-white"><h3 class="h6 mb-0">Overdue actions</h3></div>
+    {% call collapsible_card('team-overdue', 'Overdue actions', t.overdue_actions|length, 'Open action items past their due date.', flush=true) %}
       <ul class="list-group list-group-flush">{% for item in t.overdue_actions %}<li class="list-group-item"><a href="/raid/actions/{{ item.id }}">{{ item.description|truncate(70) }}</a> <span class="small text-danger">due {{ item.due_date|date }}</span></li>{% else %}<li class="list-group-item text-secondary">No overdue actions.</li>{% endfor %}</ul>
-    </section>
+    {% endcall %}
   </div>
   <div class="col-12 col-xl-6">
-    <section class="card h-100"><div class="card-header bg-white"><h3 class="h6 mb-0">Recent project-health changes</h3></div>
-      <ul class="list-group list-group-flush">{% for item in t.health_changes %}<li class="list-group-item d-flex justify-content-between align-items-center"><span><a href="/projects/{{ item.project_id }}?tab=health">{{ t.project_names.get(item.project_id, 'Project') }}</a> · {{ item.as_of_date|date }}{% if item.is_override %} (override){% endif %}</span>{{ badge('health', item.effective_health) }}</li>{% else %}<li class="list-group-item text-secondary">No health assessments yet.</li>{% endfor %}</ul>
-    </section>
+    {% call collapsible_card('team-health-changes', 'Recent project-health changes', t.health_changes|length, 'Latest health assessments and overrides.', flush=true) %}
+      <ul class="list-group list-group-flush">{% for item in t.health_changes %}<li class="list-group-item d-flex justify-content-between align-items-center"><span><a href="/projects/{{ item.project_id }}?tab=health">{{ t.project_names.get(item.project_id, 'Project') }}</a> Â· {{ item.as_of_date|date }}{% if item.is_override %} (override){% endif %}</span>{{ badge('health', item.effective_health) }}</li>{% else %}<li class="list-group-item text-secondary">No health assessments yet.</li>{% endfor %}</ul>
+    {% endcall %}
   </div>
 </div>
+

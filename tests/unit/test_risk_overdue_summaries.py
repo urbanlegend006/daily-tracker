@@ -114,7 +114,8 @@ def test_team_and_project_summaries_are_deterministic() -> None:
         expected=4,
         submitted=3,
         missing=1,
-        over_capacity=0,
+        over_capacity_entries=0,
+        over_capacity_engineers=0,
         utilization_pct=None,
     )
     assert team_summary(team) == team_summary(team)

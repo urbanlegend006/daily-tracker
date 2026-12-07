@@ -809,8 +809,8 @@ async def capacity_update(user_id: int, ctx: PageContext = Depends(form_context)
             minutes = int(parsed * 60)
     except (ValueError, InvalidOperation) as error:
         raise DomainError("invalid_number", "Enter hours as a number.") from error
-    if minutes is not None and not 0 <= minutes <= 1440:
-        raise DomainError("invalid_number", "Hours must be between 0 and 24.")
+    if minutes is not None and not 30 <= minutes <= 1440:
+        raise DomainError("invalid_number", "Hours must be at least 0.5 and at most 24.")
     previous = user.standard_daily_hours_min
     user.standard_daily_hours_min = minutes
     user.version += 1

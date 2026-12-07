@@ -26,7 +26,7 @@ class SettingSpec:
 
 SPECS: dict[str, SettingSpec] = {
     "standard_workday_hours": SettingSpec(
-        8.0, "number", "Default standard daily capacity (hours).", 0, 24
+        8.0, "number", "Default standard daily capacity (hours).", 0.5, 24
     ),
     "hour_increment_minutes": SettingSpec(
         15, "integer", "Hours must be entered in multiples of this many minutes.", 1, 60

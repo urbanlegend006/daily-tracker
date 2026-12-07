@@ -92,7 +92,8 @@ class TeamSummaryInput:
     expected: int
     submitted: int
     missing: int
-    over_capacity: int
+    over_capacity_entries: int
+    over_capacity_engineers: int
     utilization_pct: Decimal | None
 
 
@@ -109,10 +110,12 @@ def team_summary(data: TeamSummaryInput) -> str:
         )
     else:
         sentences.append("No entries are missing.")
-    if data.over_capacity:
+    if data.over_capacity_entries:
         sentences.append(
-            f"{number_word(data.over_capacity, capitalize=True)} "
-            f"{plural(data.over_capacity, 'engineer is', 'engineers are')} over capacity."
+            f"{number_word(data.over_capacity_entries, capitalize=True)} "
+            f"{plural(data.over_capacity_entries, 'entry is', 'entries are')} over capacity "
+            f"across {number_word(data.over_capacity_engineers)} "
+            f"{plural(data.over_capacity_engineers, 'engineer')}."
         )
     if data.utilization_pct is not None:
         from app.calculations.rates import format_percent

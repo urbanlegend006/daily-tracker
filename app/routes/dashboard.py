@@ -27,6 +27,7 @@ def dashboard_page(ctx: PageContext = Depends(page_context)) -> Response:
     context: dict[str, object] = {
         "personal": personal,
         "team": None,
+        "is_admin": ctx.access.is_admin,
         "query": dict(ctx.request.query_params),
         "personal_filter_error": personal_error is not None,
         "team_filter_error": False,

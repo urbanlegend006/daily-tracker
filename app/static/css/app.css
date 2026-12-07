@@ -1979,3 +1979,46 @@ details>summary {
 .auth-hero .opacity-90 {
   opacity: 1 !important;
 }
+/* Dashboard disclosure sections */
+.dashboard-disclosure > summary {
+  cursor: pointer;
+  list-style: none;
+  border-radius: var(--dt-radius-md) var(--dt-radius-md) 0 0;
+}
+
+.dashboard-disclosure > summary::-webkit-details-marker {
+  display: none;
+}
+
+.dashboard-disclosure > summary:hover {
+  background: var(--dt-bg-card-hover) !important;
+}
+
+.dashboard-disclosure > summary:focus-visible {
+  outline: 2px solid var(--dt-focus);
+  outline-offset: -2px;
+}
+
+.dashboard-disclosure .disclosure-when-open {
+  display: none;
+}
+
+.dashboard-disclosure[open] .disclosure-when-open {
+  display: inline;
+}
+
+.dashboard-disclosure[open] .disclosure-when-closed {
+  display: none;
+}
+
+.dashboard-disclosure .disclosure-chevron {
+  transition: transform 160ms ease;
+}
+
+.dashboard-disclosure[open] .disclosure-chevron {
+  transform: rotate(180deg);
+}
+
+.dashboard-disclosure[open] > summary {
+  border-bottom: 1px solid var(--dt-border-default);
+}

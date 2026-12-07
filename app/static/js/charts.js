@@ -83,9 +83,8 @@
       },
       legend: {
         bottom: 0,
-        type: "scroll",
+        type: "plain",
         textStyle: { color: t.textColor },
-        pageTextStyle: { color: t.textColor },
       },
       aria: { enabled: true, decal: { show: true } },
       animation: t.animate,

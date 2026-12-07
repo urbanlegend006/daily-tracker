@@ -9,7 +9,7 @@
   <tbody>{% for u in users %}<tr><td>{{ u.display_name }}</td><td>{{ u.job_title|text }}</td>
     <td><form class="d-flex gap-2" method="post" action="/capacity/{{ u.id }}"><input type="hidden" name="csrf_token" value="{{ csrf_token }}">
       <label class="visually-hidden" for="cap-{{ u.id }}">Standard hours for {{ u.display_name }}</label>
-      <input class="form-control form-control-sm w-auto" type="number" min="0" max="24" step="0.25" id="cap-{{ u.id }}" name="standard_daily_hours" value="{{ u.standard_daily_hours_min|hours_plain }}" placeholder="{{ standard }}">
+      <input class="form-control form-control-sm w-auto" type="number" min="0.5" max="24" step="0.25" id="cap-{{ u.id }}" name="standard_daily_hours" value="{{ u.standard_daily_hours_min|hours_plain }}" placeholder="{{ standard }}">
       <button class="btn btn-sm btn-outline-primary" type="submit">Save</button></form></td></tr>{% endfor %}</tbody>
 </table></div></section>
 {% endblock %}

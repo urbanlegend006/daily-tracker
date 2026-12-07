@@ -23,7 +23,7 @@
         icon.className = isDark ? "bi bi-sun-fill" : "bi bi-moon-stars-fill";
       }
       const label = document.getElementById("theme-label");
-      if (label) label.textContent = isDark ? "Dark" : "Light";
+      if (label) label.textContent = isDark ? "Light" : "Dark";
     }
     window.dispatchEvent(new CustomEvent("dt:themechange", { detail: { theme } }));
   };
@@ -51,6 +51,27 @@
     warning.textContent = "The activity log could not be saved. Your completed changes are not affected; contact the host operator.";
     document.getElementById("main-content").prepend(warning);
   }
+
+  // Remember dashboard disclosure state per page/section.
+  const initDisclosures = (root = document) => {
+    root.querySelectorAll("details.dashboard-disclosure[id]").forEach((details) => {
+      const key = `dt-disclosure:${window.location.pathname}:${details.id}`;
+      try {
+        if (window.localStorage.getItem(key) === "open") details.open = true;
+      } catch (_) {}
+      if (details.dataset.disclosureBound === "true") return;
+      details.dataset.disclosureBound = "true";
+      details.addEventListener("toggle", () => {
+        try {
+          window.localStorage.setItem(key, details.open ? "open" : "closed");
+        } catch (_) {}
+      });
+    });
+  };
+  initDisclosures();
+  document.body.addEventListener("htmx:afterSwap", (event) => {
+    initDisclosures(event.target instanceof Element ? event.target : document);
+  });
 
   // Auto-dismiss non-error flash alerts after 6 seconds for a cleaner UX.
   document.querySelectorAll(".flash-area .alert-success, .flash-area .alert-info").forEach((alertEl) => {

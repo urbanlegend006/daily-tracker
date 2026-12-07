@@ -207,7 +207,13 @@ def _progress_trend_chart(
     }
 
 
-def _automation_velocity_chart(entries: list[DailyEntry], start: date, end: date) -> dict[str, Any]:
+def _automation_velocity_chart(
+    entries: list[DailyEntry],
+    start: date,
+    end: date,
+    *,
+    project_id: int | None = None,
+) -> dict[str, Any]:
     """Build a period chart of automated test execution and script creation/updates."""
     daily = (end - start).days < 31
     bucket_dates = _bucket_dates(start, end, daily=daily)
@@ -220,6 +226,8 @@ def _automation_velocity_chart(entries: list[DailyEntry], start: date, end: date
         if idx is None:
             continue
         for work in entry.works:
+            if project_id is not None and work.project_id != project_id:
+                continue
             for metric in work.metrics:
                 if metric.execution_type in ("automated", "mixed"):
                     executed_auto[idx] += metric.scripts_executed or metric.executed
@@ -710,6 +718,7 @@ def team(session: Session, access: Access, filters: TeamFilters) -> dict[str, An
     over = [
         entry for entry in reportable if entry.calc_total_recorded_min > entry.calc_available_min
     ]
+    over_engineer_count = len({entry.user_id for entry in over})
     under = [
         entry
         for entry in reportable
@@ -881,7 +890,8 @@ def team(session: Session, access: Access, filters: TeamFilters) -> dict[str, An
                     or entry.status not in REPORTABLE_STATUSES
                 )
             ),
-            over_capacity=len({entry.user_id for entry in over}),
+            over_capacity_entries=len(over),
+            over_capacity_engineers=over_engineer_count,
             utilization_pct=utilization,
         )
     )
@@ -982,7 +992,12 @@ def team(session: Session, access: Access, filters: TeamFilters) -> dict[str, An
         index = trend_index[
             _bucket_start(entry.work_date, daily=(filters.end - filters.start).days < 31)
         ]
-        project_minutes[index] += entry.calc_project_min
+        if filters.project_id is None:
+            project_minutes[index] += entry.calc_project_min
+        else:
+            project_minutes[index] += sum(
+                work.hours_min for work in entry.works if work.project_id == filters.project_id
+            )
         nonproject_minutes[index] += entry.calc_non_project_min
         productive_minutes[index] += entry.calc_productive_min
         available_minutes[index] += entry.calc_available_min
@@ -1005,7 +1020,7 @@ def team(session: Session, access: Access, filters: TeamFilters) -> dict[str, An
         session, [pr.id for pr in projects], filters.start, filters.end
     )
     charts["automation_velocity"] = _automation_velocity_chart(
-        reportable, filters.start, filters.end
+        reportable, filters.start, filters.end, project_id=filters.project_id
     )
     return {
         "filters": filters,
@@ -1022,6 +1037,7 @@ def team(session: Session, access: Access, filters: TeamFilters) -> dict[str, An
         "project_min": project_minutes_total,
         "nonproject_min": nonproject_minutes_total,
         "over": over,
+        "over_engineer_count": over_engineer_count,
         "under": under,
         "names": names,
         "allocation": [(code, minutes) for code, minutes in allocation],

@@ -85,20 +85,17 @@ def test_risk_export_applies_date_and_owner_filters(env: Env) -> None:
     assert not rows
 
 
-def test_zero_standard_hours_persists_and_defaults_new_entry(env: Env) -> None:
+def test_zero_standard_hours_is_rejected(env: Env) -> None:
     john_id = _user_id(env, "john")
     env.login("manager")
-    assert env.post(f"/capacity/{john_id}", {"standard_daily_hours": "0"}).status_code == 303
+    assert env.post(f"/capacity/{john_id}", {"standard_daily_hours": "0"}).status_code == 422
+    assert env.post(f"/capacity/{john_id}", {"standard_daily_hours": "0.5"}).status_code == 303
 
     env.login("admin1")
-    profile = env.client.get(f"/admin/users/{john_id}")
-    match = re.search(r'id="f-standard_daily_hours"[^>]*value="([^"]*)"', profile.text)
-    assert match is not None and match.group(1) == "0"
-
-    env.login("john")
-    new_entry = env.client.get("/entries/new?work_date=2026-11-26")
-    match = re.search(r'id="f-standard_capacity_hours"[^>]*value="([^"]*)"', new_entry.text)
-    assert match is not None and match.group(1) == "0"
+    rejected = env.post("/admin/settings", {"standard_workday_hours": "0"})
+    assert rejected.status_code == 422
+    assert "Must be at least 0.5." in rejected.text
+    assert env.post("/admin/settings", {"standard_workday_hours": "8"}).status_code == 303
 
 
 def test_activity_search_phase_options_are_project_labelled(env: Env) -> None:

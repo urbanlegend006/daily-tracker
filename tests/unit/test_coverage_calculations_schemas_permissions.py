@@ -156,12 +156,13 @@ def test_summaries_cover_word_boundaries_and_branches() -> None:
             expected=1,
             submitted=1,
             missing=0,
-            over_capacity=2,
+            over_capacity_entries=2,
+            over_capacity_engineers=2,
             utilization_pct=Decimal("75"),
         )
     )
     assert "No entries are missing." in team
-    assert "Two engineers are over capacity." in team
+    assert "Two entries are over capacity across two engineers." in team
     assert "75%" in team
 
     with_plan = project_summary(

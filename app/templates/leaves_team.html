@@ -53,6 +53,13 @@
   </div>
 </form>
 
+<div class="d-flex flex-wrap gap-3 small text-secondary mb-2" role="note" aria-label="Calendar legend">
+  <span><span class="status-badge tone-blue">L</span> Leave</span>
+  <span><span class="status-badge tone-amber">½</span> Half day</span>
+  <span><span class="text-secondary fw-semibold">H</span> Holiday</span>
+  <span><span class="text-secondary">·</span> Weekend</span>
+</div>
+
 <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
   <div class="d-flex align-items-center gap-2">
     <a class="btn btn-sm btn-outline-secondary" href="/leaves/team?view={{ matrix.view }}&anchor={{ matrix.prev_anchor.isoformat() }}&team_id={{ query.team_id }}&user_id={{ query.user_id }}&leave_type={{ query.leave_type }}"><i class="bi bi-chevron-left" aria-hidden="true"></i> Prev</a>
@@ -87,7 +94,7 @@
           <th scope="row" class="text-nowrap small">{{ row.user.display_name }}</th>
           {% for cell in row.cells %}
           <td class="text-center small {% if cell.is_holiday %}table-warning{% elif cell.is_weekend %}bg-body-secondary{% endif %}"
-              {% if cell.is_holiday %}title="Holiday: {{ cell.holiday_label }}"{% elif cell.plan %}title="{{ cell.plan.leave_type|replace('_', ' ')|capitalize }} ({{ cell.plan.day_portion }}){% if cell.plan.notes %} — {{ cell.plan.notes }}{% endif %}"{% endif %}>
+              {% if cell.is_holiday %}title="Holiday: {{ cell.holiday_label }}"{% elif cell.plan %}title="{{ cell.plan.leave_type|leave_type }} ({{ cell.plan.day_portion }}){% if cell.plan.notes %} — {{ cell.plan.notes }}{% endif %}"{% endif %}>
             {% if cell.is_holiday %}
               <span class="text-secondary">H</span>
             {% elif cell.is_weekend %}

@@ -26,7 +26,9 @@ from app.models import (
     Project,
     ProjectAssignment,
     ProjectHealthHistory,
+    ProjectPhase,
     ProjectProgressSnapshot,
+    ProjectWorkEntry,
     Risk,
     Role,
     TestingCategory,
@@ -388,6 +390,15 @@ def _seed_entries(
         a.code: a.id
         for a in session.scalars(select(ActivityType).where(ActivityType.is_active.is_(True))).all()
     }
+    project_ids = {project.id for projects in user_projects.values() for project in projects}
+    phase_rows = session.scalars(
+        select(ProjectPhase)
+        .where(ProjectPhase.project_id.in_(project_ids))
+        .order_by(ProjectPhase.project_id, ProjectPhase.sequence)
+    ).all()
+    phases_by_project: dict[int, list[ProjectPhase]] = {}
+    for phase in phase_rows:
+        phases_by_project.setdefault(phase.project_id, []).append(phase)
     categories = {
         c.code: c.id
         for c in session.scalars(
@@ -546,8 +557,10 @@ def _seed_entries(
             for p_idx, proj in enumerate(chosen_projects):
                 act_code = rng.choice(test_act_codes)
                 hrs = Decimal(splits[p_idx]) / 2
+                proj_phases = phases_by_project.get(proj.id, [])
                 work_dict: dict[str, Any] = {
                     "project_id": proj.id,
+                    "phase_id": rng.choice(proj_phases).id if proj_phases else None,
                     "activity_type_id": activities[act_code],
                     "title": f"{proj.code} {act_code.replace('_', ' ')}",
                     "hours": str(hrs),
@@ -831,6 +844,21 @@ def _seed_snapshots_health_and_raid(
             )
 
 
+def _backfill_work_phases(session: Session) -> None:
+    """Give legacy/demo work rows a phase without resetting the database."""
+    phases: dict[int, list[ProjectPhase]] = {}
+    for phase in session.scalars(
+        select(ProjectPhase).order_by(ProjectPhase.project_id, ProjectPhase.sequence)
+    ).all():
+        phases.setdefault(phase.project_id, []).append(phase)
+    for work in session.scalars(
+        select(ProjectWorkEntry).where(ProjectWorkEntry.phase_id.is_(None))
+    ).all():
+        options = phases.get(work.project_id, [])
+        if options:
+            work.phase_id = options[work.id % len(options)].id
+
+
 def seed_demo_data(session: Session, today: date | None = None) -> dict[str, Any]:
     """Populate 5 demo users, 12 projects, and 2 months of weekday activity."""
     today = today or local_today()
@@ -869,6 +897,7 @@ def seed_demo_data(session: Session, today: date | None = None) -> dict[str, Any
         team_id=team.id,
         today=today,
     )
+    _backfill_work_phases(session)
     _seed_snapshots_health_and_raid(
         session,
         projects=projects,

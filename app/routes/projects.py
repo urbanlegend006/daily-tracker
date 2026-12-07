@@ -199,6 +199,8 @@ async def project_create(ctx: PageContext = Depends(form_context)) -> Response:
     form = form_dict(raw)
     try:
         consume_form_token(ctx.session, ctx.actor, raw.get("form_token"), "project")
+        if not str(form.get("code") or "").strip():
+            raise DomainError("project_code_required", "Project code is required.", field="code")
         data = parse(ProjectInput, form)
         project = project_service.save_project(
             ctx.session,
@@ -225,28 +227,43 @@ async def project_create(ctx: PageContext = Depends(form_context)) -> Response:
 def project_progress(ctx: PageContext = Depends(page_context)) -> Response:
     ctx.access.require("report.view")
     params = ctx.request.query_params
+    project_id = params.get("project_id")
+    selected_project = (
+        _project(ctx, int(project_id)) if project_id and project_id.isdigit() else None
+    )
     statement = select(Project).where(Project.archived_at.is_(None), ctx.access.project_condition())
     if params.get("status"):
         statement = statement.where(Project.status == params["status"])
     if params.get("health"):
         statement = statement.where(Project.current_health == params["health"])
     projects = list(ctx.session.scalars(statement.order_by(Project.code)).all())
+    if selected_project is not None and selected_project not in projects:
+        projects.append(selected_project)
+        projects.sort(key=lambda project: project.code)
     phase_map = {
         str(project.id): [{"id": phase.id, "name": phase.name} for phase in project.phases]
         for project in projects
     }
+    filter_note = None
+    if selected_project is not None and (
+        (params.get("health") and selected_project.current_health != params["health"])
+        or (params.get("status") and selected_project.status != params["status"])
+    ):
+        filter_note = (
+            "Health and status filters only narrow the project list. "
+            f"{selected_project.code} remains visible because it is selected."
+        )
     context: dict[str, Any] = {
         "projects": projects,
         "query": dict(params),
         "report": None,
-        "project": None,
+        "project": selected_project,
         "phases": [],
         "phase_map": phase_map,
+        "project_filter_note": filter_note,
         "breadcrumbs": [("Project Dashboard", None)],
     }
-    project_id = params.get("project_id")
-    if project_id and project_id.isdigit():
-        project = _project(ctx, int(project_id))
+    if selected_project is not None:
         try:
             start = parse_date(params.get("start_date"))
             end = parse_date(params.get("end_date"))
@@ -259,15 +276,14 @@ def project_progress(ctx: PageContext = Depends(page_context)) -> Response:
             phase_id = params.get("phase_id")
             context["report"] = project_report(
                 ctx.session,
-                project,
+                selected_project,
                 start,
                 end,
                 int(phase_id) if phase_id and phase_id.isdigit() else None,
             )
         except DomainError as error:
             context.update(error_context(error))
-        context["project"] = project
-        context["phases"] = project.phases
+        context["phases"] = selected_project.phases
         context["users"] = {u.id: u.display_name for u in _users(ctx)}
     return render(ctx, "project_progress.html", context)
 
@@ -420,6 +436,8 @@ async def project_update(project_id: int, ctx: PageContext = Depends(form_contex
     project = _project(ctx, project_id, "project.onboard")
     form = form_dict(await ctx.request.form())
     try:
+        if not str(form.get("code") or "").strip():
+            raise DomainError("project_code_required", "Project code is required.", field="code")
         data = parse(ProjectInput, form)
         project_service.save_project(ctx.session, ctx.request, ctx.actor, data, project=project)
         ctx.session.commit()

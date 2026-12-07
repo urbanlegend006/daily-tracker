@@ -51,7 +51,7 @@
             {% set item = row.plan %}
             <tr>
               <td>{{ item.start_date|date }}{% if item.end_date != item.start_date %} – {{ item.end_date|date }}{% endif %}</td>
-              <td>{{ item.leave_type|replace('_', ' ')|capitalize }}</td>
+              <td>{{ item.leave_type|leave_type }}</td>
               <td>{{ {'full': 'Full day', 'half_am': 'Half (AM)', 'half_pm': 'Half (PM)'}.get(item.day_portion, item.day_portion) }}</td>
               <td class="num">{{ row.days }}</td>
               <td class="small text-secondary">{{ item.notes or '—' }}</td>
