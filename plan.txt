@@ -1059,7 +1059,7 @@ responsive and performance passes):
 
 - Backend gate: `scripts/test.ps1 -SkipSeed -SkipBrowser` → **503 passed, 100.00% coverage**, lint,
   format and mypy clean.
-- Browser suite after Section 11 fixes: 104 tests incl. the Axe light/dark sweep. Added Section 11
+- Browser suite after Section 11 fixes: 108 tests incl. the Axe light/dark sweep. Added Section 11
   browser tests for the team-dashboard encoding, notification long-word wrapping/actions, long project
   names, settings/lookup copy, the false reports permission warning, project-request value retention,
   readable follow-up errors, and the unique notification badge id.
@@ -1074,6 +1074,9 @@ responsive and performance passes):
   hours 0 is rejected; lookup blank shows “Code is required.”/“Label is required.”; audit Values shows
   project codes, user names, enum labels and localised dates; backups list newest-first; team leave
   reads “person-days”.
+- Final default gate (no `-SkipSeed`/`-SkipBrowser`, reset-based): **503 backend passed at
+  100.00% coverage**, **108 browser/visual tests passed**, **9 UI-coverage-gate tests passed**, and
+  `All quality checks passed`.
 
 ### 10.6 Remaining QE coverage gaps (not defects)
 
