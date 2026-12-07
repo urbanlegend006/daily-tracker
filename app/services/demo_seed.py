@@ -19,6 +19,7 @@ from app.models import (
     ActivityType,
     Blocker,
     DailyEntry,
+    Dependency,
     FailureFollowUp,
     LeavePlan,
     NonWorkingDay,
@@ -37,12 +38,12 @@ from app.models import (
 from app.permissions.catalog import ROLE_NAMES
 from app.schemas.entries import parse_entry
 from app.schemas.projects import AssignmentInput, ProjectInput
-from app.schemas.raid import ActionInput, BlockerInput, FollowUpInput, RiskInput
+from app.schemas.raid import ActionInput, BlockerInput, DependencyInput, FollowUpInput, RiskInput
 from app.services import projects as project_service
 from app.services.daily_entries import save_entry
 from app.services.followups import save_followup
 from app.services.leaves import save_leave_plan
-from app.services.raid import save_action, save_blocker, save_risk
+from app.services.raid import save_action, save_blocker, save_dependency, save_risk
 from app.services.seed import default_team
 from app.utils.timeutil import local_today
 
@@ -704,10 +705,12 @@ def _seed_snapshots_health_and_raid(
                 )
             project.current_health = health_seq[-1]
 
-        # Sample RAID items on alternating projects
+        # Deliberate RAID distribution so most project dashboards have data while
+        # one project (index 11) stays empty to keep the empty-state UI exercisable.
+        # Risks: 9 projects; actions: 8; blockers: 4; dependencies: 4.
         if (
             session.scalar(select(Risk.id).where(Risk.project_id == project.id)) is None
-            and p_idx < 8
+            and p_idx % 5 != 1
         ):
             save_risk(
                 session,
@@ -726,7 +729,8 @@ def _seed_snapshots_health_and_raid(
             )
         if (
             session.scalar(select(ActionItem.id).where(ActionItem.project_id == project.id)) is None
-            and p_idx < 8
+            and p_idx % 4 != 2
+            and p_idx != 11
         ):
             assigned_dt = today - timedelta(days=10)
             is_done = p_idx % 3 == 0
@@ -747,7 +751,7 @@ def _seed_snapshots_health_and_raid(
             )
         if (
             session.scalar(select(Blocker.id).where(Blocker.project_id == project.id)) is None
-            and p_idx < 4
+            and p_idx % 3 == 0
         ):
             save_blocker(
                 session,
@@ -761,6 +765,29 @@ def _seed_snapshots_health_and_raid(
                     identified_date=today - timedelta(days=7),
                     target_resolution_date=today + timedelta(days=4),
                     status="open",
+                ),
+            )
+        if (
+            session.scalar(select(Dependency.id).where(Dependency.project_id == project.id)) is None
+            and p_idx % 3 == 1
+        ):
+            external = p_idx % 2 == 1
+            save_dependency(
+                session,
+                None,
+                lead,
+                DependencyInput(
+                    project_id=project.id,
+                    dependency_type="vendor" if external else "environment",
+                    is_external=external,
+                    owner_id=None if external else lead.id,
+                    owner_text="External vendor integration team" if external else None,
+                    description=f"{project.code} external interface availability",
+                    required_by_date=today + timedelta(days=15 + p_idx),
+                    status="open" if p_idx % 2 == 0 else "in_progress",
+                    impact_if_delayed=(
+                        "Blocks end-to-end validation until the dependency is resolved."
+                    ),
                 ),
             )
 

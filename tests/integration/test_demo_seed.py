@@ -4,15 +4,19 @@ from sqlalchemy import func, select
 
 from app import cli
 from app.models import (
+    ActionItem,
+    Blocker,
     DailyEntry,
+    Dependency,
     FailureFollowUp,
     LeavePlan,
     Project,
     ProjectHealthHistory,
     ProjectProgressSnapshot,
+    Risk,
     User,
 )
-from app.services.demo_seed import DEMO_USERS, seed_demo_data
+from app.services.demo_seed import DEMO_PROJECTS, DEMO_USERS, seed_demo_data
 from tests.conftest import Env
 
 
@@ -35,6 +39,63 @@ def test_seed_demo_data_populates_two_months_and_is_idempotent(
 
         projects_count = session.scalar(select(func.count(Project.id))) or 0
         assert projects_count >= 12
+
+        demo_projects = list(
+            session.scalars(
+                select(Project).where(Project.code.in_({spec["code"] for spec in DEMO_PROJECTS}))
+            ).all()
+        )
+        assert len(demo_projects) == 12
+        demo_ids = [project.id for project in demo_projects]
+        covered: set[int] = set()
+        for model in (Risk, ActionItem, Blocker, Dependency):
+            covered.update(
+                session.scalars(
+                    select(model.project_id).where(model.project_id.in_(demo_ids))
+                ).all()
+            )
+        # Every demo project except one carries at least one RAID item.
+        assert len(demo_ids) - len(covered) == 1
+        assert (
+            len(
+                set(
+                    session.scalars(
+                        select(Risk.project_id).where(Risk.project_id.in_(demo_ids))
+                    ).all()
+                )
+            )
+            >= 9
+        )
+        assert (
+            len(
+                set(
+                    session.scalars(
+                        select(ActionItem.project_id).where(ActionItem.project_id.in_(demo_ids))
+                    ).all()
+                )
+            )
+            >= 8
+        )
+        assert (
+            len(
+                set(
+                    session.scalars(
+                        select(Blocker.project_id).where(Blocker.project_id.in_(demo_ids))
+                    ).all()
+                )
+            )
+            >= 4
+        )
+        assert (
+            len(
+                set(
+                    session.scalars(
+                        select(Dependency.project_id).where(Dependency.project_id.in_(demo_ids))
+                    ).all()
+                )
+            )
+            >= 4
+        )
 
         for uname, _, email, _ in DEMO_USERS:
             user = session.scalar(select(User).where(User.email == email))
