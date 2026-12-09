@@ -42,9 +42,10 @@ Maps the planning artifacts required by spec §43 to documents.
 
 Also: [architecture.md](./architecture.md) (high-level diagram, layers, repository structure, deployment notes).
 
-Guides and references: [user-guide.md](./user-guide.md), [admin-guide.md](./admin-guide.md),
-[csv-data-dictionary.md](./csv-data-dictionary.md), [open-source-dependencies.md](./open-source-dependencies.md),
-[future-roadmap.md](./future-roadmap.md), root [README.md](../README.md), [LICENSE](../LICENSE) and
-[THIRD_PARTY_NOTICES.md](../THIRD_PARTY_NOTICES.md).
+Guides and references: [quickstart.md](../quickstart.md), [user-guide.md](./user-guide.md),
+[admin-guide.md](./admin-guide.md), [csv-data-dictionary.md](./csv-data-dictionary.md),
+[open-source-dependencies.md](./open-source-dependencies.md), [future-roadmap.md](./future-roadmap.md),
+root [README.md](../README.md), [LICENSE](../LICENSE) and [THIRD_PARTY_NOTICES.md](../THIRD_PARTY_NOTICES.md).
 
-Operational instructions: [operations.md](./operations.md).
+Operational instructions: [operations.md](./operations.md). Production service installation:
+[production-deployment.md](./production-deployment.md).

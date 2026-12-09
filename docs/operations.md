@@ -9,6 +9,10 @@ the [README](../README.md). Once `.env` is set, start from the project directory
 
 The launcher checks database readiness, initializes and seeds a new database if needed, and starts Uvicorn.
 
+`run.ps1` is a development launcher, not a Windows Service. Production hosts should use the NSSM or
+Task Scheduler runbook in [production-deployment.md](./production-deployment.md). For the short
+development command guide, see [quickstart.md](../quickstart.md).
+
 ## Database commands
 
 ```powershell

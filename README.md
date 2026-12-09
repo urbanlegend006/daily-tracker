@@ -8,6 +8,9 @@ The application is deterministic: every figure comes from documented formulas, S
 thresholds. It contains **no AI, LLM, machine-learning, embedding, vector-search or semantic-search functionality**,
 and `tools/check_no_ai.py` (run as part of the test suite) fails the build if any is introduced.
 
+For a one-page command reference covering every start mode and flag, see [quickstart.md](./quickstart.md).
+For a production Windows host, see [docs/production-deployment.md](./docs/production-deployment.md).
+
 ## Run locally (development quick start)
 
 Prerequisites: Windows 10/11, Python 3.12 or 3.13, and internet access for the first dependency install.
@@ -377,8 +380,10 @@ Scheduler.
 
 If `APP_ENV=production` is used, set a unique `SESSION_SECRET`, serve over HTTPS (secure cookies are enforced), change
 the Admin's temporary password, and restrict access to `.env`, `archive`, `backups`, and the SQLite `.db` files. Errors
-show a reference id; stack traces only go to the log. See [docs/security.md](docs/security.md) and
-[docs/architecture.md](docs/architecture.md).
+show a reference id; stack traces only go to the log. See
+[docs/production-deployment.md](docs/production-deployment.md) for the Windows NSSM and Task Scheduler runbooks,
+[docs/security.md](docs/security.md) for the threat model and [docs/architecture.md](docs/architecture.md) for the
+deployment topology.
 
 ## Troubleshooting
 
@@ -404,8 +409,9 @@ show a reference id; stack traces only go to the log. See [docs/security.md](doc
 
 ## Documentation
 
-[docs/index.md](docs/index.md) lists every design document. Guides: [user](docs/user-guide.md),
-[admin](docs/admin-guide.md). Dependencies and licenses: [docs/open-source-dependencies.md](docs/open-source-dependencies.md),
+[docs/index.md](docs/index.md) lists every design document. Start here: [quickstart.md](quickstart.md).
+Guides: [user](docs/user-guide.md), [admin](docs/admin-guide.md), [production deployment](docs/production-deployment.md).
+Dependencies and licenses: [docs/open-source-dependencies.md](docs/open-source-dependencies.md),
 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
 ## License
