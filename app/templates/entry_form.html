@@ -8,7 +8,7 @@
   <p class="text-secondary mb-0">Record your time, project work and test results. Drafts can be incomplete; submission runs every check.</p>
 </div>
 {% if not entry and recent_entries %}
-<form method="post" action="/entries/copy" class="entry-copy-form card card-body shadow-sm p-3 mb-3 d-flex flex-row flex-wrap gap-3 align-items-end justify-content-between" aria-label="Copy a previous entry">
+<form method="post" action="/entries/copy" class="entry-copy-form card card-body shadow-sm p-3 mb-3 d-flex flex-row flex-wrap gap-3 align-items-end" aria-label="Copy a previous entry">
   <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
   <div class="d-flex flex-wrap gap-3 align-items-end">
     <div><label class="form-label small mb-1" for="copy-source">Copy previous entry</label>
@@ -36,10 +36,10 @@
       <section class="card section-day shadow-sm mb-3" aria-labelledby="day-heading">
         <div class="card-header bg-white"><h2 class="h5 mb-0" id="day-heading"><i class="bi bi-calendar-day text-primary me-1" aria-hidden="true"></i> Day</h2></div>
         <div class="card-body"><div class="row g-3">
-          {{ input('work_date', 'Work date', form, field_errors, type='date', required=true, col='col-12 col-sm-6 col-xxl-3') }}
-          {{ input('standard_capacity_hours', 'Capacity (h)', form, field_errors, type='number', required=true, col='col-12 col-sm-6 col-xxl-3', attrs='min="0" max="24" step="' ~ increment_hours ~ '"', value=form.get('standard_capacity_hours', standard_hours)) }}
-          {{ select('day_status', 'Day status', choices.DAY_STATUSES, form, field_errors, blank=None, col='col-12 col-sm-6 col-xxl-3') }}
-          {{ select('job_function', 'Role / job function', job_function_options, form, field_errors, required=true, col='col-12 col-sm-6 col-xxl-3') }}
+          {{ input('work_date', 'Work date', form, field_errors, type='date', required=true, col='col-12 col-sm-6') }}
+          {{ input('standard_capacity_hours', 'Capacity (h)', form, field_errors, type='number', required=true, col='col-12 col-sm-6', attrs='min="0" max="24" step="' ~ increment_hours ~ '"', value=form.get('standard_capacity_hours', standard_hours)) }}
+          {{ select('day_status', 'Day status', choices.DAY_STATUSES, form, field_errors, blank=None, col='col-12 col-sm-6') }}
+          {{ select('job_function', 'Role / job function', job_function_options, form, field_errors, required=true, col='col-12 col-sm-6') }}
         </div></div>
       </section>
       <section class="card section-work shadow-sm mb-3" aria-labelledby="work-heading">
@@ -63,7 +63,10 @@
         <details {% if field_errors or form.get('general_notes') or form.get('overtime_explanation') %}open{% endif %}>
           <summary class="card-header bg-white d-flex justify-content-between align-items-center" id="nonproject-heading">
             <span class="h6 mb-0"><i class="bi bi-clock-history text-primary me-1" aria-hidden="true"></i> Non-project time, leave &amp; notes (optional)</span>
-            <span class="small text-secondary">Leave, holiday, meetings, training, admin, notes</span>
+            <span class="small text-secondary d-inline-flex align-items-center gap-2">
+              <span>Leave, holiday, meetings, training, admin, notes</span>
+              <i class="bi bi-chevron-down entry-disclosure-chevron" aria-hidden="true"></i>
+            </span>
           </summary>
           <div class="card-body"><div class="row g-3">
             {% for field, title in [('leave_hours','Leave'),('holiday_hours','Holiday'),('meeting_hours','Meetings'),('training_hours','Training'),('admin_hours','Administrative'),('support_hours','Support (non-project)'),('other_hours','Other non-project')] %}
@@ -82,7 +85,7 @@
         <div class="card-body border-top d-grid gap-2">
           <button type="submit" name="intent" value="submit" class="btn btn-primary" data-confirm="Save and submit this daily entry?"><i class="bi bi-send" aria-hidden="true"></i> Submit entry</button>
           <button type="submit" name="intent" value="draft" class="btn btn-outline-primary"><i class="bi bi-save" aria-hidden="true"></i> Save draft</button>
-          <a href="{{ '/entries/' ~ entry.id if entry else '/entries' }}" class="btn btn-sm btn-link text-secondary">Cancel</a>
+          <a href="{{ '/entries/' ~ entry.id if entry else '/entries' }}" class="btn btn-outline-secondary">Cancel</a>
         </div>
         <div class="card-footer bg-white small text-secondary">Totals are calculated by the server with the same rules used on submission.</div>
       </div>

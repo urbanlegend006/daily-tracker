@@ -41,7 +41,7 @@
               <th scope="col">Dates</th>
               <th scope="col">Type</th>
               <th scope="col">Portion</th>
-              <th scope="col" class="num">Working days</th>
+              <th scope="col" class="num pe-4">Working days</th>
               <th scope="col">Notes</th>
               <th scope="col"><span class="visually-hidden">Actions</span></th>
             </tr>
@@ -53,7 +53,7 @@
               <td>{{ item.start_date|date }}{% if item.end_date != item.start_date %} – {{ item.end_date|date }}{% endif %}</td>
               <td>{{ item.leave_type|leave_type }}</td>
               <td>{{ {'full': 'Full day', 'half_am': 'Half (AM)', 'half_pm': 'Half (PM)'}.get(item.day_portion, item.day_portion) }}</td>
-              <td class="num">{{ row.days }}</td>
+              <td class="num pe-4">{{ row.days }}</td>
               <td class="small text-secondary">{{ item.notes or '—' }}</td>
               <td class="text-end">
                 <form method="post" action="/leaves/{{ item.id }}/delete" class="d-inline">

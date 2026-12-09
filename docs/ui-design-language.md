@@ -44,6 +44,8 @@ system and the intended structure of the main page archetypes.
 | `--dt-text-secondary` | `#525252` |
 | `--dt-text-tertiary` | `#666666` |
 | `--dt-border-default` | `#E0E0E0` |
+| `--dt-border-strong` | `#C9C9C9` |
+| `--dt-border-control` | `#8A8A8A` |
 | `--dt-accent` | `#2E29FF` |
 | `--dt-accent-hover` | `#00009D` |
 | `--dt-accent-subtle` | `#E8F2FF` |
@@ -59,10 +61,14 @@ system and the intended structure of the main page archetypes.
 | `--dt-bg-app` | `#000024` |
 | `--dt-bg-card` | `#00003A` |
 | `--dt-bg-muted` | `#000067` |
+| `--dt-bg-disabled` | `#0B1038` |
+| `--dt-bg-subcard` | `#0C1238` |
 | `--dt-text-primary` | `#FFFFFF` |
 | `--dt-text-secondary` | `#CFDFFF` |
 | `--dt-text-tertiary` | `#9CC0FF` |
-| `--dt-border-default` | `#000067` |
+| `--dt-border-default` | `#293570` |
+| `--dt-border-strong` | `#4654A3` |
+| `--dt-border-control` | `#6F7FBF` |
 | `--dt-accent` | `#6397FF` |
 | `--dt-accent-hover` | `#9CC0FF` |
 | `--dt-accent-subtle` | `#000067` |
@@ -79,10 +85,9 @@ system and the intended structure of the main page archetypes.
   with blue text and a primary icon tile.
 - **Page header:** `.text-eyebrow` + page title + one-sentence description; primary
   action on the right.
-- **Cards:** 16px radius, hairline border, soft 32px elevation. Dense tables may use
-  flat surfaces with dividers instead of nested cards.
-- **Buttons:** pill primary/secondary; compact table actions use `btn-sm` and light
-  outline styling. Focus rings use the blue focus token.
+- **Cards:** 16px radius, `--dt-border-strong` borders (`#C9C9C9` light / `#4654A3` dark), soft 32px elevation, and overflow clipping on table cards (`.card:has(> .table-responsive)`) so table corners stay inside card borders.
+- **Buttons:** pill primary/secondary with `inline-flex` alignment and `0.45rem` icon-to-text gap; outline action pills use semantic subtle fills in Light mode (`--dt-accent-subtle`, `--dt-amber-bg`, `--dt-red-bg`, `--dt-green-bg`, `--dt-gray-bg`) for contrast. Focus rings use the high-contrast `--dt-focus` outline across `.btn` and form controls.
+- **Pagination:** `Previous` and `Next` controls include `bi-chevron-left` / `bi-chevron-right` icons across all webtables.
 - **Tags:** `.tag-primary` for informational labels (project codes, categories,
   permission names); status badges remain semantic green/amber/red/blue.
 - **Forms:** white/navy inputs, 1.5px borders, blue focus ring, helper text below the

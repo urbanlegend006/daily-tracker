@@ -96,8 +96,8 @@
 <nav aria-label="Pagination" class="d-flex justify-content-between align-items-center p-3">
   <span class="small text-secondary">Page {{ page.page }} of {{ page.pages }} · {{ page.total }} result{{ '' if page.total == 1 else 's' }}</span>
   <ul class="pagination pagination-sm mb-0">
-    <li class="page-item {% if not page.has_previous %}disabled{% endif %}"><a class="page-link" href="{{ path }}?{{ params(page=page.page - 1)|urlencode }}" {% if not page.has_previous %}aria-disabled="true" tabindex="-1"{% endif %}>Previous</a></li>
-    <li class="page-item {% if not page.has_next %}disabled{% endif %}"><a class="page-link" href="{{ path }}?{{ params(page=page.page + 1)|urlencode }}" {% if not page.has_next %}aria-disabled="true" tabindex="-1"{% endif %}>Next</a></li>
+    <li class="page-item {% if not page.has_previous %}disabled{% endif %}"><a class="page-link" href="{{ path }}?{{ params(page=page.page - 1)|urlencode }}" {% if not page.has_previous %}aria-disabled="true" tabindex="-1"{% endif %}><i class="bi bi-chevron-left" aria-hidden="true"></i> Previous</a></li>
+    <li class="page-item {% if not page.has_next %}disabled{% endif %}"><a class="page-link" href="{{ path }}?{{ params(page=page.page + 1)|urlencode }}" {% if not page.has_next %}aria-disabled="true" tabindex="-1"{% endif %}>Next <i class="bi bi-chevron-right" aria-hidden="true"></i></a></li>
   </ul>
 </nav>
 {% elif page.total %}

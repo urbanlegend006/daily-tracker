@@ -22,7 +22,7 @@
   <div><dt>Available capacity</dt><dd data-total="available">{{ totals.available_min|hours }}</dd></div>
   <div><dt>Capacity utilization</dt><dd data-total="utilization">{{ utilization|pct }}</dd></div>
   {% if tests and tests.executed %}
-  <div><dt>Tests executed</dt><dd>{{ tests.executed }} ({{ tests.passed }} passed, {{ tests.failed }} failed, {{ tests.blocked }} blocked, {{ tests.skipped }} skipped)</dd></div>
+  <div><dt class="text-nowrap">Tests executed</dt><dd>{{ tests.executed }} ({{ tests.passed }} passed, {{ tests.failed }} failed, {{ tests.blocked }} blocked, {{ tests.skipped }} skipped)</dd></div>
   {% endif %}
 </dl>
 <details class="px-3 pb-2 small">
@@ -36,9 +36,9 @@
 </details>
 {% if groups %}
 <div class="px-3 pb-2">
-  <h3 class="h6">Test-metric rates</h3>
-  <ul class="small list-unstyled mb-0">
-    {% for g in groups %}<li>Work {{ g.work }}, group {{ g.group }}: pass {{ g.rates.pass_rate|pct }}, failure {{ g.rates.failure_rate|pct }}, blocked {{ g.rates.blocked_rate|pct }}, execution {{ g.rates.execution_progress|pct }}</li>{% endfor %}
+  <h3 class="h6 mb-2">Test-metric rates</h3>
+  <ul class="small list-unstyled vstack gap-1 mb-0">
+    {% for g in groups %}<li class="border rounded px-2 py-1"><strong>Work {{ g.work }}, group {{ g.group }}:</strong> pass {{ g.rates.pass_rate|pct }}, failure {{ g.rates.failure_rate|pct }}, blocked {{ g.rates.blocked_rate|pct }}, execution {{ g.rates.execution_progress|pct }}</li>{% endfor %}
   </ul>
 </div>
 {% endif %}

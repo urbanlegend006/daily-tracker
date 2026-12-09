@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 {% from "_macros.html" import badge %}
-{% block title %}My daily activity â€” week{% endblock %}
+{% block title %}My daily activity — week{% endblock %}
 {% block content %}
 <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-3">
   <div>
@@ -13,10 +13,10 @@
     <a class="btn btn-outline-secondary" href="/entries?week={{ this_week }}">This week</a>
     <a class="btn btn-outline-secondary" href="/entries?week={{ next_week }}" aria-label="Next week"><i class="bi bi-chevron-right" aria-hidden="true"></i></a>
     <a class="btn btn-outline-secondary" href="/entries">List view</a>
-    <a class="btn btn-primary" href="/entries/new"><i class="bi bi-plus-lg" aria-hidden="true"></i> Add work entry</a>
+    <a class="btn btn-primary" href="/entries/new"><i class="bi bi-plus-lg" aria-hidden="true"></i> New daily entry</a>
   </div>
 </div>
-<p class="text-secondary small mb-3">{{ start|date }} â€“ {{ end|date }} Â· Read-only overview. Open a day to edit it.</p>
+<p class="text-secondary small mb-3">{{ start|date }} – {{ end|date }} · Read-only overview. Open a day to edit it.</p>
 
 <section class="card shadow-sm" aria-labelledby="week-heading">
   <h2 class="visually-hidden" id="week-heading">Week of {{ start|date }}</h2>
@@ -42,16 +42,16 @@
           <td>
             {% if day.entry %}{{ badge('entry_status', day.entry.status) }}
             {% elif day.missing %}<span class="status-badge tone-amber"><i class="bi bi-exclamation-circle" aria-hidden="true"></i> Missing</span>
-            {% else %}<span class="text-secondary">â€”</span>{% endif %}
+            {% else %}<span class="text-secondary">—</span>{% endif %}
           </td>
-          <td class="num">{{ day.entry.calc_project_min|hours if day.entry else 'â€”' }}</td>
-          <td class="num">{{ day.entry.calc_total_recorded_min|hours if day.entry else 'â€”' }}</td>
-          <td class="num">{{ day.entry.calc_available_min|hours if day.entry else 'â€”' }}</td>
+          <td class="num">{{ day.entry.calc_project_min|hours if day.entry else '—' }}</td>
+          <td class="num">{{ day.entry.calc_total_recorded_min|hours if day.entry else '—' }}</td>
+          <td class="num">{{ day.entry.calc_available_min|hours if day.entry else '—' }}</td>
           <td class="text-end">
             {% if day.entry %}
             <a class="btn btn-sm btn-outline-primary" href="/entries/{{ day.entry.id }}">Open</a>
             {% elif day.missing %}
-            <a class="btn btn-sm btn-primary" href="/entries/new?work_date={{ day.date.isoformat() }}">Add daily entry</a>
+            <a class="btn btn-sm btn-primary" href="/entries/new?work_date={{ day.date.isoformat() }}">New daily entry</a>
             {% endif %}
           </td>
         </tr>
@@ -60,7 +60,7 @@
       <tfoot>
         <tr class="fw-semibold">
           <th scope="row">Week total</th>
-          <td class="small text-secondary">{{ totals.logged_days }} logged Â· {{ totals.missing_days }} missing</td>
+          <td class="small text-secondary">{{ totals.logged_days }} logged · {{ totals.missing_days }} missing</td>
           <td class="num">{{ totals.project_min|hours }}</td>
           <td class="num">{{ totals.recorded_min|hours }}</td>
           <td class="num">{{ totals.available_min|hours }}</td>

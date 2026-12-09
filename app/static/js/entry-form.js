@@ -125,9 +125,9 @@
     group.append(el("input", { type: "hidden", "data-field": "id", value: data.id ?? "" }));
     const row = el("div", { className: "row g-2" });
     row.append(field("Testing category", selectControl("testing_category_id",
-      (options.categories || []).map((c) => [c.id, c.label]), data.testing_category_id, "Select…"), "col-sm-4", true));
-    row.append(field("Execution type", selectControl("execution_type", options.executionTypes || [], data.execution_type || "manual"), "col-sm-4"));
-    row.append(field("Test suite", inputControl("test_suite", data.test_suite, "text", { maxlength: 120, placeholder: "e.g. Smoke / API suite" }), "col-sm-4"));
+      (options.categories || []).map((c) => [c.id, c.label]), data.testing_category_id, "Select…"), "col-md-6", true));
+    row.append(field("Execution type", selectControl("execution_type", options.executionTypes || [], data.execution_type || "manual"), "col-md-6"));
+    row.append(field("Test suite", inputControl("test_suite", data.test_suite, "text", { maxlength: 120, placeholder: "e.g. Smoke / API suite" }), "col-12"));
     CORE_COUNTS.forEach((name) => {
       const input = inputControl(name, data[name] ?? 0, "number", { min: 0, max: 1_000_000, step: 1, inputmode: "numeric" });
       input.classList.add("metric-count");
@@ -542,6 +542,12 @@
     const complete = collect().filter((w) => w.project_id && w.activity_type_id && w.title);
     hidden.value = JSON.stringify(complete);
     const problems = [];
+    const capacityInput = document.getElementById("f-standard_capacity_hours");
+    if (capacityInput) {
+      const capMissing = !capacityInput.value.trim();
+      capacityInput.classList.toggle("is-invalid", capMissing);
+      if (capMissing) problems.push("Day: Capacity (h) is required.");
+    }
     [...list.querySelectorAll(".work-row")]
       .filter((row) => !isEmptyRow(row))
       .forEach((row, index) => {

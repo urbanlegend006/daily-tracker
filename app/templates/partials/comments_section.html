@@ -1,8 +1,8 @@
-{% macro comments_section(entity_type, entity_id, comments, next_url, csrf_token, can_comment=true, heading='Comments') %}
+{% macro comments_section(entity_type, entity_id, comments, next_url, csrf_token, can_comment=true, heading='Comments', heading_level='h2') %}
 {% set return_url = next_url ~ ('#comments-work-' ~ entity_id if entity_type == 'project_work_entry' else '#comments') %}
 <section class="card shadow-sm mt-3" id="{% if entity_type == 'project_work_entry' %}comments-work-{{ entity_id }}{% else %}comments{% endif %}">
   <div class="card-header bg-white d-flex justify-content-between align-items-center">
-    <h2 class="h6 mb-0"><i class="bi bi-chat-left-text me-1" aria-hidden="true"></i> {{ heading }} ({{ comments|length }})</h2>
+    <{{ heading_level }} class="h6 mb-0"><i class="bi bi-chat-left-text me-1" aria-hidden="true"></i> {{ heading }} ({{ comments|length }})</{{ heading_level }}>
   </div>
   <div class="card-body">
     {% if comments %}

@@ -5,8 +5,10 @@
 {% block title %}Follow-up #{{ followup.id }}{% endblock %}
 {% block content %}
 <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
-  <span class="text-eyebrow">Quality</span>
-  <h1 class="h2 mb-0">Follow-up #{{ followup.id }}</h1>
+  <div>
+    <span class="text-eyebrow">Quality</span>
+    <h1 class="h2 mb-0">Follow-up #{{ followup.id }}</h1>
+  </div>
   <a class="btn btn-outline-secondary btn-sm" href="/projects/{{ followup.project_id }}?tab=followups">Go to project</a>
 </div>
 <p>{{ badge('review_status', followup.review_status) }} {{ badge('priority', followup.priority) }} {{ overdue_badge(overdue_at('followup', followup.review_status, followup.due_at)) }}</p>

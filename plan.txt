@@ -1309,3 +1309,25 @@ not yet fully covered and should not be claimed as complete:
   viewports are out of scope for this pass.
 - This audit made **no code/template/test changes**; findings QE-015 through QE-022 are plan-only until
   the owner approves implementation.
+
+
+Fourth manual review round (Browse-only, Light & Dark modes at 1920×1080, 1440×900, 1280×800, 1024×768; New Daily Entry and related pages):
+
+- **Global buttons, contrast, borders & focus rings (`app/static/css/app.css`, `app/templates/_macros.html`):**
+  - Standardized `.btn` to `display: inline-flex; align-items: center; justify-content: center; gap: 0.45rem; white-space: nowrap;` (including `.entry-actions` and `.table .btn-sm`) so button icons never touch label text or wrap inside responsive tables.
+  - Raised `:focus-visible` specificity across `.btn` / `a.btn` / inputs / `<summary>` so Bootstrap no longer overrides `--dt-focus` with a low-contrast gray shadow.
+  - Added Dark-mode subdued surface tokens (`--dt-bg-disabled: #0b1038`, `--dt-bg-subcard: #0c1238`) for disabled inputs/selects, disabled pagination links, empty states, and `.metric-group` subcards; brightened Dark-mode `.btn-primary` border (`#6397ff`) and `.invalid-feedback` / `.is-invalid` colors.
+  - Added semantic tinted Light-mode fills to `.btn-outline-primary`, `.btn-outline-warning`, `.btn-outline-danger`, `.btn-outline-success`, and `.btn-outline-secondary` so action buttons stand out cleanly against white card surfaces.
+  - Strengthened `.card` borders to `var(--dt-border-strong)` (`#c9c9c9` light, `#4654a3` dark) and clipped `.card:has(> .table-responsive)` with `15px` inner corners so webtable headers/rows never poke out of rounded card borders.
+  - Raised `.btn-header` border contrast to `--dt-border-control`, set `.btn-header` height to `36px` (`2.25rem`), centered `.btn-bell` (`width: 2.25rem; padding: 0; gap: 0;`), adjusted `.notification-badge` offset, increased `.btn-sm` / `.page-link` / `.quick-hours-btn` minimum height to `36px` while keeping `.entry-actions` controls at `40px`, added `.tone-purple` and Dark-mode `.table-active` cell highlighting (`rgba(99, 151, 255, 0.16)`), and set `caption-side: top`.
+  - Added `bi-chevron-left` and `bi-chevron-right` icons alongside **Previous** and **Next** in the shared `pagination` macro across all webtables.
+- **New & Edit Daily Entry (`entry_form.html`, `entry-form.js`, `entry_totals.html`):**
+  - Switched the Day card to a 2×2 grid (`col-12 col-sm-6`) to prevent `1440×900` select truncation while keeping `1366×768` widths `>= 250px`; widened `Test suite` to `col-12` for `1280×800`.
+  - Left-grouped the `Copy previous entry` bar, added a rotating `bi-chevron-down` indicator to `"Non-project time, leave & notes (optional)"`, converted `Cancel` to `.btn-outline-secondary`, and added client-side required validation when `Capacity (h)` is blank.
+  - Styled `Test-metric rates` cleanly and prevented `Tests executed` label wrapping in `Calculated totals`.
+- **Entry Detail, My Daily Activity & Week View (`entry_detail.html`, `entries.html`, `entries_week.html`, `comments_section.html`):**
+  - Collapsed project-work items by default on `submitted`/`reviewed`/`locked` entries in `entry_detail.html` (`<details>` with clear `<project.code> · <title>` summary header), renamed **All counts and rates** to **Test activity details**, and converted its two columns to aligned `.summary-list` `<dl>` rows.
+  - Fixed UTF-8 mojibake in `entries_week.html` and unified primary CTA wording to `New daily entry`.
+  - Matched filter-bar buttons in `entries.html` to `40px`, differentiated filtered empty-state copy, added `text-nowrap` to `entry_detail.html` test-metrics table headers, tightened `<dl>` label columns, and passed `heading_level='h4'` for nested task comments.
+- **Related pages (`followup_view.html`, `followup_form.html`, `followups.html`, `raid.html`, `raid_form.html`, `activity_search.html`, `activity_results.html`, `leaves.html`, `login.html`):**
+  - Fixed centered `<h1>` on `/followups/{id}`, converted `Back to ...` link buttons to `.btn-outline-secondary`, added `text-nowrap` and `40px` filter buttons on `/followups` and `/raid`, added `text-nowrap` on Risk Matrix cells, added `Governance` eyebrow on `/raid/new`, widened CSV export `gap-2` on `/search/activity`, added `pe-4` spacing after `Working days` on `/leaves`, and changed `/login` hero `<h2>` to `<p>` so `<h1>` is first in DOM order.

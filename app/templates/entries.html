@@ -6,15 +6,15 @@
   <div><span class="text-eyebrow">Daily work</span><h1 class="h2 mb-1">My daily activity</h1><p class="text-secondary mb-0">All of your daily entries, newest first.</p></div>
   <div class="d-flex flex-wrap gap-2">
     <a class="btn btn-outline-secondary" href="/entries?week=today"><i class="bi bi-calendar-week" aria-hidden="true"></i> Week view</a>
-    <a class="btn btn-primary" href="/entries/new"><i class="bi bi-plus-lg" aria-hidden="true"></i> New entry</a>
+    <a class="btn btn-primary" href="/entries/new"><i class="bi bi-plus-lg" aria-hidden="true"></i> New daily entry</a>
   </div>
 </div>
 <form class="card card-body shadow-sm d-flex flex-row flex-wrap gap-2 align-items-end mb-3" method="get" action="/entries" data-autosubmit>
   <div><label class="form-label small" for="status-filter">Status</label>
     <select class="form-select form-select-sm" id="status-filter" name="status"><option value="">All statuses</option>
       {% for code, text in choices.ENTRY_STATUSES %}<option value="{{ code }}" {% if status == code %}selected{% endif %}>{{ text }}</option>{% endfor %}</select></div>
-  <button class="btn btn-sm btn-outline-primary" type="submit">Filter</button>
-  {% if status %}<a class="btn btn-sm btn-link" href="/entries">Clear filters</a>{% endif %}
+  <button class="btn btn-outline-primary" type="submit">Filter</button>
+  {% if status %}<a class="btn btn-outline-secondary" href="/entries">Clear filters</a>{% endif %}
 </form>
 <section class="card shadow-sm">
   {% if page.items %}
@@ -29,10 +29,9 @@
   {{ pagination(page, params, '/entries') }}
   {% else %}
   <div class="card-body text-center">
-    {{ empty('No entries match. Create your first daily entry to get started.', 'calendar-plus') }}
+    {{ empty('No entries match this status filter.' if status else 'No entries yet. Create your first daily entry to get started.', 'calendar-plus') }}
     <div class="d-flex justify-content-center gap-2 pb-2">
       <a class="btn btn-sm btn-primary" href="/entries/new">New daily entry</a>
-      {% if status %}<a class="btn btn-sm btn-outline-secondary" href="/entries">Clear filters</a>{% endif %}
     </div>
   </div>
   {% endif %}

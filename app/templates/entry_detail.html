@@ -49,15 +49,17 @@
       <div class="card-header bg-white"><h2 class="h5 mb-0" id="work-heading">Project work</h2></div>
       <div class="card-body">
         {% for work in entry.works %}
-        <article class="border rounded p-3 mb-3" aria-labelledby="work-{{ work.id }}">
-          <div class="d-flex flex-wrap justify-content-between gap-2">
-            <h3 class="h6 mb-1" id="work-{{ work.id }}"><a href="/projects/{{ work.project_id }}">{{ work.project.code }}</a> · {{ work.title }}</h3>
-            <div class="d-flex align-items-center gap-2">
+        <details class="border rounded p-3 mb-3"{% if entry.status in ['draft', 'returned'] %} open{% endif %}>
+          <summary class="d-flex flex-wrap justify-content-between align-items-center gap-2 list-unstyled">
+            <span class="h6 mb-0" id="work-{{ work.id }}"><a href="/projects/{{ work.project_id }}">{{ work.project.code }}</a> · {{ work.title }}</span>
+            <span class="d-flex align-items-center gap-2">
               <span class="fw-semibold">{{ work.hours_min|hours }} h</span>
               {% if can_followup %}<a class="btn btn-sm btn-outline-warning" href="/followups/new?project_id={{ work.project_id }}&daily_entry_id={{ entry.id }}&work_entry_id={{ work.id }}"><i class="bi bi-flag" aria-hidden="true"></i> Follow-up</a>{% endif %}
               {% if can_raid %}<a class="btn btn-sm btn-outline-secondary" href="/raid/new?kind=risks&project_id={{ work.project_id }}&daily_entry_id={{ entry.id }}&work_entry_id={{ work.id }}"><i class="bi bi-exclamation-triangle" aria-hidden="true"></i> Log RAID</a>{% endif %}
-            </div>
-          </div>
+              <i class="bi bi-chevron-down entry-disclosure-chevron text-secondary" aria-hidden="true"></i>
+            </span>
+          </summary>
+          <div class="mt-3">
           <p class="small text-secondary mb-2">{{ work.activity_type.label }}{% if work.phase %} · {{ work.phase.name }}{% endif %} · {{ badge('work_status', work.status) }}
             {% if work.work_item_progress_bp is not none %} · {{ work.work_item_progress_bp|bp_pct }} complete{% endif %}
             {% if work.has_blocker %} <span class="status-badge tone-red"><i class="bi bi-sign-stop" aria-hidden="true"></i> Blocker</span>{% endif %}
@@ -67,13 +69,13 @@
           </p>
           <dl class="row small mb-2">
             {% for title, value in [('Workstream', work.workstream), ('Module', work.module), ('Feature / component', work.feature_component), ('Description', work.description), ('Work completed', work.work_completed), ('Work pending', work.work_pending), ('Next planned activity', work.next_planned_activity), ('Progress made', work.progress_made), ('Task notes', work.comments)] if value %}
-            <dt class="col-sm-4">{{ title }}</dt><dd class="col-sm-8">{{ value }}</dd>
+            <dt class="col-sm-3">{{ title }}</dt><dd class="col-sm-9">{{ value }}</dd>
             {% endfor %}
           </dl>
           {% if work.metrics %}
           <div class="table-responsive"><table class="table table-sm align-middle mb-0">
             <caption class="small">Test metrics for {{ work.project.code }}</caption>
-            <thead><tr><th scope="col">Category</th><th scope="col">Execution</th><th scope="col" class="num">Planned</th><th scope="col" class="num">Executed</th><th scope="col" class="num">Passed</th><th scope="col" class="num">Failed</th><th scope="col" class="num">Blocked</th><th scope="col" class="num">Pass rate</th><th scope="col" class="num">Failure rate</th><th scope="col"><span class="visually-hidden">Actions</span></th></tr></thead>
+            <thead><tr><th scope="col" class="text-nowrap">Category</th><th scope="col" class="text-nowrap">Execution</th><th scope="col" class="num text-nowrap">Planned</th><th scope="col" class="num text-nowrap">Executed</th><th scope="col" class="num text-nowrap">Passed</th><th scope="col" class="num text-nowrap">Failed</th><th scope="col" class="num text-nowrap">Blocked</th><th scope="col" class="num text-nowrap">Pass rate</th><th scope="col" class="num text-nowrap">Failure rate</th><th scope="col"><span class="visually-hidden">Actions</span></th></tr></thead>
             <tbody>{% for metric in work.metrics %}{% set r = rates[metric.id] %}
             <tr data-metric="{{ metric.testing_category.code }}">
               <th scope="row">{{ metric.testing_category.label }}{% if metric.test_suite %}<div class="small text-secondary">{{ metric.test_suite }}</div>{% endif %}</th>
@@ -83,25 +85,26 @@
               <td class="text-end">{% if metric.failed and can_followup %}<a class="btn btn-sm btn-outline-warning" href="/followups/new?metric_id={{ metric.id }}"><i class="bi bi-flag" aria-hidden="true"></i> Follow-up</a>{% endif %}</td>
             </tr>
             <tr class="small text-secondary"><td colspan="10">
-              <details><summary>All counts and rates</summary>
-                <div class="row">
-                  <div class="col-md-6"><ul class="list-unstyled mb-0">
-                    {% for name, title in [('designed','Designed'),('reviewed','Reviewed'),('automation_candidates','Automation candidates'),('automated','Automated'),('skipped','Skipped'),('not_run','Not run'),('defects_raised','Defects raised'),('defects_retested','Defects retested'),('defects_closed','Defects closed'),('scripts_created','Scripts created'),('scripts_updated','Scripts updated'),('scripts_executed','Scripts executed')] %}<li>{{ title }}: {{ metric[name] }}</li>{% endfor %}
-                  </ul></div>
-                  <div class="col-md-6"><ul class="list-unstyled mb-0">
-                    <li>Blocked rate: {{ r.blocked_rate|pct }}</li><li>Execution progress: {{ r.execution_progress|pct }}</li><li>Test-design progress: {{ r.design_progress|pct }}</li>
-                    <li>Review progress: {{ r.review_progress|pct }}</li><li>Automation progress: {{ r.automation_progress|pct }}</li><li>Defect closure rate: {{ r.defect_closure_rate|pct }}</li>
-                    {% if metric.variance_explanation %}<li>Variance explanation: {{ metric.variance_explanation }}</li>{% endif %}
-                    {% if metric.notes %}<li>Notes: {{ metric.notes }}</li>{% endif %}
-                  </ul></div>
+              <details><summary>Test activity details</summary>
+                <div class="row g-3 mt-1">
+                  <div class="col-md-6"><dl class="summary-list mb-0">
+                    {% for name, title in [('designed','Designed'),('reviewed','Reviewed'),('automation_candidates','Automation candidates'),('automated','Automated'),('skipped','Skipped'),('not_run','Not run'),('defects_raised','Defects raised'),('defects_retested','Defects retested'),('defects_closed','Defects closed'),('scripts_created','Scripts created'),('scripts_updated','Scripts updated'),('scripts_executed','Scripts executed')] %}<div><dt>{{ title }}</dt><dd>{{ metric[name] }}</dd></div>{% endfor %}
+                  </dl></div>
+                  <div class="col-md-6"><dl class="summary-list mb-0">
+                    <div><dt>Blocked rate</dt><dd>{{ r.blocked_rate|pct }}</dd></div><div><dt>Execution progress</dt><dd>{{ r.execution_progress|pct }}</dd></div><div><dt>Test-design progress</dt><dd>{{ r.design_progress|pct }}</dd></div>
+                    <div><dt>Review progress</dt><dd>{{ r.review_progress|pct }}</dd></div><div><dt>Automation progress</dt><dd>{{ r.automation_progress|pct }}</dd></div><div><dt>Defect closure rate</dt><dd>{{ r.defect_closure_rate|pct }}</dd></div>
+                    {% if metric.variance_explanation %}<div><dt>Variance explanation</dt><dd>{{ metric.variance_explanation }}</dd></div>{% endif %}
+                    {% if metric.notes %}<div><dt>Notes</dt><dd>{{ metric.notes }}</dd></div>{% endif %}
+                  </dl></div>
                 </div>
               </details>
             </td></tr>
             {% endfor %}</tbody>
           </table></div>
           {% endif %}
-          {{ comments_section('project_work_entry', work.id, work_comments.get(work.id, []), '/entries/' ~ entry.id, csrf_token, can_comment, heading='Task comments') }}
-        </article>
+          {{ comments_section('project_work_entry', work.id, work_comments.get(work.id, []), '/entries/' ~ entry.id, csrf_token, can_comment, heading='Task comments', heading_level='h4') }}
+          </div>
+        </details>
         {% else %}{{ empty('No project work recorded.') }}{% endfor %}
       </div>
     </section>

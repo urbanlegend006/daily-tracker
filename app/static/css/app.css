@@ -192,6 +192,8 @@
   --dt-bg-header: #00003a;
   --dt-bg-input: #000024;
   --dt-bg-muted: #000067;
+  --dt-bg-disabled: #0b1038;
+  --dt-bg-subcard: #0c1238;
 
   --dt-text-primary: #ffffff;
   --dt-text-secondary: #cfdfff;
@@ -374,6 +376,8 @@ code {
 
 a:focus-visible,
 button:focus-visible,
+.btn:focus-visible,
+a.btn:focus-visible,
 input:focus-visible,
 select:focus-visible,
 textarea:focus-visible,
@@ -381,6 +385,7 @@ summary:focus-visible,
 .nav-link:focus-visible {
   outline: 3px solid var(--dt-focus);
   outline-offset: 2px;
+  box-shadow: none;
 }
 
 .form-control:focus,
@@ -486,14 +491,17 @@ summary:focus-visible,
 .btn-header {
   display: inline-flex;
   align-items: center;
-  gap: 0.35rem;
+  justify-content: center;
+  gap: 0.4rem;
+  min-height: 2.25rem;
+  height: 2.25rem;
   padding: 0.35rem 0.75rem;
   font-size: 0.8125rem;
   font-weight: 500;
   border-radius: var(--dt-radius-sm);
   color: var(--dt-text-secondary);
   background: transparent;
-  border: 1px solid var(--dt-border-default);
+  border: 1px solid var(--dt-border-control);
   text-decoration: none;
   transition: background var(--dt-transition), border-color var(--dt-transition), color var(--dt-transition);
 }
@@ -769,7 +777,7 @@ summary:focus-visible,
    -------------------------------------------------------------------------- */
 .card {
   background-color: var(--dt-bg-card);
-  border: 1px solid var(--dt-border-default);
+  border: 1px solid var(--dt-border-strong);
   border-radius: 16px;
   box-shadow: var(--dt-shadow-card);
   color: var(--dt-text-primary);
@@ -996,6 +1004,12 @@ a.card:hover {
   border-color: var(--dt-gray-border);
 }
 
+.tone-purple {
+  color: var(--dt-text-link);
+  background: var(--dt-accent-subtle);
+  border-color: var(--dt-accent);
+}
+
 /* --------------------------------------------------------------------------
    7. Tables, List Groups & Tabs
    -------------------------------------------------------------------------- */
@@ -1023,6 +1037,21 @@ a.card:hover {
 .table td,
 .table th {
   vertical-align: middle;
+}
+
+.table > caption {
+  caption-side: top;
+}
+
+[data-theme="dark"] .table-active,
+[data-theme="dark"] .table-active > td,
+[data-theme="dark"] .table-active > th {
+  --bs-table-bg-state: rgba(99, 151, 255, 0.16);
+  background-color: rgba(99, 151, 255, 0.16) !important;
+}
+
+.table .btn-sm {
+  white-space: nowrap;
 }
 
 .table tbody tr {
@@ -1075,6 +1104,10 @@ a.card:hover {
 }
 
 .page-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  min-height: 2.25rem;
   background-color: var(--dt-bg-card);
   border-color: var(--dt-border-default);
   color: var(--dt-text-link);
@@ -1086,7 +1119,7 @@ a.card:hover {
 }
 
 .page-item.disabled .page-link {
-  background-color: var(--dt-bg-muted);
+  background-color: var(--dt-bg-disabled, var(--dt-bg-muted));
   border-color: var(--dt-border-default);
   color: var(--dt-text-tertiary);
 }
@@ -1122,8 +1155,17 @@ a.card:hover {
 
 .form-select:disabled,
 .form-control:disabled {
-  background-color: var(--dt-bg-muted);
+  background-color: var(--dt-bg-disabled, var(--dt-bg-muted));
   color: var(--dt-text-tertiary);
+}
+
+[data-theme="dark"] .invalid-feedback {
+  color: #ff9aa4;
+}
+
+[data-theme="dark"] .form-control.is-invalid,
+[data-theme="dark"] .form-select.is-invalid {
+  border-color: #f07888;
 }
 
 [data-theme="dark"] .form-select {
@@ -1163,9 +1205,18 @@ a.card:hover {
 }
 
 .btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45rem;
+  white-space: nowrap;
   font-weight: 500;
   border-radius: var(--dt-radius-full);
   transition: transform var(--dt-transition), box-shadow var(--dt-transition), background-color var(--dt-transition), border-color var(--dt-transition);
+}
+
+.btn-sm {
+  min-height: 2.25rem;
 }
 
 .btn-primary {
@@ -1174,6 +1225,10 @@ a.card:hover {
   border-width: 2px;
   border-radius: var(--dt-radius-full);
   color: var(--dt-on-primary);
+}
+
+[data-theme="dark"] .btn-primary {
+  border-color: #6397ff;
 }
 
 .btn-primary:hover,
@@ -1187,6 +1242,7 @@ a.card:hover {
 
 .btn-outline-warning {
   --bs-btn-color: var(--dt-amber-text);
+  --bs-btn-bg: var(--dt-amber-bg);
   --bs-btn-border-color: var(--dt-amber);
   --bs-btn-hover-color: var(--dt-text-inverse);
   --bs-btn-hover-bg: var(--dt-amber);
@@ -1195,11 +1251,13 @@ a.card:hover {
   --bs-btn-active-bg: var(--dt-amber);
   --bs-btn-active-border-color: var(--dt-amber);
   color: var(--dt-amber-text);
+  background-color: var(--dt-amber-bg);
   border-color: var(--dt-amber);
 }
 
 .btn-outline-danger {
-  --bs-btn-color: var(--dt-red);
+  --bs-btn-color: var(--dt-red-text);
+  --bs-btn-bg: var(--dt-red-bg);
   --bs-btn-border-color: var(--dt-red);
   --bs-btn-hover-color: var(--dt-text-inverse);
   --bs-btn-hover-bg: var(--dt-red);
@@ -1207,12 +1265,14 @@ a.card:hover {
   --bs-btn-active-color: var(--dt-text-inverse);
   --bs-btn-active-bg: var(--dt-red);
   --bs-btn-active-border-color: var(--dt-red);
-  color: var(--dt-red);
+  color: var(--dt-red-text);
+  background-color: var(--dt-red-bg);
   border-color: var(--dt-red);
 }
 
 .btn-outline-success {
   --bs-btn-color: var(--dt-green-text);
+  --bs-btn-bg: var(--dt-green-bg);
   --bs-btn-border-color: var(--dt-green);
   --bs-btn-hover-color: var(--dt-text-inverse);
   --bs-btn-hover-bg: var(--dt-green);
@@ -1221,6 +1281,7 @@ a.card:hover {
   --bs-btn-active-bg: var(--dt-green);
   --bs-btn-active-border-color: var(--dt-green);
   color: var(--dt-green-text);
+  background-color: var(--dt-green-bg);
   border-color: var(--dt-green);
 }
 
@@ -1329,6 +1390,7 @@ a.card:hover {
 
 .btn-outline-secondary {
   color: var(--dt-text-primary);
+  background-color: var(--dt-gray-bg);
   border-color: var(--dt-border-control);
   border-width: 2px;
   border-radius: var(--dt-radius-full);
@@ -1431,7 +1493,7 @@ a.card:hover {
 }
 
 .metric-group {
-  background: var(--dt-bg-muted);
+  background: var(--dt-bg-subcard, var(--dt-bg-muted));
   border-color: var(--dt-border-default) !important;
   border-radius: var(--dt-radius-sm) !important;
 }
@@ -1518,6 +1580,20 @@ a.card:hover {
   max-width: 100%;
 }
 
+.card:has(> .table-responsive) {
+  overflow: hidden;
+}
+
+.card > .table-responsive:first-child {
+  border-top-left-radius: 15px;
+  border-top-right-radius: 15px;
+}
+
+.card > .table-responsive:last-child {
+  border-bottom-left-radius: 15px;
+  border-bottom-right-radius: 15px;
+}
+
 @media (max-width: 575.98px) {
   .chart {
     height: 240px;
@@ -1564,7 +1640,7 @@ a.card:hover {
 .empty-state {
   border: 2px dashed var(--dt-border-default);
   border-radius: var(--dt-radius-lg);
-  background: var(--dt-bg-muted);
+  background: var(--dt-bg-subcard, var(--dt-bg-muted));
   padding: 2.75rem 1.5rem;
   color: var(--dt-text-secondary);
 }
@@ -1620,6 +1696,15 @@ details>summary {
   cursor: pointer;
   font-weight: 500;
   color: var(--dt-text-link);
+  padding-block: 0.35rem;
+}
+
+.entry-disclosure-chevron {
+  transition: transform 160ms ease;
+}
+
+details[open] > summary .entry-disclosure-chevron {
+  transform: rotate(180deg);
 }
 
 /* --------------------------------------------------------------------------
@@ -1720,13 +1805,15 @@ details>summary {
    -------------------------------------------------------------------------- */
 .btn-bell {
   position: relative;
-  padding: 0.35rem 0.65rem;
+  width: 2.25rem;
+  padding: 0;
+  gap: 0;
 }
 
 .notification-badge {
   position: absolute;
-  top: -0.2rem;
-  right: -0.2rem;
+  top: -0.35rem;
+  right: -0.35rem;
   min-width: 1.15rem;
   height: 1.15rem;
   padding: 0 0.3rem;
@@ -1885,9 +1972,11 @@ details>summary {
 
 .btn-outline-primary {
   --bs-btn-color: var(--dt-text-link);
+  --bs-btn-bg: var(--dt-accent-subtle);
   --bs-btn-border-color: var(--dt-text-link);
   --bs-btn-hover-bg: var(--dt-accent);
   --bs-btn-hover-border-color: var(--dt-accent);
+  background-color: var(--dt-accent-subtle);
 }
 
 .capacity-progress {
@@ -2103,6 +2192,8 @@ details>summary {
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  gap: 0.45rem;
+  white-space: nowrap;
   min-height: 2.5rem;
 }
 
@@ -2115,11 +2206,12 @@ details>summary {
 }
 
 #entry-form .btn-sm:not(.btn-link) {
-  min-height: 2rem;
+  min-height: 2.25rem;
 }
 
 #entry-form .quick-hours-btn {
-  min-height: 1.75rem;
+  min-height: 2.25rem;
+  min-width: 2.25rem;
 }
 
 /* Nested comment threads */

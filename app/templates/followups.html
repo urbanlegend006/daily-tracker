@@ -18,9 +18,9 @@
       <select class="form-select form-select-sm" id="f-rs" name="review_status"><option value="">All</option>{% for code, text in choices.FOLLOWUP_REVIEW_STATUSES %}<option value="{{ code }}" {% if query.get('review_status') == code %}selected{% endif %}>{{ text }}</option>{% endfor %}</select></div>
     <div class="col-6 col-md-3"><label class="form-label small" for="f-pr">Project</label>
       <select class="form-select form-select-sm" id="f-pr" name="project_id"><option value="">All</option>{% for p in projects %}<option value="{{ p.id }}" {% if query.get('project_id') == p.id|string %}selected{% endif %}>{{ p.code }}</option>{% endfor %}</select></div>
-    <div class="col-6 col-md-2"><div class="form-check"><input class="form-check-input" type="checkbox" id="f-mine" name="mine" value="yes" {% if query.get('mine') == 'yes' %}checked{% endif %}><label class="form-check-label" for="f-mine">Mine only</label></div></div>
-    <div class="col-6 col-md-2"><div class="form-check"><input class="form-check-input" type="checkbox" id="f-od" name="overdue" value="yes" {% if query.get('overdue') == 'yes' %}checked{% endif %}><label class="form-check-label" for="f-od">Overdue only</label></div></div>
-    <div class="col-12 col-md-2 d-flex gap-2"><button class="btn btn-sm btn-primary" type="submit">Filter</button><a class="btn btn-sm btn-outline-secondary" href="/followups">Clear</a></div>
+    <div class="col-6 col-md-2"><div class="form-check"><input class="form-check-input" type="checkbox" id="f-mine" name="mine" value="yes" {% if query.get('mine') == 'yes' %}checked{% endif %}><label class="form-check-label text-nowrap" for="f-mine">Mine only</label></div></div>
+    <div class="col-6 col-md-2"><div class="form-check"><input class="form-check-input" type="checkbox" id="f-od" name="overdue" value="yes" {% if query.get('overdue') == 'yes' %}checked{% endif %}><label class="form-check-label text-nowrap" for="f-od">Overdue only</label></div></div>
+    <div class="col-12 col-md-2 d-flex gap-2"><button class="btn btn-primary" type="submit">Filter</button><a class="btn btn-outline-secondary" href="/followups">Clear</a></div>
   </div>
 </form>
 <section class="card shadow-sm">

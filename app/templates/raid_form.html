@@ -6,6 +6,7 @@
 {% block content %}
 <div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-2">
   <div>
+    <span class="text-eyebrow">Governance</span>
     <h1 class="h2 mb-1">{{ ('Edit ' if item else 'New ') ~ meta.singular }}{% if item %} #{{ item.id }}{% endif %}</h1>
     <p class="text-secondary small mb-0">
       {% if project_obj %}<a href="/projects/{{ project_obj.id }}?tab=raid">{{ project_obj.code }} — {{ project_obj.name }}</a>{% endif %}
@@ -132,7 +133,7 @@
   </div>
   <div class="d-flex gap-2 mt-3">
     {% if not (item and item.archived_at) %}<button class="btn btn-primary" type="submit">Save {{ meta.singular }}</button>{% endif %}
-    <a class="btn btn-link text-secondary" href="/raid?tab={{ kind }}">Back to list</a>
+    <a class="btn btn-outline-secondary" href="/raid?tab={{ kind }}">Back to list</a>
   </div>
 </form>
 
