@@ -2389,14 +2389,33 @@ def test_comment_and_nested_reply_lifecycle(
     expect(page.locator("#comments")).to_contain_text("Parent comment for nested reply")
 
     comment = (
-        page.locator("#comments .border.rounded")
+        page.locator("#comments .comment-item")
         .filter(has_text="Parent comment for nested reply")
         .first
     )
-    comment.locator("summary:has-text('Reply')").click()
-    comment.locator("input[name='body']").fill("Nested reply text")
-    comment.locator("button:has-text('Reply')").click()
-    expect(page.locator("#comments")).to_contain_text("Nested reply text")
+    parent_toggle = comment.locator(":scope > details.comment-replies > summary")
+    parent_reply = comment.locator(":scope > details.small")
+    parent_reply.locator("summary").click()
+    parent_reply.locator("input[name='body']").fill("Nested reply text")
+    parent_reply.locator("button:has-text('Reply')").click()
+
+    expect(parent_toggle).to_contain_text("Show 1 reply")
+    expect(comment.locator(":scope > details.comment-replies")).not_to_have_attribute("open", "")
+    parent_toggle.click()
+    nested = page.locator("#comments .comment-item").filter(has_text="Nested reply text").last
+    expect(nested).to_be_visible()
+
+    nested_reply = nested.locator(":scope > details.small")
+    nested_reply.locator("summary").click()
+    nested_reply.locator("input[name='body']").fill("Third-level reply text")
+    nested_reply.locator("button:has-text('Reply')").click()
+
+    parent_toggle.click()
+    nested_toggle = nested.locator(":scope > details.comment-replies > summary")
+    expect(nested_toggle).to_contain_text("Show 1 reply")
+    nested_toggle.click()
+    third = page.locator("#comments .comment-item").filter(has_text="Third-level reply text").last
+    expect(third).to_be_visible()
     sign_out(page)
     assert console_errors == []
 
@@ -3119,15 +3138,16 @@ def test_section10_personal_range_updates_live(
     page.goto(f"{live_server}/")
     range_label = page.locator("#personal-range")
     before = range_label.inner_text()
+    today = date.today()
     page.select_option("#p-period", "30")
     expect(range_label).not_to_have_text(before)
-    expect(page.locator("#p-start")).to_have_value("2026-11-08")
-    expect(page.locator("#p-end")).to_have_value("2026-12-07")
+    expect(page.locator("#p-start")).to_have_value((today - timedelta(days=29)).isoformat())
+    expect(page.locator("#p-end")).to_have_value(today.isoformat())
     page.click("button:has-text('Update my dashboard')")
     assert "personal_period=30" in page.url
     page.select_option("#p-period", "7")
-    expect(page.locator("#p-start")).to_have_value("2026-12-01")
-    expect(range_label).to_contain_text("01 Dec 2026")
+    expect(page.locator("#p-start")).to_have_value((today - timedelta(days=6)).isoformat())
+    expect(range_label).to_contain_text((today - timedelta(days=6)).strftime("%d %b %Y"))
     sign_out(page)
     assert console_errors == []
 
@@ -3482,5 +3502,124 @@ def test_section11_notification_badge_id_is_unique(
     page.wait_for_selector(".notification-menu-list", timeout=3000)
     count = page.evaluate("document.querySelectorAll('#nav-bell-badge').length")
     assert count == 1
+    sign_out(page)
+    assert console_errors == []
+
+
+def test_section11_entry_controls_align_and_have_visible_borders(
+    page: Page, live_server: str, live_database: Path, console_errors: list[str]
+) -> None:
+    with sqlite3.connect(live_database) as connection:
+        entry_id = connection.execute(
+            "SELECT id FROM daily_entries ORDER BY id LIMIT 1"
+        ).fetchone()[0]
+    login(page, live_server, "admin1")
+    page.evaluate("() => localStorage.setItem('dt-theme', 'light')")
+    page.set_viewport_size({"width": 1920, "height": 1080})
+    page.goto(f"{live_server}/entries/{entry_id}", wait_until="networkidle")
+    alignment = page.evaluate(
+        """() => {
+          const selector = [
+            '.entry-actions > .btn',
+            '.entry-actions .entry-copy-form input',
+            '.entry-actions .entry-copy-form button',
+          ].join(',');
+          const controls = Array.from(document.querySelectorAll(selector));
+          const heights = controls.map((el) => el.getBoundingClientRect().height);
+          const offCentre = Array.from(document.querySelectorAll('.entry-actions > .btn'))
+            .filter((el) => {
+              const box = el.getBoundingClientRect();
+              const range = document.createRange();
+              range.selectNodeContents(el);
+              const text = range.getBoundingClientRect();
+              return Math.abs(
+                (box.top + box.height / 2) - (text.top + text.height / 2)
+              ) > 3;
+            }).length;
+          return {heights, offCentre};
+        }"""
+    )
+    assert alignment["heights"], alignment
+    assert all(abs(height - 40) <= 1 for height in alignment["heights"]), alignment
+    assert alignment["offCentre"] == 0, alignment
+
+    page.set_viewport_size({"width": 1366, "height": 768})
+    page.goto(f"{live_server}/entries/{entry_id}/edit", wait_until="networkidle")
+    day = page.evaluate(
+        """() => ['f-work_date', 'f-standard_capacity_hours', 'f-day_status', 'f-job_function']
+          .map((id) => {
+            const input = document.getElementById(id);
+            const label = document.querySelector(`label[for="${id}"]`);
+            return {
+              width: input.getBoundingClientRect().width,
+              labelHeight: label.getBoundingClientRect().height,
+            };
+          })"""
+    )
+    assert all(item["width"] >= 250 for item in day), day
+    assert all(item["labelHeight"] <= 24 for item in day), day
+
+    borders = page.evaluate(
+        """() => {
+          const input = getComputedStyle(document.getElementById('f-work_date')).borderColor;
+          const button = getComputedStyle(document.querySelector('#add-work')).borderColor;
+          return {input, button};
+        }"""
+    )
+    assert borders["input"] == "rgb(138, 138, 138)", borders
+    assert borders["button"] == "rgb(0, 0, 201)", borders
+    sign_out(page)
+    assert console_errors == []
+
+
+def test_section11_project_dashboard_reaches_bottom_details(
+    page: Page, live_server: str, console_errors: list[str]
+) -> None:
+    login(page, live_server, "manager")
+    page.set_viewport_size({"width": 1920, "height": 812})
+    page.goto(f"{live_server}/projects/progress?project_id=1", wait_until="networkidle")
+    page.evaluate(
+        """() => document.querySelectorAll(
+          '#project-risks-blockers, #project-dependencies-actions'
+        ).forEach((details) => { details.open = true; })"""
+    )
+    page.locator("#project-dependencies-actions").scroll_into_view_if_needed()
+    expect(page.locator("#project-dependencies-actions")).to_be_visible()
+    expect(page.locator("#project-risks-blockers")).to_be_visible()
+    page.locator("#project-recent-activity").scroll_into_view_if_needed()
+    expect(page.locator("#project-recent-activity")).to_be_visible()
+    result = page.evaluate(
+        """() => ({
+          y: window.scrollY,
+          scrollHeight: document.documentElement.scrollHeight,
+          innerHeight: window.innerHeight,
+        })"""
+    )
+    assert result["y"] > 0, result
+    assert result["scrollHeight"] > result["innerHeight"], result
+    sign_out(page)
+    assert console_errors == []
+
+
+def test_section11_dark_comment_surface_uses_theme_colour(
+    page: Page, live_server: str, console_errors: list[str]
+) -> None:
+    login(page, live_server, "admin1")
+    page.evaluate("() => localStorage.setItem('dt-theme', 'dark')")
+    page.goto(f"{live_server}/", wait_until="networkidle")
+    colours = page.evaluate(
+        """() => {
+          const probe = document.createElement('div');
+          probe.className = 'bg-light-subtle';
+          probe.textContent = 'probe';
+          document.body.appendChild(probe);
+          const style = getComputedStyle(probe);
+          const result = {background: style.backgroundColor, color: style.color};
+          probe.remove();
+          return result;
+        }"""
+    )
+    assert colours["background"] == "rgb(0, 0, 58)", colours
+    assert colours["color"] == "rgb(255, 255, 255)", colours
     sign_out(page)
     assert console_errors == []

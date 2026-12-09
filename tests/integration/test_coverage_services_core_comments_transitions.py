@@ -67,16 +67,16 @@ def test_comments_validate_create_reply_and_group(env: Env) -> None:
             parent_id=parent.id,
         )
         session.flush()
-        with pytest.raises(DomainError) as error:
-            comments.add_comment(
-                session, None, actor, "daily_entry", entry.id, "Nested", parent_id=reply.id
-            )
-        assert error.value.code == "invalid_parent"
+        nested = comments.add_comment(
+            session, None, actor, "daily_entry", entry.id, "Nested", parent_id=reply.id
+        )
+        session.flush()
 
         session.commit()
         listed = comments.list_comments(session, "daily_entry", entry.id)
         assert [comment.id for comment in listed] == [parent.id]
         assert listed[0].replies[0].id == reply.id
+        assert listed[0].replies[0].replies[0].id == nested.id
 
         grouped = comments.list_comments_bulk(session, "daily_entry", [entry.id, entry.id + 1])
         assert grouped[entry.id][0].id == parent.id

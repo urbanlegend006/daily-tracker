@@ -921,6 +921,160 @@ before deleting the QE chart entry (`backups/daily-tracker_pre-qe-cleanup_202612
 - Expected: unique ids (or no id on the hidden copy).
 - Reproduce: after the dropdown loads, query `#nav-bell-badge` and count matches (2).
 
+#### QE-061 - Entry action-bar buttons stretch and top-align their labels (DONE)
+
+- Severity: Minor (visual)
+- Category: Daily entry detail / Buttons
+- Route: `/entries/<id>` in light mode, 1920x1080.
+- Actual: the action group uses a default `align-items: stretch` flex row. The copy form makes
+  the row 65 px tall, so Edit entry, New follow-up and Add RAID all become 65 px pills while the
+  date input is 40 px and Copy to new draft is 33 px. The button text sits at the top of the tall
+  pill instead of being vertically centred.
+- Expected: every action keeps a consistent 40 px control height, with text and icons centred.
+- Resolution: add an `entry-actions` alignment class, make its buttons inline-flex with a 2.5rem
+  minimum height, and put the Copy-to-date label inline with the date input so the copy form does
+  not stretch the row.
+
+#### QE-062 - Light-mode form and outline-control borders have too little contrast (DONE)
+
+- Severity: Minor (accessibility / visual)
+- Category: Daily entry form / Light theme
+- Route: `/entries/new`, `/entries/<id>/edit`, `/entries/<id>` in light mode.
+- Actual: form controls use `#e0e0e0` borders and outline-secondary buttons use `#c9c9c9` borders on
+  white. These are about 1.3:1 and 1.7:1, far below the 3:1 non-text contrast guideline, so inputs
+  and secondary actions look washed out.
+- Expected: clearly visible control boundaries in both themes.
+- Resolution: add `--dt-border-control` (`#8a8a8a` light, `#6f7fbf` dark), apply it to form
+  controls, selects, checkboxes and outline-secondary buttons, and use primary text for their
+  labels.
+
+#### QE-063 - Outline buttons use inconsistent border widths and heights (DONE)
+
+- Severity: Trivial (visual consistency)
+- Category: Daily entry form / Buttons
+- Route: `/entries/new`, `/entries/<id>/edit`.
+- Actual: primary/outline-secondary buttons use 2 px borders while outline-primary, outline-warning,
+  outline-danger and outline-success use 1 px. This makes Submit entry 40 px but Save draft 38 px,
+  and Edit 33 px but the adjacent delete icon 31 px. Small buttons also vary between 25 and 33 px.
+- Expected: one border width and a consistent small-button height.
+- Resolution: set a 2 px border on all outline variants and standardise small entry-form buttons
+  to 2rem (quick-hour presets to 1.75rem).
+
+#### QE-064 - Day fields truncate or wrap at common laptop widths (DONE)
+
+- Severity: Minor (responsive)
+- Category: Daily entry form / Day card
+- Route: `/entries/new`, `/entries/<id>/edit` at 1366x768 and 1249x715.
+- Actual: at 1366 px the Day status and Role / job function selects truncate to “Completed as” and
+  “Automation E”; at 1249 px the Capacity (h) label wraps onto two lines and its input drops below
+  the other controls.
+- Expected: labels and selected values remain fully readable, with aligned controls.
+- Resolution: change the four Day fields from fixed 4/2/3/3 md columns to
+  `col-12 col-sm-6 col-xxl-3`, producing a readable 2x2 layout at laptop widths and four columns
+  on wide screens.
+
+#### QE-065 - Entry copy actions do not match the adjacent input height (DONE)
+
+- Severity: Trivial (visual)
+- Category: Daily entry detail / Copy controls
+- Route: `/entries/<id>` copy-to-date form; `/entries/new` copy-previous form.
+- Actual: the Copy to date input is 40 px, but Copy into new draft / Copy to new draft is 33 px and
+  is aligned to the bottom of a taller field stack, so the action looks detached and undersized.
+- Expected: copy button and date input share the same control height and alignment.
+- Resolution: make copy actions 2.5rem high with inline-flex centring, and place the visible
+  Copy to date label on the same row as the input and button.
+
+#### QE-066 - Project dashboard can appear truncated at the bottom of the viewport (DONE)
+
+- Severity: Major (reported page truncation)
+- Category: Project dashboard / Page scrolling
+- Route: `/projects/progress?project_id=1` at 1920x1080.
+- Actual: the bottom of the page could stop at the “Test metrics by category” card with a sliver of
+  the lower disclosure cards visible, while the scrollbar appeared to be at the bottom. The page
+  contains 13 chart cards followed by the Details disclosures, so this made Current risks and
+  blockers, Dependencies and pending actions, Historical progress and Recent daily activity
+  unreachable.
+- Investigation: Browse reproduced normal document scrolling at 1920x1080, 1920x812, 1536x832,
+  1440x900, 1366x768, 1280x800, 1024x768 and mobile widths; PageDown and wheel scrolling both
+  reached the bottom. No scroll-locking CSS was present on `body` or `main`, but `.app-main` used
+  `overflow-x: clip`, which can create browser-specific vertical clipping.
+- Resolution: change the top-level main column to `overflow-x: visible` and add a browser regression
+  test that scrolls the project dashboard to the bottom, opens both lower disclosures and asserts
+  that all four bottom sections are visible and the document is at its true maximum scroll.
+- Note: horizontal overflow was checked at 1920 and 375 px after the change; no horizontal page
+  scroll was introduced.
+
+#### QE-067 - Comment and reply surfaces are grey in dark mode (DONE)
+
+- Severity: Minor (visual / dark theme)
+- Category: Entry comments / Dark theme
+- Route: `/entries/<id>` under **Project work -> Task comments**.
+- Actual: each comment/reply block uses Bootstrap `bg-light-subtle`, which renders as grey
+  `rgb(52, 58, 64)` in dark mode instead of matching the navy card surfaces.
+- Expected: comments and replies use the same background as the card/container they sit inside.
+- Resolution: override `[data-theme="dark"] .bg-light-subtle` to `var(--dt-bg-card)` and primary
+  text; add it to the dark-theme regression test. A first attempt used `--dt-bg-muted`, which was
+  too bright blue; the final value matches the parent card surface.
+- Reproduce: open an entry with comments in dark mode and inspect the comment thread.
+
+#### QE-068 - RAID filter buttons overflowed at 1024 px (DONE)
+
+- Severity: Minor (horizontal overflow)
+- Category: Risks and Actions / Responsive filters
+- Route: `/raid` at 1024×768.
+- Actual: after the top-level horizontal clip was removed, the Filter + Clear action column was only
+  one grid unit wide. The Clear button ended 8–22 px beyond the viewport and created a horizontal
+  page scrollbar.
+- Expected: filter actions wrap inside their column and never widen the page.
+- Resolution: give Project and the action group two md columns and allow the action group to wrap;
+  rechecked `/raid` at 1024, 768 and 375 px with no horizontal overflow.
+- Reproduce: open `/raid` at 1024×768 and inspect the filter row.
+
+#### QE-069 - Replies cannot be made to replies; threads flatten under the first reply (DONE)
+
+- Severity: Major (functional/UI)
+- Category: Comments / Threading
+- Route: entry, task, project, follow-up and RAID comment sections.
+- Actual: only top-level comments had a Reply form. The service rejected `parent_id` pointing at a
+  reply (`invalid_parent`), so a reply to a reply could not be created. The template rendered only
+  one level of replies, so all visible replies appeared under the first comment.
+- Expected: every comment and reply can be replied to, with recursively nested indentation like a
+  Jira/Reddit/Facebook thread, and each nested reply keeps its own Reply action.
+- Resolution: allow any comment in the same entity thread as a parent, render the comment tree with
+  Jinja's recursive loop, add an inline reply form at every level, and update service/browser tests
+  for a third-level reply.
+- Reproduce: add a parent comment, reply to it, then reply to that reply.
+
+#### QE-070 - Nested reply threads render fully expanded and grow without bounds (DONE)
+
+- Severity: Minor (thread readability / vertical growth)
+- Category: Comments / Threading
+- Route: any comment section with nested replies.
+- Actual: every reply branch was always rendered open. A multi-level thread expanded vertically at
+  every level, making the comment card extremely tall and difficult to scan.
+- Expected: reply branches are collapsible, closed by default, with a clear “Show N replies” control
+  at each level.
+- Resolution: render each branch inside a native `<details class="comment-replies">`, add a
+  Show/Hide reply-count summary, and update the nested-reply browser test to expand the branch before
+  replying again.
+- Reproduce: create a parent, a reply and a reply-to-the-reply; the lower branches should stay
+  collapsed until explicitly opened.
+
+#### QE-071 - Sub-reply toggles keep the parent’s “Hide replies” text (DONE)
+
+- Severity: Minor (thread controls)
+- Category: Comments / Nested disclosures
+- Route: any comment thread with more than one reply level.
+- Actual: the CSS used descendant selectors for the open/closed labels. An open parent
+  `.comment-replies[open] .when-closed` also hid the closed child-branch label and showed the
+  child’s “Hide replies”, even though the child branch was collapsed.
+- Expected: every branch shows “Show N replies” when itself closed and “Hide replies” only when its
+  own `<details>` is open.
+- Resolution: scope the open-state selectors to the direct summary child
+  (`.comment-replies[open] > summary …`) and assert the nested branch label in the browser test.
+- Reproduce: open a parent reply branch with a nested branch inside it; the nested control reads
+  “Hide replies” while closed.
+
 ### 10.4 Resolution plan (ordered)
 
 1. **QE-001 (done):** seed distribution and dependency coverage; keep the one empty project and the
@@ -1013,6 +1167,25 @@ before deleting the QE chart entry (`backups/daily-tracker_pre-qe-cleanup_202612
 55. **QE-058 (done):** wrap/ellipsize long unbroken names in projects/users tables and headings.
 56. **QE-059 (done):** repair the `team_dashboard.html` encoding (em dashes and empty-value fallback).
 57. **QE-060 (done):** give the hidden notification badge a unique id.
+58. **QE-061 (done):** align and equalise the entry detail action bar; keep the copy-to-date label
+    visible without stretching the row.
+59. **QE-062 (done):** add a higher-contrast control border token for light and dark themes and apply
+    it to entry forms and outline-secondary actions.
+60. **QE-063 (done):** standardise outline-button border widths and small entry-form button heights.
+61. **QE-064 (done):** make the Day card fields responsive with a 2x2 laptop layout and four columns
+    on wide screens.
+62. **QE-065 (done):** match copy-action and date-input heights.
+63. **QE-066 (done):** remove the top-level horizontal clip that can clip vertical page content and
+    add a project-dashboard bottom-scroll regression test.
+64. **QE-067 (done):** theme the comment/reply surface in dark mode and assert its computed colour.
+65. **QE-068 (done):** widen/wrap the RAID filter actions and recheck horizontal overflow at 1024,
+    768 and 375 px.
+66. **QE-069 (done):** allow reply-to-reply, render recursive comment threads and add a third-level
+    reply browser test.
+67. **QE-070 (done):** make every nested reply branch a collapsed-by-default disclosure and test
+    expanding/replying at multiple depths.
+68. **QE-071 (done):** scope the Show/Hide reply-label CSS to each branch’s direct summary and test a
+    nested branch’s collapsed label.
 
 ### 10.5 Retest and exit criteria
 
@@ -1077,6 +1250,42 @@ responsive and performance passes):
 - Final default gate (no `-SkipSeed`/`-SkipBrowser`, reset-based): **503 backend passed at
   100.00% coverage**, **108 browser/visual tests passed**, **9 UI-coverage-gate tests passed**, and
   `All quality checks passed`.
+
+Third review round (Browse-only, full 1920x1080 and 1366x768; add/edit daily-entry pages only):
+
+- QE-061/QE-065: the entry action bar was stretching Edit entry, New follow-up and Add RAID to
+  65 px, with text at the top of the pill; the date input was 40 px and Copy to new draft 33 px.
+  Added explicit action alignment, 40 px control heights and a visible inline copy-date label.
+- QE-062: light-mode form and outline-secondary borders were `#e0e0e0`/`#c9c9c9` on white
+  (~1.3:1/1.7:1). Added a `--dt-border-control` token (`#8a8a8a` light, `#6f7fbf` dark) for form
+  controls, selects, checkboxes and outline-secondary actions.
+- QE-063: outline variants mixed 1 px and 2 px borders, producing 38 px vs 40 px actions and
+  31 px vs 33 px small actions. Standardised outline borders to 2 px and small entry controls to
+  2 rem.
+- QE-064: at 1366×768 the Day status and Role selects truncated to “Completed as” / “Automation E”,
+  and at 1249×715 the Capacity label wrapped. Changed the Day grid to a 2×2 laptop layout and four
+  columns at `xxl`.
+- Added `test_section11_entry_controls_align_and_have_visible_borders`, measuring 40 px action
+  heights, centered labels, laptop-width Day fields and the new control border colour.
+- QE-066: removed the `overflow-x: clip` interaction from the top-level main column and added
+  `test_section11_project_dashboard_reaches_bottom_details`, which opens the lower disclosures and
+  scrolls to the bottom cards at a 1920×812 viewport. Horizontal overflow was rechecked at 1920 and
+  375 px; no page-level horizontal scroll was introduced.
+- QE-067: replaced the `bg-light-subtle` grey comment surface in dark mode with the parent card
+  surface and added `test_section11_dark_comment_surface_uses_theme_colour`.
+- QE-068: after removing the page-wide horizontal clip, `/raid` exposed a pre-existing 1024 px
+  filter-button overflow (Clear button 8–22 px outside the viewport). Widened the Project/action
+  columns, allowed the action group to wrap, and rechecked 1024, 768 and 375 px widths.
+- QE-069: reply-to-reply is now supported. The service accepts any comment in the same entity
+  thread as a parent, the template renders recursively with a reply form at every depth, and the
+  browser test creates a third-level reply and checks it appears in the thread.
+- QE-070: every reply branch is now a collapsed-by-default disclosure with a “Show N replies”
+  summary; the browser test expands the branch before replying again.
+- QE-071: the Show/Hide label rules now target only each branch’s own `<summary>`, so a collapsed
+  child branch no longer inherits “Hide replies” from an open ancestor. The browser test asserts a
+  nested branch’s collapsed label before opening it.
+- Axe light/dark sweep passed after the contrast change. Visual baselines for the entry screens
+  were refreshed with `UPDATE_VISUAL_BASELINES=1`.
 
 ### 10.6 Remaining QE coverage gaps (not defects)
 

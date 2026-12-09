@@ -215,7 +215,33 @@ Examples:
 - A user with a temporary password can only reach the password-change page until the password is
   changed.
 
-## 10. Troubleshooting
+## 10. Logs and health
+
+When the app runs from `run.ps1`, logs appear in the terminal that launched it.
+
+When it runs as an NSSM service, the configured stdout and stderr files hold the logs. The production
+examples use `daily-tracker.out.log` and `daily-tracker.err.log`; the test service used during this
+setup writes:
+
+```text
+C:\ProgramData\DailyTracker\logs\daily-tracker-test.out.log
+C:\ProgramData\DailyTracker\logs\daily-tracker-test.err.log
+```
+
+- `.out.log` contains Uvicorn access and startup messages.
+- `.err.log` contains the application `daily_tracker` logs, request ids, warnings and exceptions.
+- NSSM rotates these files at 10 MB.
+- Audit history is separate: it is stored in `audit.db` and shown under **Audit History**.
+
+```powershell
+Get-Content C:\ProgramData\DailyTracker\logs\daily-tracker-test.err.log -Tail 100
+Get-Content C:\ProgramData\DailyTracker\logs\daily-tracker-test.out.log -Tail 100
+Invoke-RestMethod http://<host>:<port>/health
+```
+
+Use the log paths, address and port configured for your installation.
+
+## 11. Troubleshooting
 
 | Symptom | Fix |
 |---|---|
@@ -228,7 +254,7 @@ Examples:
 | Clean start refuses the port | Another non-app process owns the port; stop it manually |
 | `clean-start` asks for confirmation in automation | Add `-Force` |
 
-## 11. Production
+## 12. Production
 
 Development launchers are not a production service manager. Production uses NSSM or Task Scheduler,
 has no default `admin/admin`, and uses a one-time password from `create-admin`.

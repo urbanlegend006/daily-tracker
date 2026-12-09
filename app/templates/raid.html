@@ -11,13 +11,13 @@
 <form class="card card-body shadow-sm mb-3" method="get" action="/raid">
   <input type="hidden" name="tab" value="{{ kind }}">
   <div class="row g-2 align-items-end">
-    <div class="col-md-3"><label class="form-label small" for="r-project">Project</label><select class="form-select form-select-sm" id="r-project" name="project_id"><option value="">All</option>{% for p in projects %}<option value="{{ p.id }}" {% if query.get('project_id') == p.id|string %}selected{% endif %}>{{ p.code }}</option>{% endfor %}</select></div>
+    <div class="col-md-2"><label class="form-label small" for="r-project">Project</label><select class="form-select form-select-sm" id="r-project" name="project_id"><option value="">All</option>{% for p in projects %}<option value="{{ p.id }}" {% if query.get('project_id') == p.id|string %}selected{% endif %}>{{ p.code }}</option>{% endfor %}</select></div>
     <div class="col-md-2"><label class="form-label small" for="r-status">Status</label><select class="form-select form-select-sm" id="r-status" name="status"><option value="">Any</option>{% for code, text in choices.ALL_CHOICES[meta.status_kind] %}<option value="{{ code }}" {% if query.get('status') == code %}selected{% endif %}>{{ text }}</option>{% endfor %}</select></div>
     <div class="col-6 col-md-2"><div class="form-check"><input class="form-check-input" type="checkbox" id="r-mine" name="mine" value="yes" {% if query.get('mine') == 'yes' %}checked{% endif %}><label class="form-check-label" for="r-mine">Assigned to me</label></div></div>
     <div class="col-6 col-md-2"><div class="form-check"><input class="form-check-input" type="checkbox" id="r-overdue" name="overdue" value="yes" {% if query.get('overdue') == 'yes' %}checked{% endif %}><label class="form-check-label" for="r-overdue">Overdue only</label></div></div>
     <div class="col-6 col-md-1"><div class="form-check"><input class="form-check-input" type="checkbox" id="r-closed" name="open" value="no" {% if query.get('open') == 'no' %}checked{% endif %}><label class="form-check-label" for="r-closed">Include closed</label></div></div>
     <div class="col-6 col-md-1"><div class="form-check"><input class="form-check-input" type="checkbox" id="r-arch" name="archived" value="yes" {% if query.get('archived') == 'yes' %}checked{% endif %}><label class="form-check-label" for="r-arch">Archived</label></div></div>
-    <div class="col-md-1 d-flex gap-1"><button class="btn btn-sm btn-primary" type="submit">Filter</button><a class="btn btn-sm btn-outline-secondary" href="/raid?tab={{ kind }}">Clear</a></div>
+    <div class="col-12 col-md-2 d-flex flex-wrap gap-1"><button class="btn btn-sm btn-primary" type="submit">Filter</button><a class="btn btn-sm btn-outline-secondary" href="/raid?tab={{ kind }}">Clear</a></div>
   </div>
 </form>
 {% if kind == 'risks' %}

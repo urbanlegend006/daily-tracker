@@ -46,6 +46,7 @@
   /* Borders */
   --dt-border-default: #e0e0e0;
   --dt-border-strong: #c9c9c9;
+  --dt-border-control: #8a8a8a;
 
   /* Brand & Accent */
   --dt-accent: #2e29ff;
@@ -201,6 +202,7 @@
 
   --dt-border-default: #293570;
   --dt-border-strong: #4654a3;
+  --dt-border-control: #6f7fbf;
 
   --dt-accent: #6397ff;
   --dt-accent-hover: #9cc0ff;
@@ -743,7 +745,7 @@ summary:focus-visible,
   max-width: 1600px;
   margin-inline: auto;
   padding: clamp(1rem, 2.2vw, 2rem) clamp(1rem, 2.2vw, 2rem) 3.25rem;
-  overflow-x: clip;
+  overflow-x: visible;
   animation: dtFadeIn 220ms ease-out;
 }
 
@@ -1326,8 +1328,8 @@ a.card:hover {
 }
 
 .btn-outline-secondary {
-  color: var(--dt-text-secondary);
-  border-color: var(--dt-border-strong);
+  color: var(--dt-text-primary);
+  border-color: var(--dt-border-control);
   border-width: 2px;
   border-radius: var(--dt-radius-full);
 }
@@ -1335,7 +1337,20 @@ a.card:hover {
 .btn-outline-secondary:hover {
   color: var(--dt-text-primary);
   background-color: var(--dt-bg-card-hover);
-  border-color: var(--dt-border-strong);
+  border-color: var(--dt-border-control);
+}
+
+.btn-outline-primary,
+.btn-outline-warning,
+.btn-outline-danger,
+.btn-outline-success {
+  border-width: 2px;
+}
+
+.form-control,
+.form-select,
+.form-check-input {
+  border-color: var(--dt-border-control);
 }
 
 .btn-secondary {
@@ -2051,6 +2066,11 @@ details>summary {
   word-break: break-word;
 }
 
+[data-theme="dark"] .bg-light-subtle {
+  background-color: var(--dt-bg-card) !important;
+  color: var(--dt-text-primary);
+}
+
 .app-main h1,
 .app-main h2,
 .app-main h3,
@@ -2070,4 +2090,58 @@ details>summary {
 
 .team-leave-table thead th:first-child {
   z-index: 2;
+}
+
+/* Entry detail and entry form action alignment */
+.entry-actions {
+  align-items: flex-end;
+}
+
+.entry-actions .btn,
+.entry-actions .entry-copy-form .btn,
+.entry-copy-form .btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 2.5rem;
+}
+
+.entry-actions .form-control-sm {
+  height: 2.5rem;
+}
+
+.entry-copy-form .form-label {
+  white-space: nowrap;
+}
+
+#entry-form .btn-sm:not(.btn-link) {
+  min-height: 2rem;
+}
+
+#entry-form .quick-hours-btn {
+  min-height: 1.75rem;
+}
+
+/* Nested comment threads */
+.comment-replies > summary {
+  cursor: pointer;
+  font-size: 0.78rem;
+  color: var(--dt-text-link);
+  padding: 0.15rem 0;
+}
+
+.comment-replies[open] > summary {
+  margin-bottom: 0.1rem;
+}
+
+.comment-replies .when-open {
+  display: none;
+}
+
+.comment-replies[open] > summary .when-closed {
+  display: none;
+}
+
+.comment-replies[open] > summary .when-open {
+  display: inline;
 }

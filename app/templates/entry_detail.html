@@ -13,7 +13,7 @@
       {% if entry.assignment_warning %}<span class="status-badge tone-amber"><i class="bi bi-exclamation-triangle" aria-hidden="true"></i> Unassigned project work</span>{% endif %}
     </div>
   </div>
-  <div class="d-flex flex-wrap gap-2">
+  <div class="entry-actions d-flex flex-wrap gap-2">
     {% if can_edit %}
       <a class="btn btn-primary" href="/entries/{{ entry.id }}/edit"><i class="bi bi-pencil" aria-hidden="true"></i> Edit entry</a>
     {% endif %}
@@ -28,8 +28,8 @@
         <button class="btn btn-outline-danger" type="submit" data-confirm="Permanently discard this never-submitted draft?"><i class="bi bi-trash" aria-hidden="true"></i> Discard draft</button></form>
     {% endif %}
     {% if is_owner and access.can('entry.create') %}
-      <form method="post" action="/entries/copy" class="d-flex gap-1 align-items-center"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><input type="hidden" name="source_id" value="{{ entry.id }}">
-        <div class="d-flex flex-column"><label class="form-label small mb-1" for="copy-to">Copy to date</label><input class="form-control form-control-sm" type="date" id="copy-to" name="work_date" value="{{ today.isoformat() }}" required></div>
+      <form method="post" action="/entries/copy" class="entry-copy-form d-flex flex-wrap gap-2 align-items-end"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><input type="hidden" name="source_id" value="{{ entry.id }}">
+        <div class="d-flex flex-column"><label class="form-label small mb-1 text-nowrap" for="copy-to">Copy to date</label><input class="form-control form-control-sm" type="date" id="copy-to" name="work_date" value="{{ today.isoformat() }}" required></div>
         <button class="btn btn-sm btn-outline-secondary" type="submit"><i class="bi bi-files" aria-hidden="true"></i> Copy to new draft</button></form>
     {% endif %}
   </div>

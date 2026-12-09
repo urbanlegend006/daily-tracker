@@ -22,6 +22,129 @@ Not covered or not supported by the current repository:
 For the local/development commands, see [quickstart.md](../quickstart.md). For database and
 operational commands, see [operations.md](./operations.md).
 
+## Quick production runbook (NSSM)
+
+This is the short path. Each step links to the detailed section below.
+
+1. **Copy the application**
+
+   ```powershell
+   Copy-Item -Recurse .\daily-tracker C:\Apps\daily-tracker
+   Set-Location C:\Apps\daily-tracker
+   ```
+
+2. **Create the virtual environment and install dependencies**
+
+   ```powershell
+   py -3.13 -m venv .venv
+   .\.venv\Scripts\python.exe -m pip install -r requirements.txt
+   ```
+
+3. **Create the production `.env`**
+
+   Set at least:
+
+   ```env
+   APP_ENV=production
+   APP_HOST=10.x.x.x
+   APP_PORT=8000
+   SESSION_SECRET=<at-least-32-random-bytes>
+   ALLOWED_CLIENT_NETWORKS=10.0.0.0/8
+   ```
+
+   Use the specific corporate IP for `APP_HOST`. See section 3 for the full list and the binding
+   decision table.
+
+4. **Create or upgrade the database**
+
+   ```powershell
+   .\.venv\Scripts\python.exe -m app.cli init-db
+   ```
+
+   This also seeds the default roles, permissions, lookups, settings and team. `seed` is idempotent
+   and optional.
+
+5. **Create the production admin and capture the one-time password**
+
+   ```powershell
+   .\.venv\Scripts\python.exe -m app.cli create-admin
+   ```
+
+   Save the printed password securely. The admin must change it at first sign-in. Never use
+   `admin/admin`, `clean-start`, or `seed-dev-admin` in production.
+
+6. **Create the log directory**
+
+   ```powershell
+   New-Item -ItemType Directory -Force C:\ProgramData\DailyTracker\logs
+   ```
+
+7. **Install the NSSM service**
+
+   First install NSSM through the approved package source (for example `choco install nssm -y`),
+   create the `svc_dailytracker` account with “Log on as a service” (section 5), and run these
+   commands from an elevated PowerShell session.
+
+   ```powershell
+   nssm install DailyTracker "C:\Apps\daily-tracker\.venv\Scripts\python.exe" `
+     "-m uvicorn app.main:app --host 10.x.x.x --port 8000 --no-proxy-headers"
+
+   nssm set DailyTracker AppDirectory "C:\Apps\daily-tracker"
+   nssm set DailyTracker AppStdout "C:\ProgramData\DailyTracker\logs\daily-tracker.out.log"
+   nssm set DailyTracker AppStderr "C:\ProgramData\DailyTracker\logs\daily-tracker.err.log"
+   nssm set DailyTracker AppRotateFiles 1
+   nssm set DailyTracker AppRotateBytes 10485760
+   nssm set DailyTracker AppExit Default Restart
+   nssm set DailyTracker Start SERVICE_AUTO_START
+   nssm set DailyTracker AppEnvironmentExtra APP_ENV=production
+   nssm set DailyTracker ObjectName ".\svc_dailytracker" "<service-account-password>"
+   ```
+
+8. **Open the firewall only to the approved network**
+
+   ```powershell
+   New-NetFirewallRule `
+     -DisplayName "Daily Tracker 8000" `
+     -Direction Inbound -Action Allow -Protocol TCP `
+     -LocalPort 8000 -RemoteAddress "10.0.0.0/8"
+   ```
+
+9. **Start the service and check health**
+
+   ```powershell
+   nssm start DailyTracker
+   nssm status DailyTracker
+   Invoke-RestMethod http://10.x.x.x:8000/health
+   ```
+
+10. **Test from another machine**
+
+    ```text
+    http://10.x.x.x:8000
+    ```
+
+    If it works locally but not remotely, check `APP_HOST`, the firewall rule scope and
+    `ALLOWED_CLIENT_NETWORKS`.
+
+11. **Configure HTTPS**
+
+    Use direct Uvicorn TLS or an approved reverse proxy. Production cookies are secure, so HTTP
+    alone is not sufficient for real use. See section 8.
+
+12. **Schedule backups**
+
+    Create a daily Task Scheduler task running:
+
+    ```powershell
+    C:\Apps\daily-tracker\.venv\Scripts\python.exe -m app.cli backup
+    ```
+
+    with “Start in” set to `C:\Apps\daily-tracker`. See section 9.
+
+13. **Complete the final checklist**
+
+    Use section 14 before handing the app to users.
+
 ## 1. Pre-deployment checklist
 
 Before installing the service, confirm:
@@ -404,19 +527,60 @@ Record the migration revision with:
 
 ## 11. Logs, health and monitoring
 
-- Uvicorn logs go to the NSSM stdout/stderr files, or to the Task Scheduler process output.
-- Enable NSSM log rotation with `AppRotateFiles` and `AppRotateBytes`.
-- Watch disk space for `data.db`, `data.db-wal`, `audit.db`, `audit.db-wal`, `backups\`,
-  `archive\` and `logs\`.
-- Check `/health` after every restart.
-- Use Windows Event Viewer for service start/stop failures.
-- Do not log passwords, session cookies or one-time passwords.
+NSSM writes two log streams to the paths configured with `AppStdout` and `AppStderr`. The examples
+use:
+
+```text
+C:\ProgramData\DailyTracker\logs\daily-tracker.out.log
+C:\ProgramData\DailyTracker\logs\daily-tracker.err.log
+```
+
+The temporary test service installed on this workstation uses:
+
+```text
+C:\ProgramData\DailyTracker\logs\daily-tracker-test.out.log
+C:\ProgramData\DailyTracker\logs\daily-tracker-test.err.log
+```
+
+What each contains:
+
+| File | Contents |
+|---|---|
+| `*.out.log` | Uvicorn startup/access output: HTTP method, path, status and remote client |
+| `*.err.log` | Application `daily_tracker` logs: request ids, method/path/status/duration, warnings and exceptions |
+
+Log level is controlled by `LOG_LEVEL` in `.env` (`INFO` normally). NSSM is configured with:
+
+```text
+AppRotateFiles = 1
+AppRotateBytes = 10485760
+```
+
+so logs rotate at 10 MB. The audit history is separate from these files: it is stored in `audit.db`
+and shown in the app under **Audit History**.
+
+Useful commands:
+
+```powershell
+Get-ChildItem C:\ProgramData\DailyTracker\logs
+Get-Content C:\ProgramData\DailyTracker\logs\daily-tracker.err.log -Tail 100
+Get-Content C:\ProgramData\DailyTracker\logs\daily-tracker.out.log -Tail 100
+```
+
+Also monitor:
+
+- Disk space for `data.db`, `data.db-wal`, `audit.db`, `audit.db-wal`, `backups\`, `archive\` and
+  `logs\`.
+- Windows Event Viewer for service start/stop failures.
+- Never log passwords, session cookies or one-time passwords.
 
 Health check:
 
 ```powershell
 Invoke-RestMethod http://10.x.x.x:8000/health
 ```
+
+Expected values include `db: ok`, `migrations: current` and `foreign_keys: true`.
 
 ## 12. Security hardening
 

@@ -8,7 +8,7 @@
   <p class="text-secondary mb-0">Record your time, project work and test results. Drafts can be incomplete; submission runs every check.</p>
 </div>
 {% if not entry and recent_entries %}
-<form method="post" action="/entries/copy" class="card card-body shadow-sm p-3 mb-3 d-flex flex-row flex-wrap gap-3 align-items-end justify-content-between" aria-label="Copy a previous entry">
+<form method="post" action="/entries/copy" class="entry-copy-form card card-body shadow-sm p-3 mb-3 d-flex flex-row flex-wrap gap-3 align-items-end justify-content-between" aria-label="Copy a previous entry">
   <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
   <div class="d-flex flex-wrap gap-3 align-items-end">
     <div><label class="form-label small mb-1" for="copy-source">Copy previous entry</label>
@@ -36,10 +36,10 @@
       <section class="card section-day shadow-sm mb-3" aria-labelledby="day-heading">
         <div class="card-header bg-white"><h2 class="h5 mb-0" id="day-heading"><i class="bi bi-calendar-day text-primary me-1" aria-hidden="true"></i> Day</h2></div>
         <div class="card-body"><div class="row g-3">
-          {{ input('work_date', 'Work date', form, field_errors, type='date', required=true, col='col-sm-6 col-md-4') }}
-          {{ input('standard_capacity_hours', 'Capacity (h)', form, field_errors, type='number', required=true, col='col-sm-6 col-md-2', attrs='min="0" max="24" step="' ~ increment_hours ~ '"', value=form.get('standard_capacity_hours', standard_hours)) }}
-          {{ select('day_status', 'Day status', choices.DAY_STATUSES, form, field_errors, blank=None, col='col-sm-6 col-md-3') }}
-          {{ select('job_function', 'Role / job function', job_function_options, form, field_errors, required=true, col='col-sm-6 col-md-3') }}
+          {{ input('work_date', 'Work date', form, field_errors, type='date', required=true, col='col-12 col-sm-6 col-xxl-3') }}
+          {{ input('standard_capacity_hours', 'Capacity (h)', form, field_errors, type='number', required=true, col='col-12 col-sm-6 col-xxl-3', attrs='min="0" max="24" step="' ~ increment_hours ~ '"', value=form.get('standard_capacity_hours', standard_hours)) }}
+          {{ select('day_status', 'Day status', choices.DAY_STATUSES, form, field_errors, blank=None, col='col-12 col-sm-6 col-xxl-3') }}
+          {{ select('job_function', 'Role / job function', job_function_options, form, field_errors, required=true, col='col-12 col-sm-6 col-xxl-3') }}
         </div></div>
       </section>
       <section class="card section-work shadow-sm mb-3" aria-labelledby="work-heading">

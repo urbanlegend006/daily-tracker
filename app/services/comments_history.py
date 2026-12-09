@@ -169,12 +169,7 @@ def add_comment(
         )
     if parent_id is not None:
         parent = session.get(EntityComment, parent_id)
-        if (
-            parent is None
-            or parent.entity_type != entity_type
-            or parent.entity_id != entity_id
-            or parent.parent_id is not None
-        ):
+        if parent is None or parent.entity_type != entity_type or parent.entity_id != entity_id:
             raise DomainError("invalid_parent", "Cannot reply to that comment.")
     comment = EntityComment(
         entity_type=entity_type,

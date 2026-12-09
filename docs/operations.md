@@ -76,6 +76,28 @@ Invoke-RestMethod http://127.0.0.1:8000/health
 
 ## Logging
 
-Logs go to the console: one line per request with request id,
+When the app runs from `run.ps1`, logs go to the console: one line per request with request id,
 method, path, status and duration, plus warnings and exceptions. Request bodies, cookies and form contents are never
 logged.
+
+When the app runs as an NSSM service, the same output is written to the configured `AppStdout` and
+`AppStderr` files. The production examples use:
+
+```text
+C:\ProgramData\DailyTracker\logs\daily-tracker.out.log
+C:\ProgramData\DailyTracker\logs\daily-tracker.err.log
+```
+
+The temporary NSSM test service on this workstation uses the `daily-tracker-test.out.log` and
+`daily-tracker-test.err.log` variants in the same folder.
+
+- `.out.log` contains Uvicorn access/startup output.
+- `.err.log` contains the application structured logs, warnings and exceptions.
+- NSSM rotates the files at 10 MB (`AppRotateFiles` and `AppRotateBytes`).
+- Audit history is separate in `audit.db`, not in these log files.
+
+```powershell
+Get-ChildItem C:\ProgramData\DailyTracker\logs
+Get-Content C:\ProgramData\DailyTracker\logs\daily-tracker-test.err.log -Tail 100
+Get-Content C:\ProgramData\DailyTracker\logs\daily-tracker-test.out.log -Tail 100
+```
