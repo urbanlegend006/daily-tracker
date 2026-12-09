@@ -174,6 +174,47 @@ available and is idempotent:
 .\.venv\Scripts\python.exe -m app.cli seed-dev-admin
 ```
 
+### Launch with a clean database (admin only)
+
+To start the app with an empty database containing only the required system defaults and the
+development administrator account, run:
+
+```powershell
+.\scripts\clean-start.ps1
+```
+
+Or from Command Prompt:
+
+```bat
+scripts\clean-start.bat
+```
+
+The launcher:
+
+1. Stops the app if it is already running on the configured port.
+2. Backs up the current database to `backups/`.
+3. Deletes and recreates `data.db`.
+4. Seeds only roles, permissions, lookups, settings and the default team.
+5. Ensures the development account **`admin` / `admin`** exists.
+6. Starts the app with `scripts\run.ps1`.
+
+The clean database contains **no demo users, projects, daily entries, RAID items or activity**.
+Sign in with `admin` / `admin`; you will be required to change the password at first sign-in.
+
+The script asks for confirmation before deleting anything. It also refuses to stop a process on the
+port unless that process looks like this app's Uvicorn server.
+
+Options:
+
+```powershell
+.\scripts\clean-start.ps1 -Force       # skip the confirmation prompt
+.\scripts\clean-start.ps1 -NoBackup    # do not back up the existing database
+.\scripts\clean-start.ps1 -Force -NoBackup
+```
+
+To add the demo users, projects and two months of activity afterwards, run
+`.\scripts\seed.ps1` while the app is stopped.
+
 The app is bound to `127.0.0.1` by default. To allow colleagues to connect, set `APP_HOST` in `.env` to this
 computer's corporate interface address and follow [Reaching the app from other VDIs](#reaching-the-app-from-other-vdis).
 
@@ -251,7 +292,7 @@ For rich charts, dashboards, and Leave Tracker previews, run the standalone seed
 ```powershell
 .\scripts\seed.ps1            # backs up data.db if present, migrates, and seeds 5 demo users + 12 projects + 2 months of weekday entries
 .\scripts\seed.ps1 -Reset     # recreates a fresh DB first, then seeds demo data
-.\scripts\seed.ps1 -CleanOnly # restores a clean slate before launching .\scripts\run.ps1
+.\scripts\seed.ps1 -CleanOnly # resets to system defaults; use .\scripts\clean-start.ps1 for a one-step admin-only clean launch
 ```
 
 (Or use `scripts\seed.bat` from Command Prompt.)
