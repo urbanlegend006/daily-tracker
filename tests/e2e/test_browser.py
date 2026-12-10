@@ -332,6 +332,7 @@ def test_search_role_visibility_and_mobile_navigation(
     page.select_option("#p-period", "30")
     expect(page.locator("#p-start")).not_to_have_value("")
     expect(page.locator("#p-end")).not_to_have_value("")
+    page.click("#tab-team-portfolio-btn")
     page.select_option("#d-period", "90")
     expect(page.locator("#d-start")).not_to_have_value("")
     expect(page.locator("#d-end")).not_to_have_value("")
@@ -501,7 +502,7 @@ def test_theme_toggle_persists_across_pages_and_rethemes_charts(
         }"""
     )
     assert dark_tokens == {
-        "app": "#000024",
+        "app": "#11131b",
         "link": "#9cc0ff",
         "themeColor": "#00003A",
         "buttonBackground": "rgb(46, 41, 255)",
@@ -705,6 +706,7 @@ def test_dashboard_htmx_team_filters_and_error_back_navigation(
     page: Page, live_server: str, console_errors: list[str]
 ) -> None:
     login(page, live_server, "manager")
+    page.click("#tab-team-portfolio-btn")
     page.select_option("#d-period", "90")
     page.click("button:has-text('Apply filters')")
     expect(page.locator("#team-dashboard [data-testid='team-summary']")).to_be_visible()
@@ -948,6 +950,7 @@ def test_failed_test_followup_create_filter_and_resolve_ui(
     login(page, live_server, "john")
     page.goto(f"{live_server}/entries")
     page.locator("tr", has_text="16 Nov 2026").locator("a:has-text('Open')").click()
+    page.locator("summary:has-text('Work & test details')").first.click()
     page.locator("main a[href*='metric_id=']").first.click()
     expect(page.locator("h1")).to_contain_text("New follow-up")
 
@@ -1047,6 +1050,8 @@ def test_admin_configuration_reports_and_audit_ui(
     expect(page.locator("main")).not_to_contain_text("Teams")
 
     # Lookups
+    page.goto(f"{live_server}/admin/lookups")
+    expect(page).to_have_url(f"{live_server}/admin/lookups/activity-types")
     page.goto(f"{live_server}/admin/lookups/activity-types")
     add_lookup = page.locator("section", has_text="Add value")
     add_lookup.locator("input[name='code']").fill("e2e_act")
@@ -1556,6 +1561,8 @@ def test_admin_role_requests_roles_and_lookups_ui(
     engineer.locator("button:has-text('Save Automation Engineer permissions')").click()
     expect(page.locator(".alert-success")).to_be_visible()
 
+    page.goto(f"{live_server}/admin/lookups")
+    expect(page).to_have_url(f"{live_server}/admin/lookups/activity-types")
     page.goto(f"{live_server}/admin/lookups/activity-types")
     item = page.locator("li.list-group-item").first
     item.locator("input[name='label']").fill("Documentation reviewed")
@@ -1815,6 +1822,8 @@ def test_entry_source_lookup_toggles_and_confirmed_work_ui(
 
     # Lookup edit field: sort_order (assert by the field id so reordering doesn't matter).
     login(page, live_server, "admin1")
+    page.goto(f"{live_server}/admin/lookups")
+    expect(page).to_have_url(f"{live_server}/admin/lookups/activity-types")
     page.goto(f"{live_server}/admin/lookups/activity-types")
     order_input = page.locator("li.list-group-item").first.locator("input[name='sort_order']")
     field_id = order_input.get_attribute("id")
@@ -2440,6 +2449,7 @@ def test_five_actor_security_matrix(
     # Lead: team dashboard, still no admin link.
     login(page, live_server, "validation-lead")
     page.goto(f"{live_server}/")
+    page.click("#tab-team-portfolio-btn")
     expect(page.locator("#team-dashboard")).to_be_visible()
     expect(page.locator("#sidebar a[href='/admin']")).to_have_count(0)
     sign_out(page)
@@ -2447,6 +2457,7 @@ def test_five_actor_security_matrix(
     # Manager: team dashboard with the engineer filter and project-request link.
     login(page, live_server, "manager")
     page.goto(f"{live_server}/")
+    page.click("#tab-team-portfolio-btn")
     expect(page.locator("#team-dashboard")).to_be_visible()
     expect(page.locator("#d-user")).to_be_visible()
     expect(page.locator("#sidebar a[href='/project-requests']")).to_be_visible()
@@ -2870,6 +2881,7 @@ def test_section10_admin_empty_personal_guidance(
 ) -> None:
     login(page, live_server, "admin1")
     page.goto(f"{live_server}/")
+    page.click("#tab-my-overview-btn")
     expect(
         page.locator(".dashboard-note", has_text="Admin account has no personal entries")
     ).to_be_visible()
@@ -2923,6 +2935,7 @@ def test_section10_dashboard_charts_precede_collapsed_details_and_toggle(
 ) -> None:
     login(page, live_server, "admin1")
     page.goto(f"{live_server}/")
+    page.click("#tab-my-overview-btn")
     details = page.locator("details.dashboard-disclosure")
     expect(details).to_have_count(12)
     assert page.evaluate(
@@ -2936,6 +2949,7 @@ def test_section10_dashboard_charts_precede_collapsed_details_and_toggle(
         "   .every(n => n.getBoundingClientRect().top < d);"
         "}"
     )
+    page.click("#tab-team-portfolio-btn")
     assert page.evaluate(
         "() => {"
         " const d = document.querySelector('#team-details').getBoundingClientRect().top;"
@@ -3136,6 +3150,7 @@ def test_section10_personal_range_updates_live(
 ) -> None:
     login(page, live_server, "admin1")
     page.goto(f"{live_server}/")
+    page.click("#tab-my-overview-btn")
     range_label = page.locator("#personal-range")
     before = range_label.inner_text()
     today = date.today()
@@ -3145,6 +3160,7 @@ def test_section10_personal_range_updates_live(
     expect(page.locator("#p-end")).to_have_value(today.isoformat())
     page.click("button:has-text('Update my dashboard')")
     assert "personal_period=30" in page.url
+    page.click("#tab-my-overview-btn")
     page.select_option("#p-period", "7")
     expect(page.locator("#p-start")).to_have_value((today - timedelta(days=6)).isoformat())
     expect(range_label).to_contain_text((today - timedelta(days=6)).strftime("%d %b %Y"))
@@ -3443,6 +3459,8 @@ def test_section11_settings_and_lookup_copy_are_human_readable(
     login(page, live_server, "admin1")
     page.goto(f"{live_server}/admin/settings")
     expect(page.locator("body")).not_to_contain_text("standard_workday_hours")
+    page.goto(f"{live_server}/admin/lookups")
+    expect(page).to_have_url(f"{live_server}/admin/lookups/activity-types")
     page.goto(f"{live_server}/admin/lookups/activity-types")
     expect(page.locator("main label[for^='l-']").first).to_have_text("Label")
     expect(page.locator("main label[for^='o-']").first).to_have_text("Order")
@@ -3619,7 +3637,7 @@ def test_section11_dark_comment_surface_uses_theme_colour(
           return result;
         }"""
     )
-    assert colours["background"] == "rgb(0, 0, 58)", colours
+    assert colours["background"] == "rgb(24, 27, 38)", colours
     assert colours["color"] == "rgb(255, 255, 255)", colours
     sign_out(page)
     assert console_errors == []

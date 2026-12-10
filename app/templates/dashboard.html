@@ -35,6 +35,19 @@
   <a class="btn btn-sm btn-primary attention-action" href="/entries">Review entries</a>
 </section>
 {% endif %}
+{% if team %}
+{% set team_tab_active = (is_admin and not p.entry) or query.get('team_period') or query.get('work_date') or query.get('start_date') or query.get('end_date') or query.get('user_id') or query.get('project_id') or query.get('health') %}
+<ul class="nav nav-tabs mb-3" id="dashboard-tabs" role="tablist">
+  <li class="nav-item" role="presentation">
+    <button class="nav-link{% if not team_tab_active %} active{% endif %}" id="tab-my-overview-btn" data-bs-toggle="tab" data-bs-target="#tab-my-overview" type="button" role="tab" aria-controls="tab-my-overview" aria-selected="{{ 'false' if team_tab_active else 'true' }}">My Overview</button>
+  </li>
+  <li class="nav-item" role="presentation">
+    <button class="nav-link{% if team_tab_active %} active{% endif %}" id="tab-team-portfolio-btn" data-bs-toggle="tab" data-bs-target="#tab-team-portfolio" type="button" role="tab" aria-controls="tab-team-portfolio" aria-selected="{{ 'true' if team_tab_active else 'false' }}">Team &amp; Portfolio</button>
+  </li>
+</ul>
+<div class="tab-content">
+<div class="tab-pane fade{% if not team_tab_active %} show active{% endif %}" id="tab-my-overview" role="tabpanel" aria-labelledby="tab-my-overview-btn" tabindex="0">
+{% endif %}
 <section aria-labelledby="personal-heading" class="mb-4">
   <h2 class="h5 mb-3" id="personal-heading">My day</h2>
   {% if is_admin and not p.entry %}
@@ -218,6 +231,8 @@
 </section>
 
 {% if team %}
+</div>
+<div class="tab-pane fade{% if team_tab_active %} show active{% endif %}" id="tab-team-portfolio" role="tabpanel" aria-labelledby="tab-team-portfolio-btn" tabindex="0">
 <section aria-labelledby="team-heading">
   <div class="d-flex justify-content-between align-items-center mb-2"><h2 class="h5 mb-0" id="team-heading">Team and projects</h2>
     {% if access.can('capacity.manage') %}<a class="btn btn-sm btn-outline-secondary" href="/capacity"><i class="bi bi-people" aria-hidden="true"></i> Manage team capacity</a>{% endif %}</div>
@@ -238,6 +253,8 @@
   </form>
   <div id="team-dashboard" hx-history="false">{% include "partials/team_dashboard.html" %}</div>
 </section>
+</div>
+</div>
 {% endif %}
 {% endblock %}
 {% block scripts %}<script src="/static/vendor/echarts/echarts.min.js"></script><script src="/static/js/charts.js?v={{ asset_version }}"></script><script src="/static/js/dashboard.js?v={{ asset_version }}"></script>{% endblock %}

@@ -24,9 +24,9 @@
   <div class="table-responsive"><table class="table table-hover align-middle mb-0">
     <thead><tr>{{ sort_header('Code', 'code', sort, params, '/projects') }}{{ sort_header('Name', 'name', sort, params, '/projects') }}{{ sort_header('Status', 'status', sort, params, '/projects') }}{{ sort_header('Health', 'health', sort, params, '/projects') }}{{ sort_header('Start', 'start', sort, params, '/projects') }}{{ sort_header('Planned end', 'end', sort, params, '/projects') }}</tr></thead>
     <tbody>{% for project in page.items %}<tr>
-      <td><a href="/projects/{{ project.id }}">{{ project.code }}</a></td><td>{{ project.name }}{% if project.on_hold %} <span class="status-badge tone-amber">On hold</span>{% endif %}{% if project.archived_at %} <span class="status-badge tone-gray">Archived</span>{% endif %}</td>
+      <td class="text-nowrap"><a href="/projects/{{ project.id }}">{{ project.code }}</a></td><td><span class="table-truncate-name" title="{{ project.name }}">{{ project.name }}</span>{% if project.on_hold %} <span class="status-badge tone-amber">On hold</span>{% endif %}{% if project.archived_at %} <span class="status-badge tone-gray">Archived</span>{% endif %}</td>
       <td>{{ badge('project_status', project.status) }}</td><td>{{ badge('health', project.current_health) }}</td>
-      <td>{{ project.start_date|date }}</td><td>{{ project.planned_end_date|date }}</td>
+      <td class="text-nowrap">{{ project.start_date|date }}</td><td class="text-nowrap">{{ project.planned_end_date|date }}</td>
     </tr>{% endfor %}</tbody>
   </table></div>
   {{ pagination(page, params, '/projects') }}

@@ -24,7 +24,7 @@
       <th scope="col">Projects</th>
       {{ sort_header('Project (h)', 'project_hours', filters.sort, params, '/search/activity') }}
       {{ sort_header('Recorded (h)', 'recorded', filters.sort, params, '/search/activity') }}
-      <th scope="col">Utilization</th>
+      <th scope="col" class="text-nowrap">Utilization</th>
     </tr></thead>
     {% for entry in page.items %}{% set d = details[entry.id] %}
     <tbody class="border-top-0">

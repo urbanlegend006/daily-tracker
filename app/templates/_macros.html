@@ -85,7 +85,7 @@
 {%- set active = current.lstrip('-') == key -%}
 {%- set descending = current.startswith('-') -%}
 {%- set next_sort = key if (active and descending) else '-' ~ key -%}
-<th scope="col" {% if active %}aria-sort="{{ 'descending' if descending else 'ascending' }}"{% endif %}>
+<th scope="col" class="text-nowrap" {% if active %}aria-sort="{{ 'descending' if descending else 'ascending' }}"{% endif %}>
   <a class="link-dark text-decoration-none" href="{{ path }}?{{ params(sort=next_sort, page=1)|urlencode }}">{{ title }}
   {% if active %}<i class="bi bi-caret-{{ 'down' if descending else 'up' }}-fill" aria-hidden="true"></i>{% endif %}</a>
 </th>

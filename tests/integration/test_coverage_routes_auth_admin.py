@@ -202,6 +202,7 @@ def test_admin_user_status_role_and_lookup_failures(env: Env) -> None:
     assert fixed.status_code == 409 and "Admin account" in fixed.text
     assert env.post(f"/admin/users/{john.id}/unlock", {}).status_code == 303
 
+    assert env.client.get("/admin/lookups", follow_redirects=False).status_code == 303
     assert env.client.get("/admin/lookups/not-a-table").status_code == 404
     assert env.post("/admin/lookups/not-a-table", {}).status_code == 404
     duplicate = env.post(

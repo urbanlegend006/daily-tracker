@@ -185,26 +185,26 @@
   --bs-highlight-bg: var(--dt-amber-bg);
   --bs-highlight-color: var(--dt-text-primary);
 
-  --dt-bg-app: #000024;
-  --dt-bg-card: #00003a;
-  --dt-bg-card-hover: #000067;
-  --dt-bg-sidebar: #00003a;
-  --dt-bg-header: #00003a;
-  --dt-bg-input: #000024;
-  --dt-bg-muted: #000067;
-  --dt-bg-disabled: #0b1038;
-  --dt-bg-subcard: #0c1238;
+  --dt-bg-app: #11131b;
+  --dt-bg-card: #181b26;
+  --dt-bg-card-hover: #222638;
+  --dt-bg-sidebar: #151822;
+  --dt-bg-header: #151822;
+  --dt-bg-input: #11131b;
+  --dt-bg-muted: #202433;
+  --dt-bg-disabled: #141722;
+  --dt-bg-subcard: #141722;
 
   --dt-text-primary: #ffffff;
   --dt-text-secondary: #cfdfff;
   --dt-text-tertiary: #9cc0ff;
-  --dt-text-inverse: #00003a;
+  --dt-text-inverse: #11131b;
   --dt-text-link: #9cc0ff;
   --dt-text-link-hover: #e8f2ff;
 
-  --dt-border-default: #293570;
-  --dt-border-strong: #4654a3;
-  --dt-border-control: #6f7fbf;
+  --dt-border-default: #2b3044;
+  --dt-border-strong: #3e4663;
+  --dt-border-control: #6876a8;
 
   --dt-accent: #6397ff;
   --dt-accent-hover: #9cc0ff;
@@ -945,6 +945,7 @@ a.card:hover {
 
 .summary-list dd {
   margin: 0;
+  flex-shrink: 0;
   font-family: "JetBrains Mono", "Cascadia Code", monospace;
   font-weight: 600;
   font-variant-numeric: tabular-nums;
@@ -1632,6 +1633,12 @@ a.card:hover {
   color: var(--dt-text-inverse);
 }
 
+[data-theme="dark"] .risk-matrix td.tone-critical {
+  --bs-table-bg: #c3384a;
+  background-color: #c3384a;
+  color: #ffffff;
+}
+
 #error-summary:focus {
   outline: 2px solid var(--dt-red);
   outline-offset: 2px;
@@ -2174,7 +2181,20 @@ details[open] > summary .entry-disclosure-chevron {
   position: sticky;
   left: 0;
   z-index: 1;
+  max-width: 13rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   background: var(--dt-bg-card);
+}
+
+.table-truncate-name {
+  display: inline-block;
+  max-width: 16rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  vertical-align: bottom;
 }
 
 .team-leave-table thead th:first-child {

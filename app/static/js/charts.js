@@ -144,7 +144,7 @@
         type: "plain",
         textStyle: { color: t.textColor },
       },
-      aria: { enabled: true, decal: { show: true } },
+      aria: { enabled: true, decal: { show: true, decals: { color: t.dark ? "rgba(255, 255, 255, 0.14)" : "rgba(0, 0, 0, 0.14)" } } },
       animation: t.animate,
       animationDuration: 360,
       animationEasing: "cubicOut",
@@ -180,7 +180,7 @@
     const line = spec.type === "line";
     return {
       ...base,
-      grid: { left: 56, right: 32, top: 48, bottom: 84 },
+      grid: { left: 24, right: 24, top: 48, bottom: 96, containLabel: true },
       xAxis: {
         type: "category",
         data: spec.categories,

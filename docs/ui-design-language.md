@@ -58,17 +58,17 @@ system and the intended structure of the main page archetypes.
 
 | Token | Value |
 | --- | --- |
-| `--dt-bg-app` | `#000024` |
-| `--dt-bg-card` | `#00003A` |
-| `--dt-bg-muted` | `#000067` |
-| `--dt-bg-disabled` | `#0B1038` |
-| `--dt-bg-subcard` | `#0C1238` |
+| `--dt-bg-app` | `#11131B` |
+| `--dt-bg-card` | `#181B26` |
+| `--dt-bg-muted` | `#202433` |
+| `--dt-bg-disabled` | `#141722` |
+| `--dt-bg-subcard` | `#141722` |
 | `--dt-text-primary` | `#FFFFFF` |
 | `--dt-text-secondary` | `#CFDFFF` |
 | `--dt-text-tertiary` | `#9CC0FF` |
-| `--dt-border-default` | `#293570` |
-| `--dt-border-strong` | `#4654A3` |
-| `--dt-border-control` | `#6F7FBF` |
+| `--dt-border-default` | `#2B3044` |
+| `--dt-border-strong` | `#3E4663` |
+| `--dt-border-control` | `#6876A8` |
 | `--dt-accent` | `#6397FF` |
 | `--dt-accent-hover` | `#9CC0FF` |
 | `--dt-accent-subtle` | `#000067` |

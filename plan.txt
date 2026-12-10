@@ -1331,3 +1331,24 @@ Fourth manual review round (Browse-only, Light & Dark modes at 1920×1080, 1440�
   - Matched filter-bar buttons in `entries.html` to `40px`, differentiated filtered empty-state copy, added `text-nowrap` to `entry_detail.html` test-metrics table headers, tightened `<dl>` label columns, and passed `heading_level='h4'` for nested task comments.
 - **Related pages (`followup_view.html`, `followup_form.html`, `followups.html`, `raid.html`, `raid_form.html`, `activity_search.html`, `activity_results.html`, `leaves.html`, `login.html`):**
   - Fixed centered `<h1>` on `/followups/{id}`, converted `Back to ...` link buttons to `.btn-outline-secondary`, added `text-nowrap` and `40px` filter buttons on `/followups` and `/raid`, added `text-nowrap` on Risk Matrix cells, added `Governance` eyebrow on `/raid/new`, widened CSV export `gap-2` on `/search/activity`, added `pe-4` spacing after `Working days` on `/leaves`, and changed `/login` hero `<h2>` to `<p>` so `<h1>` is first in DOM order.
+
+
+Fifth manual review round (First-time buyer & Principal Product Designer walkthrough across all routes, Light & Dark modes at 1440×900 and 1280×800):
+
+### 11.1 Resolution Plan (Approved)
+
+- **Phase 1 — Table, Text & Chart Overflow Fixes (P0):**
+  - Enforce `max-width` + ellipsis/wrapping on long user names, project names, and summaries across `/leaves/team`, `/projects`, `/admin/users`, and `/projects/{id}?tab=followups`.
+  - Fix `/entries/84` clipped `Follow-up` button and missing right-column `%` values in `Test activity details`, plus `Admin / support / other` `h` wrap.
+  - Add `text-nowrap` inside `.table-responsive` on short headers/codes/dates/badges (`/projects/{id}` Progress/Health tabs, `/followups/{id}` history, `/search/activity`).
+  - Format large KPI/test counts cleanly, increase ECharts dynamic `grid.left` + legend bottom margin so `1280×800` legends never collide with `"Date"`, and keep KPI `(i)` icons inline with titles.
+  - Widen `/admin/roles` selects, redirect `/admin/lookups` to `/admin/lookups/activity-types`, align `/admin/settings` label heights, and move the failed-test follow-up setting to the entry rules group.
+- **Phase 2 — Dark Mode Palette, Risk Matrix & Consistency (P1):**
+  - Shift Dark mode surfaces from saturated `#000024` / `#00003a` cobalt to a calmer neutral charcoal/slate palette (`#11131b` / `#181b26` / `#202433`) paired with Pfizer blue accents (`#6397ff` / `#9cc0ff`).
+  - Fix inverted Dark-mode Risk Matrix severity colors (`Critical` visibly hotter than `High`), soften `aria.decal` opacity in Dark mode, and align `/account/password` layout with `/account/profile`.
+- **Phase 3 — Information Architecture & Admin/Search UX (P2):**
+  - Split Admin `/` into **My Overview** and **Team & Portfolio** tabs; humanize Health rule basis-point triggers (`pts`).
+  - Group `/search/activity` into primary filters + collapsible "Advanced filters", add keyword search, and clearly label the `"Export CSV"` action bar.
+  * Add `/capacity` link to `/admin`, convert `/admin/settings` weekdays to checkboxes, and link `/reports` to the CSV data dictionary.
+- **Phase 4 — Onboarding Fit & Copy (P3):**
+  - Keep `@pfizer.com` branding; tighten `/register` spacing to fit `1440×900` without scrolling and remove internal `"Argon2id"` jargon from public signup copy.

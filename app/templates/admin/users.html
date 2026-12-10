@@ -41,7 +41,7 @@
   {% for s in statuses %}<li class="nav-item"><a class="nav-link{% if status == s %} active{% endif %}" {% if status == s %}aria-current="page"{% endif %} href="/admin/users?status={{ s }}">{{ s|capitalize }} <span class="badge text-bg-{{ 'warning' if s == 'pending' and counts.get(s) else 'secondary' }}">{{ counts.get(s, 0) }}</span></a></li>{% endfor %}
 </ul></nav>
 <section class="card shadow-sm"><div class="table-responsive"><table class="table table-hover align-middle mb-0">
-  <thead><tr><th scope="col">Name</th><th scope="col">Sign-in</th><th scope="col">Role</th><th scope="col">Requested role</th><th scope="col">Status</th><th scope="col">Last sign-in</th></tr></thead>
+  <thead><tr><th scope="col">Name</th><th scope="col" class="text-nowrap">Sign-in</th><th scope="col" class="text-nowrap">Role</th><th scope="col" class="text-nowrap">Requested role</th><th scope="col" class="text-nowrap">Status</th><th scope="col" class="text-nowrap">Last sign-in</th></tr></thead>
   <tbody>{% for u in users %}<tr>
     <td><a href="/admin/users/{{ u.id }}">{{ u.display_name }}</a></td>
     <td>{{ u.email or u.username }}</td>

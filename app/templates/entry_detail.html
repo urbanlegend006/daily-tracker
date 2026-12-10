@@ -49,17 +49,18 @@
       <div class="card-header bg-white"><h2 class="h5 mb-0" id="work-heading">Project work</h2></div>
       <div class="card-body">
         {% for work in entry.works %}
-        <details class="border rounded p-3 mb-3"{% if entry.status in ['draft', 'returned'] %} open{% endif %}>
-          <summary class="d-flex flex-wrap justify-content-between align-items-center gap-2 list-unstyled">
+        <div class="border rounded p-3 mb-3">
+          <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
             <span class="h6 mb-0" id="work-{{ work.id }}"><a href="/projects/{{ work.project_id }}">{{ work.project.code }}</a> · {{ work.title }}</span>
-            <span class="d-flex align-items-center gap-2">
+            <div class="d-flex align-items-center gap-2">
               <span class="fw-semibold">{{ work.hours_min|hours }} h</span>
               {% if can_followup %}<a class="btn btn-sm btn-outline-warning" href="/followups/new?project_id={{ work.project_id }}&daily_entry_id={{ entry.id }}&work_entry_id={{ work.id }}"><i class="bi bi-flag" aria-hidden="true"></i> Follow-up</a>{% endif %}
               {% if can_raid %}<a class="btn btn-sm btn-outline-secondary" href="/raid/new?kind=risks&project_id={{ work.project_id }}&daily_entry_id={{ entry.id }}&work_entry_id={{ work.id }}"><i class="bi bi-exclamation-triangle" aria-hidden="true"></i> Log RAID</a>{% endif %}
-              <i class="bi bi-chevron-down entry-disclosure-chevron text-secondary" aria-hidden="true"></i>
-            </span>
-          </summary>
-          <div class="mt-3">
+            </div>
+          </div>
+          <details{% if entry.status in ['draft', 'returned'] %} open{% endif %}>
+            <summary class="small fw-semibold text-primary">Work &amp; test details</summary>
+            <div class="mt-3">
           <p class="small text-secondary mb-2">{{ work.activity_type.label }}{% if work.phase %} · {{ work.phase.name }}{% endif %} · {{ badge('work_status', work.status) }}
             {% if work.work_item_progress_bp is not none %} · {{ work.work_item_progress_bp|bp_pct }} complete{% endif %}
             {% if work.has_blocker %} <span class="status-badge tone-red"><i class="bi bi-sign-stop" aria-hidden="true"></i> Blocker</span>{% endif %}
@@ -103,8 +104,9 @@
           </table></div>
           {% endif %}
           {{ comments_section('project_work_entry', work.id, work_comments.get(work.id, []), '/entries/' ~ entry.id, csrf_token, can_comment, heading='Task comments', heading_level='h4') }}
-          </div>
-        </details>
+            </div>
+          </details>
+        </div>
         {% else %}{{ empty('No project work recorded.') }}{% endfor %}
       </div>
     </section>
@@ -191,7 +193,7 @@
         <div><dt>Standard capacity</dt><dd>{{ entry.standard_capacity_min|hours }} h</dd></div>
         <div><dt>Leave / holiday</dt><dd>{{ entry.leave_min|hours }} / {{ entry.holiday_min|hours }} h</dd></div>
         <div><dt>Meetings / training</dt><dd>{{ entry.meeting_min|hours }} / {{ entry.training_min|hours }} h</dd></div>
-        <div><dt>Admin / support / other</dt><dd>{{ entry.admin_min|hours }} / {{ entry.support_min|hours }} / {{ entry.other_non_project_min|hours }} h</dd></div>
+        <div><dt>Admin / support / other</dt><dd class="text-nowrap">{{ entry.admin_min|hours }} / {{ entry.support_min|hours }} / {{ entry.other_non_project_min|hours }} h</dd></div>
         <div><dt>Project hours</dt><dd data-total="project">{{ entry.calc_project_min|hours }} h</dd></div>
         <div><dt>Non-project hours</dt><dd>{{ entry.calc_non_project_min|hours }} h</dd></div>
         <div><dt>Total recorded</dt><dd data-total="recorded">{{ entry.calc_total_recorded_min|hours }} h</dd></div>

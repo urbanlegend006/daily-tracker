@@ -516,6 +516,11 @@ def _lookup_page(
     )
 
 
+@router.get("/admin/lookups")
+def lookups_index() -> Response:
+    return redirect("/admin/lookups/activity-types")
+
+
 @router.get("/admin/lookups/{table}", name="admin_lookups")
 def admin_lookups(table: str, ctx: PageContext = Depends(page_context)) -> Response:
     ctx.access.require("admin.lookups")

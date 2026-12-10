@@ -92,6 +92,13 @@
     },
     {
       "method": "GET",
+      "path": "/admin/lookups",
+      "covered_by": [
+        "test_ui_manifest_covers_every_ui_route"
+      ]
+    },
+    {
+      "method": "GET",
       "path": "/admin/lookups/{table}",
       "covered_by": [
         "test_admin_configuration_reports_and_audit_ui",

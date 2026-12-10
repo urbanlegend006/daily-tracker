@@ -102,9 +102,7 @@ The `.bat` scripts in `scripts/` mirror the `.ps1` scripts: `setup.bat`, `run.ba
 - **Project Dashboard** — tagged-project overview, onboarding details, team, effort by engineer/activity/week, test
   development & execution trends, test execution velocity, automation savings trend, defect density, pass/fail trends,
   RAID, health history and accessible ECharts visualizations.
-- **Dashboards** — personal, and lead/manager (submission status, missing entries, utilization, capacity exceptions,
-  project allocation, health, at-risk projects, blockers, pending reviews, overdue actions, test volume and rates,
-  planned vs actual) with deterministic template-based summaries.
+- **Dashboards** — tabbed **My Overview** (personal) and **Team & Portfolio** (lead/manager/admin: submission status, missing entries, utilization, capacity exceptions, project allocation, health, at-risk projects, blockers, pending reviews, overdue actions, test volume and rates, planned vs actual) with deterministic template-based summaries and Light/Dark themes.
 - **CSV exports** — ten datasets ([data dictionary](docs/csv-data-dictionary.md)).
 - **Accounts and administration** — `@pfizer.com` registration with Admin activation, Argon2id-hashed passwords,
   lockout and temporary passwords; users, teams, role grants, lookup values, settings, backups; read-only audit
