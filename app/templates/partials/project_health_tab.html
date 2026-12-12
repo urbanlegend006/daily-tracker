@@ -11,7 +11,7 @@
         <p class="small text-secondary mb-2">Assessed {{ latest_health.created_at|datetime }} as of {{ latest_health.as_of_date|date }} ({{ source_labels.get(latest_health.trigger_source, latest_health.trigger_source|replace('_', ' ')) }}, rule {{ latest_health.rule_version }}). Calculated: {{ label('health', latest_health.calculated_health) }}.</p>
         {% if latest_health.is_override %}<p class="small">Admin override in effect: {{ latest_health.override_reason }}</p>{% endif %}
         <h3 class="h6">Rules that determined the result</h3>
-        <ul class="small mb-0">{% for rule in latest_rules %}<li><strong>{{ rule.level|capitalize }}</strong>: {{ rule.message }} Observed {{ rule.observed }}, threshold {{ rule.threshold }}.</li>{% else %}<li>No warning or critical rule triggered{% if latest_health.calculated_health == 'green' %} — all Green conditions met{% endif %}.</li>{% endfor %}</ul>
+        <ul class="small mb-0">{% for rule in latest_rules %}<li><strong>{{ rule.level|capitalize }}</strong>: {{ rule.message }} Observed {{ '%.2f%%'|format(rule.observed / 100) if rule.observed >= 100 else rule.observed }}, threshold {{ '%.2f%%'|format(rule.threshold / 100) if rule.threshold >= 100 else rule.threshold }}.</li>{% else %}<li>No warning or critical rule triggered{% if latest_health.calculated_health == 'green' %} — all Green conditions met{% endif %}.</li>{% endfor %}</ul>
         {% else %}<p class="text-secondary small mb-0">Health has not been assessed. Record a progress snapshot first, then recalculate. Health stays <strong>Not Assessed</strong> until a snapshot exists.</p>{% endif %}
       </div>
       {% if can['health.update'] %}

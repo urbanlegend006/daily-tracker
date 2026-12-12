@@ -254,6 +254,20 @@ async def _controlled_response(
                 }
             },
         )
+    if request.headers.get("transfer-encoding", "").lower() == "chunked":
+        received = 0
+        orig_receive = request.receive
+
+        async def _bounded_receive() -> Any:
+            nonlocal received
+            message = await orig_receive()
+            if message.get("type") == "http.request":
+                received += len(message.get("body", b""))
+                if received > settings.max_request_bytes:
+                    raise ValueError("request_too_large")
+            return message
+
+        request._receive = _bounded_receive
     if settings.allowed_client_networks and request.client:
         try:
             client_ip = ipaddress.ip_address(request.client.host)

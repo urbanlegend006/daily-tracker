@@ -2207,6 +2207,16 @@ details[open] > summary .entry-disclosure-chevron {
   z-index: 2;
 }
 
+.team-leave-table th,
+.team-leave-table td {
+  padding: 0.3rem 0.35rem;
+  font-size: 0.78rem;
+}
+
+.role-scope-select {
+  min-width: 8.5rem;
+}
+
 /* Entry detail and entry form action alignment */
 .entry-actions {
   align-items: flex-end;
