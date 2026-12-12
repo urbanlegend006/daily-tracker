@@ -415,3 +415,10 @@ Dependencies and licenses: [docs/open-source-dependencies.md](docs/open-source-d
 ## License
 
 See [LICENSE](LICENSE). Publication and licensing remain subject to the owning organization's policies.
+
+
+## Recent Architectural & Feature Updates
+
+- **Admin Team Management (`/admin/teams`):** Create/edit teams, assign managers, and toggle active status (`admin.users`).
+- **Bulk Lead Review (`POST /dashboard/team/bulk-review`):** Batch-mark `submitted` team entries as `reviewed` (`entry.review`).
+- **Security & Integrity Hardening:** Enforced `entry.view` scope on `/entries/{id}` and `/comments/daily_entry/{id}`, restricted project archiving in `project_update` to `project.archive`, made `GET /projects/progress` strictly read-only, restored `save_project` onboarding baseline fields, and fixed ECharts dark-slate palette and Y-axis label clipping.

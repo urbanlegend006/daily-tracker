@@ -116,3 +116,15 @@ in the README. Both refuse to run unless `APP_ENV=development`.
 
 `python -m app.cli reset-dev --yes` deletes and recreates the database with default data, including its current audit
 history; run `seed-dev-admin` afterwards. Production databases use `create-admin` on the host. Take a backup first. It refuses to run unless `APP_ENV=development`.
+
+
+## Team management (`/admin/teams`)
+
+Administrators with `admin.users` can create and update teams (`name`, `code`, `manager_user_id`, and `is_active`) at `/admin/teams`.
+
+## Security & integrity updates
+
+- **Entry & comment scope:** `GET /entries/{id}` and `/comments/daily_entry/{id}` enforce `entry.view` scope (`own`/`team`/`all`).
+- **Project archiving:** Archiving via `project_update` requires `project.archive` (`admin_only`).
+- **Read-only progress dashboard:** `GET /projects/progress` is strictly read-only and does not auto-commit snapshot rows.
+- **Bulk lead review:** Leads/Managers with `entry.review` can batch-mark `submitted` entries as `reviewed` via `POST /dashboard/team/bulk-review`.
