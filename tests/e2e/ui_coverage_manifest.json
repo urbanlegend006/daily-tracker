@@ -942,6 +942,20 @@
       "covered_by": [
         "test_phase_c_d_new_ui_features"
       ]
+    },
+    {
+      "method": "GET",
+      "path": "/entries/week/grid",
+      "covered_by": [
+        "test_phase_c_d_new_ui_features"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/entries/week/grid",
+      "covered_by": [
+        "test_phase_c_d_new_ui_features"
+      ]
     }
   ]
 }

@@ -5,7 +5,7 @@ from typing import Any
 from fastapi import APIRouter, Depends
 from fastapi.responses import Response
 from sqlalchemy import func, select
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, selectinload
 
 from app.calculations.capacity import ratio_pct
 from app.calculations.rates import metric_rates
@@ -14,9 +14,11 @@ from app.domain.choices import AUTOMATION_JOB_FUNCTIONS
 from app.domain.errors import DomainError, FieldError
 from app.models import (
     ActionItem,
+    ActivityType,
     Blocker,
     DailyEntry,
     Dependency,
+    Project,
     ProjectPhase,
     Risk,
     Team,
@@ -260,6 +262,149 @@ def entries_page(ctx: PageContext = Depends(page_context)) -> Response:
                 "breadcrumbs": [("My Daily Activity", None)],
             },
         )
+
+
+@router.get("/entries/week/grid", name="entries_week_grid")
+def entries_week_grid(ctx: PageContext = Depends(page_context)) -> Response:
+    ctx.access.require("entry.create")
+    today = local_today()
+    start_raw = ctx.request.query_params.get("start")
+    try:
+        anchor = date.fromisoformat(start_raw) if start_raw else today
+    except ValueError:
+        anchor = today
+    start = anchor - timedelta(days=anchor.weekday())
+    end = start + timedelta(days=6)
+    existing = {
+        entry.work_date: entry
+        for entry in ctx.session.scalars(
+            select(DailyEntry)
+            .where(
+                DailyEntry.user_id == ctx.actor.id,
+                DailyEntry.archived_at.is_(None),
+                DailyEntry.work_date >= start,
+                DailyEntry.work_date <= end,
+            )
+            .options(selectinload(DailyEntry.works))
+        ).all()
+    }
+    projects = list(
+        ctx.session.scalars(
+            select(Project)
+            .where(Project.archived_at.is_(None), Project.status == "active")
+            .order_by(Project.code)
+        ).all()
+    )
+    activities = list(
+        ctx.session.scalars(
+            select(ActivityType).where(ActivityType.is_active.is_(True)).order_by(ActivityType.label)
+        ).all()
+    )
+    rows = []
+    for offset in range(7):
+        day = start + timedelta(days=offset)
+        entry = existing.get(day)
+        first_work = entry.works[0] if entry and entry.works else None
+        rows.append(
+            {
+                "work_date": day,
+                "entry": entry,
+                "project_id": first_work.project_id if first_work else None,
+                "activity_type_id": first_work.activity_type_id if first_work else None,
+                "title": first_work.title if first_work else "",
+                "hours": f"{first_work.hours_min / 60:.2f}".rstrip("0").rstrip(".")
+                if first_work
+                else "",
+                "editable": entry is None or entry.status in {"draft", "returned"},
+            }
+        )
+    return render(
+        ctx,
+        "entries_week_grid.html",
+        {
+            "start": start,
+            "end": end,
+            "rows": rows,
+            "projects": projects,
+            "activities": activities,
+            "prev_week": (start - timedelta(days=7)).isoformat(),
+            "next_week": (start + timedelta(days=7)).isoformat(),
+            "this_week": today.isoformat(),
+            "breadcrumbs": [
+                ("My Daily Activity", f"/entries/week?start={start.isoformat()}"),
+                ("Weekly Timesheet Grid", None),
+            ],
+        },
+    )
+
+
+@router.post("/entries/week/grid", name="entries_week_grid_save")
+async def entries_week_grid_save(ctx: PageContext = Depends(form_context)) -> Response:
+    ctx.access.require("entry.create")
+    form = await ctx.request.form()
+    start_str = str(form.get("start") or local_today().isoformat())
+    submit_mode = str(form.get("intent") or "draft") == "submit"
+    if submit_mode:
+        ctx.access.require("entry.submit")
+    saved_count = 0
+    for idx in range(7):
+        day_str = str(form.get(f"work_date_{idx}") or "").strip()
+        project_id = str(form.get(f"project_id_{idx}") or "").strip()
+        activity_id = str(form.get(f"activity_type_id_{idx}") or "").strip()
+        title = str(form.get(f"title_{idx}") or "").strip()
+        hours = str(form.get(f"hours_{idx}") or "").strip()
+        if not any([project_id, activity_id, title, hours]):
+            continue
+        try:
+            day_val = date.fromisoformat(day_str)
+        except ValueError:
+            continue
+        existing = ctx.session.scalar(
+            select(DailyEntry).where(
+                DailyEntry.user_id == ctx.actor.id,
+                DailyEntry.work_date == day_val,
+                DailyEntry.archived_at.is_(None),
+            )
+        )
+        if existing is not None and existing.status not in {"draft", "returned"}:
+            continue
+        team_id = existing.team_id if existing is not None else ctx.session.scalar(
+            select(DailyEntry.team_id).where(DailyEntry.user_id == ctx.actor.id).limit(1)
+        )
+        if team_id is None:
+            raise DomainError("team_required", "Assign a primary team before logging entries.")
+        data = {
+            "work_date": day_val.isoformat(),
+            "day_status": "completed_as_planned",
+            "works_json": json.dumps(
+                [
+                    {
+                        "project_id": project_id,
+                        "activity_type_id": activity_id,
+                        "title": title,
+                        "hours": hours or "0",
+                        "status": "completed",
+                    }
+                ]
+            ),
+        }
+        payload = parse_entry(data)
+        save_entry(
+            ctx.session,
+            ctx.request,
+            ctx.actor,
+            team_id,
+            payload,
+            submit=submit_mode,
+            entry=existing,
+        )
+        saved_count += 1
+    ctx.session.commit()
+    flash(
+        ctx.request,
+        f"Saved {saved_count} weekly timesheet row{'s' if saved_count != 1 else ''}.",
+    )
+    return redirect(f"/entries/week/grid?start={start_str}")
     status = ctx.request.query_params.get("status") or None
     page_number = safe_page_int(ctx.request.query_params.get("page"))
     statement = select(DailyEntry).where(

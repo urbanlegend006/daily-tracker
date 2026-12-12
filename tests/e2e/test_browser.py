@@ -3664,5 +3664,8 @@ def test_phase_c_d_new_ui_features(
     first_row.locator("select[data-field='activity_type_id']").select_option(index=1)
     first_row.locator(".quick-hours-btn").first.click()
     expect(page.locator("#totals-panel")).to_contain_text("1.00")
+
+    page.goto(f"{live_server}/entries/week/grid", wait_until="networkidle")
+    expect(page.locator("h1")).to_contain_text("Weekly Timesheet Grid")
     sign_out(page)
     assert console_errors == []
