@@ -8,6 +8,7 @@ from fastapi.responses import Response
 from sqlalchemy import func, select
 from sqlalchemy.orm import selectinload
 
+from app.audit_store import get_store
 from app.auth import service as accounts
 from app.config import get_settings
 from app.domain.errors import DomainError, check_version
@@ -594,13 +595,20 @@ def _settings_page(
 @router.post("/admin/settings", name="admin_settings_save")
 async def admin_settings_save(ctx: PageContext = Depends(form_context)) -> Response:
     ctx.access.require("admin.settings")
-    form = form_dict(await ctx.request.form())
+    form_data = await ctx.request.form()
+    form: dict[str, Any] = form_dict(form_data)
     current = app_settings.load(ctx.session).values
     changed = 0
     try:
         for key, spec in app_settings.SPECS.items():
             if spec.kind == "boolean":
                 raw = "true" if checkbox(form, key) else "false"
+            elif spec.kind == "list":
+                if key not in form_data and f"_has_{key}" not in form_data:
+                    continue
+                selected = [str(v) for v in form_data.getlist(key)]
+                form[key] = selected
+                raw = ",".join(selected)
             elif key in form:
                 raw = str(form[key])
             else:
@@ -881,23 +889,26 @@ def audit_page(ctx: PageContext = Depends(page_context)) -> Response:
             model.occurred_at < datetime.combine(end + timedelta(days=1), time.min, zone)
         )
     page_number = safe_page_int(params.get("page"))
-    audit_session = ctx.session
-    total = audit_session.scalar(select(func.count()).select_from(statement.subquery())) or 0
-    logs = audit_session.scalars(
-        statement.order_by(model.occurred_at.desc(), model.id.desc())
-        .limit(50)
-        .offset((page_number - 1) * 50)
-    ).all()
-    audit_scope_filter = ctx.access.audit_condition(AuditEvent.actor_user_id)
-    entity_types = audit_session.scalars(
-        select(AuditEvent.entity_type)
-        .where(audit_scope_filter)
-        .distinct()
-        .order_by(AuditEvent.entity_type)
-    ).all()
-    actions = audit_session.scalars(
-        select(AuditEvent.action).where(audit_scope_filter).distinct().order_by(AuditEvent.action)
-    ).all()
+    with get_store().sessions() as audit_session:
+        total = audit_session.scalar(select(func.count()).select_from(statement.subquery())) or 0
+        logs = audit_session.scalars(
+            statement.order_by(model.occurred_at.desc(), model.id.desc())
+            .limit(50)
+            .offset((page_number - 1) * 50)
+        ).all()
+        audit_scope_filter = ctx.access.audit_condition(AuditEvent.actor_user_id)
+        entity_types = audit_session.scalars(
+            select(AuditEvent.entity_type)
+            .where(audit_scope_filter)
+            .distinct()
+            .order_by(AuditEvent.entity_type)
+        ).all()
+        actions = audit_session.scalars(
+            select(AuditEvent.action)
+            .where(audit_scope_filter)
+            .distinct()
+            .order_by(AuditEvent.action)
+        ).all()
     user_stmt = select(User).where(User.is_system.is_(False))
     if ctx.access.scope("audit.view") != "all":
         user_stmt = user_stmt.where(ctx.access.user_condition("audit.view"))

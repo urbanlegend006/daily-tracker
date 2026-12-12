@@ -21,9 +21,25 @@
           {% if spec.kind == 'boolean' %}
           {% set checked = (key in form) if editing else values[key] %}
           <div class="form-check mt-4"><input class="form-check-input" type="checkbox" id="s-{{ key }}" name="{{ key }}" {% if checked %}checked{% endif %}><label class="form-check-label" for="s-{{ key }}">{{ spec.description }}</label></div>
+          {% elif key == 'working_weekdays' %}
+          {% set selected_days = form.get(key, []) if editing else (values[key] | map('string') | list) %}
+          <input type="hidden" name="_has_{{ key }}" value="1">
+          <label class="form-label small d-block">{{ spec.description }}</label>
+          <div class="d-flex flex-wrap gap-2 pt-1">
+            {% for day_val, day_label in [('0', 'Mon'), ('1', 'Tue'), ('2', 'Wed'), ('3', 'Thu'), ('4', 'Fri'), ('5', 'Sat'), ('6', 'Sun')] %}
+            <div class="form-check form-check-inline m-0">
+              <input class="form-check-input{% if invalid %} is-invalid{% endif %}" type="checkbox" id="s-{{ key }}-{{ day_val }}" name="{{ key }}" value="{{ day_val }}" {% if day_val in selected_days %}checked{% endif %}>
+              <label class="form-check-label small" for="s-{{ key }}-{{ day_val }}">{{ day_label }}</label>
+            </div>
+            {% endfor %}
+          </div>
+          {% for message in field_errors.get(key, []) %}<div class="invalid-feedback d-block">{{ message }}</div>{% endfor %}
           {% else %}
           <label class="form-label small" for="s-{{ key }}">{{ spec.description }}</label>
+          {% set is_pct = key in ['health_amber_lag_pp', 'health_red_lag_pp', 'health_failure_rate_pct', 'health_effort_variance_pct'] %}
+          {% if is_pct %}<div class="input-group input-group-sm">{% endif %}
           <input class="form-control form-control-sm{% if invalid %} is-invalid{% endif %}" id="s-{{ key }}" name="{{ key }}" value="{{ raw }}" {% if spec.kind in ['number', 'integer'] %}type="number" step="{{ '1' if spec.kind == 'integer' else 'any' }}"{% if spec.minimum is not none %} min="{{ spec.minimum }}"{% endif %}{% if spec.maximum is not none %} max="{{ spec.maximum }}"{% endif %}{% elif spec.kind == 'time' %}type="time"{% endif %}>
+          {% if is_pct %}<span class="input-group-text">%</span></div>{% endif %}
           {% if spec.kind == 'list' %}<div class="form-text text-secondary small">Comma-separated weekdays, 0 = Monday</div>{% endif %}
           {% for message in field_errors.get(key, []) %}<div class="invalid-feedback d-block">{{ message }}</div>{% endfor %}
           {% endif %}
