@@ -3663,6 +3663,6 @@ def test_phase_c_d_new_ui_features(
     first_row.locator("select[data-field='project_id']").select_option(index=1)
     first_row.locator("select[data-field='activity_type_id']").select_option(index=1)
     first_row.locator(".quick-hours-btn").first.click()
-    expect(page.locator("#totals-panel")).to_contain_text("h")
+    expect(page.locator("#totals-panel")).to_contain_text("1.00")
     sign_out(page)
     assert console_errors == []

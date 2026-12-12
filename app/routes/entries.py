@@ -409,7 +409,11 @@ async def entry_totals(ctx: PageContext = Depends(form_context)) -> Response:
         if entry.user_id != ctx.actor.id and not ctx.access.can_on_entry("entry.edit", entry):
             raise DomainError("forbidden", "You cannot access this entry.", status_code=403)
     try:
-        payload = parse_entry(_posted_data(raw))
+        raw_data = _posted_data(raw)
+        for item in raw_data.get("works", []):
+            if isinstance(item, dict) and not str(item.get("title") or "").strip():
+                item["title"] = "Untitled"
+        payload = parse_entry(raw_data)
         submit_mode = str(raw.get("mode") or "submit") != "draft"
         entry_owner = entry.user if entry is not None else ctx.actor
         check, totals = validate_entry(
