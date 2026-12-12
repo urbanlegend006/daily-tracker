@@ -265,10 +265,6 @@ def project_progress(ctx: PageContext = Depends(page_context)) -> Response:
     }
     if selected_project is not None:
         try:
-            progress_service.ensure_daily_snapshots(
-                ctx.session, ctx.request, ctx.actor, selected_project
-            )
-            ctx.session.commit()
             start = parse_date(params.get("start_date"))
             end = parse_date(params.get("end_date"))
             if start and end and start > end:
@@ -443,6 +439,8 @@ async def project_update(project_id: int, ctx: PageContext = Depends(form_contex
         if not str(form.get("code") or "").strip():
             raise DomainError("project_code_required", "Project code is required.", field="code")
         data = parse(ProjectInput, form)
+        if data.status == "archived" and project.status != "archived":
+            ctx.access.require("project.archive")
         project_service.save_project(ctx.session, ctx.request, ctx.actor, data, project=project)
         ctx.session.commit()
     except DomainError as error:

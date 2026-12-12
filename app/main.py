@@ -212,7 +212,6 @@ def _log_request(request: Request, status_code: int, elapsed_ms: float) -> bool:
     actor_id, actor_name, actor_role = getattr(request.state, "audit_actor", (None, None, None))
     try:
         with _session_scope() as session:
-            session.execute(text("PRAGMA busy_timeout=300"))
             session.add(
                 RequestLog(
                     occurred_at=utc_now(),

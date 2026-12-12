@@ -21,6 +21,7 @@ from app.models import (
     Role,
     RolePermission,
     RoleRequest,
+    Team,
     User,
 )
 from app.permissions.catalog import (
@@ -925,3 +926,67 @@ def audit_page(ctx: PageContext = Depends(page_context)) -> Response:
             **errors,
         },
     )
+
+
+@router.get("/admin/teams", name="admin_teams")
+async def admin_teams(ctx: PageContext = Depends(page_context)) -> Response:
+    ctx.access.require("admin.users")
+    teams = list(ctx.session.scalars(select(Team).order_by(Team.name)).all())
+    users = list(ctx.session.scalars(select(User).order_by(User.display_name)).all())
+    return render(
+        ctx,
+        "admin/teams.html",
+        {
+            "teams": teams,
+            "users": users,
+            "breadcrumbs": [("Administration", "/admin"), ("Teams", None)],
+        },
+    )
+
+
+@router.post("/admin/teams", name="admin_team_create")
+async def admin_team_create(ctx: PageContext = Depends(form_context)) -> Response:
+    ctx.access.require("admin.users")
+    form = form_dict(await ctx.request.form())
+    name = str(form.get("name") or "").strip()
+    code = str(form.get("code") or "").strip().upper()
+    if not name or not code:
+        flash(ctx.request, "Team name and code are required.", "error")
+        return redirect("/admin/teams")
+    existing = ctx.session.scalar(select(Team).where((Team.name == name) | (Team.code == code)))
+    if existing is not None:
+        flash(ctx.request, "A team with that name or code already exists.", "error")
+        return redirect("/admin/teams")
+    manager_user_id = (
+        int(form["manager_user_id"]) if str(form.get("manager_user_id") or "").isdigit() else None
+    )
+    ctx.session.add(
+        Team(
+            name=name[:120],
+            code=code[:40],
+            manager_user_id=manager_user_id,
+            is_active=True,
+        )
+    )
+    ctx.session.commit()
+    flash(ctx.request, f"Team {name} created.")
+    return redirect("/admin/teams")
+
+
+@router.post("/admin/teams/{team_id}/edit", name="admin_team_edit")
+async def admin_team_edit(team_id: int, ctx: PageContext = Depends(form_context)) -> Response:
+    ctx.access.require("admin.users")
+    team = ctx.session.get(Team, team_id)
+    if team is None:
+        raise DomainError("not_found", "Team not found.", status_code=404)
+    form = form_dict(await ctx.request.form())
+    name = str(form.get("name") or "").strip()
+    if name:
+        team.name = name[:120]
+    team.manager_user_id = (
+        int(form["manager_user_id"]) if str(form.get("manager_user_id") or "").isdigit() else None
+    )
+    team.is_active = str(form.get("is_active") or "") in {"1", "true", "on", "yes"}
+    ctx.session.commit()
+    flash(ctx.request, f"Team {team.name} updated.")
+    return redirect("/admin/teams")

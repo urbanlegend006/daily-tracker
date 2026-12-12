@@ -99,8 +99,10 @@ def test_open_entry_editing_comments_and_history(env: Env) -> None:
     edit_page = env.client.get(f"/entries/{entry_id}/edit")
     assert edit_page.status_code == 200
 
-    # Teammate engineer can view, comment, and reply on both entry and task
+    # Peer engineer cannot view another engineer's entry; team lead can view, comment, and reply
     env.login("engineer2")
+    assert env.client.get(f"/entries/{entry_id}").status_code == 403
+    env.login("admin1")
     detail = env.client.get(f"/entries/{entry_id}")
     assert detail.status_code == 200
 

@@ -1352,3 +1352,48 @@ Fifth manual review round (First-time buyer & Principal Product Designer walkthr
   * Add `/capacity` link to `/admin`, convert `/admin/settings` weekdays to checkboxes, and link `/reports` to the CSV data dictionary.
 - **Phase 4 — Onboarding Fit & Copy (P3):**
   - Keep `@pfizer.com` branding; tighten `/register` spacing to fit `1440×900` without scrolling and remove internal `"Argon2id"` jargon from public signup copy.
+
+
+---
+
+## 12. External Senior Architectural Review & Implementation Plan (Approved 2026-12-12)
+
+### Scope & Decisions Confirmed
+- **Phases A–E** approved in full, with the following explicit scoping decisions:
+  - **Project Milestones descoped:** Do not implement `ProjectMilestone`, `milestone_dependencies`, `H-R3`/`H-A3` milestone rules, or milestone timelines.
+  - **CI/CD Test Result Ingestion descoped:** TOSCA does not provide compatible automated test reports; test execution metrics remain manual entry.
+  - **Weekly Timesheet Grid:** Added as a complementary workflow alongside per-day entries (`/entries/new`, `/entries/{id}/edit`), keeping the same per-row validation rules.
+  - **Organization Scope:** Keep `@pfizer.com` (`ALLOWED_EMAIL_DOMAIN=pfizer.com`) locked for Pfizer.
+  - **Audit Storage:** Unify runtime writes/reads on `audit.db` (`audit_store.py`) without migrating historical `AuditEvent`/`RequestLog` rows from `data.db`.
+  - **Demo DB Cleanup:** Sanitize `data.db` (removing leftover QE outlier fixtures such as `1,000,000,009` executed tests and the 120-character `NNNN...` user) and preserve those boundary/field cases in `tests/`.
+
+### Phase A — Security, Authorization & Data Integrity Hardening
+- Enforce strict `entry.view` scope on `GET /entries/{id}` and `/comments/daily_entry|project_work_entry/{id}` (`ARCH-01`).
+- Split `project.archive` out of `project.onboard` schema/service updates so Leads/Managers cannot archive (`ARCH-02`).
+- Restrict `entry.submit` to `can_on_entry`, hide/disable edits on non-editable statuses, and pass `entry.user` (not `ctx.actor`) into `validate_entry` (`ARCH-03`).
+- Enforce streaming chunked request size guard (`ARCH-04`).
+- Make `GET /projects/progress` strictly read-only; move automatic snapshot backfill to explicit `POST` action / scheduled job (`ARCH-07`).
+- Fix `dashboard.py` empty-`reportable` project scoping, `LEFT OUTER JOIN` on standalone follow-ups, and weekend `"Missing"` badge logic (`ARCH-08`).
+- Add `archived_at`/locked guards in `save_followup`, integer-safe basis-point math in `api/v1.py`, recursive comment loading, and sanitize `data.db` while adding field/outlier boundary tests to `tests/` (`ARCH-09`).
+
+### Phase B — Audit Unification, Performance & History Readability
+- Route runtime `AuditEvent` and `RequestLog` writes & `/audit` + `/api/v1/audit` queries through `audit_store.py` (`audit.db`) with safe `busy_timeout` pool cleanup (`ARCH-05`, no destructive migration of old `data.db` rows).
+- Fix `app/utils/formatting.py` key-specific entity resolution (`user_id`/`author_id`/`reviewer_id` vs `testing_category_id`/`work_entry_id`/`comment_id`) and map internal basis points / minutes to human labels (`ARCH-06`).
+- Profile and optimize `/audit` and `/entries/{id}` queries.
+
+### Phase C — UI/UX, ECharts, Dark Theme & Section 11.1 Carryover Resolution
+- Fix `entry-form.js` (live totals without title, quick-hours dirty state, draft bypass of submit validation, suppress blank auto-row in edit mode, `Tests executed` card wrap).
+- Fix `charts.js` & `app.js` dark slate tokens (`#11131b`, `#181b26`, `#2b3044`, `#3e4663`), responsive `grid.left`, `connectNulls: false`, integer ticks on health chart, and clean bar x-axis rotation.
+- Fix `app.css` dark `--dt-text-tertiary` / `.form-text` / `.table-warning` holiday contrast, `/leaves/team?view=month` column sizing, `/admin/roles` select width, `/raid/new` & `/followups/new` untouched `aria-invalid` + initial Risk Score preview + dated `Task` labels, Admin dashboard `"no personal entries"` vs historical stats clarity, `/register` vertical compactness, and remaining Section 11.1 items (`activity_search` keyword + grouped filters, CSV dictionary links, `/admin/settings` weekdays & percentage thresholds, sidebar navigation links for `/leaves/team` and `/capacity`, remove irrelevant `Request Role` for Admin).
+
+### Phase D — Core Spec Completion (Teams, Editable Phases, Baselines & Scheduler)
+- Build Admin Team & Multi-Team Assignment CRUD (`FR-03`: create/edit teams, Lead/Manager links, bulk user-team assignment).
+- Restore full Project Onboarding plan fields (`planned_effort_hours`, `planned_capacity_hours`, `planned_test_cases`, `planned_automation_candidates`, `baseline_completion_pct`, stakeholders, scope/criteria) in `project_form.html` & `save_project()`.
+- Implement editable `ProjectPhase` progress/status, wire point-in-time `as_of` snapshots and `on_hold`/`completed` health rules without duplicate health history rows, and enforce `override_review_date` / `override_expires_on`.
+- Move `end_of_day_time` & `reportable_entry_statuses` to `app_settings` and add a lightweight in-app background scheduler task for nightly snapshot/health refresh and automated backups.
+
+### Phase E — High-Adoption Features & Operational Polish
+- **Interactive Weekly Timesheet Grid** (`/entries/week`) as an additional workflow alongside per-day entries, preserving per-row validation, plus approved Leave/Holiday auto-sync and missing-entry suppression.
+- **Bulk Lead Review Queue** on Team Dashboard & SLA overdue highlights.
+- **Portfolio Roadmap & Capacity Forecast** view (without milestones) + **Saved Search Filters** + **"My Requests" approval/history tabs**.
+- **Admin Lookup CRUD** (Job Functions, Activity Types, Testing Categories with safe archive-on-unused) while keeping `@pfizer.com` email domain enforcement.

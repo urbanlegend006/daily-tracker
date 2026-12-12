@@ -34,6 +34,10 @@ def _authorize_comment_target(ctx: PageContext, entity_type: str, entity_id: int
         entry = ctx.session.get(DailyEntry, entity_id)
         if entry is None or entry.archived_at is not None:
             raise DomainError("not_found", "Comment target not found.", status_code=404)
+        if not ctx.access.can_on_entry("entry.view", entry):
+            raise DomainError(
+                "forbidden", "You cannot access comments on this entry.", status_code=403
+            )
         return
     if entity_type == "project_work_entry":
         work = ctx.session.get(ProjectWorkEntry, entity_id)

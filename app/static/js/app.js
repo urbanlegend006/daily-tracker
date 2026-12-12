@@ -10,7 +10,7 @@
     root.setAttribute("data-bs-theme", theme);
     root.style.colorScheme = theme;
     const meta = document.querySelector('meta[name="theme-color"]');
-    if (meta) meta.content = theme === "dark" ? "#00003A" : "#F5F5F9";
+    if (meta) meta.content = theme === "dark" ? "#181b26" : "#F5F5F9";
 
     const toggle = document.getElementById("theme-toggle");
     if (toggle) {
@@ -217,6 +217,7 @@
       if (prob && imp) {
         prob.addEventListener("change", updateRiskPreview);
         imp.addEventListener("change", updateRiskPreview);
+        updateRiskPreview();
       }
     } else if (kind === "dependencies") {
       const ext = raidForm.querySelector("#f-is_external");

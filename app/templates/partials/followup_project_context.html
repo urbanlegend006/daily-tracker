@@ -1,6 +1,6 @@
 {% from "_macros.html" import select %}
 {% set entry_opts = [] %}{% for e in entries %}{% set _ = entry_opts.append((e.id, e.work_date.isoformat() ~ ' · ' ~ e.user.display_name)) %}{% endfor %}
-{% set work_opts = [] %}{% for w in works %}{% set _ = work_opts.append((w.id, w.title ~ ' (' ~ w.project.code ~ ')')) %}{% endfor %}
+{% set work_opts = [] %}{% for w in works %}{% set _ = work_opts.append((w.id, (w.daily_entry.work_date.isoformat() ~ ' · ' if w.daily_entry else '') ~ w.title ~ ' (' ~ w.project.code ~ ')')) %}{% endfor %}
 <div class="row g-3" id="followup-project-context">
   {{ select('daily_entry_id', 'Day / Daily entry (optional)', entry_opts, form, field_errors, blank='None', col='col-md-6') }}
   {{ select('work_entry_id', 'Task (optional)', work_opts, form, field_errors, blank='None', col='col-md-6') }}

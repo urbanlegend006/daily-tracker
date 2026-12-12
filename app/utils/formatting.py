@@ -102,7 +102,23 @@ def audit_value(
             except (TypeError, ValueError):
                 numeric = None
             return projects.get(numeric, value) if numeric is not None else value
-        if key.endswith("_id") and users:
+        if key in {
+            "user_id",
+            "author_id",
+            "reviewer_id",
+            "owner_id",
+            "lead_id",
+            "engineering_lead_id",
+            "manager_id",
+            "project_manager_id",
+            "validation_lead_id",
+            "created_by_id",
+            "updated_by_id",
+            "actor_id",
+            "approved_by_id",
+            "assigned_to_id",
+            "requested_by_id",
+        } and users:
             try:
                 numeric = int(str(value))
             except (TypeError, ValueError):

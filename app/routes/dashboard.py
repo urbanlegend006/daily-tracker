@@ -5,9 +5,18 @@ from fastapi.responses import Response
 from sqlalchemy import select
 
 from app.domain.errors import DomainError
-from app.models import Project, User
-from app.routes.common import PageContext, error_context, page_context, render
+from app.models import DailyEntry, Project, User
+from app.routes.common import (
+    PageContext,
+    error_context,
+    flash,
+    form_context,
+    page_context,
+    redirect,
+    render,
+)
 from app.services import dashboard
+from app.utils.timeutil import utc_now
 
 router = APIRouter()
 
@@ -58,3 +67,37 @@ def dashboard_page(ctx: PageContext = Depends(page_context)) -> Response:
     if ctx.request.headers.get("hx-request") == "true" and context["team"] is not None:
         return render(ctx, "partials/team_dashboard.html", context)
     return render(ctx, "dashboard.html", context)
+
+
+@router.post("/dashboard/team/bulk-review", name="bulk_review_entries")
+async def bulk_review_entries(ctx: PageContext = Depends(form_context)) -> Response:
+    ctx.access.require("entry.review")
+    form = await ctx.request.form()
+    raw_ids = form.getlist("entry_ids")
+    entry_ids = [int(value) for value in raw_ids if isinstance(value, str) and value.isdigit()]
+    if not entry_ids:
+        flash(ctx.request, "Select at least one submitted entry to mark reviewed.", "error")
+        return redirect("/#team-heading")
+    entries = list(
+        ctx.session.scalars(
+            select(DailyEntry).where(
+                DailyEntry.id.in_(entry_ids),
+                DailyEntry.archived_at.is_(None),
+                DailyEntry.status == "submitted",
+            )
+        ).all()
+    )
+    reviewed_count = 0
+    now = utc_now()
+    for entry in entries:
+        if not ctx.access.can_on_entry("entry.review", entry):
+            continue
+        entry.status = "reviewed"
+        entry.reviewed_at = now
+        entry.reviewed_by_id = ctx.actor.id
+        entry.version += 1
+        reviewed_count += 1
+    ctx.session.commit()
+    noun = "entry" if reviewed_count == 1 else "entries"
+    flash(ctx.request, f"Marked {reviewed_count} submitted {noun} as reviewed.")
+    return redirect("/#team-heading")

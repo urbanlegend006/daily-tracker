@@ -177,7 +177,7 @@ def test_admin_pages_are_for_the_admin_role_only(env: Env) -> None:
     env.login("admin1")
     for path in (*admin_pages, "/audit"):
         _check(env, path)
-    assert env.client.get("/admin/teams").status_code == 404
+    assert env.client.get("/admin/teams").status_code == 200
     env.login("manager")
     for path in admin_pages:
         response = env.client.get(path, headers={"accept": "text/html"})

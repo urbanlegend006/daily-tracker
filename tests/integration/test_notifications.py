@@ -167,7 +167,7 @@ def test_followup_and_role_request_notifications(env: Env) -> None:
 
 def test_notification_mark_read_open_and_isolation(env: Env) -> None:
     john_id = env.user_id("john")
-    env.login("engineer2")
+    env.login("admin1")
     with env.sessions() as session:
         entry = session.scalar(select(DailyEntry).where(DailyEntry.user_id == john_id))
         assert entry is not None

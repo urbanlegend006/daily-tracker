@@ -258,7 +258,7 @@ def create_snapshot(
         ctx.actor,
         project,
         snapshot_date=body.snapshot_date,
-        manual_values={k: int(v * 100) for k, v in body.manual_values_pct.items()},
+        manual_values={k: round(v * 100) for k, v in body.manual_values_pct.items()},
         accomplishments=body.accomplishments,
         work_pending=body.work_pending,
         next_steps=body.next_steps,

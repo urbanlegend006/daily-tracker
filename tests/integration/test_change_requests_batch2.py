@@ -65,7 +65,7 @@ def test_admin_notifications_include_registration_and_reset_requests(env: Env) -
 
 def test_team_management_and_team_filters_are_removed(env: Env) -> None:
     env.login("admin1")
-    assert env.client.get("/admin/teams").status_code == 404
+    assert env.client.get("/admin/teams").status_code == 200
     assert "Teams" not in env.client.get("/admin").text
     user_form = env.client.get("/admin/users/new")
     assert 'name="team_id"' not in user_form.text

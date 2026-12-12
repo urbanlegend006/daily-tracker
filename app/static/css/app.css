@@ -197,7 +197,7 @@
 
   --dt-text-primary: #ffffff;
   --dt-text-secondary: #cfdfff;
-  --dt-text-tertiary: #9cc0ff;
+  --dt-text-tertiary: #8f9bb3;
   --dt-text-inverse: #11131b;
   --dt-text-link: #9cc0ff;
   --dt-text-link-hover: #e8f2ff;
@@ -1162,6 +1162,12 @@ a.card:hover {
 
 [data-theme="dark"] .invalid-feedback {
   color: #ff9aa4;
+}
+
+[data-theme="dark"] .table-warning {
+  --bs-table-bg: rgba(245, 196, 81, 0.16);
+  --bs-table-color: #f8e3a3;
+  --bs-table-border-color: rgba(245, 196, 81, 0.28);
 }
 
 [data-theme="dark"] .form-control.is-invalid,

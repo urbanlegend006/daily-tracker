@@ -59,6 +59,12 @@ def save_followup(
             raise DomainError(
                 "entry_not_found", "The daily entry no longer exists.", status_code=404
             )
+        if entry.status == "locked":
+            raise DomainError(
+                "entry_locked",
+                "Cannot attach a follow-up to a locked daily entry.",
+                status_code=409,
+            )
         if data.daily_entry_id is not None and data.daily_entry_id != entry.id:
             raise DomainError(
                 "entry_work_mismatch",

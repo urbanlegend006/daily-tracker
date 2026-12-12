@@ -160,7 +160,7 @@ def test_save_project_status_and_project_form_values(env: Env) -> None:
         ).all()
         assert len(history) == 1
         values = projects_service.project_form_values(project)
-        assert values["planned_effort_hours"] == "0"
+        assert values["planned_effort_hours"] == "40"
         assert values["planned_capacity_hours"] == "0"
         assert values["baseline_completion_pct"] == "0"
         assert values["version"] == project.version

@@ -637,7 +637,7 @@ def test_followup_listing_creation_update_phase_and_archive(env: Env) -> None:
 
 def test_comment_routes_validate_targets_and_notifications(env: Env) -> None:
     entry = _entry(env, "john")
-    env.login("engineer2")
+    env.login("admin1")
     for url in (
         "/comments/not-a-target/1",
         "/comments/daily_entry/999999",

@@ -30,11 +30,11 @@
       health: dark ? healthDark : healthLight,
       titleColor: dark ? "#FFFFFF" : "#0A0A0A",
       textColor: dark ? "#CFDFFF" : "#525252",
-      axisLineColor: dark ? "#000067" : "#C9C9C9",
-      splitLineColor: dark ? "#000067" : "#E0E0E0",
-      tooltipBg: dark ? "#00003A" : "#FFFFFF",
-      tooltipBorder: dark ? "#000067" : "#E0E0E0",
-      pieBorder: dark ? "#000024" : "#FFFFFF",
+      axisLineColor: dark ? "#2b3044" : "#C9C9C9",
+      splitLineColor: dark ? "#2b3044" : "#E0E0E0",
+      tooltipBg: dark ? "#181b26" : "#FFFFFF",
+      tooltipBorder: dark ? "#3e4663" : "#E0E0E0",
+      pieBorder: dark ? "#11131b" : "#FFFFFF",
       animate: !reducedMotion,
     };
   };
@@ -180,7 +180,7 @@
     const line = spec.type === "line";
     return {
       ...base,
-      grid: { left: 24, right: 24, top: 48, bottom: 96, containLabel: true },
+      grid: { left: 56, right: 24, top: 48, bottom: 96, containLabel: true },
       xAxis: {
         type: "category",
         data: spec.categories,
@@ -210,7 +210,7 @@
           stack: stacked ? "total" : undefined,
           barMaxWidth: !line ? 44 : undefined,
           data: series.data,
-          connectNulls: true,
+          connectNulls: false,
           smooth: line ? 0.2 : false,
           symbol: line ? (key === "planned" || key.startsWith("planned ") ? "diamond" : "circle") : undefined,
           symbolSize: 7,

@@ -59,7 +59,7 @@
         <thead><tr><th scope="col">Engineer</th><th scope="col">Status</th><th scope="col" class="num">Recorded (h)</th><th scope="col" class="num">Missing days</th></tr></thead>
         <tbody>{% for row in t.submission_rows %}<tr>
           <td>{{ row.user.display_name }}</td>
-          <td>{% if row.entry %}<a href="/entries/{{ row.entry.id }}">{{ badge('entry_status', row.entry.status) }}</a>{% else %}<span class="status-badge tone-red"><i class="bi bi-x-octagon" aria-hidden="true"></i> Missing</span>{% endif %}</td>
+          <td>{% if row.entry %}<a href="/entries/{{ row.entry.id }}">{{ badge('entry_status', row.entry.status) }}</a>{% elif row.non_working %}<span class="status-badge tone-slate"><i class="bi bi-calendar2" aria-hidden="true"></i> Non-working</span>{% else %}<span class="status-badge tone-red"><i class="bi bi-x-octagon" aria-hidden="true"></i> Missing</span>{% endif %}</td>
           <td class="num">{{ row.entry.calc_total_recorded_min|hours if row.entry else '—' }}</td>
           <td class="num">{{ row.missing }}</td></tr>
         {% else %}<tr><td colspan="4">{{ empty('No team members in scope.') }}</td></tr>{% endfor %}</tbody>

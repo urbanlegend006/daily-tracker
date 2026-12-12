@@ -55,7 +55,7 @@ def test_onboarding_creates_locked_phases_and_history(env: Env) -> None:
     assert project.created_by_id == admin
     assert project.project_manager_id is None and project.validation_lead_id is None
     assert project.current_phase is None
-    assert project.planned_effort_min == 0 and project.planned_test_cases == 0
+    assert project.planned_effort_min == 60000 and project.planned_test_cases == 100
     with env.sessions() as session:
         phases = session.scalars(
             select(ProjectPhase)

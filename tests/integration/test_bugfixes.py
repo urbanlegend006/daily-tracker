@@ -380,5 +380,4 @@ def test_data_leakage_hardening(env: Env) -> None:
     totals_probe = env.post("/entries/partials/totals", {"entry_id": str(john_entry_id)})
     assert totals_probe.status_code == 403
     peer_history = env.client.get(f"/entries/{john_entry_id}?tab=history")
-    assert peer_history.status_code == 200
-    assert "No history recorded yet." in peer_history.text or "Daily Entry" in peer_history.text
+    assert peer_history.status_code == 403

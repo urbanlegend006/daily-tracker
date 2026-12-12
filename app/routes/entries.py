@@ -411,8 +411,9 @@ async def entry_totals(ctx: PageContext = Depends(form_context)) -> Response:
     try:
         payload = parse_entry(_posted_data(raw))
         submit_mode = str(raw.get("mode") or "submit") != "draft"
+        entry_owner = entry.user if entry is not None else ctx.actor
         check, totals = validate_entry(
-            ctx.session, ctx.actor, payload, submit=submit_mode, settings=settings, entry=entry
+            ctx.session, entry_owner, payload, submit=submit_mode, settings=settings, entry=entry
         )
         target_user_id = entry.user_id if entry is not None else ctx.actor.id
         if (
@@ -471,7 +472,7 @@ async def entry_totals(ctx: PageContext = Depends(form_context)) -> Response:
 def entry_detail(entry_id: int, ctx: PageContext = Depends(page_context)) -> Response:
     entry = load_entry(ctx.session, entry_id)
     can_view_entry = ctx.access.can_on_entry("entry.view", entry)
-    if not (can_view_entry or ctx.access.can("comment.create")):
+    if not can_view_entry:
         raise DomainError("forbidden", "You cannot view this entry.", status_code=403)
     settings = app_settings.load(ctx.session)
     followups = followups_for_entry(ctx.session, entry.id)
@@ -577,7 +578,8 @@ def entry_detail(entry_id: int, ctx: PageContext = Depends(page_context)) -> Res
             "allocation": ratio_pct(entry.calc_project_min, entry.calc_available_min),
             "actions": actions,
             "is_owner": entry.user_id == ctx.actor.id,
-            "can_edit": ctx.access.can_on_entry("entry.edit", entry),
+            "can_edit": entry.status in {"draft", "returned"}
+            and ctx.access.can_on_entry("entry.edit", entry),
             "can_followup": ctx.access.can("followup.create"),
             "can_raid": ctx.access.can("raid.create"),
             "can_comment": ctx.access.can("comment.create"),
@@ -614,9 +616,9 @@ async def entry_update(entry_id: int, ctx: PageContext = Depends(form_context)) 
     ctx.access.require("entry.edit")
     raw = await ctx.request.form()
     submit = raw.get("intent") == "submit"
-    if submit:
-        ctx.access.require("entry.submit")
     entry = load_entry(ctx.session, entry_id)
+    if submit and not ctx.access.can_on_entry("entry.submit", entry):
+        raise DomainError("forbidden", "You cannot submit another user's entry.", status_code=403)
     can_edit = ctx.access.can_on_entry("entry.edit", entry)
     data: dict[str, Any] = {}
     try:

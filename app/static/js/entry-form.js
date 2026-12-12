@@ -426,7 +426,7 @@
   }
 
   const sync = () => {
-    const complete = collect().filter((w) => w.project_id && w.activity_type_id && w.title);
+    const complete = collect().filter((w) => w.project_id || w.activity_type_id || w.title || Number(w.hours || 0) > 0);
     hidden.value = JSON.stringify(complete);
     if (window.htmx) window.htmx.trigger(form, "recalc");
   };
@@ -502,6 +502,8 @@
       const hoursNode = own(row, "hours");
       if (hoursNode) {
         hoursNode.value = quickHours.dataset.hours || "0";
+        hoursNode.dispatchEvent(new Event("input", { bubbles: true }));
+        hoursNode.dispatchEvent(new Event("change", { bubbles: true }));
         sync();
       }
     } else if (removeWork) {
@@ -582,8 +584,10 @@
     const row = buildWork(work);
     setCollapsed(row, true);
   });
-  const editor = buildWork({});
-  expandRow(editor);
+  if (initial.length === 0) {
+    const editor = buildWork({});
+    expandRow(editor);
+  }
   renumber();
   showServerErrors();
   hidden.value = JSON.stringify(collect());

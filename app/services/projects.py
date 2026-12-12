@@ -114,6 +114,15 @@ def save_project(
         project.version += 1
     for name in PROJECT_FIELDS:
         setattr(project, name, getattr(data, name))
+    project.planned_effort_min = _minutes(data.planned_effort_hours) or 0
+    project.planned_capacity_min = _minutes(data.planned_capacity_hours) or 0
+    project.planned_test_cases = data.planned_test_cases
+    project.planned_automation_candidates = data.planned_automation_candidates
+    project.baseline_completion_bp = (
+        None
+        if data.baseline_completion_pct is None
+        else int((data.baseline_completion_pct * 100).to_integral_value())
+    )
     project.code = data.code.upper()
     project.updated_by_id = actor.id
     if project.status == "archived" and project.archived_at is None:

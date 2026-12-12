@@ -914,6 +914,34 @@
       "covered_by": [
         "test_ui_manifest_pages_load"
       ]
+    },
+    {
+      "method": "GET",
+      "path": "/admin/teams",
+      "covered_by": [
+        "test_phase_c_d_new_ui_features"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/admin/teams",
+      "covered_by": [
+        "test_phase_c_d_new_ui_features"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/admin/teams/{team_id}/edit",
+      "covered_by": [
+        "test_phase_c_d_new_ui_features"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/dashboard/team/bulk-review",
+      "covered_by": [
+        "test_phase_c_d_new_ui_features"
+      ]
     }
   ]
 }

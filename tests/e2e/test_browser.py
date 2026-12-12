@@ -504,7 +504,7 @@ def test_theme_toggle_persists_across_pages_and_rethemes_charts(
     assert dark_tokens == {
         "app": "#11131b",
         "link": "#9cc0ff",
-        "themeColor": "#00003A",
+        "themeColor": "#181b26",
         "buttonBackground": "rgb(46, 41, 255)",
         "buttonColor": "rgb(255, 255, 255)",
     }
@@ -3639,5 +3639,30 @@ def test_section11_dark_comment_surface_uses_theme_colour(
     )
     assert colours["background"] == "rgb(24, 27, 38)", colours
     assert colours["color"] == "rgb(255, 255, 255)", colours
+    sign_out(page)
+    assert console_errors == []
+
+
+def test_phase_c_d_new_ui_features(
+    page: Page, live_server: str, console_errors: list[str]
+) -> None:
+    login(page, live_server, "admin1")
+    page.goto(f"{live_server}/admin/teams", wait_until="networkidle")
+    expect(page.locator("h1")).to_contain_text("Teams")
+    page.fill("#t-name", "E2E Automation Team")
+    page.fill("#t-code", "E2E-TEAM")
+    page.click("form[action='/admin/teams'] button[type='submit']")
+    page.wait_for_load_state("networkidle")
+    expect(page.locator("table")).to_contain_text("E2E-TEAM")
+
+    page.goto(f"{live_server}/raid/new?kind=risks", wait_until="networkidle")
+    expect(page.locator("#risk-score-preview")).to_contain_text("Score preview:")
+
+    page.goto(f"{live_server}/entries/new", wait_until="networkidle")
+    first_row = page.locator(".work-row").first
+    first_row.locator("select[data-field='project_id']").select_option(index=1)
+    first_row.locator("select[data-field='activity_type_id']").select_option(index=1)
+    first_row.locator(".quick-hours-btn").first.click()
+    expect(page.locator("#totals-panel")).to_contain_text("h")
     sign_out(page)
     assert console_errors == []
