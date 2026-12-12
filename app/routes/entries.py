@@ -39,6 +39,7 @@ from app.schemas.entries import COUNT_FIELDS, parse_entry
 from app.services import app_settings
 from app.services.comments_history import list_comments, list_comments_bulk, list_history
 from app.services.daily_entries import (
+    EDITABLE_STATUSES,
     copy_entry,
     discard_entry,
     duplicate_entry_id,
@@ -480,13 +481,6 @@ def entry_detail(entry_id: int, ctx: PageContext = Depends(page_context)) -> Res
         raise DomainError("forbidden", "You cannot view this entry.", status_code=403)
     settings = app_settings.load(ctx.session)
     followups = followups_for_entry(ctx.session, entry.id)
-    if not can_view_entry:
-        followups = [
-            f
-            for f in followups
-            if ctx.actor.id in {f.created_by_id, f.review_owner_id, f.action_owner_id}
-            or ctx.access.can_on_project("project.view", f.project_id)
-        ]
     metric_rows = {
         metric.id: metric_rates({name: getattr(metric, name) for name in COUNT_FIELDS})
         for work in entry.works
@@ -540,30 +534,11 @@ def entry_detail(entry_id: int, ctx: PageContext = Depends(page_context)) -> Res
             .order_by(ActionItem.id.desc())
         ).all()
     )
-    if not can_view_entry:
-        linked_blockers = [
-            b for b in linked_blockers if ctx.access.can_on_project("project.view", b.project_id)
-        ]
-        linked_risks = [
-            r for r in linked_risks if ctx.access.can_on_project("project.view", r.project_id)
-        ]
-        linked_dependencies = [
-            d
-            for d in linked_dependencies
-            if ctx.access.can_on_project("project.view", d.project_id)
-        ]
-        linked_actions = [
-            a for a in linked_actions if ctx.access.can_on_project("project.view", a.project_id)
-        ]
-    history = (
-        list_history(
-            ctx.session,
-            "daily_entry",
-            entry.id,
-            extra_targets=[("project_work_entry", wid) for wid in work_ids],
-        )
-        if can_view_entry
-        else []
+    history = list_history(
+        ctx.session,
+        "daily_entry",
+        entry.id,
+        extra_targets=[("project_work_entry", wid) for wid in work_ids],
     )
     return render(
         ctx,
@@ -612,6 +587,13 @@ def entry_edit(entry_id: int, ctx: PageContext = Depends(page_context)) -> Respo
             "You do not have permission to edit this entry.",
             status_code=403,
         )
+    if entry.status not in EDITABLE_STATUSES:
+        flash(
+            ctx.request,
+            f"This entry is {entry.status}; only Draft or Returned entries can be edited.",
+            "info",
+        )
+        return redirect(f"/entries/{entry_id}")
     return _form_page(ctx, form=entry_to_form(entry), entry=entry)
 
 

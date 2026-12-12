@@ -1,6 +1,6 @@
-# Database Schema (SQLite operational + audit DB)
+# Database Schema (SQLite, single database)
 
-Operational data lives in SQLite (`DATABASE_PATH`), and audit events and request activity live in `AUDIT_DATABASE_PATH`. Alembic manages the operational database schema.
+Operational data, audit events and request activity all live in one SQLite file (`DATABASE_PATH`). Alembic manages the operational database schema.
 
 ## 0. Implemented schema — differences from the original design
 
@@ -415,7 +415,7 @@ Overdue is never stored (computed: `due_date < today AND status IN ('open','in_p
 `key` String(64) PK, `value` JSON N, `value_type` CHECK in (`int`,`decimal`,`bool`,`string`,`list`,`time`,`json`), `description`, `updated_at`, `updated_by_id`, `version`. Every change audited with previous/new values.
 
 ### audit_logs (legacy, append-only, read-only)
-No longer written. Existing rows are copied once to `audit_events` by `app.cli init-db` and kept here unchanged.
+No longer written. Existing rows are kept here unchanged. Retired `audit.db` files are merged into `audit_events` with `app.cli import-legacy-audit`.
 
 | Column | Type | Null | Notes |
 |---|---|---|---|
@@ -435,8 +435,8 @@ No longer written. Existing rows are copied once to `audit_events` by `app.cli i
 | authenticated_windows_principal | String(200) | Y | historical: set by the former IIS setup |
 
 ### Audit tables (`audit_events`, `request_logs`)
-- `audit_events`, `request_logs`, and `activity_retention` reside in `AUDIT_DATABASE_PATH`
-  (or the SQLite operational file when configured identically).
+- `audit_events`, `request_logs`, and `activity_retention` reside in the operational database (`DATABASE_PATH`).
+  There is no separate audit database.
 - `audit_events`: the `audit_logs` columns without a foreign key to `users`, plus `actor_name` and `actor_role`
   snapshots, a unique `event_uid` and `legacy_id`.
 - `request_logs`: one row per request (except `/static/*` and `/health`): `occurred_at`, `request_id`, actor id, name

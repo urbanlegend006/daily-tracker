@@ -67,14 +67,15 @@ applying after their review/expiry date at the next snapshot or assessment.
 ## Backups and restore
 
 - Manual: **Administration → Backups → Create backup now**, or `.\.venv\Scripts\python.exe -m app.cli backup`. This uses SQLite's online
-  backup API to write a `.db` snapshot and a matching `daily-tracker-audit_YYYYMMDD_HHMMSS.db` snapshot. Backups
+  backup API to write a `.db` snapshot that includes all audit history. Backups
   are pruned after `BACKUP_RETENTION_DAYS`.
 - Daily: create a Windows Task Scheduler task running `<installation folder>\.venv\Scripts\python.exe` with
   arguments `-m app.cli backup` and start-in directory `<installation folder>` once a day, and copy the
   `backups` folder to separate storage regularly.
 - Restore (application stopped): pass the `.db` backup to
   `.\.venv\Scripts\python.exe -m app.cli restore <backup-file> --yes`.
-  Restore merges audit events by UID from any companion audit snapshot.
+  Restore merges audit events by UID. Backups made before audit history moved into the database also merge their
+  companion `daily-tracker-audit_*.db` file.
   Restore creates a pre-restore backup first.
 - Verify: start the app and open `/health` — it must report `"status": "ok"`.
 
@@ -93,7 +94,7 @@ command instead.
 
 ## Audit history
 
-Audit and request records are stored in `audit_events` and `request_logs` inside `AUDIT_DATABASE_PATH` with append-only SQLite triggers.
+Audit and request records are stored in `audit_events` and `request_logs` inside the application database (`DATABASE_PATH`) with append-only SQLite triggers.
 **Audit History → Changes** lists important changes (create, update, submit,
 review, return, lock, unlock, override, archive, restore, controlled delete, status transitions, assignment and
 settings changes) and account events (register, activate, reject, deactivate, reactivate, role change, sign-in,

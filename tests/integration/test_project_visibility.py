@@ -74,6 +74,11 @@ def test_edit_entry_keeps_project_after_assignment_ends(env: Env) -> None:
         assert row is not None
         row.end_date = entry.work_date - timedelta(days=1)
         session.commit()
+    with env.sessions() as session:
+        editable = session.get(DailyEntry, entry.id)
+        assert editable is not None
+        editable.status = "draft"
+        session.commit()
     try:
         response = env.client.get(f"/entries/{entry.id}/edit")
         assert response.status_code == 200

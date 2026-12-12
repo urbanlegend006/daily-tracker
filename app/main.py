@@ -18,6 +18,7 @@ from sqlalchemy import Engine, text
 from sqlalchemy.exc import DBAPIError, IntegrityError
 from sqlalchemy.orm import Session
 from starlette.concurrency import run_in_threadpool
+from starlette.exceptions import HTTPException as StarletteHTTPException
 from starlette.middleware.base import RequestResponseEndpoint
 from starlette.middleware.sessions import SessionMiddleware
 from starlette.responses import Response
@@ -97,7 +98,27 @@ TITLES = {
     503: "Change not saved",
 }
 SAFE_METHODS = frozenset({"GET", "HEAD", "OPTIONS"})
+SLOW_REQUEST_LOG_MS = 1000
 _last_prune: date | None = None
+
+
+def should_log_request(method: str, path: str, status_code: int, elapsed_ms: float) -> bool:
+    """Activity logging is for changes, errors and slow requests, not every read."""
+    if path.startswith("/static/") or path == "/health":
+        return False
+    return method not in SAFE_METHODS or status_code >= 400 or elapsed_ms >= SLOW_REQUEST_LOG_MS
+
+
+def redact_query_string(raw: str) -> str | None:
+    """Keep query parameter names only, so search text and identifiers are not stored."""
+    if not raw:
+        return None
+    names: list[str] = []
+    for part in raw.split("&"):
+        name = part.split("=", 1)[0]
+        if name and name not in names:
+            names.append(name)
+    return ("&".join(names))[:2000] or None
 
 
 @contextmanager
@@ -195,7 +216,7 @@ async def request_controls(request: Request, call_next: RequestResponseEndpoint)
             status=response.status_code,
             duration_ms=round(elapsed_ms, 1),
         )
-        if not request.url.path.startswith("/static/") and request.url.path != "/health":
+        if should_log_request(request.method, request.url.path, response.status_code, elapsed_ms):
             set_write_intent(False)
             logged = await run_in_threadpool(
                 _log_request, request, response.status_code, elapsed_ms
@@ -221,7 +242,7 @@ def _log_request(request: Request, status_code: int, elapsed_ms: float) -> bool:
                     actor_role=actor_role,
                     method=request.method[:10],
                     path=request.url.path[:500],
-                    query_string=request.url.query[:2000] or None,
+                    query_string=redact_query_string(request.url.query),
                     status_code=status_code,
                     duration_ms=round(elapsed_ms),
                     client_ip=request.client.host if request.client else None,
@@ -483,8 +504,20 @@ async def http_error(request: Request, error: HTTPException) -> Response:
     return _error_response(request, error.status_code, code, message, extra=extra)
 
 
+@app.exception_handler(StarletteHTTPException)
+async def starlette_http_error(request: Request, error: StarletteHTTPException) -> Response:
+    """The router raises Starlette's HTTPException for unknown paths, so render it like the rest."""
+    return await http_error(
+        request, HTTPException(status_code=error.status_code, detail=error.detail)
+    )
+
+
 @app.exception_handler(RequestValidationError)
 async def validation_error(request: Request, error: RequestValidationError) -> Response:
+    errors = error.errors()
+    if errors and all(str(item.get("loc", ("",))[0]) == "path" for item in errors):
+        # A non-numeric or malformed path segment is a missing page, not invalid input.
+        return _error_response(request, 404, "not_found", ERROR_MESSAGES["not_found"])
     details = [
         FieldError(
             "validation_error",
@@ -634,21 +667,8 @@ def health() -> JSONResponse:
         status = "ok" if migrated and enabled else "not_ready"
         return JSONResponse(
             status_code=200 if status == "ok" else 503,
-            content={
-                "status": status,
-                "db": "ok",
-                "migrations": "current" if migrated else "pending",
-                "foreign_keys": enabled,
-            },
+            content={"status": status},
         )
     except Exception:
         logger.exception("Health check failed")
-        return JSONResponse(
-            status_code=503,
-            content={
-                "status": "not_ready",
-                "db": "error",
-                "migrations": "unknown",
-                "foreign_keys": False,
-            },
-        )
+        return JSONResponse(status_code=503, content={"status": "not_ready"})

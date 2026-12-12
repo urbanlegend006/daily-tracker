@@ -2,9 +2,8 @@ from pathlib import Path
 
 from sqlalchemy import select
 
-from app.audit_store import AuditEvent
 from app.auth import service as accounts
-from app.models import DailyEntry, Notification, Project, User
+from app.models import AuditEvent, DailyEntry, Notification, Project, User
 from app.services.comments_history import list_history
 from tests.conftest import Env
 
@@ -223,7 +222,7 @@ def test_nested_work_and_metric_edits_are_audited(env: Env) -> None:
 
 def test_history_unpacks_changed_fields_shape(env: Env) -> None:
     _seed_development_admin(env)
-    with env.audit.session() as audit:
+    with env.session() as audit:
         audit.add(
             AuditEvent(
                 occurred_at=accounts.utc_now(),

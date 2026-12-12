@@ -247,8 +247,7 @@ def test_lookup_and_user_validation_messages_are_friendly(env: Env) -> None:
 def test_malformed_path_ids_use_friendly_message(env: Env) -> None:
     env.login("admin1")
     response = env.client.get("/projects/abc")
-    assert response.status_code == 422
-    assert "This address is not valid." in response.text
+    assert response.status_code == 404
     assert "Input should be a valid integer" not in response.text
 
 

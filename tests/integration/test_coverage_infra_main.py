@@ -193,7 +193,8 @@ def test_activity_log_error_sets_header_and_cookie(
     env: Env, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.setattr(main, "_log_request", lambda *_args: False)
-    response = env.client.get("/")
+    response = env.client.get("/no-such-page")
+    assert response.status_code == 404
     assert response.headers.get("X-Activity-Log-Error") == "1"
     assert response.cookies.get("dt_activity_log_error") == "1"
 
@@ -554,12 +555,60 @@ def test_health_not_ready_branches(tmp_path: Path, env: Env, monkeypatch) -> Non
     finally:
         replacement.dispose()
     assert failed.status_code == 503
-    assert json.loads(failed.body)["db"] == "error"
+    assert json.loads(failed.body) == {"status": "not_ready"}
 
     monkeypatch.setattr(main, "engine", env.engine)
     monkeypatch.setattr(main, "foreign_keys_enabled", lambda: False)
     not_ready = main.health()
     assert not_ready.status_code == 503
-    body = json.loads(not_ready.body)
-    assert body["migrations"] == "current"
-    assert body["foreign_keys"] is False
+    assert json.loads(not_ready.body) == {"status": "not_ready"}
+
+
+def test_should_log_request_policy() -> None:
+    assert main.should_log_request("POST", "/entries", 303, 10) is True
+    assert main.should_log_request("GET", "/entries", 200, 10) is False
+    assert main.should_log_request("GET", "/entries", 500, 10) is True
+    assert main.should_log_request("GET", "/entries", 200, 1500) is True
+    assert main.should_log_request("GET", "/static/app.css", 404, 10) is False
+    assert main.should_log_request("GET", "/health", 200, 10) is False
+
+
+def test_redact_query_string_keeps_names_only() -> None:
+    assert main.redact_query_string("") is None
+    assert main.redact_query_string("q=secret&page=2&q=again") == "q&page"
+    assert main.redact_query_string("flag") == "flag"
+
+
+def test_unknown_path_renders_html_error_for_browsers(env: Env) -> None:
+    response = env.client.get("/no-such-page", headers={"accept": "text/html"})
+    assert response.status_code == 404
+    assert response.headers["content-type"].startswith("text/html")
+    assert "Not found" in response.text
+
+    api_style = env.client.get("/no-such-page", headers={"accept": "application/json"})
+    assert api_style.status_code == 404
+    assert api_style.json()["error"]["code"] == "not_found"
+
+
+def test_chunked_request_body_limit(monkeypatch: pytest.MonkeyPatch) -> None:
+    from starlette.responses import Response as StarletteResponse
+
+    monkeypatch.setattr(main.settings, "max_request_bytes", 5)
+    request = _request(method="POST", headers={"transfer-encoding": "chunked"})
+    messages = [
+        {"type": "http.request", "body": b"1234"},
+        {"type": "http.request", "body": b"5678"},
+    ]
+
+    async def receive() -> dict[str, Any]:
+        return messages.pop(0)
+
+    request._receive = receive
+
+    async def call_next(_request: Request) -> StarletteResponse:
+        return StarletteResponse("ok")
+
+    asyncio.run(main._controlled_response(request, call_next, "chunked-test"))
+    with pytest.raises(ValueError, match="request_too_large"):
+        asyncio.run(request._receive())
+        asyncio.run(request._receive())

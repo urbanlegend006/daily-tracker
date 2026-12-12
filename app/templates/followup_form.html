@@ -93,14 +93,14 @@
     {{ input('target_review_date', 'Target date', form, field_errors, type='date', required=true, col='col-md-4') }}
     {{ select('failure_category', 'Category', choices.FAILURE_CATEGORIES, form, field_errors, required=true, col='col-md-4') }}
     {{ input('affected_tests', 'Affected tests', form, field_errors, type='number', required=false, col='col-md-4', attrs='min="0" step="1" max="' ~ (metric.failed if metric else 100000) ~ '"') }}
+    {{ input('resolution', 'Resolution', form, field_errors, type='textarea', col='col-12', help='Required before closing. Shown here so it is not missed.') }}
     <div class="col-12">
-      <details {% if field_errors.get('resolution') or (followup and followup.review_status == 'closed') %}open{% endif %}>
-        <summary class="small fw-semibold text-primary">More details (root cause, action owner, resolution, link)</summary>
+      <details {% if field_errors.get('root_cause_status') or field_errors.get('action_owner_id') or field_errors.get('reference_link') %}open{% endif %}>
+        <summary class="small fw-semibold text-primary">More details (root cause, action owner, link)</summary>
         <div class="row g-3 mt-1">
           {{ select('root_cause_status', 'Root-cause status', choices.ROOT_CAUSE, form, field_errors, blank=None, col='col-md-4') }}
           {{ select('action_owner_id', 'Action owner', users_opts, form, field_errors, blank='Not set', col='col-md-4') }}
           {{ input('reference_link', 'Reference link', form, field_errors, type='url', col='col-md-6', attrs='maxlength="500"') }}
-          {{ input('resolution', 'Resolution', form, field_errors, type='textarea', col='col-md-6', help='Required before closing.') }}
           {{ input('comments', 'Additional notes', form, field_errors, type='textarea', col='col-12') }}
         </div>
       </details>

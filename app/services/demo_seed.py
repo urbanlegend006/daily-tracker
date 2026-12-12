@@ -884,6 +884,8 @@ def seed_demo_data(session: Session, today: date | None = None) -> dict[str, Any
     eng1 = users_by_role["demo.eng1"]
     eng2 = users_by_role["demo.eng2"]
     manager = users_by_role["demo.manager"]
+    team.lead_user_id = team.lead_user_id or lead.id
+    team.manager_user_id = team.manager_user_id or manager.id
 
     projects, user_projects = _ensure_projects(session, admin, lead, users_by_role, today)
     holidays = _ensure_holidays(session, today)

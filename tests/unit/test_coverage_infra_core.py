@@ -18,7 +18,6 @@ def test_settings_defaults_and_overrides(monkeypatch: pytest.MonkeyPatch) -> Non
     assert settings.app_host == "127.0.0.1"
     assert settings.app_port == 8000
     assert settings.database_path.name == "data.db"
-    assert settings.audit_database_path.name == "audit.db"
     assert settings.backup_retention_days == 30
     assert settings.max_request_bytes == 1_048_576
     assert settings.login_ip_failure_limit == 60

@@ -17,7 +17,6 @@ from sqlalchemy import Engine, inspect, select, text
 from alembic import command
 from alembic.config import Config
 from alembic.script import ScriptDirectory
-from app.audit_store import get_store, import_archive, import_sqlite_audit_history
 from app.auth import service as accounts
 from app.config import get_settings
 from app.database import Base, SessionLocal, build_engine, engine, write_intent
@@ -25,6 +24,7 @@ from app.domain.errors import DomainError
 from app.models import AppSetting, User
 from app.services import admin as admin_service
 from app.services import demo_seed, dev_data
+from app.services.legacy_audit import import_legacy_audit
 from app.services.retention import prune_activity
 from app.services.seed import CATALOG_MARKER, PERMISSION_CATALOG_VERSION, seed_defaults
 
@@ -78,24 +78,23 @@ def initialize_database(database_path: Path | None = None) -> None:
                 "Found a complete schema without its migration marker; stamping the baseline."
             )
             command.stamp(config, "head")
-            initialize_audit_database()
+            warn_retired_audit_file(get_settings().database_path)
             return
     command.upgrade(config, "head")
     logger.info("Database schema is current.")
     if database_path is None:
-        initialize_audit_database()
+        warn_retired_audit_file(get_settings().database_path)
 
 
-def initialize_audit_database() -> None:
-    settings = get_settings()
-    store = get_store()
-    store.ensure_schema()
-    imported = 0
-    if settings.database_path.resolve() != settings.audit_database_path.resolve():
-        imported = import_sqlite_audit_history(settings.database_path, settings.audit_database_path)
-    if imported:
-        logger.info("Copied %d existing audit record(s) into SQLite audit storage.", imported)
-    logger.info("Audit history is stored in %s.", store.path)
+def warn_retired_audit_file(database_path: Path) -> None:
+    """Audit history lives in the application database; flag a retired audit.db left beside it."""
+    retired = database_path.resolve().parent / "audit.db"
+    if retired.is_file() and retired != database_path.resolve():
+        logger.warning(
+            "Retired audit file %s is still present. Run `import-legacy-audit %s`, then delete it.",
+            retired,
+            retired,
+        )
 
 
 def seed_database() -> None:
@@ -297,26 +296,24 @@ def _snapshot(source_engine: Engine, destination: Path) -> None:
 
 
 def _audit_companion_path(backup_path: Path) -> Path:
+    """Audit file written beside backups made before audit history moved into the database."""
     name = backup_path.name.replace("daily-tracker_", "daily-tracker-audit_", 1)
     return backup_path.with_name(name.rsplit(".", 1)[0] + ".db")
 
 
 def create_backup(label: str = "") -> Path:
-    """Back up the application database and its audit history."""
+    """Back up the application database, which holds all audit history."""
     settings = get_settings()
     settings.backup_dir.mkdir(parents=True, exist_ok=True)
     timestamp = datetime.now(ZoneInfo(settings.display_timezone)).strftime("%Y%m%d_%H%M%S")
     suffix = f"_{label}" if label else ""
     destination = settings.backup_dir / f"daily-tracker_{timestamp}{suffix}.db"
-    audit_destination = settings.backup_dir / f"daily-tracker-audit_{timestamp}{suffix}.db"
-    if destination.exists() or audit_destination.exists():
+    if destination.exists():
         raise FileExistsError("A backup with this timestamp already exists; retry in a second.")
     try:
         _snapshot(engine, destination)
-        _snapshot(get_store().engine, audit_destination)
     except Exception:
         destination.unlink(missing_ok=True)
-        audit_destination.unlink(missing_ok=True)
         raise
     prune_backups(settings.backup_dir, settings.backup_retention_days)
     return destination
@@ -354,7 +351,6 @@ def restore_backup(path: Path) -> Path | None:
         with closing(sqlite3.connect(path)) as source, closing(sqlite3.connect(staged)) as target:
             source.backup(target)
         initialize_database(staged)
-        import_archive(staged, settings.audit_database_path)
         if safety is not None:
             _merge_audit_history(staged, safety)
             _merge_id_floors(staged, safety)
@@ -367,9 +363,9 @@ def restore_backup(path: Path) -> Path | None:
             source.backup(target)
     finally:
         staged.unlink(missing_ok=True)
-    audit_snapshot = _audit_companion_path(path)
-    if audit_snapshot.is_file():
-        import_sqlite_audit_history(audit_snapshot, settings.audit_database_path)
+    companion = _audit_companion_path(path)
+    if companion.is_file():
+        import_legacy_audit(database, companion)
     return safety
 
 
@@ -553,8 +549,20 @@ def cmd_seed_demo() -> None:
 
 @cli_app.command("backup")
 def cmd_backup() -> None:
-    """Create an operational database and SQLite audit backup pair."""
+    """Create a backup of the application database (it includes all audit history)."""
     print(create_backup())
+
+
+@cli_app.command("import-legacy-audit")
+def cmd_import_legacy_audit(
+    file: Annotated[Path, typer.Argument(help="Retired audit.db or a legacy audit backup file.")],
+) -> None:
+    """Merge audit history from a retired audit file into the application database."""
+    if not file.is_file():
+        console.print(f"[red]Audit file not found: {file}[/red]")
+        raise typer.Exit(code=2)
+    count = import_legacy_audit(get_settings().database_path, file)
+    console.print(f"[green]Imported {count} audit record(s) from {file}.[/green]")
 
 
 @cli_app.command("restore")

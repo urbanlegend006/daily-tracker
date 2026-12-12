@@ -141,6 +141,7 @@ def followups_page(ctx: PageContext = Depends(page_context)) -> Response:
             "params": query,
             "query": dict(params),
             "projects": projects,
+            "visible_project_ids": {project.id for project in projects},
             "breadcrumbs": [("Follow-ups", None)],
         },
     )

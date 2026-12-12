@@ -104,19 +104,12 @@ def live_database(template_db: Path, tmp_path_factory: pytest.TempPathFactory) -
 
 
 @pytest.fixture(scope="module")
-def live_audit_database(live_database: Path) -> Path:
-    # SQLite keeps operational and audit writes in one transactional file when configured together.
-    return live_database
-
-
-@pytest.fixture(scope="module")
-def live_server(live_database: Path, live_audit_database: Path) -> Iterator[str]:
+def live_server(live_database: Path) -> Iterator[str]:
     database = live_database
     port = _free_port()
     environment = {
         **os.environ,
         "DATABASE_PATH": str(database),
-        "AUDIT_DATABASE_PATH": str(live_audit_database),
         "ARCHIVE_DIR": str(database.with_name("archive")),
         "BACKUP_DIR": str(database.with_name("backups")),
         "APP_ENV": "development",
@@ -187,19 +180,21 @@ def sign_out(page: Page) -> None:
 
 
 def test_activity_log_failure_warns_without_blocking(
-    page: Page, live_server: str, live_audit_database: Path
+    page: Page, live_server: str, live_database: Path
 ) -> None:
-    with sqlite3.connect(live_audit_database) as connection:
+    with sqlite3.connect(live_database) as connection:
         connection.execute(
             "CREATE TRIGGER reject_browser_activity BEFORE INSERT ON request_logs "
             "BEGIN SELECT RAISE(ABORT, 'activity unavailable'); END"
         )
     try:
+        # Only writes, errors and slow requests are logged; a 404 is logged and fails here.
+        page.goto(f"{live_server}/no-such-page")
+        expect(page.get_by_text("activity log could not be saved")).to_be_visible()
         page.goto(f"{live_server}/login")
-        expect(page.get_by_role("alert")).to_contain_text("activity log could not be saved")
         expect(page.locator("#f-email")).to_be_visible()
     finally:
-        with sqlite3.connect(live_audit_database) as connection:
+        with sqlite3.connect(live_database) as connection:
             connection.execute("DROP TRIGGER reject_browser_activity")
 
 
@@ -991,7 +986,7 @@ def test_raid_create_edit_and_archive_all_kinds_ui(
     page.fill("#f-target_date", "2026-12-20")
     page.click("button:has-text('Save risk')")
     expect(page.locator(".alert-success")).to_be_visible()
-    expect(page.locator("main")).to_contain_text("High")
+    expect(page.locator("main")).to_contain_text("Critical")
 
     page.select_option("#f-status", "mitigated")
     page.click("button:has-text('Save risk')")
@@ -2490,23 +2485,21 @@ def test_entry_approval_return_lock_and_unlock_workflow(
     entry_url = page.url.split("?")[0]
     entry_id = entry_url.rstrip("/").split("/")[-1]
 
-    # E1 guard: a submitted entry cannot be saved, even though the form opens.
+    # A submitted entry is read-only: the edit page redirects to the detail view.
     response = page.goto(f"{entry_url}/edit")
     assert response is not None and response.status == 200
-    page.click("button[value='draft']")
     expect(page).to_have_url(re.compile(rf"/entries/{entry_id}$"))
-    expect(page.locator(".alert-danger")).to_contain_text(
-        "Only Draft or Returned entries can be edited or submitted."
-    )
+    expect(page.locator("main")).to_contain_text("only Draft or Returned entries can be edited")
 
-    # Lead returns it once with a too-short reason, then with a valid reason.
+    # Lead tries a too-short reason: the browser blocks it inline before any dialog.
     sign_out(page)
     login(page, live_server, "validation-lead")
     page.goto(entry_url)
     page.fill("#review-reason", "short")
-    page.once("dialog", lambda dialog: dialog.accept())
     page.click("button[value='return']")
-    expect(page.locator("main")).to_contain_text("A comment of at least 10 characters is required.")
+    expect(page.locator("#review-reason-client-error")).to_contain_text(
+        "Enter at least 10 characters"
+    )
     page.goto(entry_url)
     page.fill("#review-reason", "Please add more detail to the summary.")
     page.once("dialog", lambda dialog: dialog.accept())
@@ -3339,6 +3332,15 @@ def test_section10_project_progress_backfills_daily_snapshots(
 ) -> None:
     with sqlite3.connect(live_database) as connection:
         project_id = connection.execute("SELECT id FROM projects WHERE code='P1'").fetchone()[0]
+        for snapshot_date in ("2026-11-01", "2026-11-02"):
+            connection.execute(
+                "INSERT INTO project_progress_snapshots "
+                "(project_id, snapshot_date, actual_effort_min, rule_version, is_override, "
+                "created_at, updated_at) "
+                "VALUES (?, ?, 0, 'progress-v1', 0, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)",
+                (project_id, snapshot_date),
+            )
+        connection.commit()
     login(page, live_server, "manager")
     page.goto(f"{live_server}/projects/progress?project_id={project_id}")
     progress = json.loads(page.locator("#c-progress-data").text_content())
@@ -3363,6 +3365,43 @@ def test_section10_static_assets_are_versioned(
     )
     assert sources
     assert all("?v=" in source for source in sources)
+    sign_out(page)
+    assert console_errors == []
+
+
+def test_admin_teams_capacity_forecast_and_bulk_review(
+    page: Page, live_server: str, console_errors: list[str]
+) -> None:
+    login(page, live_server, "admin1")
+    page.goto(f"{live_server}/admin/teams")
+    expect(page.locator("h1")).to_contain_text("Teams")
+    page.fill("#t-name", "Browser Team")
+    page.fill("#t-code", "BTEAM")
+    page.select_option("#t-lead", label="Validation Lead")
+    page.select_option("#t-mgr", label="Team Manager")
+    page.click("form[action='/admin/teams'] button[type='submit']")
+    expect(page.locator(".alert-success")).to_contain_text("created")
+    row = page.locator("tr:has-text('BTEAM')")
+    row.locator("select[name='lead_user_id']").select_option(label="Validation Lead")
+    row.locator("select[name='manager_user_id']").select_option(label="Team Manager")
+    row.locator("button[type='submit']").click()
+    expect(page.locator(".alert-success")).to_contain_text("updated")
+
+    page.goto(f"{live_server}/capacity/forecast")
+    expect(page.locator("h1")).to_contain_text("Capacity Forecast")
+    page.goto(f"{live_server}/")
+    csrf_token = page.get_attribute("meta[name='csrf-token']", "content")
+    page.evaluate(
+        """async (token) => {
+            await fetch('/dashboard/team/bulk-review', {
+                method: 'POST',
+                headers: {'x-csrf-token': token,
+                          'content-type': 'application/x-www-form-urlencoded'},
+                body: 'csrf_token=' + encodeURIComponent(token),
+            });
+        }""",
+        csrf_token,
+    )
     sign_out(page)
     assert console_errors == []
 
@@ -3643,9 +3682,7 @@ def test_section11_dark_comment_surface_uses_theme_colour(
     assert console_errors == []
 
 
-def test_phase_c_d_new_ui_features(
-    page: Page, live_server: str, console_errors: list[str]
-) -> None:
+def test_phase_c_d_new_ui_features(page: Page, live_server: str, console_errors: list[str]) -> None:
     login(page, live_server, "admin1")
     page.goto(f"{live_server}/admin/teams", wait_until="networkidle")
     expect(page.locator("h1")).to_contain_text("Teams")
@@ -3657,6 +3694,9 @@ def test_phase_c_d_new_ui_features(
 
     page.goto(f"{live_server}/raid/new?kind=risks", wait_until="networkidle")
     expect(page.locator("#risk-score-preview")).to_contain_text("Score preview:")
+
+    page.goto(f"{live_server}/capacity/forecast", wait_until="networkidle")
+    expect(page.locator("h1")).to_contain_text("Roadmap & Capacity Forecast")
 
     page.goto(f"{live_server}/entries/new", wait_until="networkidle")
     first_row = page.locator(".work-row").first

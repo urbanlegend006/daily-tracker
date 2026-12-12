@@ -9,11 +9,9 @@ from fastapi.testclient import TestClient
 from sqlalchemy import select
 from sqlalchemy.orm import Session, sessionmaker
 
-from app import audit_store
-from app.audit_store import AuditEvent, AuditStore
 from app.database import build_engine, get_session
 from app.main import app
-from app.models import DailyEntry, ProjectWorkEntry, User
+from app.models import AuditEvent, DailyEntry, ProjectWorkEntry, User
 from tests.conftest import TEST_PASSWORD
 
 TestSession = sessionmaker[Session]
@@ -25,8 +23,6 @@ def review_client(template_db: Path, tmp_path: Path) -> Iterator[tuple[TestClien
     shutil.copy(template_db, path)
     test_engine = build_engine(f"sqlite:///{path.as_posix()}")
     test_sessions = sessionmaker(bind=test_engine, autoflush=False, expire_on_commit=False)
-    store = AuditStore(path)
-    previous_store = audit_store.set_store(store)
 
     def override_session() -> Iterator[Session]:
         with test_sessions() as session:
@@ -38,8 +34,6 @@ def review_client(template_db: Path, tmp_path: Path) -> Iterator[tuple[TestClien
             yield client, test_sessions
     finally:
         app.dependency_overrides.pop(get_session, None)
-        audit_store.set_store(previous_store)
-        store.dispose()
         test_engine.dispose()
 
 

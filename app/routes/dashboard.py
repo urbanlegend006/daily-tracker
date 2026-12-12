@@ -101,3 +101,23 @@ async def bulk_review_entries(ctx: PageContext = Depends(form_context)) -> Respo
     noun = "entry" if reviewed_count == 1 else "entries"
     flash(ctx.request, f"Marked {reviewed_count} submitted {noun} as reviewed.")
     return redirect("/#team-heading")
+
+
+@router.get("/capacity/forecast", name="capacity_forecast")
+def capacity_forecast(ctx: PageContext = Depends(page_context)) -> Response:
+    ctx.access.require("dashboard.team")
+    projects = list(
+        ctx.session.scalars(
+            select(Project)
+            .where(Project.archived_at.is_(None), Project.status == "active")
+            .order_by(Project.planned_end_date, Project.code)
+        ).all()
+    )
+    return render(
+        ctx,
+        "capacity_forecast.html",
+        {
+            "projects": projects,
+            "breadcrumbs": [("Portfolio Capacity & Roadmap", None)],
+        },
+    )

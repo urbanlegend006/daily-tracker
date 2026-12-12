@@ -13,15 +13,16 @@ from sqlalchemy.orm import Session
 
 from alembic.autogenerate import compare_metadata
 from alembic.migration import MigrationContext
-from app.audit_store import AuditEvent, AuditStore, RequestLog, import_archive
 from app.cli import initialize_database, main
 from app.config import get_settings
 from app.database import Base, build_engine, foreign_keys_enabled
 from app.models import (
     ActivityRetention,
     AppSetting,
+    AuditEvent,
     AuditLog,
     DailyEntry,
+    RequestLog,
     Role,
     Team,
     TestMetricEntry,
@@ -105,64 +106,63 @@ def test_database_readiness_checks_configured_path_without_creating_it(
     assert main(["check-db"]) == 2
 
 
-def test_standalone_audit_store_is_append_only_with_retention(tmp_path: Path) -> None:
+def test_audit_tables_are_append_only_with_retention(env: Env) -> None:
     from datetime import timedelta
 
     from app.utils.timeutil import utc_now
 
-    store = AuditStore(tmp_path / "audit-only.db")
-    try:
-        occurred_at = utc_now() - timedelta(days=31)
-        with store.session() as session:
-            session.add(
-                AuditEvent(
-                    occurred_at=utc_now(),
-                    entity_type="test",
-                    action="create",
-                    correlation_id="append-only-audit-test",
-                )
+    occurred_at = utc_now() - timedelta(days=31)
+    with env.session() as session:
+        session.add(
+            AuditEvent(
+                occurred_at=utc_now(),
+                entity_type="test",
+                action="create",
+                correlation_id="append-only-audit-test",
             )
-            session.add(
-                RequestLog(
-                    occurred_at=occurred_at,
-                    request_id="append-only-request-test",
-                    method="GET",
-                    path="/audit-test",
-                    status_code=200,
-                    duration_ms=1,
-                )
+        )
+        session.add(
+            RequestLog(
+                occurred_at=occurred_at,
+                request_id="append-only-request-test",
+                method="GET",
+                path="/audit-test",
+                status_code=200,
+                duration_ms=1,
             )
-            session.commit()
+        )
+        session.commit()
 
-        with pytest.raises(IntegrityError), store.session() as session:
-            session.execute(text("UPDATE audit_events SET action = 'changed'"))
-            session.commit()
+    with pytest.raises(IntegrityError), env.session() as session:
+        session.execute(text("UPDATE audit_events SET action = 'changed'"))
+        session.commit()
 
-        with pytest.raises(IntegrityError), store.session() as session:
-            session.execute(text("DELETE FROM request_logs"))
-            session.commit()
+    with pytest.raises(IntegrityError), env.session() as session:
+        session.execute(text("DELETE FROM request_logs"))
+        session.commit()
 
-        with store.session() as session:
-            session.add(ActivityRetention(id=1, cutoff=utc_now() - timedelta(days=30)))
-            session.commit()
-            session.execute(text("DELETE FROM request_logs"))
-            session.commit()
-            assert session.scalar(select(RequestLog.id)) is None
-    finally:
-        store.dispose()
+    with env.session() as session:
+        session.add(ActivityRetention(id=1, cutoff=utc_now() - timedelta(days=30)))
+        session.commit()
+        session.execute(text("DELETE FROM request_logs"))
+        session.commit()
+        assert session.scalar(select(RequestLog.id)) is None
 
 
 def test_audit_events_and_requests_go_to_the_application_database(env: Env) -> None:
     env.login("john")
     env.client.get("/projects?status=active")
+    env.client.get("/no-such-page?q=secret+search+text")
     with env.session() as session:
         sign_in = session.scalar(select(AuditEvent).where(AuditEvent.action == "sign_in"))
         assert sign_in is not None and sign_in.actor_name == "John"
         assert sign_in.actor_role == "Automation Engineer"
         logs = session.scalars(select(RequestLog).order_by(RequestLog.id)).all()
-        project_log = next(log for log in logs if log.path == "/projects")
-        assert project_log.query_string == "status=active"
-        assert project_log.actor_name == "John" and project_log.status_code == 200
+        # Successful reads are not logged; errors (including unknown paths) are.
+        assert not any(log.path == "/projects" for log in logs)
+        error_log = next(log for log in logs if log.path == "/no-such-page")
+        assert error_log.query_string == "q"
+        assert error_log.status_code == 404
         assert not any(log.path.startswith("/static/") for log in logs)
         assert session.scalar(select(func.count()).select_from(AuditLog)) == 0
         actor = session.scalar(select(User).where(User.username == "john"))
@@ -296,50 +296,6 @@ def test_ids_are_not_reused_after_rows_are_deleted(env: Env) -> None:
         assert second.id > first_id
 
 
-def test_separate_audit_archive_is_imported_once(env: Env, tmp_path: Path) -> None:
-    env.login("john")
-    archive = tmp_path / "old-audit.db"
-    with closing(sqlite3.connect(env.path)) as source, source:
-        source.execute("ATTACH DATABASE ? AS archive", (str(archive),))
-        for table in ("audit_events", "request_logs"):
-            columns = [
-                row[1]
-                for row in source.execute(f"PRAGMA table_info({table})")
-                if row[1] != "event_uid"
-            ]
-            names = ", ".join(f'"{name}"' for name in columns)
-            source.execute(f"CREATE TABLE archive.{table} AS SELECT {names} FROM main.{table}")
-    target = tmp_path / "new-data.db"
-    initialize_database(target)
-    first = import_archive(target, archive)
-    assert first > 0
-    assert import_archive(target, archive) == 0
-    with closing(sqlite3.connect(archive)) as source, closing(sqlite3.connect(target)) as target_db:
-        for table in ("audit_events", "request_logs"):
-            assert (
-                source.execute(f"SELECT count(*) FROM {table}").fetchone()
-                == target_db.execute(f"SELECT count(*) FROM {table}").fetchone()
-            )
-
-
-def test_legacy_audit_rows_are_copied_once(env: Env, tmp_path: Path) -> None:
-    with env.engine.begin() as connection:
-        connection.execute(
-            text(
-                "INSERT INTO audit_logs (occurred_at, actor_user_id, entity_type, entity_id, "
-                "action, correlation_id) VALUES ('2026-01-02 03:04:05', "
-                "(SELECT id FROM users WHERE username = 'john'), 'project', 7, 'create', 'legacy')"
-            )
-        )
-    assert import_archive(env.path, tmp_path / "missing-audit.db") == 1
-    assert import_archive(env.path, tmp_path / "missing-audit.db") == 0
-    with env.audit.session() as audit:
-        event = audit.scalar(select(AuditEvent).where(AuditEvent.correlation_id == "legacy"))
-        assert event is not None and event.actor_name == "John" and event.legacy_id is not None
-    with env.session() as session:
-        assert session.scalar(select(func.count()).select_from(AuditLog)) == 1
-
-
 def test_database_constraints_are_enforced(env: Env) -> None:
     with env.sessions() as session:
         entry = session.scalar(select(DailyEntry))
@@ -407,7 +363,6 @@ def test_backup_and_restore_round_trip(tmp_path: Path, template_db: Path) -> Non
         **os.environ,
         "DATABASE_PATH": str(database),
         "BACKUP_DIR": str(tmp_path / "backups"),
-        "AUDIT_DATABASE_PATH": str(tmp_path / "audit.db"),
         "APP_ENV": "development",
     }
 
@@ -622,7 +577,7 @@ def test_audit_history_is_read_only_and_records_details(env: Env) -> None:
         f"/entries/{entry_id}/transition",
         {"action": "return", "reason": "Missing defect references."},
     )
-    with env.audit.session() as audit:
+    with env.session() as audit:
         log = audit.scalar(select(AuditEvent).where(AuditEvent.action == "return"))
         assert log is not None and log.reason == "Missing defect references."
         assert log.previous_values == {"status": "submitted"}

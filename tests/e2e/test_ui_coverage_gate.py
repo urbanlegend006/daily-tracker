@@ -232,6 +232,7 @@ _CONTROL_CONTEXT = {
     "r": _Stub(8),
     "role": _Stub(12),
     "u": _Stub(13),
+    "team": _Stub(14),
 }
 _CONTROL_CONTEXT_ABSENT = {
     **_CONTROL_CONTEXT,

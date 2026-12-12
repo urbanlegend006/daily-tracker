@@ -56,7 +56,6 @@ APP_HOST=127.0.0.1
 APP_PORT=8000
 SESSION_SECRET=replace-with-at-least-32-random-bytes
 DATABASE_PATH=./data.db
-AUDIT_DATABASE_PATH=./audit.db
 ```
 
 Then start the app:
@@ -116,7 +115,7 @@ username: admin
 password: admin
 ```
 
-You must change the password at first sign-in. This credential is for development only.
+Development does not force a password change at first sign-in; change it under **Change password**. This credential is for development only. Production always requires a one-time password change.
 
 Options:
 
@@ -180,13 +179,13 @@ Restore (stop the app first):
 .\scripts\restore.bat .\backups\daily-tracker_YYYYMMDD_HHMMSS.db
 ```
 
-The backup command creates the operational database snapshot and the matching audit snapshot.
+The backup command creates a snapshot of the application database, which includes all audit history.
 
 ## 8. Scripts and flags
 
 | Script | Purpose | Flags |
 |---|---|---|
-| `run.ps1` / `run.bat` | Start the app with current data | None |
+| `run.ps1` / `run.bat` | Start the app with current data. Use `run.bat` if PowerShell blocks the `.ps1` scripts (execution policy). | None |
 | `clean-start.ps1` / `.bat` | Reset, create `admin/admin`, start | `-Force`, `-NoBackup` |
 | `seed.ps1` / `seed.bat` | Add or reset demo data | `-Reset`, `-CleanOnly` |
 | `setup.ps1` / `setup.bat` | Prepare environment/database | `-PrepareOnly`, `-DatabaseOnly` |
@@ -231,7 +230,7 @@ C:\ProgramData\DailyTracker\logs\daily-tracker-test.err.log
 - `.out.log` contains Uvicorn access and startup messages.
 - `.err.log` contains the application `daily_tracker` logs, request ids, warnings and exceptions.
 - NSSM rotates these files at 10 MB.
-- Audit history is separate: it is stored in `audit.db` and shown under **Audit History**.
+- Audit history is stored in the application database (`data.db`) and shown under **Audit History**.
 
 ```powershell
 Get-Content C:\ProgramData\DailyTracker\logs\daily-tracker-test.err.log -Tail 100
@@ -246,7 +245,7 @@ Use the log paths, address and port configured for your installation.
 | Symptom | Fix |
 |---|---|
 | `Port 8000 is already in use` | Stop the other app, or change `APP_PORT` in `.env` |
-| `database is locked` | Stop the other process using `data.db`/`audit.db` and retry |
+| `database is locked` | Stop the other process using `data.db` and retry |
 | `/health` says `migrations: pending` | Stop the app and run `python -m app.cli init-db` |
 | Login says no Admin exists | Run `python -m app.cli seed-dev-admin` in development |
 | Admin password lost | Run `python -m app.cli reset-admin-password` |

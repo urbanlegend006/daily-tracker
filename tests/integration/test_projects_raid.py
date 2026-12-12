@@ -3,10 +3,10 @@ from datetime import date, timedelta
 
 from sqlalchemy import func, select
 
-from app.audit_store import AuditEvent
 from app.domain.choices import DEFAULT_PHASES
 from app.models import (
     ActionItem,
+    AuditEvent,
     FailureFollowUp,
     Project,
     ProjectAssignment,
@@ -63,7 +63,7 @@ def test_onboarding_creates_locked_phases_and_history(env: Env) -> None:
             .order_by(ProjectPhase.sequence)
         ).all()
         assert [phase.name for phase in phases] == list(DEFAULT_PHASES)
-    with env.audit.session() as audit:
+    with env.session() as audit:
         assert (
             audit.scalar(
                 select(AuditEvent.id).where(
@@ -235,7 +235,7 @@ def test_snapshot_health_history_and_overrides(env: Env) -> None:
         ).first()
         assert latest_health is not None and latest_health.effective_health == "amber"
         assert latest_health.override_expires_on is None
-    with env.audit.session() as audit:
+    with env.session() as audit:
         overrides = audit.scalars(select(AuditEvent).where(AuditEvent.action == "override")).all()
         assert len(overrides) == 2 and all(o.actor_name == "Administrator 1" for o in overrides)
 

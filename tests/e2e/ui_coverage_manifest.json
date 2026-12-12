@@ -942,6 +942,13 @@
       "covered_by": [
         "test_phase_c_d_new_ui_features"
       ]
+    },
+    {
+      "method": "GET",
+      "path": "/capacity/forecast",
+      "covered_by": [
+        "test_phase_c_d_new_ui_features"
+      ]
     }
   ]
 }

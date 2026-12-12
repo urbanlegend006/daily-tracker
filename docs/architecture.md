@@ -18,7 +18,7 @@ flowchart TB
     ORM["SQLAlchemy 2 models<br/>app/models"]
     AUD["Audit service"]
   end
-  DB[("SQLite 3 (WAL)<br/>data.db + audit.db")]
+  DB[("SQLite 3 (WAL)<br/>data.db")]
   BK[("backups/*.db<br/>online snapshots")]
   CLI["python -m app.cli<br/>init-db · seed · create-admin · backup · restore · prune-activity · reset-dev"]
 
@@ -33,7 +33,7 @@ flowchart TB
   CLI --> BK
 ```
 
-The application uses SQLite 3 (with WAL mode and foreign keys enabled) for operational data (`DATABASE_PATH`) and audit/request history (`AUDIT_DATABASE_PATH`).
+The application uses SQLite 3 (with WAL mode and foreign keys enabled) for operational data, audit events and request history, all in `DATABASE_PATH`.
 
 ## 2. Layer responsibilities
 
@@ -90,7 +90,7 @@ constraints**. Query helpers live in the service that owns the use case (`search
   categories) are lookup tables.
 - Alembic owns operational schema changes; the application does not migrate at web startup.
   SQLite table rebuilds use foreign keys disabled and `PRAGMA foreign_key_check`.
-- `audit_events`, `request_logs`, and `activity_retention` live in `AUDIT_DATABASE_PATH` (or the operational SQLite file when configured identically) with append-only SQLite triggers.
+- `audit_events`, `request_logs`, and `activity_retention` live in the operational SQLite file (`DATABASE_PATH`) with append-only SQLite triggers.
 - Daily entry saves update project-work and metric rows **in place** (matched by id) so follow-ups and blockers keep
   their links; removing a row that a follow-up references is refused.
 
@@ -130,7 +130,7 @@ daily-tracker/
 
 | Kind | Where | Examples |
 |---|---|---|
-| Infrastructure (restart required) | `.env` via `app/config.py` | `APP_ENV`, `DATABASE_PATH`, `AUDIT_DATABASE_PATH`, `SESSION_SECRET`, `ALLOWED_EMAIL_DOMAIN`, `LOCKOUT_THRESHOLD`, `LOCKOUT_MINUTES`, `ACTIVITY_RETENTION_DAYS`, `ARCHIVE_DIR`, `BACKUP_DIR`, `MAX_REQUEST_BYTES`, `DISPLAY_TIMEZONE` |
+| Infrastructure (restart required) | `.env` via `app/config.py` | `APP_ENV`, `DATABASE_PATH`, `SESSION_SECRET`, `ALLOWED_EMAIL_DOMAIN`, `LOCKOUT_THRESHOLD`, `LOCKOUT_MINUTES`, `ACTIVITY_RETENTION_DAYS`, `ARCHIVE_DIR`, `BACKUP_DIR`, `MAX_REQUEST_BYTES`, `DISPLAY_TIMEZONE` |
 | Business (Administration → Settings, audited) | `app_settings` table via `app/services/app_settings.py` | Workday hours, increment, productive flags, overtime threshold, health thresholds, risk bands, working weekdays, report range |
 
 ## 7. Front-end approach

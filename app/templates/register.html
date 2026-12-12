@@ -24,18 +24,18 @@
         {{ auth_error_summary(errors, 'Registration problem') }}
         <form method="post" action="/register" novalidate>
           <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-          <div class="mb-3">
+          <div class="mb-2">
             <label for="f-display_name" class="form-label">Full name</label>
             <input id="f-display_name" name="display_name" class="form-control{% if 'display_name' in field_errors %} is-invalid{% endif %}" maxlength="120" autocomplete="name" value="{{ form.get('display_name', '') }}" required autofocus {% if 'display_name' in field_errors %}aria-invalid="true" aria-describedby="display_name-error"{% endif %}>
             {{ errors_for(field_errors, 'display_name') }}
           </div>
-          <div class="mb-3">
+          <div class="mb-2">
             <label for="f-email" class="form-label">Email</label>
             <input id="f-email" name="email" type="email" class="form-control{% if 'email' in field_errors %} is-invalid{% endif %}" maxlength="254" autocomplete="email" value="{{ form.get('email', '') }}" required aria-describedby="{{ 'email-error' if 'email' in field_errors else 'email-help' }}" {% if 'email' in field_errors %}aria-invalid="true"{% endif %}>
             <div id="email-help" class="form-text">Use your @{{ settings.allowed_email_domain }} address. You sign in with it.</div>
             {{ errors_for(field_errors, 'email') }}
           </div>
-          <div class="mb-3">
+          <div class="mb-2">
             <label for="f-requested_role" class="form-label">Role</label>
             <select id="f-requested_role" name="requested_role" class="form-select{% if 'requested_role' in field_errors %} is-invalid{% endif %}" aria-describedby="{{ 'requested_role-error' if 'requested_role' in field_errors else 'role-help' }}" {% if 'requested_role' in field_errors %}aria-invalid="true"{% endif %}>
               {% for code, name in role_options %}<option value="{{ code }}" {% if form.get('requested_role', 'engineer') == code %}selected{% endif %}>{{ name }}</option>{% endfor %}
@@ -44,7 +44,7 @@
             <div id="role-help" class="form-text">Your requested role is pending Admin approval.</div>
             {{ errors_for(field_errors, 'requested_role') }}
           </div>
-          <div class="row g-3 mb-3">
+          <div class="row g-2 mb-2">
             <div class="col-md-6">
               <label for="f-password" class="form-label">Password</label>
               <input id="f-password" name="password" type="password" class="form-control{% if 'password' in field_errors %} is-invalid{% endif %}" maxlength="128" autocomplete="new-password" required aria-describedby="{{ 'password-error' if 'password' in field_errors else 'password-help' }}" {% if 'password' in field_errors %}aria-invalid="true"{% endif %}>
@@ -58,9 +58,9 @@
             </div>
           </div>
           {% if request.url.scheme == 'http' %}<div class="alert alert-warning small mb-3" role="note">This development version sends passwords over plain HTTP. Don't reuse your network password.</div>{% endif %}
-          <button type="submit" class="btn btn-primary btn-lg w-100">Register</button>
+          <button type="submit" class="btn btn-primary w-100">Register</button>
         </form>
-        <hr class="my-4">
+        <hr class="my-3">
         <p class="small text-secondary mb-0">Already have an account? <a href="/login" class="fw-semibold">Sign in</a> · Forgot your password? <a href="/forgot-password" class="fw-semibold">Request a reset</a></p>
       </div>
     </div>

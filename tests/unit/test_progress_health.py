@@ -104,3 +104,97 @@ def test_health_precedence_for_status_and_missing_snapshot() -> None:
     assert _health(project_status="archived")[0] == "not_assessed"
     assert _health(has_snapshot=False)[0] == "not_assessed"
     assert _health(project_status="proposed")[0] == "not_assessed"
+
+
+def test_health_completed_and_on_hold_rules():
+    from app.calculations.progress import evaluate_project_health
+
+    completed = evaluate_project_health(
+        project_status="active",
+        has_snapshot=True,
+        planned_end_date=date(2026, 1, 1),
+        as_of_date=date(2026, 2, 1),
+        planned_bp=5000,
+        actual_bp=5000,
+        forecast_date=None,
+        actual_end_date=date(2026, 1, 20),
+    )
+    assert completed[0] == "green"
+    assert completed[1][0]["code"] == "H-COMPLETED"
+
+    on_hold = evaluate_project_health(
+        project_status="active",
+        has_snapshot=True,
+        planned_end_date=date(2026, 1, 1),
+        as_of_date=date(2026, 2, 1),
+        planned_bp=5000,
+        actual_bp=5000,
+        forecast_date=None,
+        on_hold=True,
+    )
+    assert on_hold[0] == "amber"
+    assert on_hold[1][0]["code"] == "H-ON-HOLD"
+
+
+def test_rules_json_serialises_decimals_as_numbers():
+    import json
+    from decimal import Decimal
+
+    from app.services.health import _rules_json
+
+    payload = json.loads(
+        _rules_json(
+            [
+                {
+                    "code": "H-R5",
+                    "level": "amber",
+                    "message": "m",
+                    "observed": Decimal("12.5"),
+                    "threshold": 20,
+                },
+                {
+                    "code": "H-X",
+                    "level": "green",
+                    "message": "m",
+                    "observed": date(2026, 1, 1),
+                    "threshold": None,
+                },
+            ]
+        )
+    )
+    assert payload[0]["observed"] == 12.5
+    assert payload[1]["observed"] == "2026-01-01"
+    assert payload[1]["threshold"] is None
+
+
+def test_active_override_expires(env):
+    from datetime import timedelta
+
+    from sqlalchemy import select
+
+    from app.models import Project, ProjectHealthHistory
+    from app.services.health import active_override
+    from app.utils.timeutil import local_today
+
+    with env.sessions() as session:
+        project = session.scalar(select(Project))
+        assert project is not None
+        session.add(
+            ProjectHealthHistory(
+                project_id=project.id,
+                as_of_date=local_today(),
+                calculated_health="green",
+                effective_health="amber",
+                triggered_rules="[]",
+                thresholds_used={},
+                rule_version=1,
+                trigger_source="override",
+                is_override=True,
+                override_health="amber",
+                override_reason="temporary override for testing",
+                override_expires_on=local_today() - timedelta(days=1),
+                override_by_id=env.user_id("admin1"),
+            )
+        )
+        session.commit()
+        assert active_override(session, project.id, local_today()) is None

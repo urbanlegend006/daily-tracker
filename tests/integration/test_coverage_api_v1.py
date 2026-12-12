@@ -267,7 +267,8 @@ def test_api_entries_followups_and_raid(env: Env) -> None:
     env.login("john")
     assert env.client.get(f"/api/v1/daily-entries/{submitted_id}").status_code == 200
     env.login("engineer2")
-    assert env.client.get(f"/api/v1/daily-entries/{submitted_id}").status_code == 403
+    # Out-of-scope entries look missing so their existence is not revealed.
+    assert env.client.get(f"/api/v1/daily-entries/{submitted_id}").status_code == 404
 
     env.login("john")
     headers = _headers(env)
@@ -695,3 +696,25 @@ def test_api_followup_update_standalone_and_work_branches(env: Env) -> None:
     no_project["failure_summary"] = "Work follow-up without project"
     response = env.client.put(f"/api/v1/follow-ups/{work_id}", json=no_project, headers=headers)
     assert response.status_code == 200, response.text
+
+
+def test_api_entry_outside_scope_is_not_found(env: Env) -> None:
+    from app.models import DailyEntry
+
+    env.login("admin1")
+    with env.sessions() as session:
+        other_entry = session.scalar(
+            select(DailyEntry.id).where(DailyEntry.user_id == env.user_id("john"))
+        )
+    assert other_entry is not None
+    env.logout()
+    env.login("engineer2")
+    assert env.client.get(f"/api/v1/daily-entries/{other_entry}").status_code == 404
+    assert (
+        env.client.post(
+            f"/api/v1/daily-entries/{other_entry}/transitions",
+            json={"action": "review"},
+            headers=_headers(env),
+        ).status_code
+        == 404
+    )

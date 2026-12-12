@@ -419,12 +419,23 @@ def search_activity(ctx: PageContext = Depends(page_context)) -> dict[str, Any]:
     return list_entries(ctx)
 
 
+def _scoped_entry(ctx: PageContext, entry_id: int, code: str = "entry.view") -> DailyEntry:
+    """Resolve an entry only if it is inside the actor's scope, without revealing others exist."""
+    allowed = ctx.session.scalar(
+        select(DailyEntry.id).where(
+            DailyEntry.id == entry_id,
+            DailyEntry.archived_at.is_(None),
+            ctx.access.entry_condition(code),
+        )
+    )
+    if allowed is None:
+        raise DomainError("not_found", "Daily entry not found.", status_code=404)
+    return load_entry(ctx.session, entry_id)
+
+
 @router.get("/daily-entries/{entry_id}", response_model=out.EntryOut)
 def get_entry(entry_id: int, ctx: PageContext = Depends(page_context)) -> out.EntryOut:
-    entry = load_entry(ctx.session, entry_id)
-    if not ctx.access.can_on_entry("entry.view", entry):
-        raise DomainError("forbidden", "You cannot view this entry.", status_code=403)
-    return _entry_out(entry)
+    return _entry_out(_scoped_entry(ctx, entry_id))
 
 
 @router.post("/daily-entries", response_model=out.EntryOut, status_code=201)
@@ -456,10 +467,7 @@ def update_entry(
     ctx.access.require("entry.edit")
     if submit:
         ctx.access.require("entry.submit")
-    entry = load_entry(ctx.session, entry_id)
-    can_edit = ctx.access.can_on_entry("entry.edit", entry)
-    if not can_edit:
-        raise DomainError("forbidden", "You cannot edit this entry.", status_code=403)
+    entry = _scoped_entry(ctx, entry_id, "entry.edit")
     save_entry(
         ctx.session,
         ctx.request,
@@ -468,7 +476,7 @@ def update_entry(
         parse_entry(body),
         submit=submit,
         entry=entry,
-        allow_non_owner=can_edit,
+        allow_non_owner=True,
     )
     ctx.session.commit()
     return _entry_out(load_entry(ctx.session, entry_id))
@@ -478,7 +486,7 @@ def update_entry(
 def entry_transition(
     entry_id: int, body: out.TransitionIn, ctx: PageContext = Depends(form_context)
 ) -> out.EntryOut:
-    entry = load_entry(ctx.session, entry_id)
+    entry = _scoped_entry(ctx, entry_id)
     if body.version is not None and body.version != entry.version:
         raise DomainError("conflict", "The entry changed; reload and retry.", status_code=409)
     transition_entry(
@@ -812,9 +820,8 @@ def audit_logs(
         statement = statement.where(AuditEvent.entity_type == entity_type)
     if entity_id is not None:
         statement = statement.where(AuditEvent.entity_id == entity_id)
-    audit_session = ctx.session
-    total = audit_session.scalar(select(func.count()).select_from(statement.subquery())) or 0
-    items = audit_session.scalars(
+    total = ctx.session.scalar(select(func.count()).select_from(statement.subquery())) or 0
+    items = ctx.session.scalars(
         statement.order_by(AuditEvent.id.desc()).limit(page_size).offset((page - 1) * page_size)
     ).all()
     return _page(list(items), int(total), page, page_size)

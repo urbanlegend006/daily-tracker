@@ -56,6 +56,29 @@ def text(value: object, empty: str = "—") -> str:
     return str(value)
 
 
+def health_rule_value(value: object, empty: str = "—") -> str:
+    """Render a health-rule observed/threshold value that may be numeric or textual.
+
+    Values at or above 100 are progress basis points and shown as a percentage; smaller
+    values are shown as-is. Non-numeric labels (for example "actual_end_date") pass through.
+    """
+    if value is None or value == "":
+        return empty
+    if isinstance(value, bool):
+        return str(value)
+    try:
+        number = Decimal(str(value))
+    except (ArithmeticError, ValueError):
+        return str(value)
+    if not number.is_finite():
+        return str(value)
+    if number >= 100:
+        return format_percent(number / Decimal(100), empty)
+    if number == number.to_integral_value():
+        return str(int(number))
+    return f"{number.normalize():f}"
+
+
 def number(value: object) -> str:
     if isinstance(value, bool):
         return str(value)
@@ -102,23 +125,27 @@ def audit_value(
             except (TypeError, ValueError):
                 numeric = None
             return projects.get(numeric, value) if numeric is not None else value
-        if key in {
-            "user_id",
-            "author_id",
-            "reviewer_id",
-            "owner_id",
-            "lead_id",
-            "engineering_lead_id",
-            "manager_id",
-            "project_manager_id",
-            "validation_lead_id",
-            "created_by_id",
-            "updated_by_id",
-            "actor_id",
-            "approved_by_id",
-            "assigned_to_id",
-            "requested_by_id",
-        } and users:
+        if (
+            key
+            in {
+                "user_id",
+                "author_id",
+                "reviewer_id",
+                "owner_id",
+                "lead_id",
+                "engineering_lead_id",
+                "manager_id",
+                "project_manager_id",
+                "validation_lead_id",
+                "created_by_id",
+                "updated_by_id",
+                "actor_id",
+                "approved_by_id",
+                "assigned_to_id",
+                "requested_by_id",
+            }
+            and users
+        ):
             try:
                 numeric = int(str(value))
             except (TypeError, ValueError):

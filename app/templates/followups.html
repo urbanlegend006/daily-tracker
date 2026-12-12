@@ -30,7 +30,7 @@
     <tbody>{% for item in page.items %}{% set late = overdue_at('followup', item.review_status, item.due_at) %}
       <tr class="{{ 'table-danger' if late else '' }}">
         <td><a href="/followups/{{ item.id }}">{{ item.failure_summary|truncate(70) }}</a></td>
-        <td><a href="/projects/{{ item.project_id }}?tab=followups">{{ item.project.code }}</a></td>
+        <td>{% if item.project_id in visible_project_ids %}<a href="/projects/{{ item.project_id }}?tab=followups">{{ item.project.code }}</a>{% else %}<span class="text-secondary" title="Project outside your scope">—</span>{% endif %}</td>
         <td>{% if item.daily_entry %}<a href="/entries/{{ item.daily_entry_id }}">{{ item.daily_entry.user.display_name }} · {{ item.daily_entry.work_date|date }}</a>{% else %}<span class="text-secondary">—</span>{% endif %}</td>
         <td class="num">{{ item.affected_tests }}</td>
         <td>{{ item.review_owner.display_name }}</td>

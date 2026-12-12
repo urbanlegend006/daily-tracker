@@ -10,6 +10,14 @@
   <a class="btn btn-sm btn-outline-secondary" href="/admin">Back to Admin</a>
 </div>
 
+{% if missing_supervisor %}
+<div class="alert alert-warning" role="alert">
+  <strong>Supervisor missing.</strong>
+  Comments and submissions are only surfaced to a team's lead and manager. Set both for:
+  {% for team in missing_supervisor %}{{ team.name }}{% if not loop.last %}, {% endif %}{% endfor %}.
+</div>
+{% endif %}
+
 <section class="card card-body shadow-sm mb-3">
   <h2 class="h6 mb-2">Create Team</h2>
   <form class="row g-2 align-items-end" method="post" action="/admin/teams">
@@ -22,7 +30,14 @@
       <label class="form-label" for="t-code">Code</label>
       <input class="form-control form-control-sm" id="t-code" name="code" maxlength="40" required>
     </div>
-    <div class="col-md-4">
+    <div class="col-md-3">
+      <label class="form-label" for="t-lead">Lead</label>
+      <select class="form-select form-select-sm" id="t-lead" name="lead_user_id">
+        <option value="">Not set</option>
+        {% for u in users %}<option value="{{ u.id }}">{{ u.display_name }}</option>{% endfor %}
+      </select>
+    </div>
+    <div class="col-md-3">
       <label class="form-label" for="t-mgr">Manager</label>
       <select class="form-select form-select-sm" id="t-mgr" name="manager_user_id">
         <option value="">Not set</option>
@@ -42,6 +57,7 @@
         <tr>
           <th scope="col">Code</th>
           <th scope="col">Name</th>
+          <th scope="col">Lead</th>
           <th scope="col">Manager</th>
           <th scope="col">Active</th>
           <th scope="col" class="text-end">Save</th>
@@ -54,6 +70,12 @@
             <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
             <td class="fw-semibold">{{ team.code }}</td>
             <td><input class="form-control form-control-sm" name="name" value="{{ team.name }}" maxlength="120" required></td>
+            <td>
+              <select class="form-select form-select-sm" name="lead_user_id">
+                <option value="">Not set</option>
+                {% for u in users %}<option value="{{ u.id }}" {% if team.lead_user_id == u.id %}selected{% endif %}>{{ u.display_name }}</option>{% endfor %}
+              </select>
+            </td>
             <td>
               <select class="form-select form-select-sm" name="manager_user_id">
                 <option value="">Not set</option>
@@ -69,7 +91,7 @@
           </form>
         </tr>
         {% else %}
-        <tr><td colspan="6" class="text-secondary text-center py-3">No teams configured.</td></tr>
+        <tr><td colspan="7" class="text-secondary text-center py-3">No teams configured.</td></tr>
         {% endfor %}
       </tbody>
     </table>

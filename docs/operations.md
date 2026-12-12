@@ -42,7 +42,7 @@ floors and activity retention; it also has no downgrade.
 ```
 
 Stop the application before restoring. A backup pairs the SQLite online backup API with a
-`daily-tracker-audit_*.db` snapshot; restore merges audit events by UID. Schedule `app.cli backup` daily with
+restore keeps audit events recorded after the backup (merged by UID). Schedule `app.cli backup` daily with
 Windows Task Scheduler; backups older than `BACKUP_RETENTION_DAYS` are pruned automatically.
 
 ## Accounts on the host
@@ -94,7 +94,7 @@ The temporary NSSM test service on this workstation uses the `daily-tracker-test
 - `.out.log` contains Uvicorn access/startup output.
 - `.err.log` contains the application structured logs, warnings and exceptions.
 - NSSM rotates the files at 10 MB (`AppRotateFiles` and `AppRotateBytes`).
-- Audit history is separate in `audit.db`, not in these log files.
+- Audit history is stored in the application database, not in these log files.
 
 ```powershell
 Get-ChildItem C:\ProgramData\DailyTracker\logs

@@ -1,12 +1,9 @@
 import csv
 import io
 from datetime import date, timedelta
-from pathlib import Path
 
 from sqlalchemy import select
 
-from app import audit_store
-from app.audit_store import AuditStore
 from app.models import (
     ActivityType,
     AuditEvent,
@@ -23,32 +20,26 @@ from app.models import (
 from tests.conftest import Env
 
 
-def test_list_history_reads_from_operational_session(env: Env, tmp_path: Path) -> None:
+def test_list_history_reads_from_operational_session(env: Env) -> None:
     from app.services.comments_history import list_history
 
-    other_store = AuditStore(tmp_path / "other-audit.db")
-    previous = audit_store.set_store(other_store)
-    try:
-        with env.sessions() as session:
-            project = session.scalar(select(Project).where(Project.code == "P1"))
-            assert project is not None
-            session.add(
-                AuditEvent(
-                    actor_name="Tester",
-                    actor_role="Admin",
-                    entity_type="project",
-                    entity_id=project.id,
-                    action="update",
-                    correlation_id="test-corr",
-                    new_values={"status": "active"},
-                )
+    with env.sessions() as session:
+        project = session.scalar(select(Project).where(Project.code == "P1"))
+        assert project is not None
+        session.add(
+            AuditEvent(
+                actor_name="Tester",
+                actor_role="Admin",
+                entity_type="project",
+                entity_id=project.id,
+                action="update",
+                correlation_id="test-corr",
+                new_values={"status": "active"},
             )
-            session.commit()
-            rows = list_history(session, "project", project.id)
-        assert any(row["action"] == "Updated" for row in rows)
-    finally:
-        audit_store.set_store(previous)
-        other_store.dispose()
+        )
+        session.commit()
+        rows = list_history(session, "project", project.id)
+    assert any(row["action"] == "Updated" for row in rows)
 
 
 def test_standalone_followup_visible_in_ui_api_and_csv(env: Env) -> None:
@@ -153,7 +144,7 @@ def test_api_entry_update_and_user_scoping(env: Env) -> None:
         env.client.put(
             f"/api/v1/daily-entries/{entry_id}", json=entry_body, headers=eng_headers
         ).status_code
-        == 403
+        == 404
     )
 
     env.login("admin1")

@@ -5,10 +5,9 @@ from typing import Any
 
 from fastapi import APIRouter, Depends
 from fastapi.responses import Response
-from sqlalchemy import func, select
+from sqlalchemy import and_, func, or_, select
 from sqlalchemy.orm import selectinload
 
-from app.audit_store import get_store
 from app.auth import service as accounts
 from app.config import get_settings
 from app.domain.errors import DomainError, check_version
@@ -18,6 +17,8 @@ from app.models import (
     PasswordResetRequest,
     Permission,
     Project,
+    ProjectHealthHistory,
+    ProjectProgressSnapshot,
     RequestLog,
     Role,
     RolePermission,
@@ -868,10 +869,35 @@ def audit_page(ctx: PageContext = Depends(page_context)) -> Response:
         errors = error_context(error)
         start = end = None
     if tab == "changes":
-        if params.get("entity_type"):
-            statement = statement.where(AuditEvent.entity_type == params["entity_type"])
-        if params.get("entity_id", "").isdigit():
-            statement = statement.where(AuditEvent.entity_id == int(params["entity_id"]))
+        entity_type = params.get("entity_type") or ""
+        entity_id = params.get("entity_id", "")
+        if entity_type == "project" and entity_id.isdigit():
+            # A project filter also matches its progress snapshots and health history.
+            project_id = int(entity_id)
+            snapshot_ids = select(ProjectProgressSnapshot.id).where(
+                ProjectProgressSnapshot.project_id == project_id
+            )
+            health_ids = select(ProjectHealthHistory.id).where(
+                ProjectHealthHistory.project_id == project_id
+            )
+            statement = statement.where(
+                or_(
+                    and_(AuditEvent.entity_type == "project", AuditEvent.entity_id == project_id),
+                    and_(
+                        AuditEvent.entity_type == "progress_snapshot",
+                        AuditEvent.entity_id.in_(snapshot_ids),
+                    ),
+                    and_(
+                        AuditEvent.entity_type == "project_health",
+                        AuditEvent.entity_id.in_(health_ids),
+                    ),
+                )
+            )
+        else:
+            if entity_type:
+                statement = statement.where(AuditEvent.entity_type == entity_type)
+            if entity_id.isdigit():
+                statement = statement.where(AuditEvent.entity_id == int(entity_id))
         if params.get("action"):
             statement = statement.where(AuditEvent.action == params["action"])
     else:
@@ -889,26 +915,22 @@ def audit_page(ctx: PageContext = Depends(page_context)) -> Response:
             model.occurred_at < datetime.combine(end + timedelta(days=1), time.min, zone)
         )
     page_number = safe_page_int(params.get("page"))
-    with get_store().sessions() as audit_session:
-        total = audit_session.scalar(select(func.count()).select_from(statement.subquery())) or 0
-        logs = audit_session.scalars(
-            statement.order_by(model.occurred_at.desc(), model.id.desc())
-            .limit(50)
-            .offset((page_number - 1) * 50)
-        ).all()
-        audit_scope_filter = ctx.access.audit_condition(AuditEvent.actor_user_id)
-        entity_types = audit_session.scalars(
-            select(AuditEvent.entity_type)
-            .where(audit_scope_filter)
-            .distinct()
-            .order_by(AuditEvent.entity_type)
-        ).all()
-        actions = audit_session.scalars(
-            select(AuditEvent.action)
-            .where(audit_scope_filter)
-            .distinct()
-            .order_by(AuditEvent.action)
-        ).all()
+    total = ctx.session.scalar(select(func.count()).select_from(statement.subquery())) or 0
+    logs = ctx.session.scalars(
+        statement.order_by(model.occurred_at.desc(), model.id.desc())
+        .limit(50)
+        .offset((page_number - 1) * 50)
+    ).all()
+    audit_scope_filter = ctx.access.audit_condition(AuditEvent.actor_user_id)
+    entity_types = ctx.session.scalars(
+        select(AuditEvent.entity_type)
+        .where(audit_scope_filter)
+        .distinct()
+        .order_by(AuditEvent.entity_type)
+    ).all()
+    actions = ctx.session.scalars(
+        select(AuditEvent.action).where(audit_scope_filter).distinct().order_by(AuditEvent.action)
+    ).all()
     user_stmt = select(User).where(User.is_system.is_(False))
     if ctx.access.scope("audit.view") != "all":
         user_stmt = user_stmt.where(ctx.access.user_condition("audit.view"))
@@ -944,12 +966,18 @@ async def admin_teams(ctx: PageContext = Depends(page_context)) -> Response:
     ctx.access.require("admin.users")
     teams = list(ctx.session.scalars(select(Team).order_by(Team.name)).all())
     users = list(ctx.session.scalars(select(User).order_by(User.display_name)).all())
+    missing_supervisor = [
+        team
+        for team in teams
+        if team.is_active and (team.lead_user_id is None or team.manager_user_id is None)
+    ]
     return render(
         ctx,
         "admin/teams.html",
         {
             "teams": teams,
             "users": users,
+            "missing_supervisor": missing_supervisor,
             "breadcrumbs": [("Administration", "/admin"), ("Teams", None)],
         },
     )
@@ -971,11 +999,15 @@ async def admin_team_create(ctx: PageContext = Depends(form_context)) -> Respons
     manager_user_id = (
         int(form["manager_user_id"]) if str(form.get("manager_user_id") or "").isdigit() else None
     )
+    lead_user_id = (
+        int(form["lead_user_id"]) if str(form.get("lead_user_id") or "").isdigit() else None
+    )
     ctx.session.add(
         Team(
             name=name[:120],
             code=code[:40],
             manager_user_id=manager_user_id,
+            lead_user_id=lead_user_id,
             is_active=True,
         )
     )
@@ -997,6 +1029,10 @@ async def admin_team_edit(team_id: int, ctx: PageContext = Depends(form_context)
     team.manager_user_id = (
         int(form["manager_user_id"]) if str(form.get("manager_user_id") or "").isdigit() else None
     )
+    if "lead_user_id" in form:
+        team.lead_user_id = (
+            int(form["lead_user_id"]) if str(form.get("lead_user_id") or "").isdigit() else None
+        )
     team.is_active = str(form.get("is_active") or "") in {"1", "true", "on", "yes"}
     ctx.session.commit()
     flash(ctx.request, f"Team {team.name} updated.")

@@ -122,6 +122,17 @@ def calculate(
     return health, rules, {key: str(value) for key, value in used.items()}
 
 
+def _rules_json(rules: list[HealthRule]) -> str:
+    """Serialise rules with numeric observed/threshold values (Decimals become floats)."""
+
+    def _default(value: object) -> object:
+        if isinstance(value, Decimal):
+            return float(value)
+        return str(value)
+
+    return json.dumps(rules, default=_default)
+
+
 def active_override(session: Session, project_id: int, as_of: date) -> ProjectHealthHistory | None:
     latest = session.scalar(
         select(ProjectHealthHistory)
@@ -130,6 +141,8 @@ def active_override(session: Session, project_id: int, as_of: date) -> ProjectHe
         .limit(1)
     )
     if latest is None or not latest.is_override:
+        return None
+    if latest.override_expires_on is not None and latest.override_expires_on < as_of:
         return None
     return latest
 
@@ -151,7 +164,7 @@ def assess_health(
         as_of_date=as_of,
         calculated_health=calculated,
         effective_health=calculated,
-        triggered_rules=json.dumps(rules, default=str),
+        triggered_rules=_rules_json(rules),
         thresholds_used=used,
         rule_version=RULE_VERSION,
         trigger_source=trigger_source,
@@ -166,6 +179,21 @@ def assess_health(
         history.effective_health = override.override_health
     previous = project.current_health
     project.current_health = history.effective_health
+    latest_existing = session.scalar(
+        select(ProjectHealthHistory)
+        .where(ProjectHealthHistory.project_id == project.id)
+        .order_by(ProjectHealthHistory.id.desc())
+        .limit(1)
+    )
+    if (
+        latest_existing is not None
+        and not history.is_override
+        and latest_existing.as_of_date == history.as_of_date
+        and latest_existing.effective_health == history.effective_health
+        and latest_existing.calculated_health == history.calculated_health
+        and latest_existing.trigger_source == history.trigger_source
+    ):
+        return latest_existing
     session.add(history)
     session.flush()
     record(
@@ -210,7 +238,7 @@ def override_health(
         as_of_date=today,
         calculated_health=calculated,
         effective_health=health,
-        triggered_rules=json.dumps(rules, default=str),
+        triggered_rules=_rules_json(rules),
         thresholds_used=used,
         rule_version=RULE_VERSION,
         trigger_source="override",

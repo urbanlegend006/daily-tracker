@@ -10,11 +10,11 @@ Single source of truth for assumptions and stakeholder decisions. Referenced by 
 | SD-1 | **Email and password sign-in (interim).** IIS is unavailable, so users sign in with an `@pfizer.com` email and a password stored as an Argon2id hash in `user_credentials`. Users self-register; the Admin activates them. Azure AD may replace this later. The session is kept in a signed, HTTP-only, SameSite=Lax cookie. |
 | SD-2 | Role-based permissions are enforced centrally for the signed-in user. Roles: Automation Engineer, Automation Lead, Automation Manager and Admin. |
 | SD-3 | Administrative and override actions are restricted to the single Admin account. Development has an explicit `admin` / `admin` bootstrap with a forced password change at first sign-in; production has no default password and is bootstrapped by an authorized host operator with a random one-time password. |
-| SD-4 | Every state-changing request is audited with acting user, UTC timestamp, client IP, truncated user agent and correlation ID in `audit_events` (SQLite audit store); request activity is kept 30 days, then archived to a file. |
+| SD-4 | Every state-changing request is audited with acting user, UTC timestamp, client IP, truncated user agent and correlation ID in `audit_events` (application database); request activity is kept 30 days, then archived to a file. |
 | SD-5 | Teammates reach the app over plain HTTP on the corporate network (no certificate available); Uvicorn binds to the host's corporate address. Accepted for development only. |
 | SD-6 | Activity on a project the engineer is not assigned to: **warn, allow save, flag**; a Lead/Manager/Admin must confirm the flag when reviewing the entry. |
 | SD-7 | **Git is used for source control only.** No Git commands, hooks or Git-dependent features are required at runtime. The application is distributed as a folder copy or ZIP archive. |
-| SD-8 | Daily database backup scheduled with Windows Task Scheduler (`python -m app.cli backup`, producing `.db` + SQLite audit snapshot) plus manual backup/restore commands and an Administration → Backups page. An in-application scheduler was not added. |
+| SD-8 | Daily database backup scheduled with Windows Task Scheduler (`python -m app.cli backup`, producing one `.db` snapshot) plus manual backup/restore commands and an Administration → Backups page. An in-application scheduler was not added. |
 | SD-9 | Code and database live in the installation folder (outside OneDrive). |
 | SD-10 | Design (Phases 0–1) is reviewed by the stakeholder before implementation. |
 | SD-11 | Exactly one Admin account has override and administration permissions. |
@@ -25,7 +25,7 @@ Single source of truth for assumptions and stakeholder decisions. Referenced by 
 |---|---|
 | A-1 | Host OS is Windows 10/11 (currently an Amazon WorkSpaces VDI); Python 3.12+ (3.13 installed). IIS is not available. Node.js is not required. |
 | A-2 | PyPI and the npm registry (for one-time download of vendored front-end assets) are reachable during installation only. |
-| A-3 | SQLite ≥ 3.35 (bundled with Python 3.12+) is the operational and audit database, with WAL mode, foreign keys, and a 5-second busy timeout enabled. |
+| A-3 | SQLite ≥ 3.35 (bundled with Python 3.12+) is the single application database (operational data and audit history), with WAL mode, foreign keys, and a 5-second busy timeout enabled. |
 | A-4 | One application process (one Uvicorn worker) is the supported deployment until multi-worker behavior is validated. |
 | A-5 | Playwright browser tests use the Playwright Chromium headless build (`python -m playwright install chromium`) and are skipped when Playwright is unavailable. |
 

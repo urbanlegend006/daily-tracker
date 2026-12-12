@@ -50,7 +50,6 @@ def visual_server(visual_database: Path) -> Iterator[str]:
     environment = {
         **os.environ,
         "DATABASE_PATH": str(visual_database),
-        "AUDIT_DATABASE_PATH": str(visual_database),
         "ARCHIVE_DIR": str(visual_database.with_name("archive")),
         "BACKUP_DIR": str(visual_database.with_name("backups")),
         "APP_ENV": "development",

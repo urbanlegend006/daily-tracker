@@ -95,9 +95,10 @@ def test_open_entry_editing_comments_and_history(env: Env) -> None:
         entry_id = entry.id
         work_id = entry.works[0].id
 
-    # Submitted entry can be edited without Admin/Lead approval
-    edit_page = env.client.get(f"/entries/{entry_id}/edit")
-    assert edit_page.status_code == 200
+    # A submitted entry is read-only: the edit page redirects to the detail view.
+    edit_page = env.client.get(f"/entries/{entry_id}/edit", follow_redirects=False)
+    assert edit_page.status_code == 303
+    assert edit_page.headers["location"].endswith(f"/entries/{entry_id}")
 
     # Peer engineer cannot view another engineer's entry; team lead can view, comment, and reply
     env.login("engineer2")

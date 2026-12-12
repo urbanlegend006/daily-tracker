@@ -84,9 +84,31 @@ def evaluate_project_health(
     failure_rate_minimum_executed: int = 20,
     effort_variance_threshold_pct: Decimal = Decimal(20),
     forecast_red_grace_days: int = 14,
+    on_hold: bool = False,
+    actual_end_date: date | None = None,
 ) -> tuple[str, list[HealthRule]]:
     if project_status in {"pending", "proposed", "archived"}:
         return "not_assessed", []
+    if actual_end_date is not None:
+        return "green", [
+            {
+                "code": "H-COMPLETED",
+                "level": "green",
+                "message": "Project completed.",
+                "observed": str(actual_end_date),
+                "threshold": "actual_end_date",
+            }
+        ]
+    if on_hold:
+        return "amber", [
+            {
+                "code": "H-ON-HOLD",
+                "level": "amber",
+                "message": "Project is currently on hold.",
+                "observed": "on_hold",
+                "threshold": "active",
+            }
+        ]
     if planned_end_date is None or not has_snapshot:
         return "not_assessed", []
 

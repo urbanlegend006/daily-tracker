@@ -28,11 +28,14 @@
     <div class="col-6 col-md-3 col-xl-2"><label class="form-label small" for="s-{{ name }}">{{ title }}</label><select class="form-select form-select-sm" id="s-{{ name }}" name="{{ name }}"><option value="">Any</option><option value="yes" {% if q.get(name) == 'yes' %}selected{% endif %}>Yes</option><option value="no" {% if q.get(name) == 'no' %}selected{% endif %}>No</option></select></div>
     {% endfor %}
     <div class="col-6 col-md-3 col-xl-2"><label class="form-label small" for="s-size">Page size</label><select class="form-select form-select-sm" id="s-size" name="page_size">{% for size in [10, 25, 50, 100] %}<option value="{{ size }}" {% if filters.page_size == size %}selected{% endif %}>{{ size }}</option>{% endfor %}</select></div>
+    <div class="col-12 col-md-4"><label class="form-label small" for="s-q">Keyword</label><input class="form-control form-control-sm" id="s-q" name="q" value="{{ query.get('q', '') }}" placeholder="Search task title or notes"></div>
   </div>
   <input type="hidden" name="sort" value="{{ filters.sort }}">
   <div class="d-flex flex-wrap gap-2 mt-3">
     <button class="btn btn-primary" type="submit"><i class="bi bi-search" aria-hidden="true"></i> Search</button>
     <a class="btn btn-outline-secondary" href="/search/activity">Clear filters</a>
+    <button class="btn btn-outline-primary" type="button" id="save-search-preset" onclick="localStorage.setItem('dt-saved-search', location.search); this.textContent='Filter saved!';"><i class="bi bi-bookmark" aria-hidden="true"></i> Save filter</button>
+    <button class="btn btn-outline-secondary" type="button" onclick="const q=localStorage.getItem('dt-saved-search'); if(q) location.href='/search/activity'+q;">Load saved</button>
   </div>
 </form>
 <div id="results">{% include "partials/activity_results.html" %}</div>

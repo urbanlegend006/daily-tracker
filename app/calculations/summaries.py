@@ -99,16 +99,19 @@ class TeamSummaryInput:
 
 def team_summary(data: TeamSummaryInput) -> str:
     when = format_long_date(data.work_date)
-    sentences = [
-        f"{data.submitted} of {data.expected} expected daily "
-        f"{plural(data.expected, 'entry has', 'entries have')} been submitted for {when}."
-    ]
+    if data.expected == 0:
+        sentences = [f"No daily entries were expected for {when}."]
+    else:
+        sentences = [
+            f"{data.submitted} of {data.expected} expected daily "
+            f"{plural(data.expected, 'entry has', 'entries have')} been submitted for {when}."
+        ]
     if data.missing:
         sentences.append(
             f"{number_word(data.missing, capitalize=True)} "
             f"{plural(data.missing, 'engineer has', 'engineers have')} not recorded an entry."
         )
-    else:
+    elif data.expected:
         sentences.append("No entries are missing.")
     if data.over_capacity_entries:
         sentences.append(

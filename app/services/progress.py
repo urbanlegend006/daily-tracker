@@ -270,6 +270,8 @@ def active_override(
     )
     if latest is None:
         return None
+    if latest.override_review_date is not None and latest.override_review_date < as_of:
+        return None
     return latest
 
 

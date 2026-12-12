@@ -710,19 +710,16 @@ def team(session: Session, access: Access, filters: TeamFilters) -> dict[str, An
     available = sum(entry.calc_available_min for entry in reportable)
     productive = sum(entry.calc_productive_min for entry in reportable)
     project_minutes_total = sum(entry.calc_project_min for entry in reportable)
-    if filters.project_id:
-        if not reportable:
-            project_minutes_total = 0
-        else:
-            scoped_statement = (
-                select(func.coalesce(func.sum(ProjectWorkEntry.hours_min), 0))
-                .join(DailyEntry, DailyEntry.id == ProjectWorkEntry.daily_entry_id)
-                .where(
-                    ProjectWorkEntry.project_id == filters.project_id,
-                    DailyEntry.id.in_([entry.id for entry in reportable]),
-                )
+    if filters.project_id and reportable:
+        scoped_statement = (
+            select(func.coalesce(func.sum(ProjectWorkEntry.hours_min), 0))
+            .join(DailyEntry, DailyEntry.id == ProjectWorkEntry.daily_entry_id)
+            .where(
+                ProjectWorkEntry.project_id == filters.project_id,
+                DailyEntry.id.in_([entry.id for entry in reportable]),
             )
-            project_minutes_total = int(session.scalar(scoped_statement) or 0)
+        )
+        project_minutes_total = int(session.scalar(scoped_statement) or 0)
     nonproject_minutes_total = sum(entry.calc_non_project_min for entry in reportable)
     over = [
         entry for entry in reportable if entry.calc_total_recorded_min > entry.calc_available_min

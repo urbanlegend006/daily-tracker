@@ -66,11 +66,15 @@ created locally.
    scripts\run.bat
    ```
 
+   If PowerShell blocks the `.ps1` scripts (execution policy), use `scripts\run.bat`. It runs the same launcher with
+   `-ExecutionPolicy Bypass` for that process only; the system policy is not changed.
+
    `run.ps1`/`run.bat` also performs setup automatically when the virtual environment or database is missing, so a
    fresh checkout can often be started with just this command.
 
 5. Open http://127.0.0.1:8000 in a browser. The first development database initializes the Admin account as
-   **admin / admin**; change the password at first sign-in.
+   **admin / admin**. Development does not force a password change at first sign-in; change it under **Change password**.
+   Production always requires a one-time password change (this exemption applies only when `APP_ENV=development`).
 
 6. Stop the app with `Ctrl+C` in the terminal.
 
@@ -151,7 +155,7 @@ scripts\setup.bat -PrepareOnly
 If `.env` does not exist, setup copies `.env.example`. Edit `.env` and set:
 
 - A unique `SESSION_SECRET` of at least 32 random bytes.
-- `DATABASE_PATH` (normally `./data.db`) and `AUDIT_DATABASE_PATH` (normally `./audit.db`).
+- `DATABASE_PATH` (normally `./data.db`). Audit history is kept in this same database.
 
 `.env` is local configuration and must not be committed.
 
@@ -200,7 +204,7 @@ The launcher:
 6. Starts the app with `scripts\run.ps1`.
 
 The clean database contains **no demo users, projects, daily entries, RAID items or activity**.
-Sign in with `admin` / `admin`; you will be required to change the password at first sign-in.
+Sign in with `admin` / `admin`. Development does not force a password change; change it under **Change password**.
 
 The script asks for confirmation before deleting anything. It also refuses to stop a process on the
 port unless that process looks like this app's Uvicorn server.
@@ -248,7 +252,6 @@ restricts which addresses the app accepts.
 |---|---|---|
 | `APP_ENV` | `development` | `production` enforces a strong `SESSION_SECRET`, secure cookies, and restricts a one-time Admin password to login/password-change until replaced |
 | `DATABASE_PATH` | `./data.db` | SQLite operational database path |
-| `AUDIT_DATABASE_PATH` | `./audit.db` | Local SQLite audit database path |
 | `BACKUP_DIR`, `BACKUP_RETENTION_DAYS` | `./backups`, `30` | Backup location and pruning |
 | `ARCHIVE_DIR`, `ACTIVITY_RETENTION_DAYS` | `./archive`, `30` | Where old request activity is exported before removal, and how many days to keep |
 | `ALLOWED_EMAIL_DOMAIN` | `pfizer.com` | Only addresses in this domain can register or sign in |
@@ -281,7 +284,7 @@ Business thresholds (capacity, health, risk bands, report limits) are edited in 
 - Passwords are stored only as salted Argon2id hashes in the `user_credentials` table of the operational database. Sign-in is
   isolated in `app/auth` so that Azure AD can replace it in a later release.
 
-Changes, sign-ins and request activity are recorded in `audit_events` and `request_logs` inside `AUDIT_DATABASE_PATH`
+Changes, sign-ins and request activity are recorded in `audit_events` and `request_logs` inside the application database (`DATABASE_PATH`)
 and shown under **Audit History** (*Changes* and *Activity log* tabs). Static assets and `/health` are excluded from
 request activity. Request activity older than 30 days is exported to `ARCHIVE_DIR` and removed daily; change history is
 kept permanently.
@@ -369,8 +372,15 @@ that installed browser.
 .\.venv\Scripts\python.exe -m app.cli restore .\backups\daily-tracker_YYYYMMDD_HHMMSS.db --yes
 ```
 
-Stop the application before restoring. `backup` uses SQLite's online backup API to create
-`daily-tracker_YYYYMMDD_HHMMSS.db` alongside a matching `daily-tracker-audit_*.db` snapshot, and `restore` merges
+Stop the application before restoring.
+
+Installations that still have a retired `audit.db` file (from before audit history moved into the application
+database) merge it once, then delete it. The command is safe to re-run:
+
+```text
+.\.venv\Scripts\python.exe -m app.cli import-legacy-audit .\audit.db
+``` `backup` uses SQLite's online backup API to create
+`daily-tracker_YYYYMMDD_HHMMSS.db`, which includes all audit history. `restore` merges
 audit records by event UID so append-only history is preserved. Schedule `app.cli backup` daily with Windows Task
 Scheduler.
 
@@ -394,7 +404,7 @@ deployment topology.
 | Admin password lost | Run `reset-admin-password` on the host and sign in with the printed temporary password. |
 | "The page expired" | Reload the page and submit again. |
 | Colleagues can't open the app | See [Reaching the app from other VDIs](#reaching-the-app-from-other-vdis). |
-| `database is locked` | Stop other processes using the operational or audit `.db` file and retry. |
+| `database is locked` | Stop other processes using the `.db` file and retry. |
 | Browser tests skipped | Install Playwright and Chromium (see above). |
 
 ## Known limitations

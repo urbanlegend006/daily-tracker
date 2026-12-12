@@ -12,8 +12,6 @@ from fastapi.testclient import TestClient
 from sqlalchemy import Engine, select
 from sqlalchemy.orm import Session, sessionmaker
 
-from app import audit_store
-from app.audit_store import AuditStore
 from app.auth import passwords
 from app.cli import initialize_database
 from app.database import build_engine, get_session
@@ -65,7 +63,6 @@ class Env:
     sessions: sessionmaker[Session]
     engine: Engine
     path: Path
-    audit: AuditStore
     user_id_signed_in: int | None = field(default=None)
 
     def session(self) -> Session:
@@ -133,25 +130,11 @@ def csrf(html: str) -> str:
     return match.group(1)
 
 
-@pytest.fixture(autouse=True)
-def audit(tmp_path: Path) -> Iterator[AuditStore]:
-    """Keep request logging for tests without a database away from the configured data.db."""
-    store = AuditStore(tmp_path / "unused-audit.db")
-    previous = audit_store.set_store(store)
-    try:
-        yield store
-    finally:
-        audit_store.set_store(previous)
-        store.dispose()
-
-
 def _make_env(source: Path, tmp_path: Path) -> Iterator[Env]:
     path = tmp_path / "test.db"
     shutil.copy(source, path)
     engine = build_engine(f"sqlite:///{path.as_posix()}")
     sessions = sessionmaker(bind=engine, autoflush=False, expire_on_commit=False)
-    store = AuditStore(path)
-    previous_store = audit_store.set_store(store)
 
     def override() -> Iterator[Session]:
         with sessions() as session:
@@ -160,19 +143,17 @@ def _make_env(source: Path, tmp_path: Path) -> Iterator[Env]:
     app.dependency_overrides[get_session] = override
     try:
         with TestClient(app, client=("127.0.0.1", 50000)) as client:
-            yield Env(client, sessions, engine, path, store)
+            yield Env(client, sessions, engine, path)
     finally:
         app.dependency_overrides.pop(get_session, None)
-        audit_store.set_store(previous_store)
-        store.dispose()
         engine.dispose()
 
 
 @pytest.fixture
-def env(template_db: Path, tmp_path: Path, audit: AuditStore) -> Iterator[Env]:
+def env(template_db: Path, tmp_path: Path) -> Iterator[Env]:
     yield from _make_env(template_db, tmp_path)
 
 
 @pytest.fixture
-def clean_env(clean_template_db: Path, tmp_path: Path, audit: AuditStore) -> Iterator[Env]:
+def clean_env(clean_template_db: Path, tmp_path: Path) -> Iterator[Env]:
     yield from _make_env(clean_template_db, tmp_path)

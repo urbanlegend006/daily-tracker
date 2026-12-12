@@ -12,7 +12,6 @@ class Settings(BaseSettings):
     app_host: str = "127.0.0.1"
     app_port: int = 8000
     database_path: Path = Path("data.db")
-    audit_database_path: Path = Path("audit.db")
     backup_dir: Path = Path("backups")
     backup_retention_days: int = 30
     display_timezone: str = "Asia/Kolkata"

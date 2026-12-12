@@ -16,12 +16,11 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session, sessionmaker
 
 from app import cli
-from app.audit_store import AuditStore
 from app.auth import passwords
 from app.config import Settings
 from app.database import build_engine, write_intent
 from app.domain.errors import DomainError
-from app.models import RequestLog, Team, User
+from app.models import AuditEvent, RequestLog, Team, User
 from app.services.seed import seed_defaults, seed_samples
 
 
@@ -30,9 +29,7 @@ class CliEnv:
     settings: Settings
     engine: Any
     sessions: sessionmaker[Session]
-    store: AuditStore
     data: Path
-    audit: Path
     paths: Path
 
 
@@ -40,17 +37,14 @@ class CliEnv:
 def cli_env(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> CliEnv:
     paths = tmp_path / "workspace"
     data = paths / "data.db"
-    audit = paths / "audit.db"
     data.parent.mkdir(parents=True, exist_ok=True)
     cli.initialize_database(data)
     engine = build_engine(f"sqlite:///{data.as_posix()}")
     sessions = sessionmaker(bind=engine, autoflush=False, expire_on_commit=False)
-    store = AuditStore(audit)
     settings = Settings(
         _env_file=None,
         app_env="development",
         database_path=data,
-        audit_database_path=audit,
         backup_dir=paths / "backups",
         archive_dir=paths / "archive",
         backup_retention_days=30,
@@ -58,17 +52,15 @@ def cli_env(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> CliEnv:
     monkeypatch.setattr(cli, "get_settings", lambda: settings)
     monkeypatch.setattr(cli, "engine", engine)
     monkeypatch.setattr(cli, "SessionLocal", sessions)
-    monkeypatch.setattr(cli, "get_store", lambda: store)
 
     with write_intent(), sessions() as session:
         seed_defaults(session)
         session.commit()
 
-    env = CliEnv(settings, engine, sessions, store, data, audit, paths)
+    env = CliEnv(settings, engine, sessions, data, paths)
     try:
         yield env
     finally:
-        store.dispose()
         engine.dispose()
 
 
@@ -315,7 +307,7 @@ def test_backup_verify_and_companion_path(cli_env: CliEnv) -> None:
     cli.verify_backup(backup)
     companion = cli._audit_companion_path(backup)
     assert companion.name.startswith("daily-tracker-audit_")
-    assert companion.is_file()
+    assert not companion.exists()
 
     missing = cli_env.paths / "missing.db"
     with pytest.raises(FileNotFoundError):
@@ -487,17 +479,69 @@ def test_exit_code_and_main_exception_branches(cli_env: CliEnv, monkeypatch) -> 
     assert cli.main([]) == 1
 
 
-def test_initialize_audit_database_logs_imported_rows(cli_env: CliEnv, monkeypatch, capsys) -> None:
-    from types import SimpleNamespace
+def test_warn_retired_audit_file_flags_a_leftover_audit_db(tmp_path: Path, caplog) -> None:
+    database = tmp_path / "data.db"
+    cli.warn_retired_audit_file(database)
+    assert "Retired audit file" not in caplog.text
 
-    settings = SimpleNamespace(
-        database_path=Path("source.db"), audit_database_path=Path("audit.db")
-    )
-    store = SimpleNamespace(path=Path("audit.db"), ensure_schema=lambda: None)
-    monkeypatch.setattr(cli, "get_settings", lambda: settings)
-    monkeypatch.setattr(cli, "get_store", lambda: store)
-    monkeypatch.setattr(cli, "import_sqlite_audit_history", lambda *_args: 2)
-    cli.initialize_audit_database()
+    (tmp_path / "audit.db").write_bytes(b"")
+    cli.warn_retired_audit_file(database)
+    assert "Retired audit file" in caplog.text
+    assert "import-legacy-audit" in caplog.text
+
+
+def test_warn_retired_audit_file_ignores_the_database_itself(tmp_path: Path, caplog) -> None:
+    database = tmp_path / "audit.db"
+    database.write_bytes(b"")
+    cli.warn_retired_audit_file(database)
+    assert "Retired audit file" not in caplog.text
+
+
+def test_import_legacy_audit_command_merges_and_checks_file(
+    cli_env: CliEnv, tmp_path: Path, capsys
+) -> None:
+    assert _run("import-legacy-audit", str(tmp_path / "missing-audit.db")) == 2
+    assert "Audit file not found" in capsys.readouterr().out
+
+    legacy = tmp_path / "legacy-audit.db"
+    with sqlite3.connect(legacy) as connection:
+        connection.execute(
+            "CREATE TABLE audit_events (id INTEGER PRIMARY KEY, event_uid TEXT, occurred_at TEXT, "
+            "actor_user_id INTEGER, actor_name TEXT, actor_role TEXT, entity_type TEXT, "
+            "entity_id INTEGER, action TEXT, changed_fields TEXT, previous_values TEXT, "
+            "new_values TEXT, reason TEXT, correlation_id TEXT, client_ip TEXT, user_agent TEXT, "
+            "authenticated_windows_principal TEXT, legacy_id INTEGER)"
+        )
+        connection.execute(
+            "INSERT INTO audit_events "
+            "(event_uid, occurred_at, entity_type, action, correlation_id) "
+            "VALUES ('cli-uid', '2026-06-01T10:00:00', 'project', 'create', 'corr')"
+        )
+    assert _run("import-legacy-audit", str(legacy)) == 0
+    assert "Imported 1 audit record" in capsys.readouterr().out
+    assert _run("import-legacy-audit", str(legacy)) == 0
+    assert "Imported 0 audit record" in capsys.readouterr().out
+
+
+def test_restore_merges_the_companion_audit_file_of_an_old_backup(cli_env: CliEnv) -> None:
+    backup = cli.create_backup("with-companion")
+    companion = cli._audit_companion_path(backup)
+    with sqlite3.connect(companion) as connection:
+        connection.execute(
+            "CREATE TABLE audit_events (id INTEGER PRIMARY KEY, event_uid TEXT, occurred_at TEXT, "
+            "entity_type TEXT, action TEXT, correlation_id TEXT)"
+        )
+        connection.execute(
+            "INSERT INTO audit_events "
+            "(event_uid, occurred_at, entity_type, action, correlation_id) "
+            "VALUES ('companion-uid', '2026-06-03T10:00:00', 'project', 'create', 'corr-companion')"
+        )
+    cli.restore_backup(backup)
+    with cli_env.sessions() as session:
+        assert (
+            session.scalar(select(AuditEvent.id).where(AuditEvent.event_uid == "companion-uid"))
+            is not None
+        )
 
 
 def test_create_backup_rejects_duplicate_timestamp(cli_env: CliEnv, monkeypatch) -> None:

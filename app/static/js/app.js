@@ -110,14 +110,59 @@
     }, 6000);
   });
 
+  function showFieldError(field, message) {
+    field.classList.add("is-invalid");
+    const id = `${field.id}-client-error`;
+    let hint = document.getElementById(id);
+    if (!hint) {
+      hint = document.createElement("div");
+      hint.id = id;
+      hint.className = "invalid-feedback";
+      field.after(hint);
+    }
+    hint.textContent = message;
+    field.focus();
+  }
+
+  function reasonMissing(trigger) {
+    const fieldId = trigger.dataset.validateField;
+    const minLength = Number(trigger.dataset.validateMinlength || 0);
+    if (!fieldId || !minLength) return false;
+    const field = document.getElementById(fieldId);
+    if (!field || field.value.trim().length >= minLength) return false;
+    showFieldError(field, `Enter at least ${minLength} characters before continuing.`);
+    return true;
+  }
+
   // Confirmation dialogs for consequential actions: <button data-confirm="...">.
   document.addEventListener("click", (event) => {
-    const trigger = event.target.closest("[data-confirm]");
-    if (trigger && !window.confirm(trigger.dataset.confirm)) {
+    const trigger = event.target.closest("[data-confirm], [data-validate-field]");
+    if (!trigger) return;
+    // Validate the form first so errors appear inline instead of after confirming.
+    if (trigger.form && !trigger.form.checkValidity()) {
+      trigger.form.reportValidity();
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      return;
+    }
+    if (reasonMissing(trigger)) {
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      return;
+    }
+    if (trigger.dataset.confirm && !window.confirm(trigger.dataset.confirm)) {
       event.preventDefault();
       event.stopImmediatePropagation();
     }
   }, true);
+
+  document.addEventListener("input", (event) => {
+    if (event.target.classList && event.target.classList.contains("is-invalid")) {
+      event.target.classList.remove("is-invalid");
+      const hint = document.getElementById(`${event.target.id}-client-error`);
+      if (hint) hint.remove();
+    }
+  });
 
   // Unsaved-change warning for forms marked data-dirty-warning.
   let dirty = false;

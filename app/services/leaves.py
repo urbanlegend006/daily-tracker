@@ -9,7 +9,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.domain.errors import DomainError
-from app.models import LeavePlan, NonWorkingDay, Team, User, UserTeamAssignment
+from app.models import LeavePlan, NonWorkingDay, Role, Team, User, UserTeamAssignment
 from app.services import app_settings
 from app.services.audit import record
 
@@ -201,7 +201,11 @@ def team_leave_matrix(
     working_weekdays = set(cfg.working_weekdays)
     holidays = holiday_dates(session, start, end)
 
-    user_stmt = select(User).where(User.is_active.is_(True), User.is_system.is_(False))
+    user_stmt = select(User).where(
+        User.is_active.is_(True),
+        User.is_system.is_(False),
+        ~User.roles.any(Role.code == "admin"),
+    )
     if team_id:
         user_stmt = user_stmt.join(
             UserTeamAssignment,
@@ -266,7 +270,11 @@ def team_leave_matrix(
     all_users = list(
         session.scalars(
             select(User)
-            .where(User.is_active.is_(True), User.is_system.is_(False))
+            .where(
+                User.is_active.is_(True),
+                User.is_system.is_(False),
+                ~User.roles.any(Role.code == "admin"),
+            )
             .order_by(User.display_name)
         ).all()
     )

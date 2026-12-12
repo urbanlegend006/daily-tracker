@@ -4,7 +4,7 @@ This runbook covers the supported production topology for Daily Tracker:
 
 - Windows 10/11 or Windows Server.
 - One Uvicorn process (one worker).
-- SQLite operational database plus SQLite audit database.
+- One SQLite database for operational data and audit history.
 - Direct HTTP today; HTTPS is required before wider production use.
 - **NSSM** as the primary Windows service manager.
 - **Windows Task Scheduler** as the fallback.
@@ -172,7 +172,6 @@ C:\Apps\daily-tracker\
   app\
   scripts\
   data.db
-  audit.db
   backups\
   archive\
   logs\
@@ -185,7 +184,7 @@ Recommended permissions:
 |---|---|---|
 | Application code | Read & execute | Full control |
 | `.venv` | Read & execute | Full control |
-| `data.db`, `audit.db` | Read/write | Full control |
+| `data.db` | Read/write | Full control |
 | `backups\` | Read/write | Full control |
 | `archive\` | Read/write | Full control |
 | `logs\` | Read/write | Full control |
@@ -202,7 +201,6 @@ APP_ENV=production
 APP_HOST=10.x.x.x
 APP_PORT=8000
 DATABASE_PATH=./data.db
-AUDIT_DATABASE_PATH=./audit.db
 BACKUP_DIR=./backups
 ARCHIVE_DIR=./archive
 BACKUP_RETENTION_DAYS=30
@@ -221,8 +219,7 @@ Important settings:
 | `APP_HOST` | Use the specific corporate interface IP |
 | `APP_PORT` | Use the port approved for the service |
 | `SESSION_SECRET` | Unique, random, at least 32 bytes; never commit |
-| `DATABASE_PATH` | Operational SQLite file |
-| `AUDIT_DATABASE_PATH` | Audit SQLite file |
+| `DATABASE_PATH` | SQLite file holding operational data and audit history |
 | `BACKUP_DIR` | Writable backup folder |
 | `ARCHIVE_DIR` | Writable archive folder |
 | `BACKUP_RETENTION_DAYS` | Match the backup policy |
@@ -472,7 +469,7 @@ Schedule a daily backup with Task Scheduler, running as the service account:
 - Arguments: `-m app.cli backup`
 - Start in: `C:\Apps\daily-tracker`
 
-The command writes the operational database and the matching audit database snapshot to
+The command writes a snapshot of the application database (which includes all audit history) to
 `BACKUP_DIR`. Old files are pruned according to `BACKUP_RETENTION_DAYS`.
 
 Manual backup:
@@ -556,8 +553,8 @@ AppRotateFiles = 1
 AppRotateBytes = 10485760
 ```
 
-so logs rotate at 10 MB. The audit history is separate from these files: it is stored in `audit.db`
-and shown in the app under **Audit History**.
+so logs rotate at 10 MB. Audit history is stored in the application database and shown in the app under
+**Audit History**; it is not written to these log files.
 
 Useful commands:
 
@@ -569,7 +566,7 @@ Get-Content C:\ProgramData\DailyTracker\logs\daily-tracker.out.log -Tail 100
 
 Also monitor:
 
-- Disk space for `data.db`, `data.db-wal`, `audit.db`, `audit.db-wal`, `backups\`, `archive\` and
+- Disk space for `data.db`, `data.db-wal`, `backups\`, `archive\` and
   `logs\`.
 - Windows Event Viewer for service start/stop failures.
 - Never log passwords, session cookies or one-time passwords.

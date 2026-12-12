@@ -5,9 +5,9 @@ from typing import Any
 
 from sqlalchemy import func, select
 
-from app.audit_store import AuditEvent
 from app.models import (
     ActivityType,
+    AuditEvent,
     DailyEntry,
     FailureFollowUp,
     Project,
@@ -130,7 +130,7 @@ def test_draft_with_multiple_projects_and_separate_metric_groups(env: Env) -> No
         ).all()
         assert sorted(m.testing_category_id for m in p2_metrics) == sorted([ids["ui"], ids["api"]])
         entry_id = entry.id
-    with env.audit.session() as audit:
+    with env.session() as audit:
         assert (
             audit.scalar(
                 select(AuditEvent.id).where(

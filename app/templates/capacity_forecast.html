@@ -1,0 +1,43 @@
+{% extends "base.html" %}
+{% block title %}Portfolio Roadmap &amp; Capacity Forecast{% endblock %}
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-3">
+  <div>
+    <span class="text-eyebrow">Portfolio</span>
+    <h1 class="h2 mb-1">Roadmap &amp; Capacity Forecast</h1>
+    <p class="text-secondary small mb-0">Active projects, target dates, and planned capacity vs effort baselines.</p>
+  </div>
+  <a class="btn btn-sm btn-outline-secondary" href="/capacity">Current capacity</a>
+</div>
+
+<section class="card shadow-sm">
+  <div class="table-responsive">
+    <table class="table table-sm table-hover align-middle mb-0">
+      <thead>
+        <tr>
+          <th scope="col">Project</th>
+          <th scope="col">Start</th>
+          <th scope="col">Planned end</th>
+          <th scope="col" class="num">Planned capacity (h)</th>
+          <th scope="col" class="num">Planned effort (h)</th>
+          <th scope="col">Health</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for p in projects %}
+        <tr>
+          <td><a class="fw-semibold" href="/projects/{{ p.id }}">{{ p.code }}</a> — {{ p.name }}</td>
+          <td class="text-nowrap">{{ p.start_date|date }}</td>
+          <td class="text-nowrap">{{ p.planned_end_date|date }}</td>
+          <td class="num">{{ p.planned_capacity_min|hours }}</td>
+          <td class="num">{{ p.planned_effort_min|hours }}</td>
+          <td class="text-nowrap">{{ p.current_health|replace('_', ' ')|capitalize }}</td>
+        </tr>
+        {% else %}
+        <tr><td colspan="6" class="text-secondary text-center py-3">No active projects found.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+{% endblock %}

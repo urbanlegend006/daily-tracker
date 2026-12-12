@@ -32,7 +32,7 @@
       </details>
     </div>
   </div>
-  <a class="btn btn-sm btn-primary attention-action" href="/entries">Review entries</a>
+  <a class="btn btn-sm btn-primary attention-action" href="/search/activity?status=submitted">Review entries</a>
 </section>
 {% endif %}
 {% if team %}
@@ -54,10 +54,10 @@
   <div class="dashboard-note mb-3" role="status">
     <i class="bi bi-info-circle text-primary" aria-hidden="true"></i>
     <div class="flex-grow-1">
-      <div class="fw-semibold">Admin account has no personal entries</div>
-      <div class="small text-secondary">Team capacity, submission and project data are available in the Team and projects section below.</div>
+      <div class="fw-semibold">Admin account has no personal entries in this range</div>
+      <div class="small text-secondary">Team capacity, submission and project data are available in the Team &amp; Portfolio tab.</div>
     </div>
-    <a class="btn btn-sm btn-outline-primary text-nowrap" href="#team-heading">View team data</a>
+    <a class="btn btn-sm btn-outline-primary text-nowrap" href="#team-heading" onclick="document.querySelector('[data-bs-target=\'#team-pane\']')?.click()">View team data</a>
   </div>
   {% endif %}
   <div class="row g-3">

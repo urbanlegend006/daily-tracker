@@ -178,10 +178,10 @@
             <div class="form-text" id="review-help">Required (10+ characters) to return, unlock or comment.</div></div>
           <div class="d-flex flex-wrap gap-2">
             {% if 'review' in actions %}<button class="btn btn-success" name="action" value="review"><i class="bi bi-check2-circle" aria-hidden="true"></i> Mark reviewed</button>{% endif %}
-            {% if 'return' in actions %}<button class="btn btn-outline-danger" name="action" value="return" data-confirm="Return this entry to the engineer?"><i class="bi bi-arrow-return-left" aria-hidden="true"></i> Return</button>{% endif %}
+            {% if 'return' in actions %}<button class="btn btn-outline-danger" name="action" value="return" data-confirm="Return this entry to the engineer?" data-validate-field="review-reason" data-validate-minlength="10"><i class="bi bi-arrow-return-left" aria-hidden="true"></i> Return</button>{% endif %}
             {% if 'lock' in actions %}<button class="btn btn-outline-primary" name="action" value="lock" data-confirm="Lock this reviewed entry?"><i class="bi bi-lock" aria-hidden="true"></i> Lock</button>{% endif %}
-            {% if 'unlock' in actions %}<button class="btn btn-warning" name="action" value="unlock" data-confirm="Unlock and return this entry?"><i class="bi bi-unlock" aria-hidden="true"></i> Unlock and return</button>{% endif %}
-            {% if 'comment' in actions %}<button class="btn btn-outline-secondary" name="action" value="comment"><i class="bi bi-chat-left-text" aria-hidden="true"></i> Add comment</button>{% endif %}
+            {% if 'unlock' in actions %}<button class="btn btn-warning" name="action" value="unlock" data-confirm="Unlock and return this entry?" data-validate-field="review-reason" data-validate-minlength="10"><i class="bi bi-unlock" aria-hidden="true"></i> Unlock and return</button>{% endif %}
+            {% if 'comment' in actions %}<button class="btn btn-outline-secondary" name="action" value="comment" data-validate-field="review-reason" data-validate-minlength="10"><i class="bi bi-chat-left-text" aria-hidden="true"></i> Add comment</button>{% endif %}
           </div>
         </form>
       </div>

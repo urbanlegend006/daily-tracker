@@ -41,6 +41,7 @@ env.filters["date"] = formatting.fmt_date
 env.filters["datetime"] = formatting.fmt_datetime
 env.filters["text"] = formatting.text
 env.filters["number"] = formatting.number
+env.filters["health_rule_value"] = formatting.health_rule_value
 env.filters["audit_value"] = formatting.audit_value
 env.globals["label"] = choices.label
 env.globals["choices"] = choices

@@ -353,6 +353,8 @@ def notify_raid(
                 if uid is not None:
                     recipients.append(uid)
     verb = "logged" if created else f"updated ({getattr(item, 'status', 'open')})"
+    item_title = _truncate(getattr(item, "title", ""), 60)
+    headline = f"{actor.display_name} {verb} {prefix.lower()}"
     return notify_users(
         session,
         recipients=recipients,
@@ -360,7 +362,7 @@ def notify_raid(
         category="raid",
         entity_type=entity_type,
         entity_id=item.id,
-        title=f"{actor.display_name} {verb} {prefix.lower()}",
+        title=f"{headline}: {item_title}" if item_title else headline,
         summary=getattr(item, "title", ""),
         link_url=f"/raid/{slug}/{item.id}",
     )
