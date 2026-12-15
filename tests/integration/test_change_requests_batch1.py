@@ -92,7 +92,7 @@ def test_standard_phases_are_seeded_and_locked(env: Env) -> None:
     assert names == list(DEFAULT_PHASES)
     env.login("admin1")
     page = env.client.get(f"/projects/{project}?tab=plan")
-    assert "read-only" in page.text
+    assert f"/projects/{project}/phases/" in page.text
     assert "Deliverables (optional)" in page.text
     assert "Milestones" not in page.text
 

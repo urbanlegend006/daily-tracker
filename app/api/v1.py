@@ -50,6 +50,7 @@ from app.services.audit import record
 from app.services.daily_entries import load_entry, save_entry
 from app.services.entry_transitions import transition_entry
 from app.services.followups import CLOSED_STATUSES, save_followup
+from app.services.lookups import active_job_functions
 from app.services.search import ActivityFilters, search_entries
 from app.utils.timeutil import local_today, utc_now
 
@@ -448,7 +449,7 @@ def create_entry(
     ctx.access.require("entry.create")
     if submit:
         ctx.access.require("entry.submit")
-    payload = parse_entry(body)
+    payload = parse_entry(body, [j.label for j in active_job_functions(ctx.session)])
     team = _team_for(ctx.session, ctx.actor)
     result = save_entry(ctx.session, ctx.request, ctx.actor, team.id, payload, submit=submit)
     ctx.session.commit()
@@ -473,7 +474,7 @@ def update_entry(
         ctx.request,
         ctx.actor,
         entry.team_id,
-        parse_entry(body),
+        parse_entry(body, [j.label for j in active_job_functions(ctx.session)]),
         submit=submit,
         entry=entry,
         allow_non_owner=True,

@@ -2,7 +2,15 @@ from datetime import date
 from decimal import Decimal
 from typing import Any, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator, model_validator
+from pydantic import (
+    BaseModel,
+    ConfigDict,
+    Field,
+    ValidationError,
+    ValidationInfo,
+    field_validator,
+    model_validator,
+)
 
 from app.domain.choices import AUTOMATION_JOB_FUNCTIONS
 from app.domain.errors import DomainError, FieldError
@@ -174,13 +182,11 @@ class DailyEntryInput(BaseModel):
 
     @field_validator("job_function", mode="before")
     @classmethod
-    def _automation_role(cls, value: Any) -> Any:
+    def _automation_role(cls, value: Any, info: ValidationInfo) -> Any:
         text = str(value or "").strip()
-        if text not in AUTOMATION_JOB_FUNCTIONS:
-            raise ValueError(
-                "Choose an automation role: Automation Engineer, Automation Lead, "
-                "or Automation Manager."
-            )
+        allowed = (info.context or {}).get("job_functions") or AUTOMATION_JOB_FUNCTIONS
+        if text not in allowed:
+            raise ValueError("Choose an automation role from the configured job functions.")
         return text
 
     _clean = field_validator("general_notes", "overtime_explanation", mode="before")(_blank_to_none)
@@ -282,8 +288,11 @@ def validation_details(error: ValidationError) -> list[FieldError]:
     return details
 
 
-def parse_entry(data: dict[str, Any]) -> DailyEntryInput:
+def parse_entry(
+    data: dict[str, Any], job_functions: list[str] | tuple[str, ...] | None = None
+) -> DailyEntryInput:
+    context = {"job_functions": list(job_functions)} if job_functions else None
     try:
-        return DailyEntryInput.model_validate(data)
+        return DailyEntryInput.model_validate(data, context=context)
     except ValidationError as error:
         raise DomainError.many(validation_details(error)) from error

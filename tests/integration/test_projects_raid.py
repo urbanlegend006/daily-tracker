@@ -406,6 +406,9 @@ def test_standard_phases_are_read_only(env: Env) -> None:
         f"/projects/{p1.id}/phases/{phase_id}",
         {"name": "Renamed", "sequence": "1", "status": "completed", "progress_pct": "100"},
     )
-    assert update.status_code in {404, 405}
+    assert update.status_code == 303
     with env.sessions() as session:
-        assert session.get(ProjectPhase, phase_id).name == DEFAULT_PHASES[0]
+        phase = session.get(ProjectPhase, phase_id)
+        assert phase is not None
+        assert phase.name == DEFAULT_PHASES[0]
+        assert phase.progress_bp == 10000 and phase.status == "completed"

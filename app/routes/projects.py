@@ -5,6 +5,7 @@ from fastapi import APIRouter, Depends
 from fastapi.responses import Response
 from sqlalchemy import func, or_, select
 
+from app.domain.choices import PHASE_STATUSES, codes
 from app.domain.errors import DomainError
 from app.models import (
     ActionItem,
@@ -16,6 +17,7 @@ from app.models import (
     ProjectAssignment,
     ProjectDeliverable,
     ProjectHealthHistory,
+    ProjectPhase,
     ProjectProgressSnapshot,
     ProjectRequest,
     ProjectStatusHistory,
@@ -49,6 +51,7 @@ from app.services import health as health_service
 from app.services import progress as progress_service
 from app.services import project_requests as request_service
 from app.services import projects as project_service
+from app.services.audit import capture, record
 from app.services.comments_history import list_comments, list_history
 from app.services.progress import DIMENSIONS, MANUAL_DIMENSIONS, configuration_for
 from app.services.project_report import project_report
@@ -561,6 +564,60 @@ async def deliverable_save(
     return await _child_save(ctx, project, "deliverable", item_id, "plan")
 
 
+@router.post("/projects/{project_id}/phases/{phase_id}", name="phase_update")
+async def phase_update(
+    project_id: int, phase_id: int, ctx: PageContext = Depends(form_context)
+) -> Response:
+    ctx.access.require("project.onboard")
+    project = _project(ctx, project_id, "project.onboard")
+    phase = ctx.session.get(ProjectPhase, phase_id)
+    if phase is None or phase.project_id != project.id:
+        raise DomainError("not_found", "Phase not found in this project.", status_code=404)
+    form = form_dict(await ctx.request.form())
+    before = capture(phase, ("status", "progress_bp"))
+    try:
+        if "progress_pct" in form:
+            phase.progress_bp = _pct_to_bp(form.get("progress_pct"), "progress_pct")
+        status = str(form.get("status") or "").strip()
+        if status:
+            if status not in codes(PHASE_STATUSES):
+                raise DomainError("invalid_status", "Choose a valid phase status.", field="status")
+            phase.status = status
+        if "actual_start_date" in form:
+            phase.actual_start_date = parse_date(form.get("actual_start_date"))
+        if "actual_end_date" in form:
+            phase.actual_end_date = parse_date(form.get("actual_end_date"))
+        if (
+            phase.actual_start_date
+            and phase.actual_end_date
+            and phase.actual_end_date < phase.actual_start_date
+        ):
+            raise DomainError(
+                "invalid_dates",
+                "Actual end date must be on or after the actual start date.",
+                field="actual_end_date",
+            )
+        phase.version += 1
+        if capture(phase, ("status", "progress_bp")) != before:
+            record(
+                ctx.session,
+                ctx.request,
+                actor=ctx.actor,
+                entity_type="project_phase",
+                entity_id=phase.id,
+                action="update",
+                previous_values=before,
+                new_values=capture(phase, ("status", "progress_bp")),
+            )
+        ctx.session.commit()
+    except DomainError as error:
+        ctx.session.rollback()
+        flash(ctx.request, error.message, "error")
+        return redirect(f"/projects/{project_id}?tab=plan")
+    flash(ctx.request, f"Phase {phase.name} updated.")
+    return redirect(f"/projects/{project_id}?tab=plan")
+
+
 def _pct_to_bp(value: Any, field: str) -> int:
     try:
         number = Decimal(str(value or "0"))
@@ -678,11 +735,23 @@ def project_requests_page(ctx: PageContext = Depends(page_context)) -> Response:
         ctx,
         "project_requests.html",
         {
-            "requests": request_service.list_requests(ctx.session, ctx.access, mine=True),
+            "requests": _filter_my_requests(
+                request_service.list_requests(ctx.session, ctx.access, mine=True),
+                ctx.request.query_params.get("view", "all"),
+            ),
+            "view": ctx.request.query_params.get("view", "all"),
             "user_names": {u.id: u.display_name for u in _users(ctx)},
             "breadcrumbs": [("Projects", "/projects"), ("Project requests", None)],
         },
     )
+
+
+def _filter_my_requests(requests: list[Any], view: str) -> list[Any]:
+    if view == "pending":
+        return [item for item in requests if item.status == "pending"]
+    if view == "resolved":
+        return [item for item in requests if item.status != "pending"]
+    return requests
 
 
 @router.post("/project-requests", name="project_request_create")

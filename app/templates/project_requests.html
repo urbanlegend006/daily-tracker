@@ -35,7 +35,14 @@
 </section>
 
 <section class="card shadow-sm" aria-labelledby="my-requests-heading">
-  <div class="card-header bg-white"><h2 class="h5 mb-0" id="my-requests-heading">My requests</h2></div>
+  <div class="card-header bg-white d-flex flex-wrap justify-content-between align-items-center gap-2">
+    <h2 class="h5 mb-0" id="my-requests-heading">My requests</h2>
+    <ul class="nav nav-pills" aria-label="My request views">
+      <li class="nav-item"><a class="nav-link py-1{% if view == 'all' %} active{% endif %}" href="/project-requests">All</a></li>
+      <li class="nav-item"><a class="nav-link py-1{% if view == 'pending' %} active{% endif %}" href="/project-requests?view=pending">Pending</a></li>
+      <li class="nav-item"><a class="nav-link py-1{% if view == 'resolved' %} active{% endif %}" href="/project-requests?view=resolved">Resolved</a></li>
+    </ul>
+  </div>
   {% if requests %}
   <div class="table-responsive"><table class="table align-middle mb-0">
     <thead><tr><th scope="col">Project</th><th scope="col">Type</th><th scope="col">Status</th><th scope="col">Decided by</th><th scope="col">Reason</th></tr></thead>
@@ -48,7 +55,7 @@
     </tr>{% endfor %}</tbody>
   </table></div>
   {% else %}
-  <div class="card-body">{{ empty('You have not requested any projects yet.', 'inbox') }}</div>
+  <div class="card-body">{{ empty('No project requests in this view.', 'inbox') }}</div>
   {% endif %}
 </section>
 {% endblock %}

@@ -25,6 +25,7 @@ from app.models import (
     Blocker,
     DailyEntry,
     FailureFollowUp,
+    LeavePlan,
     NonWorkingDay,
     Project,
     ProjectHealthHistory,
@@ -38,7 +39,77 @@ from app.models import (
 from app.permissions.policy import Access
 from app.services import app_settings
 from app.services.progress import REPORTABLE_STATUSES
-from app.utils.timeutil import local_today, utc_now
+from app.utils.timeutil import local_now, local_today, utc_now
+
+
+def _leave_pairs(
+    session: Session, user_ids: list[int], start: date, end: date
+) -> set[tuple[int, date]]:
+    if not user_ids:
+        return set()
+    plans = session.scalars(
+        select(LeavePlan).where(
+            LeavePlan.user_id.in_(user_ids),
+            LeavePlan.start_date <= end,
+            LeavePlan.end_date >= start,
+        )
+    ).all()
+    pairs: set[tuple[int, date]] = set()
+    for plan in plans:
+        day = max(plan.start_date, start)
+        last = min(plan.end_date, end)
+        while day <= last:
+            pairs.add((plan.user_id, day))
+            day += timedelta(days=1)
+    return pairs
+
+
+def entry_reminder(session: Session, actor: User) -> dict[str, Any] | None:
+    """Missing-entry banner data: recent missing workdays and today after end-of-day."""
+    settings = app_settings.load(session)
+    now = local_now()
+    today = now.date()
+    start = today - timedelta(days=7)
+    holidays = _non_working_dates(session, start, today)
+    expected = working_days(start, today, settings.working_weekdays, holidays)
+    statuses = reportable_statuses(settings)
+    recorded = set(
+        session.scalars(
+            select(DailyEntry.work_date).where(
+                DailyEntry.user_id == actor.id,
+                DailyEntry.work_date >= start,
+                DailyEntry.work_date <= today,
+                DailyEntry.status.in_(statuses),
+                DailyEntry.archived_at.is_(None),
+            )
+        ).all()
+    )
+    leave_pairs = _leave_pairs(session, [actor.id], start, today)
+    missing = [
+        day
+        for day in expected
+        if day < today and day not in recorded and (actor.id, day) not in leave_pairs
+    ]
+    end_of_day = getattr(settings, "end_of_day_time", "22:00")
+    today_due = (
+        today in expected
+        and today not in recorded
+        and (actor.id, today) not in leave_pairs
+        and now.strftime("%H:%M") >= end_of_day
+    )
+    if not missing and not today_due:
+        return None
+    return {
+        "missing": missing,
+        "today_due": today_due,
+        "today": today,
+        "end_of_day_time": end_of_day,
+    }
+
+
+def reportable_statuses(settings: app_settings.RuntimeSettings) -> tuple[str, ...]:
+    values = getattr(settings, "reportable_entry_statuses", None) or REPORTABLE_STATUSES
+    return tuple(str(value) for value in values)
 
 
 def working_days(
@@ -256,6 +327,7 @@ def personal(
     today = local_today()
     filters = filters or PersonalFilters(today - timedelta(days=29), today)
     settings = app_settings.load(session)
+    rep_statuses = reportable_statuses(settings)
     entry = session.scalar(
         select(DailyEntry).where(
             DailyEntry.user_id == actor.id,
@@ -326,12 +398,15 @@ def personal(
                 DailyEntry.user_id == actor.id,
                 DailyEntry.work_date >= window_start,
                 DailyEntry.work_date < today,
-                DailyEntry.status.in_(REPORTABLE_STATUSES),
+                DailyEntry.status.in_(rep_statuses),
                 DailyEntry.archived_at.is_(None),
             )
         ).all()
     )
-    missing = [day for day in expected if day not in recorded_dates]
+    leave_pairs = _leave_pairs(session, [actor.id], window_start, today - timedelta(days=1))
+    missing = [
+        day for day in expected if day not in recorded_dates and (actor.id, day) not in leave_pairs
+    ]
     history_start = max(filters.start, actor.created_at.date())
     holidays = _non_working_dates(session, filters.start, filters.end)
     expected_period_days = (
@@ -343,7 +418,7 @@ def personal(
         DailyEntry.user_id == actor.id,
         DailyEntry.work_date >= filters.start,
         DailyEntry.work_date <= filters.end,
-        DailyEntry.status.in_(REPORTABLE_STATUSES),
+        DailyEntry.status.in_(rep_statuses),
         DailyEntry.archived_at.is_(None),
     ]
     project_scope = access.project_condition("project.view")
@@ -633,6 +708,7 @@ class TeamFilters:
 def team(session: Session, access: Access, filters: TeamFilters) -> dict[str, Any]:
     access.require("dashboard.team")
     settings = app_settings.load(session)
+    rep_statuses = reportable_statuses(settings)
     member_query = (
         select(User)
         .join(UserTeamAssignment, UserTeamAssignment.user_id == User.id)
@@ -673,7 +749,7 @@ def team(session: Session, access: Access, filters: TeamFilters) -> dict[str, An
             )
         )
     entries = list(session.scalars(select(DailyEntry).where(*entry_conditions)).all())
-    reportable = [entry for entry in entries if entry.status in REPORTABLE_STATUSES]
+    reportable = [entry for entry in entries if entry.status in rep_statuses]
     holiday_dates = _non_working_dates(session, filters.start, filters.end)
     days = working_days(filters.start, filters.end, settings.working_weekdays, holiday_dates)
     submission_entries = list(
@@ -687,6 +763,7 @@ def team(session: Session, access: Access, filters: TeamFilters) -> dict[str, An
         ).all()
     )
     by_user_date = {(entry.user_id, entry.work_date): entry for entry in submission_entries}
+    team_leave_pairs = _leave_pairs(session, list(member_ids), filters.start, filters.end)
     submission_rows: list[dict[str, Any]] = []
     missing_rows: list[dict[str, Any]] = []
     for member in members:
@@ -694,7 +771,8 @@ def team(session: Session, access: Access, filters: TeamFilters) -> dict[str, An
         missing_days = [
             day
             for day, entry in zip(days, statuses, strict=True)
-            if entry is None or entry.status not in REPORTABLE_STATUSES
+            if (entry is None or entry.status not in rep_statuses)
+            and (member.id, day) not in team_leave_pairs
         ]
         latest = by_user_date.get((member.id, filters.end))
         submission_rows.append(
@@ -735,7 +813,7 @@ def team(session: Session, access: Access, filters: TeamFilters) -> dict[str, An
 
     reportable_conditions: list[ColumnElement[bool]] = [
         *entry_conditions,
-        DailyEntry.status.in_(REPORTABLE_STATUSES),
+        DailyEntry.status.in_(rep_statuses),
     ]
     report_scope = access.scope("report.view")
     visible_project_condition: ColumnElement[bool]
@@ -875,7 +953,7 @@ def team(session: Session, access: Access, filters: TeamFilters) -> dict[str, An
     submitted_entries = sum(
         1
         for entry in submission_entries
-        if entry.work_date in workday_set and entry.status in REPORTABLE_STATUSES
+        if entry.work_date in workday_set and entry.status in rep_statuses
     )
     summary = team_summary(
         TeamSummaryInput(
@@ -885,7 +963,7 @@ def team(session: Session, access: Access, filters: TeamFilters) -> dict[str, An
                 1
                 for member in members
                 if (entry := by_user_date.get((member.id, filters.end))) is not None
-                and entry.status in REPORTABLE_STATUSES
+                and entry.status in rep_statuses
             ),
             missing=sum(
                 1
@@ -893,7 +971,7 @@ def team(session: Session, access: Access, filters: TeamFilters) -> dict[str, An
                 if filters.end in days
                 and (
                     (entry := by_user_date.get((member.id, filters.end))) is None
-                    or entry.status not in REPORTABLE_STATUSES
+                    or entry.status not in rep_statuses
                 )
             ),
             over_capacity_entries=len(over),

@@ -86,7 +86,6 @@ def test_models_package_exports_every_model() -> None:
         "ActivityType",
         "AppSetting",
         "AuditEvent",
-        "AuditLog",
         "DailyEntry",
         "IdFloor",
         "Permission",

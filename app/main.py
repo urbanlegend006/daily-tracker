@@ -1,7 +1,8 @@
+import asyncio
 import ipaddress
 from collections.abc import AsyncIterator, Iterator
-from contextlib import asynccontextmanager, contextmanager
-from datetime import date
+from contextlib import asynccontextmanager, contextmanager, suppress
+from datetime import date, timedelta
 from pathlib import Path
 from time import perf_counter
 from typing import Annotated, Any
@@ -14,7 +15,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from slowapi.errors import RateLimitExceeded
-from sqlalchemy import Engine, text
+from sqlalchemy import Engine, select, text
 from sqlalchemy.exc import DBAPIError, IntegrityError
 from sqlalchemy.orm import Session
 from starlette.concurrency import run_in_threadpool
@@ -61,6 +62,7 @@ from app.routes.common import (
 )
 from app.services.notifications import unread_count
 from app.services.retention import prune_activity
+from app.utils.timeutil import local_now
 
 settings = get_settings()
 ROOT = Path(__file__).resolve().parent.parent
@@ -173,7 +175,55 @@ async def lifespan(_: FastAPI) -> AsyncIterator[None]:
         # A temporary Admin password is allowed at startup: PasswordChangeRequired limits that
         # signed-in account to /account/password until it chooses a permanent password.
     await run_in_threadpool(_prune_activity_log)
-    yield
+    scheduler = asyncio.create_task(_scheduler_loop())
+    try:
+        yield
+    finally:
+        scheduler.cancel()
+        with suppress(asyncio.CancelledError):
+            await scheduler
+
+
+def _seconds_until_next_run(hour: int = 2) -> float:
+    now = local_now()
+    next_run = now.replace(hour=hour, minute=0, second=0, microsecond=0)
+    if next_run <= now:
+        next_run = next_run + timedelta(days=1)
+    return (next_run - now).total_seconds()
+
+
+async def _scheduler_loop() -> None:
+    """Run daily maintenance shortly after 02:00 local time."""
+    while True:
+        await asyncio.sleep(_seconds_until_next_run())
+        await run_in_threadpool(_scheduled_maintenance)
+
+
+def _scheduled_maintenance() -> None:
+    """Daily backup plus a health reassessment of active projects."""
+    from app import cli
+    from app.models import Project
+    from app.services import health as health_service
+
+    try:
+        cli.create_backup("scheduled")
+    except Exception:
+        logger.exception("Scheduled backup failed.")
+    try:
+        from app.services.notifications import prune_read_notifications
+
+        with _session_scope() as session:
+            prune_read_notifications(session)
+            projects = session.scalars(
+                select(Project).where(Project.archived_at.is_(None), Project.status == "active")
+            ).all()
+            for project in projects:
+                health_service.assess_health(
+                    session, None, None, project, trigger_source="scheduled"
+                )
+            session.commit()
+    except Exception:
+        logger.exception("Scheduled health refresh failed.")
 
 
 app = FastAPI(

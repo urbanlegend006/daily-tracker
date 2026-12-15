@@ -42,7 +42,13 @@ Tips:
   projects and metric groups; hours, counts and statuses are reset so you can review every value.
 - A never-submitted draft can be **discarded**.
 - Recording work on a project you are not assigned to is allowed but flagged; your reviewer confirms it.
-- One entry per date: opening *New entry* for a date that already has one opens the existing entry.
+- One entry per date: opening *New entry* for a date that already has one opens the existing entry and shows a notice.
+  The copy picker is not shown there; use *Copy to new draft* on the existing entry, or open *New entry* for a date
+  without an entry.
+- Leave and holidays are pre-filled: opening a new entry on a planned leave day fills the leave hours, and opening one
+  on a shared holiday fills the holiday hours. Adjust or clear them if your day differs.
+- Missing-entry reminders appear at the top of pages: recent working days without a reportable entry, plus today once
+  the end-of-day time (default 22:00, Admin-editable) has passed. Approved leave days are not counted as missing.
 
 ## Failed tests
 

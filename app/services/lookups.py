@@ -2,7 +2,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.domain.errors import DomainError
-from app.models import ActivityType, TestingCategory
+from app.models import ActivityType, JobFunction, TestingCategory
 
 DEFAULT_ACTIVITY_TYPES: tuple[tuple[str, str, bool], ...] = (
     ("requirement_analysis", "Requirement analysis", False),
@@ -43,9 +43,17 @@ DEFAULT_TESTING_CATEGORIES: tuple[tuple[str, str], ...] = (
     ("other", "Other"),
 )
 
-LOOKUP_MODELS: dict[str, type[ActivityType] | type[TestingCategory]] = {
+DEFAULT_JOB_FUNCTIONS: tuple[str, ...] = (
+    "Automation Engineer",
+    "Automation Lead",
+    "Automation Manager",
+    "Admin",
+)
+
+LOOKUP_MODELS: dict[str, type[ActivityType] | type[TestingCategory] | type[JobFunction]] = {
     "activity-types": ActivityType,
     "testing-categories": TestingCategory,
+    "job-functions": JobFunction,
 }
 
 
@@ -58,7 +66,21 @@ def ensure_defaults(session: Session) -> None:
     for order, (code, label) in enumerate(DEFAULT_TESTING_CATEGORIES):
         if session.scalar(select(TestingCategory.id).where(TestingCategory.code == code)) is None:
             session.add(TestingCategory(code=code, label=label, sort_order=order))
+    for order, label in enumerate(DEFAULT_JOB_FUNCTIONS):
+        code = label.lower().replace(" ", "_")
+        if session.scalar(select(JobFunction.id).where(JobFunction.code == code)) is None:
+            session.add(JobFunction(code=code, label=label, sort_order=order))
     session.flush()
+
+
+def active_job_functions(session: Session) -> list[JobFunction]:
+    return list(
+        session.scalars(
+            select(JobFunction)
+            .where(JobFunction.is_active.is_(True))
+            .order_by(JobFunction.sort_order, JobFunction.label)
+        ).all()
+    )
 
 
 def active_activity_types(session: Session) -> list[ActivityType]:

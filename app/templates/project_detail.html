@@ -142,12 +142,13 @@
 
 {% if tab == 'plan' %}
 <section class="card shadow-sm mb-3" id="phases"><div class="card-header bg-white"><h2 class="h5 mb-0">Phases</h2></div>
-  <div class="card-body pb-0"><p class="text-secondary small">The seven standard automation phases are provisioned automatically and are read-only.</p></div>
+  <div class="card-body pb-0"><p class="text-secondary small">The seven standard automation phases are provisioned automatically.{% if can['project.onboard'] %} Update progress and status here.{% else %} Only the project lead or Admin can change them.{% endif %}</p></div>
   {% if phases %}
   <div class="table-responsive"><table class="table align-middle mb-0">
-    <thead><tr><th scope="col">#</th><th scope="col">Phase</th><th scope="col">Planned</th><th scope="col">Actual</th><th scope="col" class="num">Progress</th><th scope="col">Status</th></tr></thead>
+    <thead><tr><th scope="col">#</th><th scope="col">Phase</th><th scope="col">Planned</th><th scope="col">Actual</th><th scope="col" class="num">Progress</th><th scope="col">Status</th>{% if can['project.onboard'] %}<th scope="col"><span class="visually-hidden">Update</span></th>{% endif %}</tr></thead>
     <tbody>{% for ph in phases %}
-      <tr><td>{{ ph.sequence }}</td><td>{{ ph.name }}</td><td>{{ ph.planned_start_date|date }} – {{ ph.planned_end_date|date }}</td><td>{{ ph.actual_start_date|date }} – {{ ph.actual_end_date|date }}</td><td class="num">{{ ph.progress_bp|bp_pct }}</td><td>{{ badge('phase_status', ph.status) }}</td></tr>
+      <tr><td>{{ ph.sequence }}</td><td>{{ ph.name }}</td><td>{{ ph.planned_start_date|date }} – {{ ph.planned_end_date|date }}</td><td>{{ ph.actual_start_date|date }} – {{ ph.actual_end_date|date }}</td><td class="num">{{ ph.progress_bp|bp_pct }}</td><td>{{ badge('phase_status', ph.status) }}</td>
+      {% if can['project.onboard'] %}<td class="text-end"><form class="d-flex flex-wrap gap-1 justify-content-end" method="post" action="/projects/{{ project.id }}/phases/{{ ph.id }}"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><input class="form-control form-control-sm" style="width:5.5rem" type="number" name="progress_pct" min="0" max="100" step="1" value="{{ ph.progress_bp|bp_plain }}" aria-label="Progress % for {{ ph.name }}"><select class="form-select form-select-sm" style="width:8.5rem" name="status" aria-label="Status for {{ ph.name }}">{% for code, label in choices.PHASE_STATUSES %}<option value="{{ code }}" {% if ph.status == code %}selected{% endif %}>{{ label }}</option>{% endfor %}</select><button class="btn btn-sm btn-outline-primary" type="submit">Save</button></form></td>{% endif %}</tr>
     {% endfor %}</tbody>
   </table></div>
   {% else %}<div class="card-body">{{ empty('No phases defined.', 'diagram-3') }}</div>{% endif %}

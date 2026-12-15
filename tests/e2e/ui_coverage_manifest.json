@@ -679,6 +679,13 @@
     },
     {
       "method": "POST",
+      "path": "/projects/{project_id}/phases/{phase_id}",
+      "covered_by": [
+        "test_phase_update_settings_and_job_function_lookup"
+      ]
+    },
+    {
+      "method": "POST",
       "path": "/projects/{project_id}/deliverables",
       "covered_by": [
         "test_project_tabs_collapsible_forms_and_raid_matrix",

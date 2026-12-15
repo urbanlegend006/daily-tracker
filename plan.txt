@@ -367,3 +367,26 @@ Still open (not implemented in this batch):
 - W-11 (entry form density), W-25 (project-level export: confirm requirement), W-26 (document the today-redirect), N-3 (drop legacy `audit_logs`).
 
 Release gate: PASSED for this batch (ruff format/check, mypy, check_no_ai, demo seed, backend 524 passed at 100% coverage with 10 workers, browser 113 passed, visual baselines refreshed, UI coverage gate 9 passed). Batch 1 is committed and pushed. The items listed under "Still open" are not part of batch 1 and remain to be implemented in the next batch.
+
+
+## 14. Implementation batch 2 ? remaining items (16 Dec 2026)
+
+Completed in this batch:
+- Phase D ? Editable phases: `POST /projects/{project_id}/phases/{phase_id}` (gated by `project.onboard`) with inline progress % and status controls on the project Plan tab; audited; planned/actual dates validation.
+- Phase D ? Point-in-time snapshots: `compute_snapshot()` now reads manual dimension defaults from the latest snapshot on or before the snapshot date.
+- Phase D ? Settings: `end_of_day_time` (default 22:00) and `reportable_entry_statuses` (default submitted, reviewed, locked) added to `app_settings`, the Admin Settings page (time input and status checkboxes), and the dashboard services. KPI queries use the configured reportable statuses.
+- Phase D ? In-app scheduler: `app/main.py` lifespan starts a daily task (around 02:00 local) that creates a scheduled backup, prunes old read notifications, and reassesses health for active projects. Failures are logged, never fatal.
+- Phase E ? Leave/holiday auto-sync: new entries pre-fill leave or holiday hours (full or half day) from leave plans and shared holidays; missing-entry reminders and the team missing list skip leave days; the reminder also skips today when the user is on leave.
+- Phase E ? My Requests tabs: Pending / Resolved views on `/roles/request` and `/project-requests`.
+- Phase E ? Job function lookup: new `job_functions` table (migration adds it and drops the legacy `audit_logs` table), seeded with the four standard job functions, editable at `/admin/lookups/job-functions`, and used for the entry form and entry validation (API and HTML).
+- I-9 ? read notifications older than 90 days are pruned by the scheduler.
+- N-3 ? legacy `audit_logs` table and model removed.
+- F-1 ? missing-entry banner on every page for recent missing working days and, after the end-of-day time, today. Links open the entry form for the missing date.
+- W-26 ? user guide documents the today-redirect, leave/holiday pre-fill and reminders.
+- I-6 ? verified already present: forgot-password request plus Admin approve/reject queue.
+- I-2 ? remains an operations decision (TLS at the hosting layer; documented in README); no application code change.
+
+Still open (not implemented in this batch): F-2 lead review queue with SLA colours, F-3 repeat last week and saved work templates, F-4 week bulk submit, F-5 ICS calendar feed, F-6 CSV import, F-8 saved filters and scheduled exports, F-9 project templates, F-10 optional leave approval, F-11 first-run checklist, W-11 entry form density, W-25 project-level export confirmation.
+
+
+Verification for batch 2 (16 Dec 2026): ruff format/check, mypy, check_no_ai pass. Backend: 535 passed, 100% coverage (10 workers). Browser + visual regression: 114 passed (new browser test covers phase update, settings save and lookup CRUD; baselines refreshed for the reminder banner). UI coverage gate: 9 passed. Migration adds `job_functions` (with is_active index) and drops `audit_logs`; visual-regression baselines are local. The open F-items above remain the next batch.

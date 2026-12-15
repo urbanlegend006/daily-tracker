@@ -15,7 +15,7 @@ from app.models.identity import (
     user_roles,
 )
 from app.models.leave import LeavePlan
-from app.models.lookups import ActivityType, TestingCategory
+from app.models.lookups import ActivityType, JobFunction, TestingCategory
 from app.models.metrics import FailureFollowUp, TestMetricEntry
 from app.models.projects import (
     Project,
@@ -34,7 +34,6 @@ from app.models.system import (
     ActivityRetention,
     AppSetting,
     AuditEvent,
-    AuditLog,
     EntityComment,
     FormSubmissionToken,
     IdempotencyKey,
@@ -50,9 +49,9 @@ __all__ = [
     "ActionItem",
     "ActivityRetention",
     "ActivityType",
+    "JobFunction",
     "AppSetting",
     "AuditEvent",
-    "AuditLog",
     "Blocker",
     "DailyEntry",
     "Dependency",

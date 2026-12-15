@@ -31,6 +31,7 @@ from app.routes.common import (
     form_context,
     issue_form_token,
     page_context,
+    parse_date,
     redirect,
     render,
     safe_page_int,
@@ -50,7 +51,11 @@ from app.services.daily_entries import (
 )
 from app.services.entry_transitions import allowed_actions, transition_entry
 from app.services.followups import followups_for_entry
-from app.services.lookups import active_activity_types, active_testing_categories
+from app.services.lookups import (
+    active_activity_types,
+    active_job_functions,
+    active_testing_categories,
+)
 from app.services.project_visibility import loggable_projects
 from app.services.search import Page
 from app.utils.timeutil import local_today
@@ -123,7 +128,9 @@ def _form_options(
         },
         "increment_hours": settings.increment_min / 60,
         "standard_hours": settings.standard_workday_hours,
-        "job_function_options": [(label, label) for label in AUTOMATION_JOB_FUNCTIONS],
+        "job_function_options": [
+            (item.label, item.label) for item in active_job_functions(session)
+        ],
     }
 
 
@@ -131,6 +138,11 @@ def _choices(name: str) -> Any:
     from app.domain import choices
 
     return getattr(choices, name)
+
+
+def _job_labels(session: Any) -> list[str]:
+    labels = [item.label for item in active_job_functions(session)]
+    return labels or list(AUTOMATION_JOB_FUNCTIONS)
 
 
 def _form_page(
@@ -302,8 +314,8 @@ def entry_new(ctx: PageContext = Depends(page_context)) -> Response:
         "work_date": params.get("work_date") or local_today().isoformat(),
         "job_function": (
             ctx.actor.job_title
-            if ctx.actor.job_title in AUTOMATION_JOB_FUNCTIONS
-            else AUTOMATION_JOB_FUNCTIONS[0]
+            if ctx.actor.job_title in _job_labels(ctx.session)
+            else _job_labels(ctx.session)[0]
         ),
         "standard_capacity_hours": f"{ctx.actor.standard_daily_hours_min / 60:g}"
         if ctx.actor.standard_daily_hours_min is not None
@@ -311,6 +323,12 @@ def entry_new(ctx: PageContext = Depends(page_context)) -> Response:
         "day_status": "completed_as_planned",
         "works": [],
     }
+    defaults_date = parse_date(form["work_date"])
+    if defaults_date is not None:
+        from app.services.leaves import day_defaults
+
+        capacity = str(form["standard_capacity_hours"])
+        form.update(day_defaults(ctx.session, ctx.actor.id, defaults_date, capacity))
     existing = ctx.session.scalar(
         select(DailyEntry.id).where(
             DailyEntry.user_id == ctx.actor.id,
@@ -336,7 +354,7 @@ async def entry_create(ctx: PageContext = Depends(form_context)) -> Response:
     try:
         data = _posted_data(raw)
         consume_form_token(ctx.session, ctx.actor, raw.get("form_token"), "entry")
-        payload = parse_entry(data)
+        payload = parse_entry(data, _job_labels(ctx.session))
         team = _team_for(ctx.session, ctx.actor)
         result = save_entry(ctx.session, ctx.request, ctx.actor, team.id, payload, submit=submit)
         ctx.session.commit()
@@ -414,7 +432,7 @@ async def entry_totals(ctx: PageContext = Depends(form_context)) -> Response:
         for item in raw_data.get("works", []):
             if isinstance(item, dict) and not str(item.get("title") or "").strip():
                 item["title"] = "Untitled"
-        payload = parse_entry(raw_data)
+        payload = parse_entry(raw_data, _job_labels(ctx.session))
         submit_mode = str(raw.get("mode") or "submit") != "draft"
         entry_owner = entry.user if entry is not None else ctx.actor
         check, totals = validate_entry(
@@ -609,7 +627,7 @@ async def entry_update(entry_id: int, ctx: PageContext = Depends(form_context)) 
     data: dict[str, Any] = {}
     try:
         data = _posted_data(raw)
-        payload = parse_entry(data)
+        payload = parse_entry(data, _job_labels(ctx.session))
         result = save_entry(
             ctx.session,
             ctx.request,

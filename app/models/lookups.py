@@ -23,3 +23,7 @@ class ActivityType(LookupMixin, Base):
 class TestingCategory(LookupMixin, Base):
     __tablename__ = "testing_categories"
     __test__ = False  # not a pytest test class
+
+
+class JobFunction(LookupMixin, Base):
+    __tablename__ = "job_functions"

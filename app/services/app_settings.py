@@ -3,6 +3,7 @@
 Every business threshold is read through `load()` so it is defined in exactly one place.
 """
 
+import re
 from dataclasses import dataclass
 from typing import Any
 
@@ -91,7 +92,23 @@ SPECS: dict[str, SettingSpec] = {
     "max_report_range_days": SettingSpec(
         366, "integer", "Maximum date range for expensive reports and exports.", 1, 3660
     ),
+    "end_of_day_time": SettingSpec(
+        "22:00",
+        "time",
+        "Time (24-hour) after which today counts as a missing entry in reminders.",
+    ),
+    "reportable_entry_statuses": SettingSpec(
+        ["submitted", "reviewed", "locked"],
+        "status_list",
+        "Entry statuses included in KPIs and reports. Draft and returned are never reportable.",
+    ),
 }
+
+REPORTABLE_STATUS_CHOICES: tuple[tuple[str, str], ...] = (
+    ("submitted", "Submitted"),
+    ("reviewed", "Reviewed"),
+    ("locked", "Locked"),
+)
 
 
 SETTING_GROUPS: tuple[tuple[str, tuple[str, ...]], ...] = (
@@ -105,6 +122,13 @@ SETTING_GROUPS: tuple[tuple[str, tuple[str, ...]], ...] = (
             "max_future_days",
             "back_entry_window_days",
             "working_weekdays",
+        ),
+    ),
+    (
+        "Reminders and reporting",
+        (
+            "end_of_day_time",
+            "reportable_entry_statuses",
         ),
     ),
     (
@@ -204,6 +228,16 @@ def coerce(key: str, raw: str) -> Any:
             if not values or any(not 0 <= value <= 6 for value in values):
                 raise ValueError
             return values
+        if spec.kind == "time":
+            if not re.fullmatch(r"([01]\d|2[0-3]):[0-5]\d", raw):
+                raise ValueError
+            return raw
+        if spec.kind == "status_list":
+            allowed = {code for code, _label in REPORTABLE_STATUS_CHOICES}
+            chosen = sorted({part.strip() for part in raw.split(",") if part.strip()})
+            if not chosen or any(item not in allowed for item in chosen):
+                raise ValueError
+            return chosen
         value: float | int = int(raw) if spec.kind == "integer" else float(raw)
     except ValueError as error:
         raise DomainError(

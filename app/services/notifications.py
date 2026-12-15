@@ -1,9 +1,10 @@
 """Notification generation, querying, and read-state management."""
 
 from collections.abc import Iterable
+from datetime import timedelta
 from typing import Any
 
-from sqlalchemy import func, select, update
+from sqlalchemy import delete, func, select, update
 from sqlalchemy.orm import Session, selectinload
 
 from app.models import (
@@ -485,6 +486,22 @@ def notify_role_request(
         summary=role_request.review_notes or f"Reviewed by {actor.display_name}",
         link_url="/roles/request",
     )
+
+
+NOTIFICATION_RETENTION_DAYS = 90
+
+
+def prune_read_notifications(session: Session, days: int = NOTIFICATION_RETENTION_DAYS) -> int:
+    """Delete read notifications older than the retention window; unread ones are kept."""
+    cutoff = utc_now() - timedelta(days=days)
+    result: Any = session.execute(
+        delete(Notification).where(
+            Notification.is_read.is_(True),
+            Notification.read_at.is_not(None),
+            Notification.read_at < cutoff,
+        )
+    )
+    return int(getattr(result, "rowcount", 0) or 0)
 
 
 def unread_count(session: Session, user_id: int) -> int:

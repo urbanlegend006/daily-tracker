@@ -253,9 +253,15 @@ def render(
         request, actor, access = ctx, None, None
         unread = 0
     flashes = request.session.pop("flash", []) if "session" in request.scope else []
+    reminder = None
+    if isinstance(ctx, PageContext) and access is not None and access.can("entry.create"):
+        from app.services import dashboard as dashboard_service
+
+        reminder = dashboard_service.entry_reminder(ctx.session, ctx.actor)
     base: dict[str, Any] = {
         "actor": actor,
         "access": access,
+        "entry_reminder": reminder,
         "password_change_required": bool(
             actor is not None and actor.credential and actor.credential.must_change_password
         ),

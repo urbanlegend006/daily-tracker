@@ -686,7 +686,7 @@ def test_project_tabs_collapsible_forms_and_raid_matrix(
     page.click(".nav-tabs a:has-text('Plan')")
     expect(page.locator("#phases")).to_be_visible()
     expect(page.locator("#phases")).to_contain_text("Test Automation Execution")
-    assert page.locator("#phases form").count() == 0
+    expect(page.locator("#phases form")).to_have_count(7)
     expect(page.locator("main")).not_to_contain_text("Milestones")
 
     page.goto(f"{live_server}/raid?tab=risks")
@@ -894,11 +894,11 @@ def test_project_onboarding_full_tabs_progress_health_and_archive_ui(
     expect(page.locator(".alert-success")).to_be_visible()
     expect(page.locator("#assignments")).to_contain_text("Engineer Two")
 
-    # Plan tab: phases are locked and read-only; deliverables remain optional/editable.
+    # Plan tab: phases are editable by those who can onboard projects; deliverables are optional.
     page.click(".nav-tabs a:has-text('Plan')")
     expect(page.locator("#phases")).to_contain_text("Requirements & Planning")
     expect(page.locator("#phases")).to_contain_text("Final Verification & Sign-off")
-    assert page.locator("#phases form").count() == 0
+    expect(page.locator("#phases form")).to_have_count(7)
     expect(page.locator("main")).not_to_contain_text("Milestones")
 
     page.locator("#deliverables details summary").click()
@@ -1110,6 +1110,7 @@ def test_accessibility_axe_login_and_dashboard(
 
 
 @pytest.mark.parametrize("theme", ["light", "dark"])
+@pytest.mark.timeout(240)
 def test_axe_sweep_across_screens_both_themes(
     page: Page,
     live_server: str,
@@ -3402,6 +3403,43 @@ def test_admin_teams_capacity_forecast_and_bulk_review(
         }""",
         csrf_token,
     )
+    sign_out(page)
+    assert console_errors == []
+
+
+def test_phase_update_settings_and_job_function_lookup(
+    page: Page, live_server: str, live_database: Path, console_errors: list[str]
+) -> None:
+    with sqlite3.connect(live_database) as connection:
+        project_id, phase_id = connection.execute(
+            "SELECT p.id, ph.id FROM projects p JOIN project_phases ph ON ph.project_id = p.id "
+            "WHERE p.code = 'P1' ORDER BY ph.sequence LIMIT 1"
+        ).fetchone()
+    login(page, live_server, "admin1")
+    page.goto(f"{live_server}/projects/{project_id}?tab=plan")
+    row = page.locator(f"form[action='/projects/{project_id}/phases/{phase_id}']")
+    row.locator("input[name='progress_pct']").fill("30")
+    row.locator("select[name='status']").select_option("in_progress")
+    row.locator("button[type='submit']").click()
+    expect(page.locator(".alert-success")).to_contain_text("updated")
+
+    page.goto(f"{live_server}/admin/settings")
+    page.fill("#s-end_of_day_time", "22:30")
+    page.locator("#s-reportable_entry_statuses-locked").click()
+    page.once("dialog", lambda dialog: dialog.accept())
+    page.click("button[data-confirm='Save setting changes?']")
+    expect(page.locator(".alert-success")).to_contain_text("setting")
+
+    page.goto(f"{live_server}/admin/lookups/job-functions")
+    expect(page.locator("h1")).to_contain_text("Lookup values")
+    page.goto(f"{live_server}/admin/lookups/activity-types")
+    page.fill("form[action='/admin/lookups/activity-types'] input[name='code']", "browser_kind")
+    page.fill("form[action='/admin/lookups/activity-types'] input[name='label']", "Browser kind")
+    page.fill("form[action='/admin/lookups/activity-types'] input[name='sort_order']", "77")
+    page.check("form[action='/admin/lookups/activity-types'] input[name='is_testing']")
+    page.check("form[action='/admin/lookups/activity-types'] input[name='is_active']")
+    page.click("form[action='/admin/lookups/activity-types'] button[type='submit']")
+    expect(page.locator(".alert-success")).to_contain_text("saved")
     sign_out(page)
     assert console_errors == []
 

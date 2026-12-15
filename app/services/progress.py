@@ -170,7 +170,8 @@ def compute_snapshot(
 ) -> ProjectProgressSnapshot:
     """Calculate (without saving) a snapshot using the documented progress method."""
     config = configuration_for(session, project.id)
-    previous = latest_snapshot(session, project.id)
+    # Point-in-time: manual values come from the latest snapshot on or before this date.
+    previous = latest_snapshot(session, project.id, as_of=snapshot_date)
     manual = dict((previous.manual_dimension_values or {}) if previous else {})
     for key, value in (manual_values or {}).items():
         if key not in MANUAL_DIMENSIONS:

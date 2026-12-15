@@ -295,3 +295,26 @@ def team_leave_matrix(
         "teams": teams,
         "all_users": all_users,
     }
+
+
+def day_defaults(
+    session: Session, user_id: int, work_date: date, capacity_hours: str
+) -> dict[str, str]:
+    """Default leave/holiday hours for a new entry on that date."""
+    holiday = session.scalar(select(NonWorkingDay.id).where(NonWorkingDay.work_date == work_date))
+    if holiday is not None:
+        return {"holiday_hours": capacity_hours, "day_status": "on_leave"}
+    plan = session.scalar(
+        select(LeavePlan).where(
+            LeavePlan.user_id == user_id,
+            LeavePlan.start_date <= work_date,
+            LeavePlan.end_date >= work_date,
+        )
+    )
+    if plan is None:
+        return {}
+    portion = plan.day_portion
+    hours = capacity_hours
+    if portion in {"half_am", "half_pm"}:
+        return {"leave_hours": f"{float(capacity_hours) / 2:g}"}
+    return {"leave_hours": hours, "day_status": "on_leave"}

@@ -15,7 +15,7 @@
     <div class="card-body">
       <div class="row g-3">
         {% for key, spec in items %}
-        {% set raw = form.get(key) if key in form else (values[key]|join(',') if spec.kind == 'list' else values[key]) %}
+        {% set raw = form.get(key) if key in form else (values[key]|join(',') if spec.kind in ['list', 'status_list'] else values[key]) %}
         {% set invalid = key in field_errors %}
         <div class="col-md-6 col-xl-4">
           {% if spec.kind == 'boolean' %}
@@ -30,6 +30,19 @@
             <div class="form-check form-check-inline m-0">
               <input class="form-check-input{% if invalid %} is-invalid{% endif %}" type="checkbox" id="s-{{ key }}-{{ day_val }}" name="{{ key }}" value="{{ day_val }}" {% if day_val in selected_days %}checked{% endif %}>
               <label class="form-check-label small" for="s-{{ key }}-{{ day_val }}">{{ day_label }}</label>
+            </div>
+            {% endfor %}
+          </div>
+          {% for message in field_errors.get(key, []) %}<div class="invalid-feedback d-block">{{ message }}</div>{% endfor %}
+          {% elif spec.kind == 'status_list' %}
+          {% set selected_statuses = form.get(key, []) if editing else values[key] %}
+          <input type="hidden" name="_has_{{ key }}" value="1">
+          <label class="form-label small d-block">{{ spec.description }}</label>
+          <div class="d-flex flex-wrap gap-2 pt-1">
+            {% for status_val, status_label in [('submitted', 'Submitted'), ('reviewed', 'Reviewed'), ('locked', 'Locked')] %}
+            <div class="form-check form-check-inline m-0">
+              <input class="form-check-input{% if invalid %} is-invalid{% endif %}" type="checkbox" id="s-{{ key }}-{{ status_val }}" name="{{ key }}" value="{{ status_val }}" {% if status_val in selected_statuses %}checked{% endif %}>
+              <label class="form-check-label small" for="s-{{ key }}-{{ status_val }}">{{ status_label }}</label>
             </div>
             {% endfor %}
           </div>

@@ -20,7 +20,6 @@ from app.models import (
     ActivityRetention,
     AppSetting,
     AuditEvent,
-    AuditLog,
     DailyEntry,
     RequestLog,
     Role,
@@ -68,7 +67,6 @@ def test_migrations_create_complete_schema_on_clean_database(tmp_path: Path) -> 
                 "action_items",
                 "review_comments",
                 "app_settings",
-                "audit_logs",
             ):
                 assert required in tables, required
             diff = compare_metadata(MigrationContext.configure(connection), Base.metadata)
@@ -164,7 +162,6 @@ def test_audit_events_and_requests_go_to_the_application_database(env: Env) -> N
         assert error_log.query_string == "q"
         assert error_log.status_code == 404
         assert not any(log.path.startswith("/static/") for log in logs)
-        assert session.scalar(select(func.count()).select_from(AuditLog)) == 0
         actor = session.scalar(select(User).where(User.username == "john"))
         record(session, None, actor=actor, entity_type="user", entity_id=1, action="probe")
         session.rollback()

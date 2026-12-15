@@ -170,7 +170,7 @@ def test_entry_copy_generic_error_totals_value_error_and_detail_forbidden(
     monkeypatch.setattr(
         entries_routes,
         "parse_entry",
-        lambda _raw: __import__("types").SimpleNamespace(works=[]),
+        lambda *_args: __import__("types").SimpleNamespace(works=[]),
     )
     totals = env.post("/entries/partials/totals", {"work_date": "2030-02-01"})
     assert totals.status_code == 200 and "not valid numbers" in totals.text

@@ -20,28 +20,6 @@ from app.database import Base
 from app.models.base import utc_now
 
 
-class AuditLog(Base):
-    __tablename__ = "audit_logs"
-    __table_args__ = (Index("ix_audit_entity", "entity_type", "entity_id"),)
-
-    id: Mapped[int] = mapped_column(primary_key=True)
-    occurred_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True), default=utc_now, nullable=False, index=True
-    )
-    actor_user_id: Mapped[int | None] = mapped_column(Integer, index=True)
-    entity_type: Mapped[str] = mapped_column(String(64), nullable=False)
-    entity_id: Mapped[int | None] = mapped_column(Integer)
-    action: Mapped[str] = mapped_column(String(32), nullable=False)
-    changed_fields: Mapped[dict[str, object] | None] = mapped_column(JSON)
-    previous_values: Mapped[dict[str, object] | None] = mapped_column(JSON)
-    new_values: Mapped[dict[str, object] | None] = mapped_column(JSON)
-    reason: Mapped[str | None] = mapped_column(String(1000))
-    correlation_id: Mapped[str] = mapped_column(String(36), nullable=False)
-    client_ip: Mapped[str | None] = mapped_column(String(45))
-    user_agent: Mapped[str | None] = mapped_column(String(200))
-    authenticated_windows_principal: Mapped[str | None] = mapped_column(String(200))
-
-
 class AuditEvent(Base):
     __tablename__ = "audit_events"
     __table_args__ = (Index("ix_audit_events_entity", "entity_type", "entity_id"),)

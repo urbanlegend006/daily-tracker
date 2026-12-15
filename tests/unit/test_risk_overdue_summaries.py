@@ -126,3 +126,23 @@ def test_team_and_project_summaries_are_deterministic() -> None:
         "P1 health is Amber. No progress snapshot has been recorded. There is one open risk, "
         "no active blockers and two overdue actions."
     )
+
+
+def test_team_summary_with_no_expected_entries():
+    from datetime import date
+    from decimal import Decimal
+
+    from app.calculations.summaries import TeamSummaryInput, team_summary
+
+    empty = TeamSummaryInput(
+        work_date=date(2026, 12, 13),
+        expected=0,
+        submitted=0,
+        missing=0,
+        over_capacity_entries=0,
+        over_capacity_engineers=0,
+        utilization_pct=Decimal(0),
+    )
+    text = team_summary(empty)
+    assert "No daily entries were expected" in text
+    assert "No entries are missing" not in text

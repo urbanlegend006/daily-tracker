@@ -429,11 +429,17 @@ def _role_request_page(
     )
     if not ctx.access.can("admin.roles"):
         statement = statement.where(RoleRequest.requested_by_id == ctx.actor.id)
-    requests = ctx.session.scalars(statement.order_by(RoleRequest.created_at.desc())).all()
+    requests = list(ctx.session.scalars(statement.order_by(RoleRequest.created_at.desc())).all())
+    view = ctx.request.query_params.get("view", "all")
+    if view == "pending":
+        requests = [item for item in requests if item.status == "pending"]
+    elif view == "resolved":
+        requests = [item for item in requests if item.status != "pending"]
     return render(
         ctx,
         "role_request.html",
         {
+            "view": view,
             "form": form or {},
             "permissions": {
                 code: desc for code, (desc, admin_only) in PERMISSIONS.items() if not admin_only
@@ -604,7 +610,7 @@ async def admin_settings_save(ctx: PageContext = Depends(form_context)) -> Respo
         for key, spec in app_settings.SPECS.items():
             if spec.kind == "boolean":
                 raw = "true" if checkbox(form, key) else "false"
-            elif spec.kind == "list":
+            elif spec.kind in {"list", "status_list"}:
                 if key not in form_data and f"_has_{key}" not in form_data:
                     continue
                 selected = [str(v) for v in form_data.getlist(key)]
@@ -614,7 +620,7 @@ async def admin_settings_save(ctx: PageContext = Depends(form_context)) -> Respo
                 raw = str(form[key])
             else:
                 continue
-            if spec.kind == "list":
+            if spec.kind in {"list", "status_list"}:
                 compare = ",".join(str(v) for v in current[key])
             elif spec.kind == "boolean":
                 compare = "true" if current[key] else "false"

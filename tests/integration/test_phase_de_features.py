@@ -1,0 +1,315 @@
+"""Tests for Phase D/E: settings, phases, scheduler, leave sync, lookups, reminders."""
+
+import asyncio
+from contextlib import contextmanager
+from datetime import UTC, datetime, timedelta
+from typing import Any
+
+import pytest
+from sqlalchemy import select
+
+from app import main
+from app.models import (
+    JobFunction,
+    LeavePlan,
+    NonWorkingDay,
+    Notification,
+    Project,
+    ProjectPhase,
+    User,
+)
+from app.services import app_settings
+from app.services import dashboard as dashboard_service
+from app.services import leaves as leave_service
+from app.utils.timeutil import local_today, utc_now
+from tests.conftest import Env
+
+
+def _user_id(env: Env, username: str) -> int:
+    return env.user_id(username)
+
+
+def test_new_settings_defaults_and_admin_save(env: Env) -> None:
+    with env.sessions() as session:
+        settings = app_settings.load(session)
+        assert settings.end_of_day_time == "22:00"
+        assert settings.reportable_entry_statuses == ["submitted", "reviewed", "locked"]
+    env.login("admin1")
+    page = env.client.get("/admin/settings")
+    assert page.status_code == 200
+    assert "s-end_of_day_time" in page.text
+    saved = env.post(
+        "/admin/settings",
+        {"end_of_day_time": "23:30", "reportable_entry_statuses": ["reviewed", "locked"]},
+    )
+    assert saved.status_code == 303
+    with env.sessions() as session:
+        settings = app_settings.load(session)
+        assert settings.end_of_day_time == "23:30"
+        assert settings.reportable_entry_statuses == ["locked", "reviewed"]
+    bad = env.post("/admin/settings", {"end_of_day_time": "25:99"})
+    assert bad.status_code == 422 and "valid time" in bad.text
+    with pytest.raises(app_settings.DomainError):
+        app_settings.coerce("reportable_entry_statuses", "bogus")
+
+
+def test_phase_update_route(env: Env) -> None:
+    with env.sessions() as session:
+        project_id = session.scalar(select(Project.id).where(Project.code == "P1"))
+        phase = session.scalar(select(ProjectPhase).where(ProjectPhase.project_id == project_id))
+        assert phase is not None
+        phase_id = phase.id
+    env.login("admin1")
+    ok = env.post(
+        f"/projects/{project_id}/phases/{phase_id}",
+        {"progress_pct": "40", "status": "in_progress", "actual_start_date": "2026-11-01"},
+    )
+    assert ok.status_code == 303
+    with env.sessions() as session:
+        phase = session.get(ProjectPhase, phase_id)
+        assert phase is not None
+        assert phase.progress_bp == 4000 and phase.status == "in_progress"
+    assert (
+        env.post(f"/projects/{project_id}/phases/{phase_id}", {"status": "bogus"}).status_code
+        == 303
+    )
+    assert (
+        env.post(
+            f"/projects/{project_id}/phases/{phase_id}",
+            {"actual_start_date": "2026-12-05", "actual_end_date": "2026-12-01"},
+        ).status_code
+        == 303
+    )
+    assert (
+        env.post(f"/projects/{project_id}/phases/999999", {"status": "completed"}).status_code
+        == 404
+    )
+    env.login("engineer2")
+    assert (
+        env.post(f"/projects/{project_id}/phases/{phase_id}", {"status": "completed"}).status_code
+        == 403
+    )
+
+
+def test_scheduler_helpers(env: Env, monkeypatch: pytest.MonkeyPatch) -> None:
+    from app import cli
+
+    fixed = datetime(2026, 12, 16, 3, 0, tzinfo=UTC)
+    monkeypatch.setattr(main, "local_now", lambda: fixed)
+    seconds = main._seconds_until_next_run()
+    assert 0 < seconds <= 24 * 3600
+
+    monkeypatch.setattr(cli, "create_backup", lambda label="": None)
+    monkeypatch.setattr("app.services.health.assess_health", lambda *a, **k: None)
+    main._scheduled_maintenance()
+
+    def failing_backup(label: str = "") -> None:
+        raise RuntimeError("backup failed")
+
+    monkeypatch.setattr(cli, "create_backup", failing_backup)
+    main._scheduled_maintenance()
+
+    @contextmanager
+    def broken_scope() -> Any:
+        raise RuntimeError("db failed")
+        yield
+
+    monkeypatch.setattr(main, "_session_scope", broken_scope)
+    main._scheduled_maintenance()
+
+
+def test_scheduler_loop_runs_maintenance(monkeypatch: pytest.MonkeyPatch) -> None:
+    calls: list[Any] = []
+
+    async def fake_sleep(seconds: float) -> None:
+        calls.append(seconds)
+
+    async def fake_thread(fn: Any, *args: Any, **kwargs: Any) -> None:
+        calls.append(fn)
+        raise asyncio.CancelledError
+
+    monkeypatch.setattr(main.asyncio, "sleep", fake_sleep)
+    monkeypatch.setattr(main, "run_in_threadpool", fake_thread)
+    with pytest.raises(asyncio.CancelledError):
+        asyncio.run(main._scheduler_loop())
+    assert main._scheduled_maintenance in calls
+
+
+def test_leave_and_holiday_defaults(env: Env) -> None:
+    today = local_today()
+    work_date = today + timedelta(days=10)
+    with env.sessions() as session:
+        john_id = _user_id(env, "john")
+        session.add(NonWorkingDay(work_date=work_date + timedelta(days=1), label="Test Holiday"))
+        session.add(
+            LeavePlan(
+                user_id=john_id,
+                start_date=work_date,
+                end_date=work_date + timedelta(days=2),
+                leave_type="planned_leave",
+                day_portion="full",
+            )
+        )
+        session.add(
+            LeavePlan(
+                user_id=john_id,
+                start_date=work_date + timedelta(days=5),
+                end_date=work_date + timedelta(days=5),
+                leave_type="pto",
+                day_portion="half_am",
+            )
+        )
+        session.add(
+            LeavePlan(
+                user_id=john_id,
+                start_date=work_date + timedelta(days=6),
+                end_date=work_date + timedelta(days=6),
+                leave_type="pto",
+                day_portion="half_pm",
+            )
+        )
+        session.commit()
+        assert leave_service.day_defaults(session, john_id, work_date + timedelta(days=1), "8") == {
+            "holiday_hours": "8",
+            "day_status": "on_leave",
+        }
+        assert leave_service.day_defaults(session, john_id, work_date, "8") == {
+            "leave_hours": "8",
+            "day_status": "on_leave",
+        }
+        assert leave_service.day_defaults(session, john_id, work_date + timedelta(days=5), "8") == {
+            "leave_hours": "4"
+        }
+        assert leave_service.day_defaults(session, john_id, work_date + timedelta(days=6), "8") == {
+            "leave_hours": "4"
+        }
+        assert (
+            leave_service.day_defaults(session, john_id, work_date + timedelta(days=30), "8") == {}
+        )
+        pairs = dashboard_service._leave_pairs(
+            session, [john_id], work_date, work_date + timedelta(days=3)
+        )
+        assert (john_id, work_date) in pairs and (john_id, work_date + timedelta(days=2)) in pairs
+        assert dashboard_service._leave_pairs(session, [], work_date, work_date) == set()
+
+
+def test_entry_reminder_and_banner(env: Env, monkeypatch: pytest.MonkeyPatch) -> None:
+    class FixedNow(datetime):
+        @classmethod
+        def now(cls, tz: Any = None) -> "FixedNow":
+            return cls(2026, 12, 16, 23, 0)
+
+    monkeypatch.setattr(dashboard_service, "local_now", lambda: FixedNow.now())
+    with env.sessions() as session:
+        admin = session.scalar(select(User).where(User.username == "admin1"))
+        assert admin is not None
+        reminder = dashboard_service.entry_reminder(session, admin)
+        assert reminder is not None and reminder["today_due"] is True
+    env.login("admin1")
+    page = env.client.get("/")
+    assert "Missing daily entr" in page.text
+    assert "Today's entry is still missing" in page.text
+
+    with env.sessions() as session:
+        admin = session.scalar(select(User).where(User.username == "admin1"))
+        assert admin is not None
+        session.add(
+            LeavePlan(
+                user_id=admin.id,
+                start_date=FixedNow.now().date() - timedelta(days=7),
+                end_date=FixedNow.now().date(),
+                leave_type="planned_leave",
+                day_portion="full",
+            )
+        )
+        session.commit()
+        assert dashboard_service.entry_reminder(session, admin) is None
+
+
+def test_new_entry_prefills_leave_and_holiday(env: Env) -> None:
+    today = local_today()
+    leave_day = today + timedelta(days=20)
+    holiday = today + timedelta(days=22)
+    with env.sessions() as session:
+        john_id = _user_id(env, "john")
+        session.add(
+            LeavePlan(
+                user_id=john_id,
+                start_date=leave_day,
+                end_date=leave_day,
+                leave_type="planned_leave",
+                day_portion="full",
+            )
+        )
+        session.add(NonWorkingDay(work_date=holiday, label="Test Holiday"))
+        session.commit()
+    env.login("john")
+    page = env.client.get(f"/entries/new?work_date={leave_day.isoformat()}")
+    assert page.status_code == 200 and "on_leave" in page.text
+    page = env.client.get(f"/entries/new?work_date={holiday.isoformat()}")
+    assert page.status_code == 200
+
+
+def test_prune_read_notifications(env: Env) -> None:
+    from app.services.notifications import prune_read_notifications
+
+    with env.sessions() as session:
+        user_id = _user_id(env, "john")
+        old = utc_now() - timedelta(days=200)
+        base: dict[str, Any] = {
+            "recipient_user_id": user_id,
+            "category": "comment",
+            "entity_type": "daily_entry",
+            "entity_id": 1,
+            "title": "t",
+            "summary": "",
+            "link_url": "/",
+        }
+        session.add_all(
+            [
+                Notification(**base, is_read=True, read_at=old),
+                Notification(**base, is_read=True, read_at=utc_now()),
+                Notification(**base, is_read=False),
+                Notification(**base, is_read=True, read_at=None),
+            ]
+        )
+        session.commit()
+        assert prune_read_notifications(session) == 1
+        session.commit()
+        assert session.scalar(select(Notification.id).where(Notification.is_read.is_(False)))
+
+
+def test_job_function_lookup_crud_and_entry_options(env: Env) -> None:
+    env.login("admin1")
+    page = env.client.get("/admin/lookups/job-functions")
+    assert page.status_code == 200 and "Automation Engineer" in page.text
+    created = env.post(
+        "/admin/lookups/job-functions",
+        {"code": "qa_analyst", "label": "QA Analyst", "sort_order": "9", "is_active": "on"},
+    )
+    assert created.status_code == 303
+    with env.sessions() as session:
+        assert session.scalar(select(JobFunction.id).where(JobFunction.code == "qa_analyst"))
+    env.login("john")
+    form = env.client.get("/entries/new?work_date=2026-11-17")
+    assert "QA Analyst" in form.text
+    saved = env.post(
+        "/entries",
+        {
+            "work_date": "2026-11-17",
+            "job_function": "QA Analyst",
+            "standard_capacity_hours": "8",
+            "day_status": "completed_as_planned",
+            "works_json": "[]",
+            "intent": "draft",
+        },
+    )
+    assert saved.status_code == 303, saved.text.replace("\n", " ")[-2500:]
+
+
+def test_request_history_tabs(env: Env) -> None:
+    env.login("manager")
+    assert env.client.get("/roles/request?view=pending").status_code == 200
+    assert env.client.get("/roles/request?view=resolved").status_code == 200
+    assert env.client.get("/project-requests?view=pending").status_code == 200
+    assert env.client.get("/project-requests?view=resolved").status_code == 200
