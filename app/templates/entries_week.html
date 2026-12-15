@@ -13,10 +13,11 @@
     <a class="btn btn-outline-secondary" href="/entries?week={{ this_week }}">This week</a>
     <a class="btn btn-outline-secondary" href="/entries?week={{ next_week }}" aria-label="Next week"><i class="bi bi-chevron-right" aria-hidden="true"></i></a>
     <a class="btn btn-outline-secondary" href="/entries">List view</a>
+    {% if submittable_count %}<form method="post" action="/entries/week/submit" class="d-inline"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><input type="hidden" name="week" value="{{ week_anchor }}"><button class="btn btn-success" type="submit" data-confirm="Submit {{ submittable_count }} draft(s) for this week?"><i class="bi bi-send" aria-hidden="true"></i> Submit week drafts ({{ submittable_count }})</button></form>{% endif %}
     <a class="btn btn-primary" href="/entries/new"><i class="bi bi-plus-lg" aria-hidden="true"></i> New daily entry</a>
   </div>
 </div>
-<p class="text-secondary small mb-3">{{ start|date }} – {{ end|date }} · Read-only overview. Open a day to edit it.</p>
+<p class="text-secondary small mb-3">{{ start|date }} – {{ end|date }} · Read-only overview. Open a day to edit it; submit several drafts together with the button above.</p>
 
 <section class="card shadow-sm" aria-labelledby="week-heading">
   <h2 class="visually-hidden" id="week-heading">Week of {{ start|date }}</h2>

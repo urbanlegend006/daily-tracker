@@ -1,392 +1,200 @@
-# Daily Tracker — Pending Tasks & Detailed Resolution Plan
+# Daily Tracker — UI/UX, Functional & Navigation Audit and Remediation Plan
+
+Audit scope: live Chrome walkthrough across all four roles (**Engineer** `demo.eng1`, **Lead** `demo.lead`, **Manager** `demo.manager`, and **Admin** `admin`) at `1440×900` desktop and `390×844` mobile viewports, in both Light and Dark themes, backed by targeted template/route/JS/CSS verification.
 
 ---
 
-## 1. Phase C — Remaining UI/UX & Settings Polish
-- **`/admin/settings` Weekday Checkboxes & Percentage Thresholds:**
-  - Replace comma-separated weekday text input with explicit Mon–Sun checkboxes in `app/templates/admin/settings.html` and parse them in `app/routes/admin.py`.
-  - Display Health amber/red lag thresholds as human-readable percentages (`%`) rather than raw basis points.
+## 1. Executive Summary of Systemic Findings
 
-## 2. Phase D — Remaining Core Spec Completion
-- **Editable `ProjectPhase` Progress & Status:**
-  - Add `POST /projects/{project_id}/phases/{phase_id}` in `app/routes/projects.py` (gated by `project.onboard`) and inline phase progress/status controls in `app/templates/project_detail.html`.
-- **Point-in-Time `as_of` Snapshots:**
-  - Update `compute_snapshot()` in `app/services/progress.py` to query historical phase/snapshot state `<= snapshot_date` rather than `latest_snapshot()`.
-- **Configurable `end_of_day_time` & `reportable_entry_statuses` in `app_settings`:**
-  - Add `end_of_day_time` (`22:00`) and `reportable_entry_statuses` (`submitted,reviewed,locked`) to `app/services/app_settings.py` and wire them into `dashboard.py` / `entry_transitions.py`.
-- **In-App Background Scheduler:**
-  - Add a lightweight `asyncio` background task in `app/main.py` lifespan to run daily snapshot/health refresh and automated SQLite backups on schedule.
-
-## 3. Phase E — Remaining High-Adoption Features
-- **Leave / Holiday Auto-Sync:**
-  - Reconcile approved `LeavePlan` records and `NonWorkingDay` holidays into daily entry `leave_hours` / `holiday_hours` defaults and suppress `"Missing entry"` dashboard alerts on approved leave days.
-- **`"My Requests"` Approval & History Tabs:**
-  - Add `"My Pending & Resolved Requests"` views on `/roles/request` and `/admin/project-requests`.
-- **Admin Lookup CRUD:**
-  - Add Admin CRUD routes and UI for `JobFunction`, `ActivityType`, and `TestingCategory` lookups with safe archive-on-unused.
+1. **Global CSS table-wrapping bug:** `app/static/css/app.css` sets `overflow-wrap: anywhere` on `.table td, .table th` without `white-space: nowrap` on headers, dates, codes, or badges. As a result, `.table-responsive` compresses columns into single-character vertical stacks on `390×844` mobile (and even `1440×900` desktop on dense tables), and `/capacity/forecast` omits `.table-responsive` completely.
+2. **CSP-broken interactive controls:** Strict `script-src 'self'` blocks inline `onclick="..."` handlers on `/search/activity` (`Save filter`, `Load saved`) and Admin `/` (`View team data`).
+3. **Navigation & Information Architecture gaps:** Multiple implemented routes are orphaned or mislinked (`/admin/teams`, `/capacity/forecast`, `/admin/lookups/job-functions`, Admin `Project Requests` -> `/project-requests` instead of `/admin/project-requests`, Manager missing `/leaves/team` and `/capacity` in the sidebar, Admin seeing personal entry/leave links and missing-entry banners).
+4. **Inconsistent data & workflow states:** Follow-ups expose out-of-scope `/entries/{id}` links that fail with `403 Forbidden`; `Reviewed` entries display `"No review activity yet"`; `Team & Portfolio` omits bulk-review controls despite `POST /dashboard/team/bulk-review`, marks users on planned leave as `Missing`, and refers to Leads/Managers as `"engineers"`; Project `Overview`, `Progress`, and `Health` tabs contradict one another.
+5. **Validation & feedback friction:** `/entries/new` triggers `confirm()` before custom row/totals validation and wipes live calculated totals when a field is incomplete; `/login` invites `"Email or username"` while rejecting non-admin usernames; `/audit` filter card overflows its border by `+12.2px`.
+6. **Mobile header clipping & chart polish:** On `390×844`, the sticky `.app-header` wraps to two rows (~96px) while `body` reserves `3.75rem` (60px), clipping the top of breadcrumbs and banners. Charts display fractional ticks for discrete counts, skip most X-axis labels, and collide legends with X-axis titles on mobile.
 
 ---
 
-# Architect Review — Issues, New Features & Implementation Plan
-
-Context: internal tool, about 15 users, hosted on a dev server over HTTP. Priority: adoption. No AI/ML/semantic
-search (`tools/check_no_ai.py`). No outbound email (SMTP is out of scope). Business logic stays deterministic.
-
-Status of the review: the backend review is based on code reading. The browser walkthrough (seed, app start, and
-each role) is listed in section 7 and will be appended as an addendum after it runs.
-
-## 5. Issues (backend, code-verified)
-
-| ID | Sev | Issue | Location | Fix |
-|---|---|---|---|---|
-| I-1 | High | Every non-static request, including GET, writes a `RequestLog` row to `audit.db`. With 15 users on SQLite's single writer this causes lock contention and slow pages. | `app/main.py` `request_controls` and `_log_request` (about lines 198–235) | Log only writes, errors, and slow requests (for example over 1 s). Or buffer rows and flush in one transaction. Tests for both paths. |
-| I-2 | High | The dev host serves plain HTTP. Session cookies are `secure` only in production (`https_only`), so passwords and session IDs cross the LAN unencrypted. | `app/main.py` line 173; README "Plain HTTP on the network" | Decide on a TLS reverse proxy with an internal certificate. Until then, document the risk and set a shorter idle timeout. |
-| I-3 | Med | No in-app reminder for missing or returned entries. Without email, people only see alerts when they open the app. | Notifications and dashboard | Add in-app reminders (see F-1). Email is out of scope. |
-| I-4 | Med | Existence leak: the entry is loaded before the permission check, so 404 vs 403 reveals whether an ID exists. | `app/routes/api/v1.py` `get_entry` (about line 425), `entry_transition` (about line 482) | Check permission first, or return a uniform 404 for unauthorized IDs. Add tests. |
-| I-5 | Med | The request log keeps query strings (up to 2000 chars), IP, and user agent for 30 days. Search text can contain names or work details. | `app/main.py` `_log_request` | Redact query values in the log, keeping only parameter names. Keep the archive format unchanged. |
-| I-6 | Med | Password recovery needs the single Admin, which is a bottleneck and a single point of failure. | README "Forgotten password"; `docs/permissions.md` §4 | Add an Admin "pending resets" queue on `/admin/users` with one-click temporary passwords and a visible list of requests. |
-| I-7 | Med | Leave and holidays are not reconciled into daily entries. Already tracked in Phase E above. | `app/services/leaves.py`, `app/services/dashboard.py` | Use the Phase E item. No new work here. |
-| I-8 | Low | `/health` is unauthenticated and reveals migration and foreign-key state. | `app/main.py` about line 621 | Keep the endpoint for ops but return only `status`, or restrict it to `ALLOWED_CLIENT_NETWORKS`. |
-| I-9 | Low | Notifications have no documented retention. | `app/services/notifications.py` | Verify, then add pruning of read notifications older than 90 days, using the retention pattern from `app/services/retention.py`. |
-
-## 6. New features (adoption first, no AI, no email)
-
-| ID | Feature | Value | Effort | Main files |
-|---|---|---|---|---|
-| F-1 | In-app missing-entry banner ("yesterday is missing") and an end-of-day reminder, with the time set in Settings | Fewer missing entries, no infrastructure | S | `app/services/dashboard.py` (reminder logic about line 316), `app/templates/base.html`, `app/services/app_settings.py` |
-| F-2 | Lead "Review queue" sorted by age, with SLA colors | Faster reviews | S–M | `app/routes/dashboard.py`, `app/services/dashboard.py`, new template |
-| F-3 | "Repeat last week" and saved work templates for recurring tasks | Faster daily logging | S–M | `app/routes/entries.py`, `app/services/daily_entries.py` (`copy_entry` exists) |
-| F-4 | Week view: submit a whole week of drafts, with totals against capacity | Fewer clicks, fewer forgotten submits | M | `app/routes/entries.py`, `app/templates/entries_week.html` |
-| F-5 | Personal ICS calendar feed for leave and holidays (per-user token, stored hashed) | Shows up in Outlook | M | `app/routes/leaves.py`, new Alembic migration, `app/services/leaves.py` |
-| F-6 | CSV import of daily entries for backfilling from spreadsheets (validation report, dry-run first) | Biggest barrier to moving off Excel | M–L | new `app/services/entry_import.py`, `app/schemas/entries.py`, `app/routes/entries.py` |
-| F-8 | Saved search filters and scheduled CSV exports (in `docs/future-roadmap.md`) | Recurring reporting | M | `app/services/search.py`, `app/services/exports.py` |
-| F-9 | Project templates (phases and milestones) | Faster project onboarding | M | `app/services/projects.py`, `app/models/projects.py` |
-| F-10 | Optional lead approval for leave plans, off by default | Only if the team wants it | M | `app/services/leaves.py`, `app/routes/leaves.py` |
-| F-11 | First-run checklist and contextual help on the dashboard | Better onboarding | S | `app/templates/base.html`, `app/templates/dashboard.html` |
-
-F-7 (SMTP digest) is removed: email is not required.
-
-## 7. Implementation sequence
-
-- **Wave 0 — Walkthrough and validation (build agent):** seed a fresh database (`scripts\seed.ps1 -Reset`), start the app on `http://127.0.0.1:8000`, and walk every page as admin, lead, manager, and engineer. Create, edit, and delete records to test real flows. Record defects and UX gaps in an addendum to this section.
-- **Wave 1 — Quick adoption wins (about 1–2 weeks):** I-1, I-4, I-5, I-8, F-1, F-2, F-3, F-11, plus any walkthrough defects marked High.
-- **Wave 2 — Medium features (about 2–4 weeks):** F-4, F-5, Phase E leave auto-sync (I-7), I-6, I-9, F-6.
-- **Wave 3 — As needed:** F-8, F-9, F-10. I-2 (TLS) runs in parallel with Wave 1; it depends on the hosting decision.
-
-Each change needs tests, `ruff`, `mypy`, the `check_no_ai.py` check, and 100% coverage on `app/**/*.py`. New UI routes must be added to `tests/e2e/ui_coverage_manifest.json`. Schema changes need an Alembic migration.
-
-## 8. UI validation checklist (for the walkthrough addendum)
-
-- Entry form: density, validation messages, and layout on narrow screens.
-- `entries_week.html`: whether bulk submit already exists.
-- Test-metric groups: whether there is a place for a run or report link.
-- Empty states and error pages for each role.
-- Notification badge and dropdown: whether they update correctly.
-- Admin screens: whether settings, lookups, and backups are reachable and clear.
-- Engineer scope: whether out-of-scope projects and entries are hidden, not just forbidden.
-
-## 9. Addendum — Browser walkthrough results (12 Dec 2026)
-
-Setup: fresh seed (`scripts\seed.ps1 -Reset`). The app was started with `scripts\run.bat`, because `scripts\run.ps1`
-is blocked by the PowerShell execution policy (W-15). Walked as Engineer (demo.eng1), Lead (demo.lead), Manager
-(demo.manager) and Admin (admin). Data changes made during the walkthrough: entry 173 (12 Dec, submitted and
-reviewed), leave plan 21–22 Dec (added, then removed), holiday 24 Dec (added, then removed), activity type
-`walkthrough_type` (added, then deactivated), test user `walkthrough.test@pfizer.com` (created, then deactivated),
-project WT-TEST-1 (created, then archived), and backup `daily-tracker_20261212_095105.db`.
-
-| ID | Sev | Finding | Evidence / location | Fix |
-|---|---|---|---|---|
-| W-1 | Critical | Audit History is empty for every role, including Admin. The Changes and Activity log tabs show "No audit records match." | `data.db` has 442 `audit_events` and 84 `request_logs`, while `audit.db` has 0 of each. `app/services/audit.py` line 83 writes into the operational session (`data.db`). The UI and API read via `get_store()` from `audit.db` (`app/audit_store.py` ~line 276). The page subtitle says "kept in the application database", which contradicts the README. The backup audit companion is 60 KB, so it is effectively empty. | Decide on one store. Recommended: read audit from `data.db` (matches the same-transaction design), then correct the README. Add a test that writes an event and then reads it back through the UI. |
-| W-2 | High | The Activity log (request log) is also written to `data.db`, but the tab reads `audit.db`, so it is empty. | Same root cause as W-1. `app/main.py` `_log_request` uses `_session_scope()` (operational DB). | Fixed with W-1. I-1 (per-GET writes) still applies. |
-| W-3 | High | The lead and admin dashboard button "Review entries" links to `/entries` (the reviewer's own list), not the team review queue. The list below the button is correct. | `templates/dashboard.html`; links to `/entries` | Link to the filtered team queue, e.g. `/search/activity?status=submitted` or a dedicated queue (F-2). |
-| W-4 | Med | Team summary copy contradicts itself: "1 of 0 expected daily entries have been submitted", "No entries are missing", and "Missing entry days 1" appear together. | Team dashboard summary (`services/dashboard.py`) | Fix the expected-count denominator and the message rules; add tests for the zero-expected case. |
-| W-5 | Med | Return with a short comment: a confirm dialog appears before validation, then a generic error page opens at `/entries/173/transition` with "A comment of at least 10 characters is required." The field is not marked. | Server rule is correct (`services/entry_transitions.py` line 70). The UI lacks inline validation for the review comment. | Validate the comment in the browser before the confirm, show an inline field error, and keep the typed text. |
-| W-6 | Med | Edit page for a Submitted or Reviewed entry still shows the full editable form, with Save draft and Submit enabled. The server rejects the save (`entry_not_editable`, `services/daily_entries.py` ~line 412). | Engineer, `/entries/173/edit` | Render a read-only view for non-editable statuses and hide the Save and Submit buttons. |
-| W-7 | Med | Engineer scope leak: the follow-up list shows the LAB-IOT project code, but its link returns 403 "outside your scope". | Engineer, `/followups`, row link `/projects/6?tab=followups` | Show the project name only when the actor can see it, or drop the link. Add a scope test on the list. |
-| W-8 | Med | Notifications: three rows titled "Demo Lead logged action item" with no item name, so they cannot be told apart. | Engineer, `/notifications`; `services/notifications.py` `notify_raid` | Put the item title in the row title, and keep the summary as secondary text. |
-| W-9 | Low | `/projects/new` returns 422 "This address is not valid." because `new` is parsed as a project ID. It should be a 404. | Lead and Admin | Add a route guard or a path-converter check so non-numeric IDs return 404. |
-| W-10 | Low | Submit on the entry form asks "Save and submit this daily entry?" before any validation. Errors show only after confirming. | `/entries/new` | Run the client-side checks first, then confirm. |
-| W-11 | Low | Entry form density: about 33 controls per project-work item. Leave and holiday are hidden in a collapsed group. No quick-entry path. | `/entries/new` | Compact default layout, quick-log row (F-3/F-4), and leave/holiday defaults from Phase E. |
-| W-12 | Low | The seeded admin signs in with `admin`/`admin` and is not forced to change the password, although README says it is. | Admin sign-in; `/admin/users/1` shows Active with no password-change flag | Make the docs and the seed agree. In dev, keep the forced change. |
-| W-13 | Low | Lookups show only Activity types and Testing categories. Add and inline deactivate exist, so Phase E "Admin Lookup CRUD" is partly done. Job functions are not managed here. | `/admin/lookups` | Update Phase E scope: add Job functions and archive-on-unused. |
-| W-14 | Info | Stale `plan.txt` items. Phase C "weekday checkboxes" is already implemented (7 checkboxes on `/admin/settings`). Phase D phases are read-only, so that item is still needed. | `/admin/settings`, `/projects/13?tab=plan` | Mark the weekday item done. Keep the phase-editing item. |
-| W-15 | Info | `scripts\run.ps1` cannot run under the default PowerShell execution policy. `scripts\run.bat` works. | Launcher | Document `run.bat` in README and quickstart, or sign the scripts. Do not change system policy silently. |
-
-Verified working: entry draft save, submit and mark reviewed; the server comment rule; engineer leave add and remove; end-before-start
-validation on leaves and projects; the @pfizer.com domain check; temporary password shown once; deactivate; project onboard,
-archive; holiday add and remove; lookup add and deactivate; backup creation; scope 403 on an out-of-scope project; role-denied
-pages with an explanation (`/roles/request` for the Lead); notification counts and mark-read.
-
-Not covered in this pass: responsive and mobile layouts, dark mode, CSV downloads, copy-entry, RAID and follow-up creation,
-comment posting, team creation, and the Manager's write flows. The browser returned JSON for an unknown URL (`/no-such-page`
-→ `{"detail":"Not Found"}`, not the styled error page). This may come from the browse tool's Accept header and needs a check in
-a normal browser.
-
-Decision for W-1 (recorded in section 10): audit history is read from and written to the application database.
-
-## 10. Audit consolidation and plan of actions before Wave 1
-
-### 10.1 Decided and implemented: audit history lives in the application database
-
-Decision (approved): read audit history from `data.db` and remove the separate `audit.db`.
-
-Done in code:
-- `app/audit_store.py` removed. Its `AuditStore`, `get_store`, `set_store`, `queue_event` and after-commit hook had no remaining purpose.
-- `AUDIT_DATABASE_PATH` / `audit_database_path` removed from `app/config.py`, `.env`, `.env.example`.
-- Audit page (`app/routes/admin.py`) and `GET /api/v1/audit-logs` (`app/api/v1.py`) read through the request session.
-- `app/services/legacy_audit.py` (new): `import_legacy_audit(database, legacy_file)` merges `audit_events`, `request_logs`, `activity_retention` and legacy `audit_logs` rows from a retired file into the application database. Rows are matched by `event_uid`/`legacy_id`, so re-running is safe.
-- CLI: `initialize_audit_database` removed. New `import-legacy-audit <file>` command. `init-db` warns if a retired `audit.db` sits beside `DATABASE_PATH`. Backups now produce one `.db` file. `restore` merges the pre-restore history and, for old backups, imports their companion `daily-tracker-audit_*.db` through the same importer.
-- Tests: conftest and test modules updated. Standalone-store and archive-import tests replaced by tests on the operational database and `legacy_audit`.
-- Docs updated: README, quickstart, database-schema, architecture, assumptions, admin-guide, operations, production-deployment.
-- The local `audit.db` (plus `-wal`/`-shm`) was checked (0 rows in every table) and deleted.
-
-Status: code and docs complete. `ruff check` and `ruff format --check` pass on the changed files. The CLI and audit test files pass (38 tests). The full unit and integration run is in progress and is not yet recorded (see section 11). Verification still required before this item is closed:
-- `ruff check app tests`, `mypy app`, and the full unit and integration run with 100% coverage on `app/**/*.py`.
-- After a restart: Audit History (Changes and Activity log) shows the 455+ existing audit events, and a new change appears immediately.
-- `tools/check_no_ai.py`.
-
-Resolves: W-1 and W-2.
-
-### 10.2 Coverage gaps from the walkthrough (not yet covered)
-
-| Area | Why it matters | Action before Wave 1 |
-|---|---|---|
-| Responsive and mobile layouts (entry form, tables, sidebar) | Users may enter time on phones or narrow windows | Use the browser tool at a narrow viewport. Check overflow with `eval` (scrollWidth vs clientWidth) on each main page. |
-| Dark mode | Theme is a stated feature | Toggle the theme on dashboard, entry form and audit. Check contrast of status badges and charts. |
-| CSV exports (Reports, Activity Search, Project Dashboard) | Export is a core workflow for sharing data | Download each dataset as each role. Check scope (engineer sees only own rows) and that filters apply. |
-| Copy previous entry and "Copy into new draft" | Core time-saver | Copy a Submitted entry into a new date. Verify hours, tests and status reset to draft. |
-| RAID create, edit and close | Risks and actions are a core workflow | Create a risk, action, blocker and dependency. Edit one, close one. Verify matrix updates. |
-| Follow-up create, edit, review and close | Quality workflow | Create a failed-test follow-up from an entry, then review and close it as the lead. |
-| Comments on entries, projects, follow-ups and RAID | Collaboration; drives notifications | Post and reply as one role. Verify the recipient sees the notification with a working link. |
-| Team creation and edit (Admin Teams page) | Admin setup for 15 people | Create a team with a lead and manager, then deactivate it. |
-| Manager write flows | Manager is a distinct role | Capacity save, project request approval, team leave view, and audit scope. |
-| Project progress and health override (Admin only) | Admin override controls | Override and clear progress and health; verify audit entry and history tab. |
-| Unknown URL response | `/no-such-page` returned JSON `{"detail":"Not Found"}` in the browse tool | Re-check in a normal browser. If it is JSON, the 404 page needs the HTML handler. |
-| Role page access for Engineer | Only partly covered | Check every nav link and the denied-page message as the Engineer. |
-
-### 10.3 Additional findings from this session
-
-- N-1 (Low): `ruff format --check app` reports `app/utils/formatting.py` even though it is not modified in git. Pre-existing drift; fix in the release gate.
-- N-2 (Medium, to verify): tests that create `TestClient(app)` without the `env` fixture write `request_logs` to the configured `data.db`. Before this change the same happened. Confirm and isolate test databases.
-- N-3 (Low): the legacy `audit_logs` table remains in `data.db` (empty). Add an Alembic migration to drop it once every deployment has been checked (row count 0 or imported).
-- N-4 (Low, decided): `scripts\run.ps1` fails under the default PowerShell execution policy. Decision: keep the scripts unsigned and document `scripts\run.bat` as the launcher (it runs `run.ps1` with `-ExecutionPolicy Bypass` for that process only). Status: README updated; system policy unchanged.
-- N-5 (Low, decided): the dev admin is not forced to change its password at first sign-in (W-12). Decision: keep the exemption. It applies only when `APP_ENV=development`; production still requires the one-time admin password change. Status: README updated to describe the actual behavior.
-- N-6 (Info): stale plan items. Phase C weekday checkboxes are implemented. Phase E lookups: add and inline deactivate exist; job functions and archive-on-unused do not.
-
-### 10.4 Plan of actions (ordered)
-
-Gate 0 — Verify the audit consolidation (10.1)
-1. Run the quality gate: ruff check and format, mypy, full pytest with coverage 100%, `tools/check_no_ai.py`.
-2. Restart the app with `scripts\run.bat`. Confirm Audit History shows existing and new events, for both tabs and with scope filters.
-3. Record the result here and close W-1 and W-2.
-
-Gate 1 — Close the walkthrough gaps (10.2)
-4. Run the browse checks in the table above as each role. Log new defects as W-16 onward in section 9.
-5. N-4 and N-5 are decided (section 10.3). Documentation updates are done in README and quickstart.
-
-Wave 1 — Quick adoption wins (about 1–2 weeks), in this order
-6. I-4: existence leak. Check permission before loading the entry (API `get_entry`, `entry_transition`, `update_entry`); return uniform 404s. Tests.
-7. I-5: redact query values in the request log. Keep parameter names only. Tests.
-8. I-1: log only writes, errors and slow requests (over 1 s). Tests for both paths. Measure page load with a quick timing run.
-9. I-8: `/health` returns status only, or is limited to `ALLOWED_CLIENT_NETWORKS`. Tests.
-10. W-3: link the dashboard "Review entries" button to the team review queue (filtered submitted entries). Tests.
-11. W-4: fix the team-summary denominator and message rules. Tests for zero expected entries.
-12. W-5 and W-10: run client-side validation before the confirm dialog, show inline errors for the review comment and entry fields, keep typed text. Tests.
-13. W-6: read-only view for entries that are not editable (Submitted, Reviewed, Locked). Hide Save and Submit. Tests.
-14. W-7: hide the project link and name for follow-ups outside the viewer's scope. Scope tests on the list.
-15. W-8: show the item title in each notification row. Tests.
-16. W-9: `/projects/new` and other non-numeric IDs return 404. Tests.
-17. F-1: missing-entry banner and end-of-day reminder. Uses `services/dashboard.py` reminder logic. Tests.
-18. F-2: lead review queue sorted by age. Tests.
-19. F-3: repeat last week and saved work templates. Tests.
-20. F-11: first-run checklist. Tests.
-21. N-2: isolate test databases (no request logs to the real `data.db`). Tests.
-22. N-4: document `run.bat`.
-
-Wave 2 — Medium features (about 2–4 weeks)
-23. F-4 week submit, F-5 ICS calendar feed (hashed tokens, new migration), Phase E leave auto-sync (I-7), I-6 password-reset queue, I-9 notification retention, F-6 CSV import with dry run.
-24. N-3: migration to drop the legacy `audit_logs` table after verification.
-25. N-6: update Phase C and Phase E items in this file.
-
-Wave 3 — As needed
-26. F-8 saved filters and scheduled exports, F-9 project templates, F-10 optional leave approval.
-
-Release gate after each wave: ruff, mypy, pytest with 100% coverage, `check_no_ai.py`, a browser pass of the affected pages as each role, and an update to this section with the results.
-
-## 11. Open issue register and resolution plan (pending batch-fix approval)
-
-Status key: OPEN = not started; BLOCKED = needs a decision or owner; DONE = closed with evidence. No batch fix in this
-section has been started. The batch runs when the user says so.
-
-### 11.1 Issues found while closing the audit change
-
-| ID | Sev | Status | Issue | Evidence | Resolution plan |
-|---|---|---|---|---|---|
-| X-1 | High | OPEN (pre-existing; refined in section 12, item W-23) | Project health override returns 500 in the test suite. Browser check 12 Dec: an invalid health value on BIO-DATA returns the correct 422, so the 500 depends on the project's data. The health tab template compares `rule.observed` and `rule.threshold` with integers, but a string value reaches it. | `POST /projects/1/health-override` returns 500. Traceback: `app/templates/partials/project_health_tab.html` line 14 raises `TypeError: '>=' not supported between 'str' and 'int'`. The test `test_project_children_progress_snapshots_and_health_branches` fails at HEAD as well (500, expected 422). | Find where the rule values become strings (`app/services/health.py` `rules_of` / rule builder). Coerce to numbers at the source, validate override input, and map bad input to 422. Make the template defensive. Fix the test expectation only after the 422 path is confirmed. Add a regression test. |
-| X-2 | High | DECIDED: keep (user, 12 Dec) | Uncommitted changes exist in files this session did not edit: `app/services/health.py`, `app/calculations/progress.py`, `app/services/progress.py`, `app/routes/dashboard.py`, `app/templates/base.html`, `dashboard.html`, `register.html`, `activity_search.html`, `tests/e2e/ui_coverage_manifest.json`, and untracked `app/templates/capacity_forecast.html`. | `git status` and `git diff --stat`. | Decision: keep these changes as they are. Do not revert them. They must still be reviewed and committed separately from the audit change before the release gate. They may affect X-1. |
-| X-3 | Low | DONE | `ruff format app tests` reformatted `app/utils/formatting.py` (formatting only). That file was clean in git before the run. | `git diff` showed a 38-line formatting-only change. | Reverted with `git checkout`. Re-check the formatting drift in the release gate (N-1). |
-| X-4 | Med | OPEN | The unit and integration run does not reach the 100% coverage gate. Gaps include `app/routes/dashboard.py` (64%), `app/routes/admin.py` (94%), `app/main.py` (96%), and `app/services/health.py`, `progress.py` and `dashboard.py`. Some are in files owned by X-2. | The coverage table from the run that finished before the batch check. | The official gate also runs the browser (e2e) suite, which was not run in this session. Run the full gate including e2e. Close the gaps with tests, and do not lower the threshold. |
-| X-5 | Med | DONE | Test `test_legacy_audit_logs_table_maps_actor_names_once` looked up an `admin` user that is not in the template database. | Test failure at `test_coverage_infra_audit.py`. | Changed to the sample user `john`. Passes (7 tests). |
-| X-6 | Med | DONE | The new `restore` branch that imports a companion audit file had no test (`cli.py` line 368). | Coverage run. | Added `test_restore_merges_the_companion_audit_file_of_an_old_backup`. The CLI and audit test files pass (38 tests). |
-| X-7 | Low | OPEN | The development database holds walkthrough records: entry 173, the backup `daily-tracker_20261212_095105.db`, WT-TEST-1 (archived), and the deactivated test user and lookup value. | Section 9 lists them. | Reseed (`scripts\seed.ps1 -Reset`) before the release gate or the browse pass, so checks start from known data. Keep the backup until the audit change is verified. |
-| X-8 | Low | OPEN | Test isolation (N-2): the suite may write `request_logs` to the configured `data.db`. Unverified. | Earlier code reading. | Confirm with a before-and-after row count on `data.db` for one test run. Point the tests at a temporary database, then add the check to the gate. |
-
-### 11.2 Batch fixes (run only when the user says so)
-
-Batch A — Stabilise the baseline before Wave 1
-1. X-2 (decided: keep): review the foreign changes and commit them separately from the audit change. Do not revert.
-2. X-1: fix the health override 500 and the test expectation. Add tests.
-3. X-8 / N-2: confirm and isolate test databases.
-4. Re-run the full gate: ruff, mypy, pytest with coverage, `check_no_ai.py`, and the e2e suite.
-5. Close X-4 gaps and record the coverage result.
-6. Reseed the development database (X-7) and re-run Gate 0 steps 2–3 from section 10.4.
-
-Batch B — Wave 1 (section 10.4 items 6–22). Run as listed, one item at a time, each with tests and the gate.
-
-Batch C — Waves 2 and 3, after Wave 1 passes its gate and the user approves.
-
-### 11.3 Items the user must decide before Batch A
-
-- X-2: decided (keep). Remaining question: who reviews the foreign changes before they are committed?
-- Whether the health override should accept an observed value entered by hand, or only computed values (affects the fix for X-1).
-
-### 11.4 Pending verification from this session
-
-- Full unit and integration run with coverage: 502 passed, 1 failed. The failure is `test_project_children_progress_snapshots_and_health_branches`, which is X-1. Total coverage is 99% (79 uncovered statements of 9201). Gate 0 coverage is not met. Audit-related code is at 100%: `app/services/legacy_audit.py` and `app/cli.py`. The remaining gaps are in the files listed in X-4. No new code changes were made after this run.
-- Gate 0 step 2 (app restart and Audit History check): DONE, 12 Dec 2026, with the app started by `scripts\run.bat` (`/health` returns ok, migrations current).
-  - Admin, Changes tab: 50 rows. The walkthrough events from 09:50 and 09:51 are present, so the history moved into `data.db` intact.
-  - Admin, Activity log tab: request rows with IP and duration are present.
-  - Live change: adding a holiday produced a "Calendar day created" row in the Changes tab right away. Removing it produced "Calendar day removed". Both were checked with the entity filter.
-  - Manager scope (team): the list shows Demo Lead and Demo Manager events and hides admin-only events. Scope works.
-  - Not checked in this step: the Engineer's denial of `/audit`. Test coverage exists in `test_permissions`.
-- Gate 0 step 1 (full quality gate with 100% coverage) is still open. It is blocked by X-1 and the coverage gaps in X-4.
-- W-1 and W-2 are verified closed by the Gate 0 step 2 check above.
-
-## 12. Browser check round 2 — findings and data changes (12 Dec 2026)
-
-Scope: the open items from section 10.2 were checked in the browser as each role. Data was changed where needed. Items
-are numbered W-16 onward, continuing section 9. Each item has a status, evidence, and resolution plan.
-
-### 12.1 Defects and gaps found
-
-| ID | Sev | Status | Finding | Evidence | Resolution plan |
-|---|---|---|---|---|---|
-| W-16 | High | OPEN | Comments on daily entries (and entry submissions) notify nobody when the team has no manager. The DEFAULT team ("Automation Engineering") had no manager, so the supervisor notification was silently skipped. Confirmed: an engineer's comment before the change gave no notification. After the manager was set, the next comment notified Demo Manager. | `services/notifications.py` `_comment_target` and `team_supervisor_ids`. Browser: `/admin/teams`, `/notifications?filter=comments`. | Require a manager (and lead) for each active team, or warn on the team screen and on the dashboard. Add tests for a team without supervisors. Fix the seed so the demo team has supervisors. |
-| W-17 | High | OPEN | The team form cannot set a team lead. It offers only a manager dropdown, but notifications and ownership use `lead_user_id`. | `/admin/teams` form: `t-name`, `t-code`, `t-mgr` only. | Add a lead field to the team form and the row. Tests for save and notification recipients. |
-| W-18 | Med | OPEN | Follow-up "Review owner" and "Action owner" choices list only Admin and the two engineers. The Lead and Manager, who review follow-ups, are not options. | `/followups/new`: `f-review_owner_id` options. | Build the owner list from users with `followup.review` in scope. Tests. |
-| W-19 | Med | OPEN | Closing a follow-up needs the resolution, but the resolution field sits in a collapsed "More details" section. Changing the status to Closed first produced "Record the resolution before closing a follow-up" twice. A fill on the hidden field did not persist. Expanding the section and re-entering the text fixed it. | Lead, `/followups/2`. | When Closed is selected, show the resolution field next to the status and validate inline. Keep typed text. Tests. |
-| W-20 | Med | OPEN | Unknown URLs return a JSON 404 even for browsers. The handler that renders the HTML error page is registered for FastAPI `HTTPException`. Starlette's router raises its own `HTTPException` for unknown paths, so the HTML error page is skipped. Confirmed: `/no-such-page` returns JSON with `Accept: text/html`. | `app/main.py` exception handlers (about line 468), `app/routes/common.py` `wants_html`. | Register the handler for `starlette.exceptions.HTTPException` as well. Tests with an HTML request and a JSON request. Replaces the open "to verify" item in 10.2. |
-| W-21 | Low | OPEN | Audit History filtered by project does not show progress or health events. They are logged as "Progress snapshot #n" and "Project health #n", so the project filter misses them. | Admin, `/audit?entity_type=project&entity_id=9` shows only "Created". Unfiltered list shows the override rows. | Add a project-scoped filter for snapshot and health rows, or link the events from the project History tab. Verify the History tab first. |
-| W-22 | Low | OPEN | Team leave calendar "Employee" filter lists "Admin" as an employee. The Admin account is not an engineer. | Manager, `/leaves/team`. | Exclude the Admin account from the employee list. |
-| W-23 | Med | OPEN (refines X-1) | Health override 500 reproduces only with the test project's data. In the dev database, an invalid health value on BIO-DATA returns the correct 422. The reason check also works (422 on a short reason). | Browser `fetch` POST to `/projects/9/health-override` with `health=not-a-health`: 422. Test `test_project_children_progress_snapshots_and_health_branches` expects 422 and gets 500 (`project_health_tab.html` line 14, str vs int). | Find which rule values are strings for the test project (`services/health.py` `rules_of`). Coerce at the source. Keep the template defensive. Regression test with that data. |
-| W-24 | Low | OPEN | Layout: the 5×5 risk matrix on `/raid` is not in a responsive wrapper. The "New daily entry" form has 4 controls wider than 300 px. The browse tool cannot set a phone viewport and the app blocks framing (X-Frame-Options DENY), so the layout check is static only. | Static DOM check at the default viewport on 12 pages. | Wrap the matrix in `.table-responsive` or allow horizontal scroll. Check the entry form width. Manual phone check before release. |
-| W-25 | Info | OPEN (verify) | Project Dashboard (`/projects/progress?project_id=9`) shows no CSV export link. It is not clear whether one is required. | Engineer and Manager view. | Confirm with the spec (`docs/Project_Requirements.md`) whether a project-level export is required. Add it if so. |
-| W-26 | Info | OPEN | "New daily entry" for today redirects to the existing entry for that date (entry 173). The "Copy previous entry" selector is then not on that page. | Engineer, `/entries/new` redirected to `/entries/173`. | Document this behavior in the user guide. Consider a clear message on redirect. |
-| W-27 | Low | OPEN (partly fixed) | RAID notifications now show the item title (for example "WT risk: ..."), which addresses W-8 for risks. Action-item and blocker rows were not checked for the same. | Engineer, notifications list. | Confirm action-item and blocker rows, then close W-8. |
-
-### 12.2 Verified working in this round
-
-- Exports: all 10 report datasets return CSV with data as Manager. As Engineer the daily-activity export and the Activity Search export return only the engineer's own rows (30).
-- Dark and light themes switch and persist. All 14 dashboard charts render in both.
-- Capacity save: Demo Engineer 2 set to 7.5, confirmed on the page, then reset to blank.
-- Manager is denied project request approval (403, names the Admin-only permission).
-- Team leave calendar: week and month views load, team and employee filters present.
-- Copy into a new draft (entry 173 to 17 Nov): date, capacity and project-work title kept; hours and status reset; draft created.
-- Discard draft: entry removed, returns 404.
-- Follow-up: create (Open, High), move to In progress, close with a resolution, comment as lead. The engineer gets the lead's comment notification.
-- Entry comment: posted by the engineer. Notification reaches the manager once the team has a manager (see W-16).
-- RAID: risk created, edited (Mitigated), closed; blocker created; action item created; comments posted on the project and on the risk.
-- Teams: WT Test Team created with a manager, then deactivated.
-- Health: a valid override (Amber) is recorded. A short reason returns the 422 message. An invalid value returns 422 (see W-23).
-- Progress override (62%) is recorded and shows in the audit history as "Progress snapshot #73".
-- Engineer denied pages: `/admin`, `/admin/users`, `/admin/settings`, `/audit`, `/capacity`, `/project-requests`, `/projects/onboard`, `/admin/calendar`, `/leaves/team`, `/roles/request` all return 403 with the role or permission named. Nav matches the role.
-
-### 12.3 Still open from earlier sections (re-checked)
-
-- W-6 (edit page for submitted entries still shows the editable form): still present.
-- W-7 (engineer's follow-up list shows the LAB-IOT code and a 403 link): still present.
-- W-9 (`/projects/new` returns 422, should be 404): not rechecked in this round; open from round 1.
-
-### 12.4 Data changed in the dev database during this round
-
-- Entry 173: two comments added by Demo Engineer 1 (the second one after the manager was set). Status unchanged (Reviewed).
-- Entry 174 created as a copy and then discarded (no record left).
-- Follow-up #2 created and closed, with a lead comment.
-- Risk #10 created and closed (with a comment). Blocker #5 and action #9 created.
-- WT Test Team created and deactivated.
-- DEFAULT team manager set to Demo Manager (was not set). This affects W-16.
-- BIO-DATA (project 9): health override to Amber is in effect; progress override to 62% is in effect. Both change the dashboards.
-- Capacity for Demo Engineer 2 was changed and restored.
-- Reseed with `scripts\seed.ps1 -Reset` before the next browse pass (X-7). This clears the changes above.
-
-### 12.5 Additions to the plan of actions
-
-These are added to Batch B (section 11.2), ahead of the Wave 1 items that touch the same screens:
-- B-1: W-16 and W-17 (team supervisors and lead). Run before Wave 1 item 17 (F-1 reminders depend on supervisors).
-- B-2: W-20 (404 for unknown URLs). Small change in `app/main.py`.
-- B-3: W-18 and W-19 (follow-up owners and the closing flow), together with W-6 (read-only entry view).
-- B-4: W-23 (X-1) with the health data fix, before the release gate.
-- B-5: W-21 and W-22 (audit filter and the leave list). Low risk.
-- B-6: W-24 and W-25 (layout wrapper and the export question).
-
-
-## 13. Implementation batch 1 ? status (12 Dec 2026)
-
-Code changes made in this batch (backend issues, not the larger features):
-
-| Item | Status | Change |
-|---|---|---|
-| X-1 / W-23 | FIXED | Health rules are serialised with numeric `Decimal` values (`services/health._rules_json`). The health tab renders observed/threshold through a new `health_rule_value` filter that handles numbers, numeric strings and labels. Regression test passes. |
-| W-20 | FIXED | Registered a handler for `starlette.exceptions.HTTPException`, so unknown URLs return the styled HTML error page for browsers (and JSON for API clients). |
-| W-9 | FIXED | A non-numeric path segment now returns 404 instead of 422 (`main.validation_error`). |
-| I-1 | FIXED | Request activity is logged only for writes, errors and slow requests (>= 1000 ms); not for every read (`main.should_log_request`). |
-| I-5 | FIXED | Request-log query strings keep parameter names only (`main.redact_query_string`). |
-| I-8 | FIXED | `/health` returns only `{"status": ...}`. |
-| I-4 | FIXED | `/api/v1/daily-entries/{id}` and transitions resolve entries inside scope only, returning 404 for others. |
-| W-3 | FIXED | Dashboard "Review entries" links to `/search/activity?status=submitted`. |
-| W-4 | FIXED | Team summary handles zero expected entries without contradictions. |
-| W-6 | FIXED | Editing a non-Draft/Returned entry redirects to its read-only detail with a message. |
-| W-7 | FIXED | Follow-up list hides the project name/link when the project is outside the viewer's scope. |
-| W-8 / W-27 | FIXED | RAID notification titles include the item title for all RAID kinds. |
-| W-16 / W-17 | FIXED | Admin Teams has a Lead field, flags active teams missing a lead or manager, and the demo seed sets both. |
-| W-18 | NOT A DEFECT | The owner list already includes every active non-system user; the earlier evidence was a truncated read. |
-| W-19 | FIXED | The resolution field is always visible on the follow-up form, not inside the collapsed section. |
-| W-21 | FIXED | Audit History filtered by project also matches that project's progress snapshots and health history. |
-| W-22 | FIXED | Team leave calendar and its employee filter exclude the Admin account. |
-| W-24 | FIXED | Risk matrix wrapped in `.table-responsive`. |
-| W-5 / W-10 | FIXED | Client-side validation runs before confirm dialogs; the review comment shows an inline error and keeps its text. |
-| N-2 / X-8 | VERIFIED | A backend run left `data.db` request rows unchanged (410 before and after during a live-server-free run). No test database leak found. |
-
-Verification state at the end of batch 1: `ruff format --check` and `ruff check` pass. The backend suite reached 506 passed / 1 failed, and that failure was fixed afterward (a test that needed `follow_redirects=False`). Coverage stood at 99% before the new tests; targeted tests for the new code were added.
-
-Still open (not implemented in this batch):
-- Phase D: editable project phases, point-in-time `as_of` snapshots, `end_of_day_time` / `reportable_entry_statuses` settings, in-app scheduler.
-- Phase E: leave/holiday auto-sync, "My Requests" tabs, JobFunction lookup CRUD.
-- F-1, F-2, F-3, F-4, F-5, F-6, F-8, F-9, F-10, F-11.
-- I-2 (TLS decision), I-6 (password-reset queue), I-9 (notification retention).
-- W-11 (entry form density), W-25 (project-level export: confirm requirement), W-26 (document the today-redirect), N-3 (drop legacy `audit_logs`).
-
-Release gate: PASSED for this batch (ruff format/check, mypy, check_no_ai, demo seed, backend 524 passed at 100% coverage with 10 workers, browser 113 passed, visual baselines refreshed, UI coverage gate 9 passed). Batch 1 is committed and pushed. The items listed under "Still open" are not part of batch 1 and remain to be implemented in the next batch.
-
-
-## 14. Implementation batch 2 ? remaining items (16 Dec 2026)
-
-Completed in this batch:
-- Phase D ? Editable phases: `POST /projects/{project_id}/phases/{phase_id}` (gated by `project.onboard`) with inline progress % and status controls on the project Plan tab; audited; planned/actual dates validation.
-- Phase D ? Point-in-time snapshots: `compute_snapshot()` now reads manual dimension defaults from the latest snapshot on or before the snapshot date.
-- Phase D ? Settings: `end_of_day_time` (default 22:00) and `reportable_entry_statuses` (default submitted, reviewed, locked) added to `app_settings`, the Admin Settings page (time input and status checkboxes), and the dashboard services. KPI queries use the configured reportable statuses.
-- Phase D ? In-app scheduler: `app/main.py` lifespan starts a daily task (around 02:00 local) that creates a scheduled backup, prunes old read notifications, and reassesses health for active projects. Failures are logged, never fatal.
-- Phase E ? Leave/holiday auto-sync: new entries pre-fill leave or holiday hours (full or half day) from leave plans and shared holidays; missing-entry reminders and the team missing list skip leave days; the reminder also skips today when the user is on leave.
-- Phase E ? My Requests tabs: Pending / Resolved views on `/roles/request` and `/project-requests`.
-- Phase E ? Job function lookup: new `job_functions` table (migration adds it and drops the legacy `audit_logs` table), seeded with the four standard job functions, editable at `/admin/lookups/job-functions`, and used for the entry form and entry validation (API and HTML).
-- I-9 ? read notifications older than 90 days are pruned by the scheduler.
-- N-3 ? legacy `audit_logs` table and model removed.
-- F-1 ? missing-entry banner on every page for recent missing working days and, after the end-of-day time, today. Links open the entry form for the missing date.
-- W-26 ? user guide documents the today-redirect, leave/holiday pre-fill and reminders.
-- I-6 ? verified already present: forgot-password request plus Admin approve/reject queue.
-- I-2 ? remains an operations decision (TLS at the hosting layer; documented in README); no application code change.
-
-Still open (not implemented in this batch): F-2 lead review queue with SLA colours, F-3 repeat last week and saved work templates, F-4 week bulk submit, F-5 ICS calendar feed, F-6 CSV import, F-8 saved filters and scheduled exports, F-9 project templates, F-10 optional leave approval, F-11 first-run checklist, W-11 entry form density, W-25 project-level export confirmation.
-
-
-Verification for batch 2 (16 Dec 2026): ruff format/check, mypy, check_no_ai pass. Backend: 535 passed, 100% coverage (10 workers). Browser + visual regression: 114 passed (new browser test covers phase update, settings save and lookup CRUD; baselines refreshed for the reminder banner). UI coverage gate: 9 passed. Migration adds `job_functions` (with is_active index) and drops `audit_logs`; visual-regression baselines are local. The open F-items above remain the next batch.
+## 2. Issue Register (Observed Live in Browser)
+
+### A. Global Shell, Navigation, Theme & Responsive Layout
+
+| Sev | Area / Page | Issue Observed | Verified Cause / Location |
+|---|---|---|---|
+| High | All data tables (`/`, `/entries`, `/search/activity`, `/leaves`, `/raid`, `/followups`, `/reports`, `/capacity/forecast`, `/admin/users`, `/audit`, `/projects/{id}?tab=progress`) | Columns crush into 1-character vertical wraps (`P/R/O/J/E/C/T`, `PO/RTIO/N`, `PLANNE/D`, `PROJE/CT`) on `390×844` mobile and `1440×900` desktop; `/capacity/forecast` has no `.table-responsive`. | `app/static/css/app.css` (`.table td, .table th { overflow-wrap: anywhere; }`), `app/templates/capacity_forecast.html` |
+| High | Mobile sticky header (`390×844`, all pages) | `.app-header` wraps onto 2 rows, overlapping and clipping the top of breadcrumbs and missing-entry banners. | `app/static/css/app.css` (`body { padding-top: 3.75rem; }`, `.app-header`) |
+| High | Sidebar & Hub IA (Manager & Admin) | `/admin/teams` is completely orphaned (not in sidebar or `/admin`); `/capacity/forecast` has no inbound link anywhere; `/admin/lookups/job-functions` has no card on `/admin`; Manager sidebar omits `/leaves/team` and `/capacity`; Admin sidebar `Project Requests` points to `/project-requests` instead of `/admin/project-requests`. | `app/routes/common.py` (`NAVIGATION`), `app/templates/base.html`, `app/templates/admin/index.html` |
+| Med | Admin personal-entry clutter | Admin sidebar shows `My Daily Activity`, `New daily entry`, `Leave Tracker`, and every page displays `"Missing daily entries"` + `"5 entries need attention"`, contradicting `"Admin account has no personal entries in this range"`. | `app/templates/base.html` (`entry_reminder`), `app/templates/dashboard.html` |
+| Med | Theme switcher | No `"System"` option once toggled (`dt-theme` stores only `light`/`dark`); label displays target mode (`Dark` while in Light mode); toggling theme on Dashboard `Team & Portfolio` resets active tab to `My Overview`. | `app/templates/base.html` (`#theme-toggle`), `app/static/js/app.js`, `app/static/js/theme-init.js` |
+| Low | Sidebar active & section states | Engineer sees `"REPORTS AND ADMINISTRATION"` for only `Reports`; viewing another user's entry highlights `My Daily Activity`; `/account/profile` and `/account/password` show no visible active item because `sidebar-user-menu` starts collapsed. | `app/templates/base.html` |
+| Low | Notifications & Profile | Action-item notifications share identical titles (`"Demo Lead logged action item"`); `/account/profile` renders prose values in bold monospace and omits actual hours next to `Default`. | `app/templates/base.html`, `app/templates/profile.html` |
+
+### B. Authentication & Error Pages
+
+| Sev | Page | Issue Observed | Verified Cause / Location |
+|---|---|---|---|
+| High | `/login`, `/forgot-password` | Field label reads `"Email or username"`, yet submitting `demo.eng1` returns HTTP 422 `"Use your @pfizer.com email address."` (only `admin` bypasses it). | `app/templates/login.html`, `app/templates/forgot_password.html`, `app/routes/auth.py` |
+| High | Admin login | Dev `admin`/`admin` signs in without forced password change (policy/UI should clarify dev vs production behavior). | `app/routes/auth.py` (`login_submit`) |
+| Med | `/login` | Visiting `/login` directly when `dt_signed_in=1` cookie exists without an active session shows a false `"Your session expired. Sign in again."` warning. | `app/routes/auth.py` (`login_page`) |
+| Low / Polish | `/login`, `/register`, `/account/password`, `404` | Visible gap before period in `<code>admin</code>.` (`code` padding in `app/static/css/app.css`); no show/hide password toggles; `/register` HTTP warning lacks `role="alert"` and side-by-side password helper wraps tightly; `/account/password` centers card under left-aligned breadcrumb and logs Chromium DOM password-form hint; unauthenticated 404 CTA says `"Go to dashboard"` instead of `"Go to sign in"`. | `app/templates/login.html`, `app/templates/register.html`, `app/templates/change_password.html`, `app/templates/error.html`, `app/static/css/app.css` |
+
+### C. Dashboard (`/`)
+
+| Sev | Area | Issue Observed | Verified Cause / Location |
+|---|---|---|---|
+| High | Admin `"View team data"` CTA | Inline `onclick` triggers a CSP console error AND targets non-existent `#team-pane` instead of `#tab-team-portfolio`, so clicking does nothing. | `app/templates/dashboard.html` |
+| High | Attention banner `"Review entries"` | Personal missing-entries banner (`N entries need attention`) renders `"Review entries"` for all roles (including Engineer) and links to `/search/activity?status=submitted`, where `?status` is ignored. | `app/templates/dashboard.html` |
+| High | Missing Bulk Review UI | `POST /dashboard/team/bulk-review` exists, but `Pending reviews` in `Team & Portfolio` renders only flat `<ul>` links with zero checkboxes or bulk-submit form. | `app/routes/dashboard.py` (`bulk_review_entries`), `app/templates/partials/team_dashboard.html` |
+| High | Custom date range silently discarded | `From` and `To` inputs stay enabled when `My analytics period` is `7/30/90` days; editing dates and submitting keeps `personal_period=30` and discards the entered dates. | `app/static/js/dashboard.js` |
+| High | Team summary inaccuracies | Calls Lead & Manager `"engineers"` (`"Four engineers"`, `"three engineers"`); marks `Demo Engineer 1` as `Missing` on `16 Dec 2026` despite Planned Leave; `Pending reviews` includes Lead's and Manager's own entries; test summary omits `t.tests.skipped` (`"415 tests executed: 390 passed, 23 failed, 1 blocked"`, sum = 414). | `app/templates/partials/team_dashboard.html`, `app/services/dashboard.py` |
+| High / Med | Mobile & KPI layout | At `390×844`, `Not started` pill overflows `Today's entry` KPI card right border; global missing-entry alert duplicates the attention panel right below it; `My day` shows `Recorded hours: 0.00` (missing `h` unit) and ignores Planned Leave; 3 of 6 KPI cards wrap `(i)` icon onto a second line; `Projects worked on today (0)` prints `"None recorded yet."` twice; `all N dates` disclosure touches `"Oldest: ..."` without a separator. | `app/templates/dashboard.html` |
+| Med | ECharts readability | At `390×844`, 4-row legend overlaps `"Date"` X-axis label; X-axis skips 6/10 (personal) or 7/10 (team) project bars and 8/12 progress bars; integer count axis uses fractional ticks (`0.2, 0.4...`); stacked effort chart reuses similar colors and renders ~300px tooltips with 0-hour projects; single-dot snapshot hides Planned beneath Actual. | `app/static/js/charts.js` |
+
+### D. Daily Activity, Entry Form, Detail & Leaves
+
+| Sev | Page | Issue Observed | Verified Cause / Location |
+|---|---|---|---|
+| High | `/entries/new` | `confirm("Save and submit...")` runs **before** dynamic row & business-rule validation; HTMX `Calculated totals` wipes out the capacity bar and totals breakdown whenever a field is incomplete; `Add project work` fails silently without an inline message when required fields are empty. | `app/static/js/app.js`, `app/static/js/entry-form.js`, `app/templates/entry_form.html`, `app/templates/partials/entry_totals.html` |
+| High | `/entries/{id}` | `Review history` contradicts sidebar (`Reviewed: ... by Demo Lead` vs `"No review activity yet. Submitted ..."`) because it reads only `entry.comments`. | `app/templates/entry_detail.html` |
+| Med | `/entries/{id}/edit`, `/entries/{id}` | Direct `/edit` on non-editable entry redirects without visible explanation; `Review` helper copy mentions `"return, unlock or comment"` even when only `Lock`/`Add comment` exist; `History` tab dumps raw DB fields, minutes, basis points, FK IDs, and ~40 `—` keys; `Copy to date` label misaligns header action row. | `app/routes/entries.py` (`entry_edit`), `app/templates/entry_detail.html`, `app/templates/partials/history_tab.html` |
+| Med | `/entries`, `/entries?week=today`, `/entries/new` | Week view flags planned-leave day (`16 Dec`) as `Missing`, while `/entries/new` locks `Available capacity` to `0.00` even if `Day status` changes to `"Completed as planned"`; `Role / job function` exposes `"Admin"` to Engineers; 422 `Blocker title` lacks `.is-invalid` highlight; `/entries` page 1 disabled `Previous` sets `href="/entries?page=0"`, `ACTIONS` header hidden, redundant `Filter` button with `data-autosubmit`, empty filtered state CTA says `"New daily entry"` instead of `"Clear filters"`. | `app/templates/entries.html`, `app/templates/entries_week.html`, `app/templates/entry_form.html` |
+| Med / Low | `/leaves`, `/leaves/team` | Desktop `.is-invalid` `!` icon collides with native `<input type="date">` picker icon on `End date`; month view (`view=month`) stacks day headers (`T/U/E/0/1`); `H Holiday` legend lacks pill badge matching `L` & `½`. | `app/templates/leaves.html`, `app/templates/leaves_team.html` |
+
+### E. Activity Search & Reports
+
+| Sev | Page | Issue Observed | Verified Cause / Location |
+|---|---|---|---|
+| High | `/search/activity` | `Save filter` & `Load saved` fail silently with 2 CSP errors (`onclick="..."`); `?status=submitted` is ignored (`entry_status` expected); keyword `q` is omitted from `ActivityFilters` / `as_params` so `Export CSV` and sort links drop `q`. | `app/templates/activity_search.html`, `app/static/js/activity-search.js`, `app/services/search.py`, `app/templates/partials/activity_results.html` |
+| Low / Polish | `/reports` | `"CSV data dictionary"` is unlinked plain text; `EXPORT` column header is `visually-hidden`, leaving a blank header cell on desktop. | `app/templates/reports.html` |
+
+### F. Projects, Progress Dashboard & Requests
+
+| Sev | Page | Issue Observed | Verified Cause / Location |
+|---|---|---|---|
+| High | `/projects/{id}` (`Progress` & `Health`) | `Overview` (`70%` / `74.5%` / `11 Apr 2027`) contradicts `Progress` live calculation (`40.5%` / `60.1%` / `07 Feb 2027`) with no reconciliation label; `Health` shows `Red` while `Rules that determined the result` claims `"No warning or critical rule triggered."` and History lists `RULES: None`; `Environment and data readiness (%)` label wraps to 2 lines and misaligns its input. | `app/templates/project_detail.html`, `app/templates/partials/project_progress_tab.html`, `app/templates/partials/project_health_tab.html`, `app/services/health.py` |
+| Med | `/projects/{id}` (`Plan`, `Team`, `Overview`, `/edit`, `/onboard`) | `Plan` lacks inline `PLANNED`/`ACTUAL` date editing (`— – —`) and Progress `%` lacks `%` unit label; `Add deliverable` optional disclosure defaults open, `Planned date` starts `invalid="true"`, and `Status` vs `Acceptance status` overlap; `Team` `Add assignment` defaults to `100%` (when `115%` already allocated) and includes `Admin`, plus empty `EDIT` header for Engineers; `Priority: High` badge (`⊗ High`) matches `Health: Red` (`⊗ Red`); `Put on hold` lacks confirmation; `/projects/{id}/edit` reuses onboarding copy, renders single-option `Status` select, exposes non-Leads in `Automation Lead`, omits project code in breadcrumb, and styles `Cancel` as an underlined link. | `app/templates/project_detail.html`, `app/templates/project_form.html`, `app/routes/projects.py` |
+| Med | `/projects/progress` | Initial `Project` select starts `invalid="true"`; all 10 cards read `"No active phase · Active"`; engineer bar chart skips X-axis labels; `Reviewed` vs `Executed` colors too close; `Project-health history` plots discrete `Red/Amber/Green` on fractional Y-axis ticks (`0.5, 1.5, 2.5`); asymmetric Details grid; no CSV export button. | `app/templates/project_progress.html` |
+| Low / Med | `/projects`, `/projects/onboard`, `/project-requests` | `/projects` has redundant `Status: Archived` + `Include archived` checkbox; `/projects/onboard` 403 for Lead doesn't link to `/project-requests`; `/project-requests` lacks `*` required markers and starts dates `invalid="true"`. | `app/templates/projects.html`, `app/templates/project_requests.html` |
+
+### G. RAID & Follow-ups
+
+| Sev | Page | Issue Observed | Verified Cause / Location |
+|---|---|---|---|
+| Critical | `/followups`, `/followups/{id}` | **Out-of-scope 403 link:** Engineers see `Source entry` links (`/entries/172`) to entries outside their scope, resulting in `403 Forbidden` when clicked. | `app/templates/followups.html`, `app/templates/followup_view.html`, `app/routes/followups.py` |
+| High | `/raid/risks/{id}`, `/raid/blockers/{id}` | Item **Title** is omitted from `<h1>` and metadata `<dl>` (only visible inside Change History). | `app/templates/raid_view.html` |
+| Low / Polish | `/followups/{id}`, `/followups/new`, `/raid/dependencies/{id}` | Dangling `·` in `/followups/1` header; `Resolution` lacks `.is-invalid` on 422; `/followups/new` Task options repeat `(BIO-DATA)` suffix and owner selects include `Admin`; `/raid/dependencies/1` shows raw `vendor`; History dumps raw FK IDs & enums. | `app/templates/followup_view.html`, `app/templates/followup_form.html`, `app/templates/raid_view.html` |
+
+### H. Capacity Forecast & Administration
+
+| Sev | Page | Issue Observed | Verified Cause / Location |
+|---|---|---|---|
+| High | `/capacity/forecast` | Orphaned route; lacks `.table-responsive`; `Planned capacity` and `Planned effort` show identical columns with no variance/actuals/charts/filters; `Health` renders plain text instead of badges. | `app/templates/capacity_forecast.html`, `app/routes/dashboard.py` |
+| High | `/admin/users`, `/admin/teams` | No Team or Job Function assignment UI exists on `/admin/users/new`, `/admin/users/{id}`, or `/admin/teams`; `/admin/users` lacks search and pending-reset empty state, and `Role` dropdown omits `Admin` while helper text mentions it; `/admin/teams` nests `<form>` inside `<tr>` (invalid HTML) with unlabeled inline fields (Chrome DevTools `"No label associated with a form field"` a11y errors), lists Engineers/Admin in Lead/Manager selects, and lacks `*` markers on Create Team. | `app/templates/admin/users.html`, `app/templates/admin/user_form.html`, `app/templates/admin/teams.html`, `app/routes/admin.py` |
+| High | `/admin/roles`, `/roles/request` | `SCOPE` `<select>` clips `"Not granted"` to `"Not grante..."` at `1440×900`; 4×38-row stacked cards stretch mobile to `10,804px`; per-role Save buttons risk silent loss; no empty state for Role Creation Requests; `entry.edit` copy contradicts `team` scope; `/roles/request` 29-row flat table offers `own/project/team/all` on boolean permissions, exposes `project.onboard` despite `admin_required`, and lacks a justification field. | `app/templates/admin/roles.html`, `app/templates/role_request.html` |
+| Med / Low | `/audit`, `/admin/project-requests`, `/admin/settings`, `/admin/lookups/*`, `/admin/calendar`, `/admin/backups` | `/audit` filter bar `col-md-1` pushes `Clear` `+12.2px` outside card, `Activity log` includes HTMX `/entries/partials/totals` polls, `Status` input lacks hint; `/admin/project-requests` lacks `Resolved` tab; `/admin/settings` misplaces `"Submitting failed tests requires a linked follow-up."` under `Productive time`, shows `(0 = Monday)`, omits timezone on `22:00`, lacks Cancel/Reset; `/admin/lookups/activity-types` uses 24 per-row Save forms with `Add value` at bottom; `/admin/calendar` date starts `invalid="true"` with hidden `ACTIONS` header; `/admin/backups` exposes full OS path and unlinked `"admin guide"`. | `app/templates/audit.html`, `app/templates/admin_requests.html`, `app/templates/admin/settings.html`, `app/templates/admin/lookups.html`, `app/templates/admin/calendar.html`, `app/templates/admin/backups.html` |
+
+---
+
+## 3. Detailed Phased Implementation Plan
+
+### Phase 1 — Security/Scope Leaks, CSP Violations & Broken Core Interactions
+1. **Fix Follow-up out-of-scope source entry link (403 leak):**
+   - Files: `app/routes/followups.py`, `app/templates/followups.html`, `app/templates/followup_view.html`
+   - Action: Compute `visible_entry_ids` (using `access.can_on_entry('entry.view', item.daily_entry)`) and only render `<a href="/entries/...">` when the entry is within the viewer's scope; render plain text or `"—"` otherwise.
+2. **Eliminate all CSP-blocked inline `onclick` handlers:**
+   - Files: `app/templates/activity_search.html`, `app/static/js/activity-search.js`, `app/templates/dashboard.html`, `app/static/js/dashboard.js`
+   - Action: Move `Save filter` / `Load saved` listeners into `activity-search.js` (with feedback when empty and reset after 2s). Replace Admin Dashboard `View team data` inline `onclick` with a declarative `data-bs-tab-target="#tab-team-portfolio"` listener in `dashboard.js` using `bootstrap.Tab.getOrCreateInstance(btn).show()`.
+3. **Fix Activity Search keyword (`q`) & `status` param handling:**
+   - Files: `app/services/search.py`, `app/routes/search.py`, `app/templates/partials/activity_results.html`
+   - Action: Add `q: str | None = None` to `ActivityFilters` (`from_params`, `as_params`, and parameterized `ILIKE` filtering across work title/description/entry notes in `entry_conditions`, staying deterministic without AI) so `Export CSV` and `sort_header` preserve `q`. Accept `status` as a fallback alias for `entry_status` in `from_params`.
+4. **Fix Dashboard filter auto-custom selection & tab persistence:**
+   - Files: `app/static/js/dashboard.js`, `app/templates/dashboard.html`
+   - Action: Automatically set `period.value = "custom"` when `startInput` or `endInput` is edited manually. Persist the active dashboard tab (`tab-my-overview` vs `tab-team-portfolio`) across reloads/theme toggles via `sessionStorage` or URL hash.
+5. **Fix Entry Form validation order, live totals & silent `Add project work`:**
+   - Files: `app/static/js/app.js`, `app/static/js/entry-form.js`, `app/templates/partials/entry_totals.html`, `app/routes/entries.py`
+   - Action: Execute `entry-form.js` row/field validation (including `Blocker title` inline `.is-invalid`) **before** `window.confirm()` fires. Display an inline validation message when `Add project work` is blocked by empty required fields. Update `/entries/partials/totals` to retain the live hours breakdown and capacity bar alongside validation warnings instead of hiding totals.
+6. **Fix Entry Detail `Review history`, `/edit` redirect notice & RAID detail titles:**
+   - Files: `app/templates/entry_detail.html`, `app/routes/entries.py`, `app/templates/raid_view.html`
+   - Action: Render submission, review, and lock events (`submitted_at`, `reviewed_at`/`reviewed_by`, `locked_at`) alongside `entry.comments` in `Review history`. Verify flash banner persistence on `/entries/{id}/edit` redirect and show an explicit inline status notice explaining read-only state. Display `item.title` in `<h1>` and metadata `<dl>` for Risks and Blockers in `raid_view.html`.
+
+### Phase 2 — Responsive Layout, Mobile Shell & Table System Overhaul
+1. **Fix global table squishing & add responsive containment:**
+   - Files: `app/static/css/app.css`, `app/templates/capacity_forecast.html`, `app/templates/entries.html`, `app/templates/partials/activity_results.html`, `app/templates/leaves.html`, `app/templates/raid.html`, `app/templates/reports.html`, `app/templates/admin/users.html`, `app/templates/audit.html`, `app/templates/partials/project_progress_tab.html`
+   - Action: Remove global `overflow-wrap: anywhere` from `.table td, .table th`; reserve wrapping for explicit long-text cells (`.table-wrap-text`). Add `white-space: nowrap` on `thead th`, dates, badges, code pills, and `.num` cells; add `.table-responsive` to `capacity_forecast.html`; implement stacked mobile card layouts under `@media (max-width: 767.98px)` for primary tables (`/entries`, `/search/activity`, `/leaves`).
+2. **Fix mobile sticky header clipping & KPI card overflow (`390×844`):**
+   - Files: `app/templates/base.html`, `app/static/css/app.css`
+   - Action: Keep `.app-header` single-row at `390px` (compact spacing/responsive hiding of secondary text) and switch header positioning to `position: sticky; top: 0` without hardcoded `body { padding-top: 3.75rem }`, eliminating top clipping of breadcrumbs and banners. Add `min-width: 0` and pill wrapping inside Dashboard KPI cards so `"Not started"` never overflows its card border.
+3. **Fix `/audit` filter overflow, `/admin/roles` select clipping & invalid `<input type="date">` icon collision:**
+   - Files: `app/templates/audit.html`, `app/templates/admin/roles.html`, `app/static/css/app.css`
+   - Action: Change `/audit` Filter/Clear column from `col-md-1` to `col-12 col-xl-auto ms-xl-auto d-flex gap-2`. Apply `.role-scope-select` (`min-width: 9.5rem`) to `<select>` controls in `admin/roles.html`. Offset or suppress Bootstrap's `.is-invalid` icon on `input[type="date"].is-invalid` so it does not collide with the browser calendar picker icon.
+4. **Fix invalid `<form>` inside `<tr>` & unlabeled controls on `/admin/teams`:**
+   - Files: `app/templates/admin/teams.html`
+   - Action: Move `<form id="team-edit-{{ team.id }}">` outside the `<table>`, associate row inputs/selects/checkbox/Save button with `form="team-edit-{{ team.id }}"`, add `aria-label` / `<label class="visually-hidden">` to every inline control, and add `*` required markers on `Create Team`.
+
+### Phase 3 — Navigation, Information Architecture & Role Scoping
+1. **Align Sidebar groups, Admin hub & route links by role:**
+   - Files: `app/routes/common.py`, `app/templates/base.html`, `app/templates/admin/index.html`, `app/templates/capacity.html`, `app/templates/capacity_forecast.html`
+   - Action:
+     - Add `Team Leave Calendar` (`/leaves/team`), `Team Capacity` (`/capacity`), and `Capacity Forecast` (`/capacity/forecast`) to `NAVIGATION` under appropriate permissions (`dashboard.team` / `capacity.manage`) and cross-link `/capacity` ↔ `/capacity/forecast`.
+     - Hide personal entry/leave nav links (`My Daily Activity`, `New daily entry`, `Leave Tracker`) and the global `entry_reminder` banner when `access.is_admin` is true.
+     - Route Admin's `Project Requests` sidebar link to `/admin/project-requests`; add `/admin/teams` and `/admin/lookups/job-functions` cards to `app/templates/admin/index.html`.
+     - Conditionally display `"Reports"` instead of `"REPORTS AND ADMINISTRATION"` when no Admin/Audit/Role-request items are visible; auto-expand `sidebar-user-menu` and mark `My Profile`/`Change password` active on `/account/*`; highlight `Activity Search` rather than `My Daily Activity` when viewing another user's `/entries/{id}`.
+2. **Add Team & Job Function assignment UI & clean user dropdowns:**
+   - Files: `app/templates/admin/user_form.html`, `app/routes/admin.py`, `app/templates/admin/teams.html`, `app/routes/projects.py`, `app/routes/followups.py`, `app/routes/entries.py`
+   - Action: Add Team membership (and default Job Function) selectors to `/admin/users/new` and `/admin/users/{id}`. Exclude `Admin` (and non-Lead/non-Manager accounts where appropriate) from Team Lead/Manager, Project Automation Lead/Assignment, and Follow-up owner selects; exclude `"Admin"` from Engineer `Role / job function` choices on `/entries/new`; clarify `Admin` role assignment copy on `/admin/users/{id}`.
+
+### Phase 4 — Functional Completeness, Data Integrity & Domain UX
+1. **Expose Bulk Review UI & fix Dashboard / Week View data consistency:**
+   - Files: `app/templates/partials/team_dashboard.html`, `app/templates/dashboard.html`, `app/services/dashboard.py`, `app/templates/entries_week.html`, `app/routes/entries.py`
+   - Action:
+     - Wrap `Pending reviews` (`t.awaiting_review`) in a `<form method="post" action="/dashboard/team/bulk-review">` with checkboxes (`name="entry_ids"`), `Select all`, and `Mark selected reviewed` action for reviewers (`entry.review`).
+     - Exclude the reviewer's own submitted entries from team `Pending reviews` (or separate them), and use `"team members"` instead of `"engineers"` when Leads/Managers are included.
+     - Reconcile `LeavePlan` across `Team submission status`, `My day` KPIs, and `/entries?week=today` so approved leave displays an `"On leave"` state instead of `"Missing"` or `"Not started"`.
+     - Deduplicate the global `entry_reminder` banner and Dashboard attention panel on `/`, update the personal missing-entries CTA to `"Log missing entry"` (`/entries/new?work_date=<oldest>`) vs `"Review team entries"` (`/search/activity?entry_status=submitted`), include `t.tests.skipped` in `team_dashboard.html`, fix `0.00 h` unit consistency, remove duplicate `"None recorded yet."`, and add spacing in `all N dates`.
+     - Recalculate `Available capacity` from `Capacity (h)` on `/entries/new` when `Day status` is switched from `"On leave"` to `"Completed as planned"`.
+2. **Resolve Project Progress & Health contradictions & improve tab ergonomics:**
+   - Files: `app/templates/project_detail.html`, `app/templates/partials/project_progress_tab.html`, `app/templates/partials/project_health_tab.html`, `app/services/health.py`, `app/templates/project_progress.html`, `app/templates/project_form.html`, `app/templates/project_requests.html`
+   - Action:
+     - Label `Latest approved snapshot` vs `Live metric preview` clearly across `Overview` and `Progress`.
+     - Fix `health.py` / `project_health_tab.html` so any `Red`/`Amber` status always records and renders the triggering rule or fallback/override reason rather than `"No warning or critical rule triggered"`.
+     - Add inline `Planned`/`Actual` date editing on `Plan` tab phases, add `%` input-group suffixes, default `Add deliverable` optional details to collapsed, clarify `Status` vs `Acceptance status`, show current total allocation % (`115%`) on `Team`, add `data-confirm` to `Put on hold`, use distinct badge tones for `Priority` vs `Health`, and separate `Edit project` copy/breadcrumb/Cancel button styling from `Onboard project`.
+     - Fix `/projects/progress` (`Project` pre-selection invalid state, real active phase names on cards, asymmetric Details grid, optional CSV export link), remove redundant `Status: Archived` / `Include archived` overlap on `/projects`, link `/project-requests` on `/projects/onboard` 403 for Leads, and add `*` required indicators on `/project-requests`.
+3. **Admin & History polish:**
+   - Files: `app/templates/admin_requests.html`, `app/routes/projects.py`, `app/templates/admin/users.html`, `app/templates/admin/roles.html`, `app/templates/role_request.html`, `app/templates/admin/settings.html`, `app/templates/admin/lookups.html`, `app/templates/partials/history_tab.html`, `app/templates/audit.html`
+   - Action: Add `Resolved` history tab to `/admin/project-requests`; add search input and pending-reset empty state on `/admin/users`; group permissions into collapsible categories on `/admin/roles` and `/roles/request` with unified Save, empty-request state, boolean scope restriction, justification field, and accurate `entry.edit` copy; move `"Submitting failed tests requires a linked follow-up."` out of `Productive time` on `/admin/settings` and add timezone + Reset/Cancel; put `Add value` above lookup rows or use inline bulk save; humanize `history_tab.html` and `audit.html` values (map FK IDs to names, minutes to hours, basis points to `%`, omit unchanged `—` fields, and exclude HTMX `/entries/partials/totals` polling from Activity log).
+
+### Phase 5 — Visual Craft, Charts, Theme & Accessibility Polish
+1. **3-Mode Theme Switcher (Light / Dark / System):**
+   - Files: `app/static/js/theme-init.js`, `app/static/js/app.js`, `app/templates/base.html`
+   - Action: Provide explicit `System`, `Light`, and `Dark` options displaying the currently active theme unambiguously.
+2. **Chart readability & mobile axis fixes:**
+   - Files: `app/static/js/charts.js`, `app/services/dashboard.py`, `app/routes/projects.py`
+   - Action: Set `minInterval: 1` on integer count axes (`Automation execution velocity`); map `Project-health history` numeric values to categorical Y-axis labels (`Not assessed`, `Green`, `Amber`, `Red`); ensure full project/engineer X-axis label visibility (`interval: 0` with rotation or horizontal bar layout); dynamically increase bottom chart grid padding when legends wrap on `390px` so legends never overlap `"Date"`; differentiate stacked effort colors and filter `0`-hour items from tooltips.
+3. **Auth, Form & Copy polish:**
+   - Files: `app/templates/login.html`, `app/templates/register.html`, `app/templates/forgot_password.html`, `app/templates/change_password.html`, `app/templates/error.html`, `app/routes/auth.py`, `app/templates/entries.html`, `app/templates/followup_view.html`, `app/templates/reports.html`, `app/templates/admin/calendar.html`, `app/templates/admin/backups.html`
+   - Action: Align `/login` & `/forgot-password` username vs `@pfizer.com` behavior/copy; fix false `"Your session expired"` warning when `dt_signed_in` exists without an active session; fix `<code>admin</code>.` spacing; add show/hide password toggles and hidden username field on `/account/password`; change unauthenticated 404 CTA to `"Go to sign in"`; fix `/entries` `href="/entries?page=0"` and `Clear filters` empty-state CTA; add `.is-invalid` highlighting on `Resolution` and `Blocker title`; prevent initial `aria-invalid` state on empty `required` date fields prior to submit; link `"CSV data dictionary"` & `"admin guide"`; redact full server filesystem paths on `/admin/backups`.
+
+---
+
+## 4. Verification & Release Gate Criteria
+
+After implementing each phase:
+1. Run `ruff check app tests`, `ruff format --check app tests`, `mypy app`, and `python tools/check_no_ai.py`.
+2. Run full `pytest` suite maintaining 100% coverage on `app/**/*.py`, updating `tests/e2e/ui_coverage_manifest.json` and visual baselines where layout changes.
+3. Perform a final live browser verification across all 4 roles (`demo.eng1`, `demo.lead`, `demo.manager`, `admin`) at `1440×900` and `390×844` in Light, Dark, and System themes confirming zero CSP violations, zero Chrome DevTools a11y warnings, zero clipped headers, and zero squished tables.
+
+
+## 15. Implementation batch 3 ? F-items and polish (16 Dec 2026)
+
+Completed:
+- F-2 lead review SLA: the Pending reviews list on the team dashboard shows age in days and an SLA badge (On time <= 2 days, Due soon <= 4, Overdue beyond).
+- F-3 repeat last week: "Repeat same weekday last week" on the new-entry copy form; the copy route resolves the actor's entry seven days before the target date.
+- F-4 week bulk submit: POST /entries/week/submit submits every Draft/Returned entry in the week, reporting skipped entries; button shown on the week view with the draft count.
+- F-11 first-run checklist: "Getting started" card on the personal dashboard (profile mobile, first entry, first submission, leave plan) until all steps are done.
+- W-11 entry form density (partial): leave/holiday prefill now opens the non-project section automatically when it has values.
+- W-25 project-level export: "Export progress CSV" and "Export project work CSV" buttons on the Project dashboard, filtered to the selected project.
+- I-2: documented as an operations control (TLS terminates at the reverse proxy/host); no application change.
+
+Still open: F-3 saved work templates, F-5 ICS calendar feed, F-6 CSV import, F-8 saved filters and scheduled exports, F-9 project templates, F-10 optional leave approval.
+
+Verification: ruff format/check, mypy, check_no_ai pass. Backend 539 passed at 100% coverage (10 workers). Browser + visual 115 passed (new browser test covers week submit and repeat-last-week failure path; baselines refreshed). UI coverage gate 9 passed. No todo-panel tool is available in this session, so progress is tracked here.

@@ -107,6 +107,56 @@ def entry_reminder(session: Session, actor: User) -> dict[str, Any] | None:
     }
 
 
+def _first_run_checklist(session: Session, actor: User) -> dict[str, Any]:
+    """Onboarding checklist shown on the dashboard until every step is done."""
+    has_entry = (
+        session.scalar(select(DailyEntry.id).where(DailyEntry.user_id == actor.id)) is not None
+    )
+    has_submitted = (
+        session.scalar(
+            select(DailyEntry.id).where(
+                DailyEntry.user_id == actor.id,
+                DailyEntry.status.in_(("submitted", "reviewed", "locked")),
+            )
+        )
+        is not None
+    )
+    has_leave = (
+        session.scalar(select(LeavePlan.id).where(LeavePlan.user_id == actor.id)) is not None
+    )
+    items = [
+        {
+            "key": "profile",
+            "label": "Add your mobile number to your profile",
+            "done": bool(actor.mobile),
+            "href": "/account/profile",
+        },
+        {
+            "key": "entry",
+            "label": "Record your first daily entry",
+            "done": has_entry,
+            "href": "/entries/new",
+        },
+        {
+            "key": "submit",
+            "label": "Submit a daily entry for review",
+            "done": has_submitted,
+            "href": "/entries?status=draft",
+        },
+        {
+            "key": "leave",
+            "label": "Plan upcoming leave or check the team calendar",
+            "done": has_leave,
+            "href": "/leaves",
+        },
+    ]
+    return {
+        "items": items,
+        "complete": all(item["done"] for item in items),
+        "remaining": sum(1 for item in items if not item["done"]),
+    }
+
+
 def reportable_statuses(settings: app_settings.RuntimeSettings) -> tuple[str, ...]:
     values = getattr(settings, "reportable_entry_statuses", None) or REPORTABLE_STATUSES
     return tuple(str(value) for value in values)
@@ -578,9 +628,11 @@ def personal(
                 on_leave=entry.day_status == "on_leave",
             )
         )
+    checklist = _first_run_checklist(session, actor)
     return {
         "today": today,
         "entry": entry,
+        "checklist": checklist,
         "utilization": (
             ratio_pct(entry.calc_productive_min, entry.calc_available_min) if entry else None
         ),

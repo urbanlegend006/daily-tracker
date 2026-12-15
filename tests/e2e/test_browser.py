@@ -3444,6 +3444,58 @@ def test_phase_update_settings_and_job_function_lookup(
     assert console_errors == []
 
 
+def test_week_bulk_submit_and_repeat_last_week(
+    page: Page, live_server: str, live_database: Path, console_errors: list[str]
+) -> None:
+    with sqlite3.connect(live_database) as connection:
+        taken = {
+            row[0]
+            for row in connection.execute(
+                "SELECT de.work_date FROM daily_entries de JOIN users u ON u.id = de.user_id "
+                "WHERE u.username = 'john'"
+            )
+        }
+        project_id = connection.execute("SELECT id FROM projects WHERE code = 'P1'").fetchone()[0]
+        activity_id = connection.execute(
+            "SELECT id FROM activity_types WHERE is_active = 1 ORDER BY sort_order LIMIT 1"
+        ).fetchone()[0]
+    day = date(2026, 10, 5)
+    while day.isoformat() in taken or day.weekday() >= 5:
+        day += timedelta(days=1)
+    login(page, live_server, "john")
+    token = page.get_attribute("meta[name='csrf-token']", "content")
+    created = page.request.post(
+        f"{live_server}/api/v1/daily-entries",
+        data=json.dumps(
+            {
+                "work_date": day.isoformat(),
+                "job_function": "Automation Engineer",
+                "standard_capacity_hours": "8",
+                "works": [
+                    {
+                        "project_id": project_id,
+                        "activity_type_id": activity_id,
+                        "title": "Week work",
+                        "hours": "2",
+                    }
+                ],
+            }
+        ),
+        headers={"x-csrf-token": token or "", "content-type": "application/json"},
+    )
+    assert created.ok, created.text()
+    page.goto(f"{live_server}/entries?week={day.isoformat()}")
+    page.once("dialog", lambda dialog: dialog.accept())
+    page.click("button:has-text('Submit week drafts')")
+    expect(page.locator(".alert-success")).to_contain_text("Submitted")
+
+    page.goto(f"{live_server}/entries/new?work_date=2027-01-05")
+    page.click("button[name='repeat']")
+    expect(page.locator("main")).to_contain_text("no entry from the same weekday last week")
+    sign_out(page)
+    assert console_errors == []
+
+
 def test_record_rendered_templates(page: Page, live_server: str) -> None:
     response = page.request.get(f"{live_server}/__coverage/templates")
     assert response.ok

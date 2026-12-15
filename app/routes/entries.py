@@ -29,6 +29,7 @@ from app.routes.common import (
     flash,
     flash_warnings,
     form_context,
+    form_dict,
     issue_form_token,
     page_context,
     parse_date,
@@ -251,6 +252,7 @@ def entries_page(ctx: PageContext = Depends(page_context)) -> Response:
                 }
             )
         reportable = {"submitted", "reviewed", "locked"}
+        submittable = [item for item in week_entries if item.status in ("draft", "returned")]
         totals = {
             "project_min": sum(entry.calc_project_min for entry in week_entries),
             "recorded_min": sum(entry.calc_total_recorded_min for entry in week_entries),
@@ -266,6 +268,8 @@ def entries_page(ctx: PageContext = Depends(page_context)) -> Response:
                 "end": end,
                 "days": days,
                 "totals": totals,
+                "submittable_count": len(submittable),
+                "week_anchor": start.isoformat(),
                 "prev_week": (start - timedelta(days=7)).isoformat(),
                 "next_week": (start + timedelta(days=7)).isoformat(),
                 "this_week": today.isoformat(),
@@ -303,6 +307,57 @@ def entries_page(ctx: PageContext = Depends(page_context)) -> Response:
             "breadcrumbs": [("My Daily Activity", None)],
         },
     )
+
+
+@router.post("/entries/week/submit", name="entries_week_submit")
+async def entries_week_submit(ctx: PageContext = Depends(form_context)) -> Response:
+    ctx.access.require("entry.submit")
+    form = form_dict(await ctx.request.form())
+    try:
+        anchor = date.fromisoformat(str(form.get("week") or ""))
+    except ValueError:
+        anchor = local_today()
+    start, end = _week_bounds(anchor)
+    entry_ids = list(
+        ctx.session.scalars(
+            select(DailyEntry.id)
+            .where(
+                DailyEntry.user_id == ctx.actor.id,
+                DailyEntry.archived_at.is_(None),
+                DailyEntry.work_date >= start,
+                DailyEntry.work_date <= end,
+                DailyEntry.status.in_(("draft", "returned")),
+            )
+            .order_by(DailyEntry.work_date)
+        ).all()
+    )
+    submitted = 0
+    skipped: list[str] = []
+    for entry_id in entry_ids:
+        entry = load_entry(ctx.session, entry_id)
+        try:
+            payload = parse_entry(entry_to_form(entry), _job_labels(ctx.session))
+            save_entry(
+                ctx.session,
+                ctx.request,
+                ctx.actor,
+                entry.team_id,
+                payload,
+                submit=True,
+                entry=entry,
+            )
+            ctx.session.commit()
+            submitted += 1
+        except DomainError as error:
+            ctx.session.rollback()
+            skipped.append(f"{entry.work_date.isoformat()}: {error.message}")
+    if submitted:
+        flash(ctx.request, f"Submitted {submitted} draft(s) for the week.")
+    if skipped:
+        flash(ctx.request, "Not submitted: " + " ".join(skipped), "warning")
+    if not entry_ids:
+        flash(ctx.request, "There are no drafts or returned entries in this week.", "info")
+    return redirect(f"/entries?week={anchor.isoformat()}")
 
 
 @router.get("/entries/new", name="entry_new")
@@ -383,6 +438,25 @@ async def entry_copy(ctx: PageContext = Depends(form_context)) -> Response:
     ctx.access.require("entry.create")
     raw = await ctx.request.form()
     source_raw = str(raw.get("source_id") or "").strip()
+    target_raw = str(raw.get("work_date") or "").strip()
+    if raw.get("repeat") == "last_week":
+        try:
+            target_day = date.fromisoformat(target_raw) if target_raw else local_today()
+        except ValueError:
+            target_day = local_today()
+        source_id = ctx.session.scalar(
+            select(DailyEntry.id).where(
+                DailyEntry.user_id == ctx.actor.id,
+                DailyEntry.archived_at.is_(None),
+                DailyEntry.work_date == target_day - timedelta(days=7),
+            )
+        )
+        if source_id is None:
+            flash(
+                ctx.request, "There is no entry from the same weekday last week to repeat.", "error"
+            )
+            return redirect(f"/entries/new?work_date={target_day.isoformat()}")
+        source_raw = str(source_id)
     if not source_raw.isdigit():
         raise DomainError("not_found", "Entry not found.", status_code=404)
     source = load_entry(ctx.session, int(source_raw))

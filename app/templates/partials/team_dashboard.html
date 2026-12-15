@@ -92,7 +92,7 @@
     {% call collapsible_card('team-pending', 'Pending reviews', pending_count, 'Follow-ups and entries waiting for review.', flush=true) %}
       <ul class="list-group list-group-flush">
         {% for item in t.pending_followups %}<li class="list-group-item"><a href="/followups/{{ item.id }}">Follow-up: {{ item.failure_summary|truncate(70) }}</a></li>{% endfor %}
-        {% for entry in t.awaiting_review %}<li class="list-group-item"><a href="/entries/{{ entry.id }}">Entry awaiting review: {{ t.names.get(entry.user_id, 'Engineer') }} · {{ entry.work_date|date }}</a></li>{% endfor %}
+        {% for entry in t.awaiting_review %}{% set age = (today - entry.work_date).days %}<li class="list-group-item d-flex flex-wrap justify-content-between align-items-center gap-2"><a href="/entries/{{ entry.id }}">Entry awaiting review: {{ t.names.get(entry.user_id, 'Engineer') }} - {{ entry.work_date|date }}</a><span class="small text-nowrap"><span class="text-secondary me-1">{{ age }} d old</span>{% if age <= 2 %}<span class="status-badge tone-green">On time</span>{% elif age <= 4 %}<span class="status-badge tone-amber">Due soon</span>{% else %}<span class="status-badge tone-red">Overdue</span>{% endif %}</span></li>{% endfor %}
         {% if not t.pending_followups and not t.awaiting_review %}<li class="list-group-item text-secondary">Nothing awaiting review.</li>{% endif %}
       </ul>
     {% endcall %}

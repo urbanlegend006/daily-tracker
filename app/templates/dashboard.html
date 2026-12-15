@@ -113,6 +113,21 @@
       </div>
       <p class="form-text mb-0 mt-2">Historical KPIs use submitted, reviewed, and locked entries. Your current draft appears in “My day”.</p>
     </form>
+    {% if p.checklist and not p.checklist.complete %}
+    <section class="card shadow-sm mb-3" aria-labelledby="checklist-heading" id="first-steps">
+      <div class="card-header bg-white d-flex flex-wrap justify-content-between align-items-center gap-2">
+        <h2 class="h6 mb-0" id="checklist-heading" style="font-size:1rem">Getting started ({{ p.checklist.remaining }} left)</h2>
+      </div>
+      <ul class="list-group list-group-flush">
+        {% for item in p.checklist['items'] %}
+        <li class="list-group-item d-flex flex-wrap justify-content-between align-items-center gap-2">
+          <span>{% if item.done %}<i class="bi bi-check-circle-fill text-success" aria-hidden="true"></i>{% else %}<i class="bi bi-circle text-secondary" aria-hidden="true"></i>{% endif %} <span class="{% if item.done %}text-secondary text-decoration-line-through{% endif %}">{{ item.label }}</span></span>
+          {% if not item.done %}<a class="btn btn-sm btn-outline-primary" href="{{ item.href }}">Open</a>{% endif %}
+        </li>
+        {% endfor %}
+      </ul>
+    </section>
+    {% endif %}
     {% if p.history.recorded_min == 0 %}
     <div class="dashboard-note mb-3" role="status">
       <i class="bi bi-graph-up text-primary" aria-hidden="true"></i>

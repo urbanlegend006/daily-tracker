@@ -6,6 +6,12 @@
 <h1 class="h2 mb-1">Project dashboard</h1>
 <p class="text-secondary">Select a tagged project to view delivery progress, automation savings, test velocity, and defect density.</p>
 {{ error_summary(errors) }}
+{% if project %}
+<div class="d-flex flex-wrap gap-2 mb-3" aria-label="Project exports">
+  <a class="btn btn-sm btn-outline-success" href="/reports/export/project-progress.csv?project_id={{ project.id }}"><i class="bi bi-download" aria-hidden="true"></i> Export progress CSV</a>
+  <a class="btn btn-sm btn-outline-success" href="/reports/export/project-work.csv?project_id={{ project.id }}"><i class="bi bi-download" aria-hidden="true"></i> Export project work CSV</a>
+</div>
+{% endif %}
 {% if project_filter_note %}<div class="alert alert-info small" role="status">{{ project_filter_note }}</div>{% endif %}
 {% set q = query %}
 <form class="card card-body shadow-sm mb-3" method="get" action="/projects/progress">

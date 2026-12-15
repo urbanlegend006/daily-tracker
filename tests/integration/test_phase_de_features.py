@@ -10,6 +10,8 @@ from sqlalchemy import select
 
 from app import main
 from app.models import (
+    ActivityType,
+    DailyEntry,
     JobFunction,
     LeavePlan,
     NonWorkingDay,
@@ -313,3 +315,129 @@ def test_request_history_tabs(env: Env) -> None:
     assert env.client.get("/roles/request?view=resolved").status_code == 200
     assert env.client.get("/project-requests?view=pending").status_code == 200
     assert env.client.get("/project-requests?view=resolved").status_code == 200
+
+
+def _draft_body(env: Env, day: Any) -> dict[str, Any]:
+    with env.sessions() as session:
+        pid = session.scalar(select(Project.id).where(Project.code == "P1"))
+        aid = session.scalar(select(ActivityType.id).where(ActivityType.code == "documentation"))
+    return {
+        "work_date": day.isoformat(),
+        "job_function": "Automation Engineer",
+        "standard_capacity_hours": "8",
+        "works": [{"project_id": pid, "activity_type_id": aid, "title": "Week work", "hours": "2"}],
+    }
+
+
+def _free_weekday(env: Env, user_id: int) -> Any:
+    from datetime import date
+
+    with env.sessions() as session:
+        taken = set(
+            session.scalars(select(DailyEntry.work_date).where(DailyEntry.user_id == user_id)).all()
+        )
+    day = date(2026, 10, 5)
+    today = local_today()
+    while day <= today - timedelta(days=2):
+        if day.weekday() < 5 and day not in taken:
+            return day
+        day += timedelta(days=1)
+    raise AssertionError("no free weekday")
+
+
+def test_first_run_checklist_and_review_sla(env: Env) -> None:
+    env.login("admin1")
+    page = env.client.get("/")
+    assert page.status_code == 200
+    assert 'id="first-steps"' in page.text and "Getting started" in page.text
+    with env.sessions() as session:
+        admin = session.scalar(select(User).where(User.username == "admin1"))
+        assert admin is not None
+        admin.mobile = "555-0100"
+        session.commit()
+        checklist = dashboard_service._first_run_checklist(session, admin)
+        assert checklist["items"][0]["done"] is True
+        assert checklist["complete"] is (checklist["remaining"] == 0)
+    env.login("validation-lead")
+    team_page = env.client.get("/")
+    assert team_page.status_code == 200
+    assert " d old" in team_page.text
+
+
+def test_repeat_last_week_and_missing_source(env: Env) -> None:
+    john_id = _user_id(env, "john")
+    day = _free_weekday(env, john_id)
+    env.login("john")
+    created = env.client.post(
+        "/api/v1/daily-entries",
+        json=_draft_body(env, day),
+        headers={"x-csrf-token": env.token()},
+    )
+    assert created.status_code == 201, created.text
+    repeated = env.post(
+        "/entries/copy", {"repeat": "last_week", "work_date": (day + timedelta(days=7)).isoformat()}
+    )
+    assert repeated.status_code == 303
+    assert repeated.headers["location"].endswith("/edit")
+    missing = env.post(
+        "/entries/copy",
+        {"repeat": "last_week", "work_date": (day + timedelta(days=70)).isoformat()},
+    )
+    assert missing.status_code == 303 and missing.headers["location"].startswith("/entries/new")
+    bad_date = env.post("/entries/copy", {"repeat": "last_week", "work_date": "not-a-date"})
+    assert bad_date.status_code == 303
+
+
+def test_week_bulk_submit(env: Env) -> None:
+    john_id = _user_id(env, "john")
+    day = _free_weekday(env, john_id)
+    env.login("john")
+    created = env.client.post(
+        "/api/v1/daily-entries",
+        json=_draft_body(env, day),
+        headers={"x-csrf-token": env.token()},
+    )
+    assert created.status_code == 201, created.text
+    entry_id = created.json()["id"]
+    week = env.client.get(f"/entries?week={day.isoformat()}")
+    assert week.status_code == 200 and "Submit week drafts" in week.text
+    result = env.post("/entries/week/submit", {"week": day.isoformat()})
+    assert result.status_code == 303
+    with env.sessions() as session:
+        entry = session.get(DailyEntry, entry_id)
+        assert entry is not None and entry.status == "submitted"
+    empty = env.post("/entries/week/submit", {"week": "2026-01-05"})
+    assert empty.status_code == 303
+    bad_week = env.post("/entries/week/submit", {"week": "not-a-week"})
+    assert bad_week.status_code == 303
+    incomplete_day = day + timedelta(days=21)
+    while incomplete_day.weekday() >= 5:
+        incomplete_day += timedelta(days=1)
+    incomplete = env.client.post(
+        "/api/v1/daily-entries",
+        json={
+            "work_date": incomplete_day.isoformat(),
+            "job_function": "Automation Engineer",
+            "standard_capacity_hours": "8",
+            "works": [],
+        },
+        headers={"x-csrf-token": env.token()},
+    )
+    assert incomplete.status_code == 201, incomplete.text
+    skipped = env.post("/entries/week/submit", {"week": incomplete_day.isoformat()})
+    assert skipped.status_code == 303
+    with env.sessions() as session:
+        still_draft = session.get(DailyEntry, incomplete.json()["id"])
+        assert still_draft is not None and still_draft.status == "draft"
+
+
+def test_project_dashboard_export_links(env: Env) -> None:
+    project_id = env.session().scalar(select(Project.id).where(Project.code == "P1"))
+    env.login("admin1")
+    page = env.client.get(f"/projects/progress?project_id={project_id}")
+    assert page.status_code == 200
+    assert f"/reports/export/project-progress.csv?project_id={project_id}" in page.text
+    exported = env.client.get("/reports/export/project-profile.csv")
+    assert exported.status_code in {200, 404, 409, 422}
+    csv_response = env.client.get(f"/reports/export/project-progress.csv?project_id={project_id}")
+    assert csv_response.status_code == 200
