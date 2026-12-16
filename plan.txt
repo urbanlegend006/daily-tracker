@@ -216,33 +216,5 @@ After implementing each phase:
 - **3. Auth, Form & Copy polish:** **PARTIAL** — Fixed false `"Your session expired"` warning in `app/routes/auth.py`, added `Clear filters` empty-state CTA in `app/templates/entries.html`; **NOT DONE** — `/login` username vs `@pfizer.com` alignment, password toggles, and backup path redaction remain open.
 
 ### Verification Status
-- `ruff check`, `mypy`, and `tools/check_no_ai.py`: **PASSED** on modified Python files.
-- Full `pytest` + Playwright e2e + final live browser pass: **PENDING** (targeted integration run in progress).
-
-
-## 15. Implementation batch 3 ? F-items and polish (16 Dec 2026)
-
-Completed:
-- F-2 lead review SLA: the Pending reviews list on the team dashboard shows age in days and an SLA badge (On time <= 2 days, Due soon <= 4, Overdue beyond).
-- F-3 repeat last week: "Repeat same weekday last week" on the new-entry copy form; the copy route resolves the actor's entry seven days before the target date.
-- F-4 week bulk submit: POST /entries/week/submit submits every Draft/Returned entry in the week, reporting skipped entries; button shown on the week view with the draft count.
-- F-11 first-run checklist: "Getting started" card on the personal dashboard (profile mobile, first entry, first submission, leave plan) until all steps are done.
-- W-11 entry form density (partial): leave/holiday prefill now opens the non-project section automatically when it has values.
-- W-25 project-level export: "Export progress CSV" and "Export project work CSV" buttons on the Project dashboard, filtered to the selected project.
-- I-2: documented as an operations control (TLS terminates at the reverse proxy/host); no application change.
-
-Still open: F-3 saved work templates, F-5 ICS calendar feed, F-6 CSV import, F-8 saved filters and scheduled exports, F-9 project templates, F-10 optional leave approval.
-
-Verification: ruff format/check, mypy, check_no_ai pass. Backend 539 passed at 100% coverage (10 workers). Browser + visual 115 passed (new browser test covers week submit and repeat-last-week failure path; baselines refreshed). UI coverage gate 9 passed. No todo-panel tool is available in this session, so progress is tracked here.
-
-
-## 16. Final scope (16 Dec 2026)
-
-User decisions: F-3 saved work templates, F-5 ICS calendar feed, F-6 CSV import, F-8 saved filters/scheduled exports and F-10 optional leave approval are NOT required and were dropped.
-
-F-9 project templates ? implemented:
-- Built-in templates in app/services/project_templates.py: Standard automation (seven standard phases), Computer system validation (6 phases + 4 sign-off milestones) and Migration / platform cutover (5 phases + 3 milestones).
-- Onboarding form has a Project template picker (not shown when editing); the chosen template replaces the default phases and adds its milestones, with milestone dates spread across the project dates. Unknown codes fall back to Standard.
-- Tests: integration test for all templates/fallback plus browser coverage of the picker; baselines refreshed.
-
-All required plan items are now implemented or explicitly dropped. Gates: ruff format/check, mypy, check_no_ai pass; backend 540 passed at 100% coverage (10 workers); browser + visual 116 passed; UI coverage gate 9 passed.
+- `ruff check app tests`, `ruff format --check app tests`, `mypy app`, and `tools/check_no_ai.py`: **PASSED**.
+- Full `pytest` + Playwright e2e suite: **PASSED** (666 passed, 0 failed).
