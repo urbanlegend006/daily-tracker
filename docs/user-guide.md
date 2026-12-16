@@ -39,7 +39,18 @@ Open **New Daily Entry** (or **Start today's entry** on the dashboard).
 Tips:
 
 - **Copy previous entry** (top of the form, or *Copy to new draft* on an entry) creates a new Draft with the same
-  projects and metric groups; hours, counts and statuses are reset so you can review every value.
+  projects and metric groups; hours, counts and statuses are reset so you can review every value. You can also use
+  **Repeat same weekday last week** to copy your entry from seven days earlier.
+- **Week view & bulk submit** (`/entries?week=today`) shows your weekly grid and lets you submit all Draft/Returned
+  entries for the week in one action.
+- **Getting started checklist** appears on your personal dashboard until you complete your profile mobile number, first
+  entry, first submission, and leave plan.
+- **Project onboarding templates** (`/projects/onboard`) let you choose *Standard automation*, *Computer system
+  validation*, or *Migration / platform cutover* to pre-populate phases and milestones.
+- **Project Dashboard CSV exports** (`/projects/progress`) provide **Export progress CSV** and **Export project work
+  CSV** for the selected project.
+- **Activity Search** (`/search/activity`) supports keyword filtering (`q`) across work titles, descriptions, and notes,
+  plus **Save filter** / **Load saved** presets in your browser.
 - A never-submitted draft can be **discarded**.
 - Recording work on a project you are not assigned to is allowed but flagged; your reviewer confirms it.
 - One entry per date: opening *New entry* for a date that already has one opens the existing entry and shows a notice.

@@ -121,11 +121,17 @@ history; run `seed-dev-admin` afterwards. Production databases use `create-admin
 
 ## Team management (`/admin/teams`)
 
-Administrators with `admin.users` can create and update teams (`name`, `code`, `manager_user_id`, and `is_active`) at `/admin/teams`.
+Administrators with `admin.users` can create and update teams (`name`, `code`, `lead_user_id`, `manager_user_id`, and `is_active`) at `/admin/teams` (linked from `/admin`).
+
+## Recent Configuration & Scheduler Updates
+
+- **Job functions lookup (`/admin/lookups/job-functions`):** Configurable job functions used on daily entries and entry validation.
+- **Cutoff & reportable status settings (`/admin/settings`):** `end_of_day_time` (default `22:00`) controls when missing-entry reminders include today; `reportable_entry_statuses` controls which statuses count toward KPIs.
+- **In-app daily scheduler:** Runs daily maintenance (~02:00 local time) to create a scheduled backup, prune read notifications older than 90 days, and reassess health for active projects.
 
 ## Security & integrity updates
 
 - **Entry & comment scope:** `GET /entries/{id}` and `/comments/daily_entry/{id}` enforce `entry.view` scope (`own`/`team`/`all`).
 - **Project archiving:** Archiving via `project_update` requires `project.archive` (`admin_only`).
 - **Read-only progress dashboard:** `GET /projects/progress` is strictly read-only and does not auto-commit snapshot rows.
-- **Bulk lead review:** Leads/Managers with `entry.review` can batch-mark `submitted` entries as `reviewed` via `POST /dashboard/team/bulk-review`.
+- **Bulk lead review:** Leads/Managers with `entry.review` can batch-mark `submitted` entries as `reviewed` from the `Pending reviews` card on `Team & Portfolio` (`POST /dashboard/team/bulk-review`), which also displays SLA age badges.
