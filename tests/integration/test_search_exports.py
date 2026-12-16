@@ -120,3 +120,12 @@ def test_project_search_and_progress_view(env: Env) -> None:
     assert 'data-total="executed">4' in page.text
     assert 'data-recent-work="' in page.text
     assert "c-progress-data" in page.text and "c-actions-data" in page.text
+
+
+def test_search_text_filter_matches_work_titles(env: Env) -> None:
+    env.login("validation-lead")
+    hits = env.client.get("/search/activity?q=automated test execution")
+    assert hits.status_code == 200
+    assert hits.text.count("data-entry-id=") == 1
+    miss = env.client.get("/search/activity?q=no-such-needle-xyz")
+    assert "No activity matches" in miss.text

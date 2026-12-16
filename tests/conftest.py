@@ -1,3 +1,4 @@
+import os
 import re
 import shutil
 from collections.abc import Iterator
@@ -157,3 +158,19 @@ def env(template_db: Path, tmp_path: Path) -> Iterator[Env]:
 @pytest.fixture
 def clean_env(clean_template_db: Path, tmp_path: Path) -> Iterator[Env]:
     yield from _make_env(clean_template_db, tmp_path)
+
+
+def pytest_configure(config: pytest.Config) -> None:
+    """Starting a browser run resets the UI coverage ledgers (controller process only)."""
+    if os.environ.get("PYTEST_XDIST_WORKER"):
+        return
+    args = [str(arg) for arg in config.args]
+    if any(
+        "test_browser" in arg
+        or "test_visual_regression" in arg
+        or arg.rstrip("/\\").endswith("e2e")
+        for arg in args
+    ):
+        from tests.e2e import coverage_tracker
+
+        coverage_tracker.start_new_run()

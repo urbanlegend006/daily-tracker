@@ -38,7 +38,7 @@ Run the format, lint, mypy, AI-scan and pytest commands in the [README](../READM
 | Integration | `tests/integration/test_project_dashboard_and_leaves.py` | Project Dashboard KPIs (automation savings, defect density, velocity), Leave Tracker self-service CRUD, overlap 409, and Admin/Manager-only team week/month calendar |
 | Integration | `tests/integration/test_phase_de_features.py` | Editable phases, point-in-time snapshots, settings, scheduler, leave/holiday prefill, job functions, My Requests tabs, reminder banner |
 | End-to-end | `tests/e2e/test_acceptance.py` | The 20-step John scenario through the application routes, including CSV values |
-| Browser | `tests/e2e/test_browser.py` | Dynamic work sections and metric groups, inline validation, server totals, draft save, unsaved-change warning, search, role visibility, mobile navigation, charts, zero console/CSP errors |
+| Browser | `tests/e2e/test_browser_*.py` (shared helpers in `browser_support.py`) | Dynamic work sections and metric groups, inline validation, server totals, draft save, unsaved-change warning, search, role visibility, mobile navigation, charts, zero console/CSP errors |
 | Gates & Visual | `tests/e2e/test_ui_coverage_gate.py`, `tests/e2e/test_visual_regression.py` | Route/form-field/template/actor manifest coverage gates and light/dark visual regression baselines |
 
 ## 3. Accessibility strategy

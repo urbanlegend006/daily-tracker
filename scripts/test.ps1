@@ -30,16 +30,27 @@ if (-not $SkipSeed) {
 # Backend suite in parallel. Coverage is measured in-process by the TestClient tests;
 # the browser suite runs the app in a subprocess and adds no coverage, so it is excluded.
 $BackendArgs = @("-n", "5", "--cov=app", "--cov-report=term-missing:skip-covered",
-                 "--cov-fail-under=100", "--ignore=tests/e2e/test_browser.py",
+                 "--cov-fail-under=100", "--ignore-glob=tests/e2e/test_browser_*.py",
                  "--ignore=tests/e2e/test_visual_regression.py",
                  "--ignore=tests/e2e/test_ui_coverage_gate.py")
 & $Python -m pytest @BackendArgs
 if ($LASTEXITCODE -ne 0) { throw "backend tests failed" }
 
 if (-not $SkipBrowser) {
-    # Browser tests share one live server/DB and write the coverage ledgers, so run serially.
-    # Visual regression runs in its own module with a pristine database copy.
-    $BrowserArgs = @("tests/e2e/test_browser.py", "tests/e2e/test_visual_regression.py")
+    # Each browser module owns its own database copy and live server, and writes per-worker
+    # coverage ledgers, so the modules can run in parallel (xdist loadfile = one module per worker).
+    Remove-Item -Recurse -Force "tests/e2e/.coverage_data" -ErrorAction SilentlyContinue
+    $BrowserModules = @(
+        "tests/e2e/test_browser_entries.py",
+        "tests/e2e/test_browser_projects.py",
+        "tests/e2e/test_browser_ui_shell.py",
+        "tests/e2e/test_browser_admin.py",
+        "tests/e2e/test_browser_axe_dark.py",
+        "tests/e2e/test_browser_axe_light.py",
+        "tests/e2e/test_visual_regression.py"
+    )
+    # 4 workers keeps memory in check on a VDI (more workers crashed Chromium).
+    $BrowserArgs = @("-n", "4", "--dist", "loadfile") + $BrowserModules
     if ($BrowserChannel) { $BrowserArgs += @("--browser-channel", $BrowserChannel) }
     & $Python -m pytest @BrowserArgs
     if ($LASTEXITCODE -ne 0) { throw "browser tests failed" }

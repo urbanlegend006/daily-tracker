@@ -258,7 +258,14 @@ def render(
         unread = 0
     flashes = request.session.pop("flash", []) if "session" in request.scope else []
     reminder = None
-    if isinstance(ctx, PageContext) and access is not None and access.can("entry.create"):
+    if (
+        isinstance(ctx, PageContext)
+        and access is not None
+        and access.can("entry.create")
+        and request.method == "GET"
+        and request.headers.get("hx-request") != "true"
+        and not template.startswith("partials/")
+    ):
         from app.services import dashboard as dashboard_service
 
         reminder = dashboard_service.entry_reminder(ctx.session, ctx.actor)

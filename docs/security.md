@@ -100,4 +100,4 @@ whitelisted); `|safe` is used only for escaped JSON script blocks and trusted ma
 verifies CSRF; every page route calls `Access`; admin-only permissions can't be granted to other roles; no default
 credentials exist; passwords are hashed with Argon2id and never logged; dependency licenses reviewed; AI-prohibition
 scan clean. Automated evidence: `tests/integration/test_auth.py`, `tests/integration/test_pages.py`,
-`test_platform.py::test_admin_user_role_and_settings_management`, `tests/e2e/test_browser.py` (no CSP violations).
+`test_platform.py::test_admin_user_role_and_settings_management`, `tests/e2e/test_browser_*.py` (no CSP violations).
