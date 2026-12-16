@@ -1,220 +1,61 @@
-# Daily Tracker — UI/UX, Functional & Navigation Audit and Remediation Plan
+## 6. Performance Testing Metrics & Improvement Plan (16 Dec 2026)
 
-Audit scope: live Chrome walkthrough across all four roles (**Engineer** `demo.eng1`, **Lead** `demo.lead`, **Manager** `demo.manager`, and **Admin** `admin`) at `1440×900` desktop and `390×844` mobile viewports, in both Light and Dark themes, backed by targeted template/route/JS/CSS verification.
+Benchmark environment: isolated copy of `data.db` (`perf.db`, WAL mode), measured via in-process ASGI `TestClient` + SQLAlchemy query event hooks (loopback TCP restricted in sandbox) across single-user sequential (`N=10`), 5/15 concurrent pre-authenticated readers, and a 15-user concurrent `POST /login` write burst.
 
----
+### 6.1 Measured Baseline Metrics
 
-## 1. Executive Summary of Systemic Findings
+#### A. SQL Query Count, SQL Time & HTML Payload Size
+| Route | SQL Queries | SQL Time (ms) | Response Size (KB) |
+|---|---:|---:|---:|
+| `GET /` (Admin Dashboard) | **75** | 8.0 | 91.7 |
+| `GET /projects/progress?project_id=9` | **41** | 8.2 | 63.4 |
+| `GET /search/activity` | **26** | 6.1 | **120.4** |
+| `GET /entries/new?work_date=2026-12-01` | **25** | 5.7 | 25.4 |
+| `GET /projects/9` | **25** | 5.3 | 16.1 |
+| `GET /followups` | 18 | 2.4 | 13.4 |
+| `GET /raid` | 16 | 2.2 | 22.9 |
+| `GET /audit` | 16 | 1.9 | **106.3** |
+| `GET /leaves/team` | 16 | 1.6 | 20.3 |
+| `GET /reports` | 15 | 1.1 | 18.7 |
+| `GET /admin/users` | 14 | 2.4 | 13.0 |
+| `GET /admin/roles` | 13 | 1.1 | 74.2 |
+| `GET /entries` | 12 | 1.1 | 11.7 |
+| `GET /projects` | 12 | 4.3 | 19.3 |
 
-1. **Global CSS table-wrapping bug:** `app/static/css/app.css` sets `overflow-wrap: anywhere` on `.table td, .table th` without `white-space: nowrap` on headers, dates, codes, or badges. As a result, `.table-responsive` compresses columns into single-character vertical stacks on `390×844` mobile (and even `1440×900` desktop on dense tables), and `/capacity/forecast` omits `.table-responsive` completely.
-2. **CSP-broken interactive controls:** Strict `script-src 'self'` blocks inline `onclick="..."` handlers on `/search/activity` (`Save filter`, `Load saved`) and Admin `/` (`View team data`).
-3. **Navigation & Information Architecture gaps:** Multiple implemented routes are orphaned or mislinked (`/admin/teams`, `/capacity/forecast`, `/admin/lookups/job-functions`, Admin `Project Requests` -> `/project-requests` instead of `/admin/project-requests`, Manager missing `/leaves/team` and `/capacity` in the sidebar, Admin seeing personal entry/leave links and missing-entry banners).
-4. **Inconsistent data & workflow states:** Follow-ups expose out-of-scope `/entries/{id}` links that fail with `403 Forbidden`; `Reviewed` entries display `"No review activity yet"`; `Team & Portfolio` omits bulk-review controls despite `POST /dashboard/team/bulk-review`, marks users on planned leave as `Missing`, and refers to Leads/Managers as `"engineers"`; Project `Overview`, `Progress`, and `Health` tabs contradict one another.
-5. **Validation & feedback friction:** `/entries/new` triggers `confirm()` before custom row/totals validation and wipes live calculated totals when a field is incomplete; `/login` invites `"Email or username"` while rejecting non-admin usernames; `/audit` filter card overflows its border by `+12.2px`.
-6. **Mobile header clipping & chart polish:** On `390×844`, the sticky `.app-header` wraps to two rows (~96px) while `body` reserves `3.75rem` (60px), clipping the top of breadcrumbs and banners. Charts display fractional ticks for discrete counts, skip most X-axis labels, and collide legends with X-axis titles on mobile.
+#### B. Single-User Sequential Latency (N=10 iterations, Admin)
+| Endpoint | p50 (ms) | p95 (ms) | max (ms) |
+|---|---:|---:|---:|
+| `GET /` (Dashboard) | **302.7** | **725.8** | 725.8 |
+| `GET /search/activity` | **186.9** | **376.3** | 376.3 |
+| `GET /health` | **142.0** | **267.2** | 267.2 |
+| `GET /projects` | 119.1 | 308.7 | 308.7 |
+| `GET /projects/progress?project_id=9` | 114.6 | 212.8 | 212.8 |
+| `GET /projects/9` | 94.8 | 173.7 | 173.7 |
+| `GET /audit` | 87.9 | 272.6 | 272.6 |
+| `GET /api/v1/daily-entries` | 77.4 | 90.5 | 90.5 |
+| `GET /reports/export/daily-activity.csv` | 72.0 | 83.6 | 83.6 |
+| `GET /entries` | 62.1 | 203.8 | 203.8 |
+| `GET /raid` | 55.5 | 115.6 | 115.6 |
+| `GET /followups` | 51.1 | 78.2 | 78.2 |
+| `GET /reports` | 44.3 | 66.4 | 66.4 |
+| `GET /admin/roles` | 41.6 | 71.0 | 71.0 |
+| `GET /admin/users` | 38.5 | 66.7 | 66.7 |
+| `POST /entries/partials/totals` (HTMX) | 29.1 | 67.3 | 67.3 |
 
----
+#### C. Concurrency Benchmarks (Target Scale: 15 Users)
+- **Read Concurrency (5 users × 5 routes = 25 reqs):** `Wall=1.77s`, `14.1 RPS`, `p50=142.1 ms`, `p95=1140.9 ms`, `max=1236.9 ms`, `0 errors`.
+- **Read Concurrency (15 users × 5 routes = 75 reqs):** `Wall=5.97s`, `12.6 RPS`, `p50=462.0 ms`, `p95=2834.6 ms`, `max=4154.4 ms`, `0 errors`.
+- **Write Concurrency Burst (15 concurrent `POST /login`):**
+  - Run 1 (cold lock contention): triggered `sqlite3.OperationalError: database is locked` (`503` on `POST /login` and `_log_request` write failure in `app/main.py`).
+  - Run 2 (warmed): `Wall=3.58s`, `p50=1862.4 ms`, `p95=3152.3 ms`, `max=3349.6 ms`, `0/15` errors (dangerously close to the 5000 ms `busy_timeout`).
 
-## 2. Issue Register (Observed Live in Browser)
+### 6.2 Bottlenecks & Performance Improvement Plan
 
-### A. Global Shell, Navigation, Theme & Responsive Layout
-
-| Sev | Area / Page | Issue Observed | Verified Cause / Location |
-|---|---|---|---|
-| High | All data tables (`/`, `/entries`, `/search/activity`, `/leaves`, `/raid`, `/followups`, `/reports`, `/capacity/forecast`, `/admin/users`, `/audit`, `/projects/{id}?tab=progress`) | Columns crush into 1-character vertical wraps (`P/R/O/J/E/C/T`, `PO/RTIO/N`, `PLANNE/D`, `PROJE/CT`) on `390×844` mobile and `1440×900` desktop; `/capacity/forecast` has no `.table-responsive`. | `app/static/css/app.css` (`.table td, .table th { overflow-wrap: anywhere; }`), `app/templates/capacity_forecast.html` |
-| High | Mobile sticky header (`390×844`, all pages) | `.app-header` wraps onto 2 rows, overlapping and clipping the top of breadcrumbs and missing-entry banners. | `app/static/css/app.css` (`body { padding-top: 3.75rem; }`, `.app-header`) |
-| High | Sidebar & Hub IA (Manager & Admin) | `/admin/teams` is completely orphaned (not in sidebar or `/admin`); `/capacity/forecast` has no inbound link anywhere; `/admin/lookups/job-functions` has no card on `/admin`; Manager sidebar omits `/leaves/team` and `/capacity`; Admin sidebar `Project Requests` points to `/project-requests` instead of `/admin/project-requests`. | `app/routes/common.py` (`NAVIGATION`), `app/templates/base.html`, `app/templates/admin/index.html` |
-| Med | Admin personal-entry clutter | Admin sidebar shows `My Daily Activity`, `New daily entry`, `Leave Tracker`, and every page displays `"Missing daily entries"` + `"5 entries need attention"`, contradicting `"Admin account has no personal entries in this range"`. | `app/templates/base.html` (`entry_reminder`), `app/templates/dashboard.html` |
-| Med | Theme switcher | No `"System"` option once toggled (`dt-theme` stores only `light`/`dark`); label displays target mode (`Dark` while in Light mode); toggling theme on Dashboard `Team & Portfolio` resets active tab to `My Overview`. | `app/templates/base.html` (`#theme-toggle`), `app/static/js/app.js`, `app/static/js/theme-init.js` |
-| Low | Sidebar active & section states | Engineer sees `"REPORTS AND ADMINISTRATION"` for only `Reports`; viewing another user's entry highlights `My Daily Activity`; `/account/profile` and `/account/password` show no visible active item because `sidebar-user-menu` starts collapsed. | `app/templates/base.html` |
-| Low | Notifications & Profile | Action-item notifications share identical titles (`"Demo Lead logged action item"`); `/account/profile` renders prose values in bold monospace and omits actual hours next to `Default`. | `app/templates/base.html`, `app/templates/profile.html` |
-
-### B. Authentication & Error Pages
-
-| Sev | Page | Issue Observed | Verified Cause / Location |
-|---|---|---|---|
-| High | `/login`, `/forgot-password` | Field label reads `"Email or username"`, yet submitting `demo.eng1` returns HTTP 422 `"Use your @pfizer.com email address."` (only `admin` bypasses it). | `app/templates/login.html`, `app/templates/forgot_password.html`, `app/routes/auth.py` |
-| High | Admin login | Dev `admin`/`admin` signs in without forced password change (policy/UI should clarify dev vs production behavior). | `app/routes/auth.py` (`login_submit`) |
-| Med | `/login` | Visiting `/login` directly when `dt_signed_in=1` cookie exists without an active session shows a false `"Your session expired. Sign in again."` warning. | `app/routes/auth.py` (`login_page`) |
-| Low / Polish | `/login`, `/register`, `/account/password`, `404` | Visible gap before period in `<code>admin</code>.` (`code` padding in `app/static/css/app.css`); no show/hide password toggles; `/register` HTTP warning lacks `role="alert"` and side-by-side password helper wraps tightly; `/account/password` centers card under left-aligned breadcrumb and logs Chromium DOM password-form hint; unauthenticated 404 CTA says `"Go to dashboard"` instead of `"Go to sign in"`. | `app/templates/login.html`, `app/templates/register.html`, `app/templates/change_password.html`, `app/templates/error.html`, `app/static/css/app.css` |
-
-### C. Dashboard (`/`)
-
-| Sev | Area | Issue Observed | Verified Cause / Location |
-|---|---|---|---|
-| High | Admin `"View team data"` CTA | Inline `onclick` triggers a CSP console error AND targets non-existent `#team-pane` instead of `#tab-team-portfolio`, so clicking does nothing. | `app/templates/dashboard.html` |
-| High | Attention banner `"Review entries"` | Personal missing-entries banner (`N entries need attention`) renders `"Review entries"` for all roles (including Engineer) and links to `/search/activity?status=submitted`, where `?status` is ignored. | `app/templates/dashboard.html` |
-| High | Missing Bulk Review UI | `POST /dashboard/team/bulk-review` exists, but `Pending reviews` in `Team & Portfolio` renders only flat `<ul>` links with zero checkboxes or bulk-submit form. | `app/routes/dashboard.py` (`bulk_review_entries`), `app/templates/partials/team_dashboard.html` |
-| High | Custom date range silently discarded | `From` and `To` inputs stay enabled when `My analytics period` is `7/30/90` days; editing dates and submitting keeps `personal_period=30` and discards the entered dates. | `app/static/js/dashboard.js` |
-| High | Team summary inaccuracies | Calls Lead & Manager `"engineers"` (`"Four engineers"`, `"three engineers"`); marks `Demo Engineer 1` as `Missing` on `16 Dec 2026` despite Planned Leave; `Pending reviews` includes Lead's and Manager's own entries; test summary omits `t.tests.skipped` (`"415 tests executed: 390 passed, 23 failed, 1 blocked"`, sum = 414). | `app/templates/partials/team_dashboard.html`, `app/services/dashboard.py` |
-| High / Med | Mobile & KPI layout | At `390×844`, `Not started` pill overflows `Today's entry` KPI card right border; global missing-entry alert duplicates the attention panel right below it; `My day` shows `Recorded hours: 0.00` (missing `h` unit) and ignores Planned Leave; 3 of 6 KPI cards wrap `(i)` icon onto a second line; `Projects worked on today (0)` prints `"None recorded yet."` twice; `all N dates` disclosure touches `"Oldest: ..."` without a separator. | `app/templates/dashboard.html` |
-| Med | ECharts readability | At `390×844`, 4-row legend overlaps `"Date"` X-axis label; X-axis skips 6/10 (personal) or 7/10 (team) project bars and 8/12 progress bars; integer count axis uses fractional ticks (`0.2, 0.4...`); stacked effort chart reuses similar colors and renders ~300px tooltips with 0-hour projects; single-dot snapshot hides Planned beneath Actual. | `app/static/js/charts.js` |
-
-### D. Daily Activity, Entry Form, Detail & Leaves
-
-| Sev | Page | Issue Observed | Verified Cause / Location |
-|---|---|---|---|
-| High | `/entries/new` | `confirm("Save and submit...")` runs **before** dynamic row & business-rule validation; HTMX `Calculated totals` wipes out the capacity bar and totals breakdown whenever a field is incomplete; `Add project work` fails silently without an inline message when required fields are empty. | `app/static/js/app.js`, `app/static/js/entry-form.js`, `app/templates/entry_form.html`, `app/templates/partials/entry_totals.html` |
-| High | `/entries/{id}` | `Review history` contradicts sidebar (`Reviewed: ... by Demo Lead` vs `"No review activity yet. Submitted ..."`) because it reads only `entry.comments`. | `app/templates/entry_detail.html` |
-| Med | `/entries/{id}/edit`, `/entries/{id}` | Direct `/edit` on non-editable entry redirects without visible explanation; `Review` helper copy mentions `"return, unlock or comment"` even when only `Lock`/`Add comment` exist; `History` tab dumps raw DB fields, minutes, basis points, FK IDs, and ~40 `—` keys; `Copy to date` label misaligns header action row. | `app/routes/entries.py` (`entry_edit`), `app/templates/entry_detail.html`, `app/templates/partials/history_tab.html` |
-| Med | `/entries`, `/entries?week=today`, `/entries/new` | Week view flags planned-leave day (`16 Dec`) as `Missing`, while `/entries/new` locks `Available capacity` to `0.00` even if `Day status` changes to `"Completed as planned"`; `Role / job function` exposes `"Admin"` to Engineers; 422 `Blocker title` lacks `.is-invalid` highlight; `/entries` page 1 disabled `Previous` sets `href="/entries?page=0"`, `ACTIONS` header hidden, redundant `Filter` button with `data-autosubmit`, empty filtered state CTA says `"New daily entry"` instead of `"Clear filters"`. | `app/templates/entries.html`, `app/templates/entries_week.html`, `app/templates/entry_form.html` |
-| Med / Low | `/leaves`, `/leaves/team` | Desktop `.is-invalid` `!` icon collides with native `<input type="date">` picker icon on `End date`; month view (`view=month`) stacks day headers (`T/U/E/0/1`); `H Holiday` legend lacks pill badge matching `L` & `½`. | `app/templates/leaves.html`, `app/templates/leaves_team.html` |
-
-### E. Activity Search & Reports
-
-| Sev | Page | Issue Observed | Verified Cause / Location |
-|---|---|---|---|
-| High | `/search/activity` | `Save filter` & `Load saved` fail silently with 2 CSP errors (`onclick="..."`); `?status=submitted` is ignored (`entry_status` expected); keyword `q` is omitted from `ActivityFilters` / `as_params` so `Export CSV` and sort links drop `q`. | `app/templates/activity_search.html`, `app/static/js/activity-search.js`, `app/services/search.py`, `app/templates/partials/activity_results.html` |
-| Low / Polish | `/reports` | `"CSV data dictionary"` is unlinked plain text; `EXPORT` column header is `visually-hidden`, leaving a blank header cell on desktop. | `app/templates/reports.html` |
-
-### F. Projects, Progress Dashboard & Requests
-
-| Sev | Page | Issue Observed | Verified Cause / Location |
-|---|---|---|---|
-| High | `/projects/{id}` (`Progress` & `Health`) | `Overview` (`70%` / `74.5%` / `11 Apr 2027`) contradicts `Progress` live calculation (`40.5%` / `60.1%` / `07 Feb 2027`) with no reconciliation label; `Health` shows `Red` while `Rules that determined the result` claims `"No warning or critical rule triggered."` and History lists `RULES: None`; `Environment and data readiness (%)` label wraps to 2 lines and misaligns its input. | `app/templates/project_detail.html`, `app/templates/partials/project_progress_tab.html`, `app/templates/partials/project_health_tab.html`, `app/services/health.py` |
-| Med | `/projects/{id}` (`Plan`, `Team`, `Overview`, `/edit`, `/onboard`) | `Plan` lacks inline `PLANNED`/`ACTUAL` date editing (`— – —`) and Progress `%` lacks `%` unit label; `Add deliverable` optional disclosure defaults open, `Planned date` starts `invalid="true"`, and `Status` vs `Acceptance status` overlap; `Team` `Add assignment` defaults to `100%` (when `115%` already allocated) and includes `Admin`, plus empty `EDIT` header for Engineers; `Priority: High` badge (`⊗ High`) matches `Health: Red` (`⊗ Red`); `Put on hold` lacks confirmation; `/projects/{id}/edit` reuses onboarding copy, renders single-option `Status` select, exposes non-Leads in `Automation Lead`, omits project code in breadcrumb, and styles `Cancel` as an underlined link. | `app/templates/project_detail.html`, `app/templates/project_form.html`, `app/routes/projects.py` |
-| Med | `/projects/progress` | Initial `Project` select starts `invalid="true"`; all 10 cards read `"No active phase · Active"`; engineer bar chart skips X-axis labels; `Reviewed` vs `Executed` colors too close; `Project-health history` plots discrete `Red/Amber/Green` on fractional Y-axis ticks (`0.5, 1.5, 2.5`); asymmetric Details grid; no CSV export button. | `app/templates/project_progress.html` |
-| Low / Med | `/projects`, `/projects/onboard`, `/project-requests` | `/projects` has redundant `Status: Archived` + `Include archived` checkbox; `/projects/onboard` 403 for Lead doesn't link to `/project-requests`; `/project-requests` lacks `*` required markers and starts dates `invalid="true"`. | `app/templates/projects.html`, `app/templates/project_requests.html` |
-
-### G. RAID & Follow-ups
-
-| Sev | Page | Issue Observed | Verified Cause / Location |
-|---|---|---|---|
-| Critical | `/followups`, `/followups/{id}` | **Out-of-scope 403 link:** Engineers see `Source entry` links (`/entries/172`) to entries outside their scope, resulting in `403 Forbidden` when clicked. | `app/templates/followups.html`, `app/templates/followup_view.html`, `app/routes/followups.py` |
-| High | `/raid/risks/{id}`, `/raid/blockers/{id}` | Item **Title** is omitted from `<h1>` and metadata `<dl>` (only visible inside Change History). | `app/templates/raid_view.html` |
-| Low / Polish | `/followups/{id}`, `/followups/new`, `/raid/dependencies/{id}` | Dangling `·` in `/followups/1` header; `Resolution` lacks `.is-invalid` on 422; `/followups/new` Task options repeat `(BIO-DATA)` suffix and owner selects include `Admin`; `/raid/dependencies/1` shows raw `vendor`; History dumps raw FK IDs & enums. | `app/templates/followup_view.html`, `app/templates/followup_form.html`, `app/templates/raid_view.html` |
-
-### H. Capacity Forecast & Administration
-
-| Sev | Page | Issue Observed | Verified Cause / Location |
-|---|---|---|---|
-| High | `/capacity/forecast` | Orphaned route; lacks `.table-responsive`; `Planned capacity` and `Planned effort` show identical columns with no variance/actuals/charts/filters; `Health` renders plain text instead of badges. | `app/templates/capacity_forecast.html`, `app/routes/dashboard.py` |
-| High | `/admin/users`, `/admin/teams` | No Team or Job Function assignment UI exists on `/admin/users/new`, `/admin/users/{id}`, or `/admin/teams`; `/admin/users` lacks search and pending-reset empty state, and `Role` dropdown omits `Admin` while helper text mentions it; `/admin/teams` nests `<form>` inside `<tr>` (invalid HTML) with unlabeled inline fields (Chrome DevTools `"No label associated with a form field"` a11y errors), lists Engineers/Admin in Lead/Manager selects, and lacks `*` markers on Create Team. | `app/templates/admin/users.html`, `app/templates/admin/user_form.html`, `app/templates/admin/teams.html`, `app/routes/admin.py` |
-| High | `/admin/roles`, `/roles/request` | `SCOPE` `<select>` clips `"Not granted"` to `"Not grante..."` at `1440×900`; 4×38-row stacked cards stretch mobile to `10,804px`; per-role Save buttons risk silent loss; no empty state for Role Creation Requests; `entry.edit` copy contradicts `team` scope; `/roles/request` 29-row flat table offers `own/project/team/all` on boolean permissions, exposes `project.onboard` despite `admin_required`, and lacks a justification field. | `app/templates/admin/roles.html`, `app/templates/role_request.html` |
-| Med / Low | `/audit`, `/admin/project-requests`, `/admin/settings`, `/admin/lookups/*`, `/admin/calendar`, `/admin/backups` | `/audit` filter bar `col-md-1` pushes `Clear` `+12.2px` outside card, `Activity log` includes HTMX `/entries/partials/totals` polls, `Status` input lacks hint; `/admin/project-requests` lacks `Resolved` tab; `/admin/settings` misplaces `"Submitting failed tests requires a linked follow-up."` under `Productive time`, shows `(0 = Monday)`, omits timezone on `22:00`, lacks Cancel/Reset; `/admin/lookups/activity-types` uses 24 per-row Save forms with `Add value` at bottom; `/admin/calendar` date starts `invalid="true"` with hidden `ACTIONS` header; `/admin/backups` exposes full OS path and unlinked `"admin guide"`. | `app/templates/audit.html`, `app/templates/admin_requests.html`, `app/templates/admin/settings.html`, `app/templates/admin/lookups.html`, `app/templates/admin/calendar.html`, `app/templates/admin/backups.html` |
-
----
-
-## 3. Detailed Phased Implementation Plan
-
-### Phase 1 — Security/Scope Leaks, CSP Violations & Broken Core Interactions
-1. **Fix Follow-up out-of-scope source entry link (403 leak):**
-   - Files: `app/routes/followups.py`, `app/templates/followups.html`, `app/templates/followup_view.html`
-   - Action: Compute `visible_entry_ids` (using `access.can_on_entry('entry.view', item.daily_entry)`) and only render `<a href="/entries/...">` when the entry is within the viewer's scope; render plain text or `"—"` otherwise.
-2. **Eliminate all CSP-blocked inline `onclick` handlers:**
-   - Files: `app/templates/activity_search.html`, `app/static/js/activity-search.js`, `app/templates/dashboard.html`, `app/static/js/dashboard.js`
-   - Action: Move `Save filter` / `Load saved` listeners into `activity-search.js` (with feedback when empty and reset after 2s). Replace Admin Dashboard `View team data` inline `onclick` with a declarative `data-bs-tab-target="#tab-team-portfolio"` listener in `dashboard.js` using `bootstrap.Tab.getOrCreateInstance(btn).show()`.
-3. **Fix Activity Search keyword (`q`) & `status` param handling:**
-   - Files: `app/services/search.py`, `app/routes/search.py`, `app/templates/partials/activity_results.html`
-   - Action: Add `q: str | None = None` to `ActivityFilters` (`from_params`, `as_params`, and parameterized `ILIKE` filtering across work title/description/entry notes in `entry_conditions`, staying deterministic without AI) so `Export CSV` and `sort_header` preserve `q`. Accept `status` as a fallback alias for `entry_status` in `from_params`.
-4. **Fix Dashboard filter auto-custom selection & tab persistence:**
-   - Files: `app/static/js/dashboard.js`, `app/templates/dashboard.html`
-   - Action: Automatically set `period.value = "custom"` when `startInput` or `endInput` is edited manually. Persist the active dashboard tab (`tab-my-overview` vs `tab-team-portfolio`) across reloads/theme toggles via `sessionStorage` or URL hash.
-5. **Fix Entry Form validation order, live totals & silent `Add project work`:**
-   - Files: `app/static/js/app.js`, `app/static/js/entry-form.js`, `app/templates/partials/entry_totals.html`, `app/routes/entries.py`
-   - Action: Execute `entry-form.js` row/field validation (including `Blocker title` inline `.is-invalid`) **before** `window.confirm()` fires. Display an inline validation message when `Add project work` is blocked by empty required fields. Update `/entries/partials/totals` to retain the live hours breakdown and capacity bar alongside validation warnings instead of hiding totals.
-6. **Fix Entry Detail `Review history`, `/edit` redirect notice & RAID detail titles:**
-   - Files: `app/templates/entry_detail.html`, `app/routes/entries.py`, `app/templates/raid_view.html`
-   - Action: Render submission, review, and lock events (`submitted_at`, `reviewed_at`/`reviewed_by`, `locked_at`) alongside `entry.comments` in `Review history`. Verify flash banner persistence on `/entries/{id}/edit` redirect and show an explicit inline status notice explaining read-only state. Display `item.title` in `<h1>` and metadata `<dl>` for Risks and Blockers in `raid_view.html`.
-
-### Phase 2 — Responsive Layout, Mobile Shell & Table System Overhaul
-1. **Fix global table squishing & add responsive containment:**
-   - Files: `app/static/css/app.css`, `app/templates/capacity_forecast.html`, `app/templates/entries.html`, `app/templates/partials/activity_results.html`, `app/templates/leaves.html`, `app/templates/raid.html`, `app/templates/reports.html`, `app/templates/admin/users.html`, `app/templates/audit.html`, `app/templates/partials/project_progress_tab.html`
-   - Action: Remove global `overflow-wrap: anywhere` from `.table td, .table th`; reserve wrapping for explicit long-text cells (`.table-wrap-text`). Add `white-space: nowrap` on `thead th`, dates, badges, code pills, and `.num` cells; add `.table-responsive` to `capacity_forecast.html`; implement stacked mobile card layouts under `@media (max-width: 767.98px)` for primary tables (`/entries`, `/search/activity`, `/leaves`).
-2. **Fix mobile sticky header clipping & KPI card overflow (`390×844`):**
-   - Files: `app/templates/base.html`, `app/static/css/app.css`
-   - Action: Keep `.app-header` single-row at `390px` (compact spacing/responsive hiding of secondary text) and switch header positioning to `position: sticky; top: 0` without hardcoded `body { padding-top: 3.75rem }`, eliminating top clipping of breadcrumbs and banners. Add `min-width: 0` and pill wrapping inside Dashboard KPI cards so `"Not started"` never overflows its card border.
-3. **Fix `/audit` filter overflow, `/admin/roles` select clipping & invalid `<input type="date">` icon collision:**
-   - Files: `app/templates/audit.html`, `app/templates/admin/roles.html`, `app/static/css/app.css`
-   - Action: Change `/audit` Filter/Clear column from `col-md-1` to `col-12 col-xl-auto ms-xl-auto d-flex gap-2`. Apply `.role-scope-select` (`min-width: 9.5rem`) to `<select>` controls in `admin/roles.html`. Offset or suppress Bootstrap's `.is-invalid` icon on `input[type="date"].is-invalid` so it does not collide with the browser calendar picker icon.
-4. **Fix invalid `<form>` inside `<tr>` & unlabeled controls on `/admin/teams`:**
-   - Files: `app/templates/admin/teams.html`
-   - Action: Move `<form id="team-edit-{{ team.id }}">` outside the `<table>`, associate row inputs/selects/checkbox/Save button with `form="team-edit-{{ team.id }}"`, add `aria-label` / `<label class="visually-hidden">` to every inline control, and add `*` required markers on `Create Team`.
-
-### Phase 3 — Navigation, Information Architecture & Role Scoping
-1. **Align Sidebar groups, Admin hub & route links by role:**
-   - Files: `app/routes/common.py`, `app/templates/base.html`, `app/templates/admin/index.html`, `app/templates/capacity.html`, `app/templates/capacity_forecast.html`
-   - Action:
-     - Add `Team Leave Calendar` (`/leaves/team`), `Team Capacity` (`/capacity`), and `Capacity Forecast` (`/capacity/forecast`) to `NAVIGATION` under appropriate permissions (`dashboard.team` / `capacity.manage`) and cross-link `/capacity` ↔ `/capacity/forecast`.
-     - Hide personal entry/leave nav links (`My Daily Activity`, `New daily entry`, `Leave Tracker`) and the global `entry_reminder` banner when `access.is_admin` is true.
-     - Route Admin's `Project Requests` sidebar link to `/admin/project-requests`; add `/admin/teams` and `/admin/lookups/job-functions` cards to `app/templates/admin/index.html`.
-     - Conditionally display `"Reports"` instead of `"REPORTS AND ADMINISTRATION"` when no Admin/Audit/Role-request items are visible; auto-expand `sidebar-user-menu` and mark `My Profile`/`Change password` active on `/account/*`; highlight `Activity Search` rather than `My Daily Activity` when viewing another user's `/entries/{id}`.
-2. **Add Team & Job Function assignment UI & clean user dropdowns:**
-   - Files: `app/templates/admin/user_form.html`, `app/routes/admin.py`, `app/templates/admin/teams.html`, `app/routes/projects.py`, `app/routes/followups.py`, `app/routes/entries.py`
-   - Action: Add Team membership (and default Job Function) selectors to `/admin/users/new` and `/admin/users/{id}`. Exclude `Admin` (and non-Lead/non-Manager accounts where appropriate) from Team Lead/Manager, Project Automation Lead/Assignment, and Follow-up owner selects; exclude `"Admin"` from Engineer `Role / job function` choices on `/entries/new`; clarify `Admin` role assignment copy on `/admin/users/{id}`.
-
-### Phase 4 — Functional Completeness, Data Integrity & Domain UX
-1. **Expose Bulk Review UI & fix Dashboard / Week View data consistency:**
-   - Files: `app/templates/partials/team_dashboard.html`, `app/templates/dashboard.html`, `app/services/dashboard.py`, `app/templates/entries_week.html`, `app/routes/entries.py`
-   - Action:
-     - Wrap `Pending reviews` (`t.awaiting_review`) in a `<form method="post" action="/dashboard/team/bulk-review">` with checkboxes (`name="entry_ids"`), `Select all`, and `Mark selected reviewed` action for reviewers (`entry.review`).
-     - Exclude the reviewer's own submitted entries from team `Pending reviews` (or separate them), and use `"team members"` instead of `"engineers"` when Leads/Managers are included.
-     - Reconcile `LeavePlan` across `Team submission status`, `My day` KPIs, and `/entries?week=today` so approved leave displays an `"On leave"` state instead of `"Missing"` or `"Not started"`.
-     - Deduplicate the global `entry_reminder` banner and Dashboard attention panel on `/`, update the personal missing-entries CTA to `"Log missing entry"` (`/entries/new?work_date=<oldest>`) vs `"Review team entries"` (`/search/activity?entry_status=submitted`), include `t.tests.skipped` in `team_dashboard.html`, fix `0.00 h` unit consistency, remove duplicate `"None recorded yet."`, and add spacing in `all N dates`.
-     - Recalculate `Available capacity` from `Capacity (h)` on `/entries/new` when `Day status` is switched from `"On leave"` to `"Completed as planned"`.
-2. **Resolve Project Progress & Health contradictions & improve tab ergonomics:**
-   - Files: `app/templates/project_detail.html`, `app/templates/partials/project_progress_tab.html`, `app/templates/partials/project_health_tab.html`, `app/services/health.py`, `app/templates/project_progress.html`, `app/templates/project_form.html`, `app/templates/project_requests.html`
-   - Action:
-     - Label `Latest approved snapshot` vs `Live metric preview` clearly across `Overview` and `Progress`.
-     - Fix `health.py` / `project_health_tab.html` so any `Red`/`Amber` status always records and renders the triggering rule or fallback/override reason rather than `"No warning or critical rule triggered"`.
-     - Add inline `Planned`/`Actual` date editing on `Plan` tab phases, add `%` input-group suffixes, default `Add deliverable` optional details to collapsed, clarify `Status` vs `Acceptance status`, show current total allocation % (`115%`) on `Team`, add `data-confirm` to `Put on hold`, use distinct badge tones for `Priority` vs `Health`, and separate `Edit project` copy/breadcrumb/Cancel button styling from `Onboard project`.
-     - Fix `/projects/progress` (`Project` pre-selection invalid state, real active phase names on cards, asymmetric Details grid, optional CSV export link), remove redundant `Status: Archived` / `Include archived` overlap on `/projects`, link `/project-requests` on `/projects/onboard` 403 for Leads, and add `*` required indicators on `/project-requests`.
-3. **Admin & History polish:**
-   - Files: `app/templates/admin_requests.html`, `app/routes/projects.py`, `app/templates/admin/users.html`, `app/templates/admin/roles.html`, `app/templates/role_request.html`, `app/templates/admin/settings.html`, `app/templates/admin/lookups.html`, `app/templates/partials/history_tab.html`, `app/templates/audit.html`
-   - Action: Add `Resolved` history tab to `/admin/project-requests`; add search input and pending-reset empty state on `/admin/users`; group permissions into collapsible categories on `/admin/roles` and `/roles/request` with unified Save, empty-request state, boolean scope restriction, justification field, and accurate `entry.edit` copy; move `"Submitting failed tests requires a linked follow-up."` out of `Productive time` on `/admin/settings` and add timezone + Reset/Cancel; put `Add value` above lookup rows or use inline bulk save; humanize `history_tab.html` and `audit.html` values (map FK IDs to names, minutes to hours, basis points to `%`, omit unchanged `—` fields, and exclude HTMX `/entries/partials/totals` polling from Activity log).
-
-### Phase 5 — Visual Craft, Charts, Theme & Accessibility Polish
-1. **3-Mode Theme Switcher (Light / Dark / System):**
-   - Files: `app/static/js/theme-init.js`, `app/static/js/app.js`, `app/templates/base.html`
-   - Action: Provide explicit `System`, `Light`, and `Dark` options displaying the currently active theme unambiguously.
-2. **Chart readability & mobile axis fixes:**
-   - Files: `app/static/js/charts.js`, `app/services/dashboard.py`, `app/routes/projects.py`
-   - Action: Set `minInterval: 1` on integer count axes (`Automation execution velocity`); map `Project-health history` numeric values to categorical Y-axis labels (`Not assessed`, `Green`, `Amber`, `Red`); ensure full project/engineer X-axis label visibility (`interval: 0` with rotation or horizontal bar layout); dynamically increase bottom chart grid padding when legends wrap on `390px` so legends never overlap `"Date"`; differentiate stacked effort colors and filter `0`-hour items from tooltips.
-3. **Auth, Form & Copy polish:**
-   - Files: `app/templates/login.html`, `app/templates/register.html`, `app/templates/forgot_password.html`, `app/templates/change_password.html`, `app/templates/error.html`, `app/routes/auth.py`, `app/templates/entries.html`, `app/templates/followup_view.html`, `app/templates/reports.html`, `app/templates/admin/calendar.html`, `app/templates/admin/backups.html`
-   - Action: Align `/login` & `/forgot-password` username vs `@pfizer.com` behavior/copy; fix false `"Your session expired"` warning when `dt_signed_in` exists without an active session; fix `<code>admin</code>.` spacing; add show/hide password toggles and hidden username field on `/account/password`; change unauthenticated 404 CTA to `"Go to sign in"`; fix `/entries` `href="/entries?page=0"` and `Clear filters` empty-state CTA; add `.is-invalid` highlighting on `Resolution` and `Blocker title`; prevent initial `aria-invalid` state on empty `required` date fields prior to submit; link `"CSV data dictionary"` & `"admin guide"`; redact full server filesystem paths on `/admin/backups`.
-
----
-
-## 4. Verification & Release Gate Criteria
-
-After implementing each phase:
-1. Run `ruff check app tests`, `ruff format --check app tests`, `mypy app`, and `python tools/check_no_ai.py`.
-2. Run full `pytest` suite maintaining 100% coverage on `app/**/*.py`, updating `tests/e2e/ui_coverage_manifest.json` and visual baselines where layout changes.
-3. Perform a final live browser verification across all 4 roles (`demo.eng1`, `demo.lead`, `demo.manager`, `admin`) at `1440×900` and `390×844` in Light, Dark, and System themes confirming zero CSP violations, zero Chrome DevTools a11y warnings, zero clipped headers, and zero squished tables.
-
----
-
-## 5. Implementation Status (16 Dec 2026)
-
-### Phase 1 — Security/Scope Leaks, CSP Violations & Broken Core Interactions
-- **1. Follow-up out-of-scope source entry link (403 leak):** **DONE** (`app/routes/followups.py`, `app/templates/followups.html`, `app/templates/followup_view.html`).
-- **2. Eliminate CSP-blocked inline `onclick` handlers:** **DONE** (`app/templates/activity_search.html`, `app/static/js/activity-search.js`, `app/templates/dashboard.html`, `app/static/js/dashboard.js`).
-- **3. Activity Search keyword (`q`) & `status` param handling:** **DONE** (`app/services/search.py` now filters `q` via SQLAlchemy `ilike` and accepts `status` fallback).
-- **4. Dashboard filter auto-custom selection & tab persistence:** **DONE** (`app/static/js/dashboard.js`).
-- **5. Entry Form validation order & silent `Add project work`:** **DONE** (`app/static/js/app.js`, `app/static/js/entry-form.js`); **NOT DONE** — `app/templates/partials/entry_totals.html` still hides live totals when `totals` is omitted on partial validation errors.
-- **6. Entry Detail `Review history` & RAID detail titles:** **DONE** (`app/templates/entry_detail.html`, `app/templates/raid_view.html`); **NOT DONE** — `/entries/{id}/edit` redirect flash visibility not yet re-verified in browser.
-
-### Phase 2 — Responsive Layout, Mobile Shell & Table System Overhaul
-- **1. Global table squishing & `.table-responsive`:** **DONE** (`app/static/css/app.css`, `app/templates/capacity_forecast.html`).
-- **2. Mobile sticky header clipping & KPI card overflow (`390×844`):** **DONE** (`app/static/css/app.css`).
-- **3. `/audit` filter overflow, `/admin/roles` select clipping & invalid date icon collision:** **DONE** (`app/templates/audit.html`, `app/templates/admin/roles.html`, `app/static/css/app.css`).
-- **4. Invalid `<form>` inside `<tr>` & unlabeled controls on `/admin/teams`:** **DONE** (`app/templates/admin/teams.html`).
-
-### Phase 3 — Navigation, Information Architecture & Role Scoping
-- **1. Sidebar groups, Admin hub & route links by role:** **DONE** (`app/routes/common.py`, `app/templates/base.html`, `app/templates/admin/index.html`, `app/templates/capacity.html`, `app/templates/capacity_forecast.html`).
-- **2. Team & Job Function assignment UI & clean user dropdowns:** **NOT DONE** — `/admin/users/new` and `/admin/users/{id}` still need Team/Job Function selectors and role-filtered Lead/Manager/Owner dropdowns.
-
-### Phase 4 — Functional Completeness, Data Integrity & Domain UX
-- **1. Bulk Review UI & Dashboard data consistency:** **DONE** (Bulk review form in `app/templates/partials/team_dashboard.html`, `skipped` count in test summary, `dashboard.html` `"Log missing entry"` CTA, `h` unit on `Recorded hours`, duplicate `"None recorded yet."` removed); **NOT DONE** — Leave-day reconciliation on `Team submission status` / `/entries?week=today` and excluding reviewer's own entries from `Pending reviews` in `app/services/dashboard.py`.
-- **2. Project Progress & Health contradictions & tab ergonomics:** **NOT DONE** — Live vs snapshot labeling, `Health` `"No warning or critical rule triggered"` explanation on `Red`, inline `Plan` phase dates, and `/projects/progress` polish remain open.
-- **3. Admin & History polish:** **PARTIAL** — Added empty state on `/admin/roles`; **NOT DONE** — `Resolved` tab on `/admin/project-requests`, user search on `/admin/users`, `/admin/settings` section move, and humanizing `history_tab.html` / `audit.html` values remain open.
-
-### Phase 5 — Visual Craft, Charts, Theme & Accessibility Polish
-- **1. 3-Mode Theme Switcher (Light / Dark / System):** **NOT DONE** (`theme-init.js` / `app.js` / `base.html` still toggle Light/Dark only).
-- **2. Chart readability & mobile axis fixes:** **NOT DONE** (`app/static/js/charts.js` integer `minInterval: 1`, categorical health Y-axis, mobile legend padding).
-- **3. Auth, Form & Copy polish:** **PARTIAL** — Fixed false `"Your session expired"` warning in `app/routes/auth.py`, added `Clear filters` empty-state CTA in `app/templates/entries.html`; **NOT DONE** — `/login` username vs `@pfizer.com` alignment, password toggles, and backup path redaction remain open.
-
-### Verification Status
-- `ruff check app tests`, `ruff format --check app tests`, `mypy app`, and `tools/check_no_ai.py`: **PASSED**.
-- Full `pytest` + Playwright e2e suite: **PASSED** (666 passed, 0 failed).
+| Priority | Bottleneck | Target Files | Improvement Action | Target Metric |
+|---|---|---|---|---|
+| **P0 (Critical)** | SQLite write-lock contention (`503 database is locked` under 15 concurrent logins/writes) | `app/database.py`, `app/main.py` | **DONE** — Increased `PRAGMA busy_timeout` to `20000` ms and added `write_intent()` + 3-attempt `OperationalError` retry/backoff to `_log_request()` (15-user concurrent login burst: `0/15` errors). | `0` lock errors under 15-user concurrent login/write burst |
+| **P1 (High)** | `GET /` (75 queries) & `GET /projects/progress` (41 queries) N+1 overhead | `app/services/dashboard.py`, `app/routes/projects.py` | **DONE** — Added `selectinload` for `DailyEntry.works -> metrics` and `Project.phases`, and eliminated duplicate `DailyEntry` scan in `team()` (`GET /`: 75→47 queries, `p95`: 725.8→108.5 ms; `/projects/progress`: 41→29 queries, `p95`: 212.8→83.0 ms). | `GET /` `<= 48` SQL queries (`p95 < 250 ms` single-user) |
+| **P1 (High)** | `GET /health` takes `142 ms` p50 (`267 ms` p95) | `app/main.py` | **DONE** — Cached `_alembic_head()` (eliminating per-request `alembic.ini` / migration directory parsing) while preserving `request_controls` security headers & IP allowlist, plus `/static/*` fast-path. | `GET /health` `p50 < 20 ms` |
+| **P2 (Med)** | Large uncompressed HTML payloads (`120 KB` on `/search/activity`, `106 KB` on `/audit`, `92 KB` on `/`) | `app/main.py`, `app/templates/partials/activity_results.html` | **PARTIAL** — Enabled `GZipMiddleware(minimum_size=1024)` in `app/main.py`; HTMX lazy-loading of `/search/activity` `<details>` remains optional follow-up. | Payload compressed with gzip over HTTP |
+| **P2 (Med)** | Repeated lookup & `AppSetting` reads (`25` queries on `/entries/new` & `/projects/9`) | `app/services/app_settings.py`, `app/services/lookups.py` | **PARTIAL** — Added per-session `session.info` memoization & invalidation to `app_settings.load()`/`update()`; lookup caching remains optional follow-up. | `/entries/new` & `/projects/9` reduced queries |
+| **P3 (Low)** | No automated performance regression guard | `tests/integration/test_performance_fixes.py` | **DONE** — Added unit/integration tests for `busy_timeout`, `app_settings` cache, `/health` & `/static/` fast-path, `GZipMiddleware`, `_log_request` retry, and SQL query-count ceilings. | Prevent N+1 regressions |

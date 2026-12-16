@@ -206,11 +206,16 @@ def defaults() -> dict[str, Any]:
 
 
 def load(session: Session) -> RuntimeSettings:
+    cached = session.info.get("_app_settings")
+    if isinstance(cached, RuntimeSettings):
+        return cached
     values = defaults()
     for row in session.scalars(select(AppSetting)).all():
         if row.key in SPECS:
             values[row.key] = row.value
-    return RuntimeSettings(values)
+    result = RuntimeSettings(values)
+    session.info["_app_settings"] = result
+    return result
 
 
 def coerce(key: str, raw: str) -> Any:
@@ -281,4 +286,5 @@ def update(session: Session, actor: User, key: str, raw: str) -> tuple[Any, Any]
     row.updated_at = utc_now()
     row.updated_by_id = actor.id
     session.flush()
+    session.info.pop("_app_settings", None)
     return previous, new_value

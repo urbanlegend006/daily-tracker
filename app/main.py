@@ -3,8 +3,9 @@ import ipaddress
 from collections.abc import AsyncIterator, Iterator
 from contextlib import asynccontextmanager, contextmanager, suppress
 from datetime import date, timedelta
+from functools import lru_cache
 from pathlib import Path
-from time import perf_counter
+from time import perf_counter, sleep
 from typing import Annotated, Any
 from urllib.parse import quote
 from uuid import uuid4
@@ -16,11 +17,12 @@ from fastapi.responses import JSONResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from slowapi.errors import RateLimitExceeded
 from sqlalchemy import Engine, select, text
-from sqlalchemy.exc import DBAPIError, IntegrityError
+from sqlalchemy.exc import DBAPIError, IntegrityError, OperationalError
 from sqlalchemy.orm import Session
 from starlette.concurrency import run_in_threadpool
 from starlette.exceptions import HTTPException as StarletteHTTPException
 from starlette.middleware.base import RequestResponseEndpoint
+from starlette.middleware.gzip import GZipMiddleware
 from starlette.middleware.sessions import SessionMiddleware
 from starlette.responses import Response
 
@@ -30,7 +32,14 @@ from app.api.v1 import router as api_router
 from app.auth.service import admin_usernames, development_admin_was_seeded
 from app.config import get_settings
 from app.coverage import rendered_templates
-from app.database import SessionLocal, engine, foreign_keys_enabled, get_session, set_write_intent
+from app.database import (
+    SessionLocal,
+    engine,
+    foreign_keys_enabled,
+    get_session,
+    set_write_intent,
+    write_intent,
+)
 from app.domain.errors import DomainError, FieldError
 from app.logging_config import configure_logging
 from app.models import RequestLog
@@ -236,6 +245,7 @@ app = FastAPI(
     openapi_url=None,
 )
 app.state.limiter = limiter
+app.add_middleware(GZipMiddleware, minimum_size=1024)
 app.add_middleware(
     SessionMiddleware,
     secret_key=settings.session_secret,
@@ -248,6 +258,8 @@ app.add_middleware(
 
 @app.middleware("http")
 async def request_controls(request: Request, call_next: RequestResponseEndpoint) -> Response:
+    if request.url.path.startswith("/static/"):
+        return await call_next(request)
     request_id = str(uuid4())
     request.state.request_id = request_id
     structlog.contextvars.clear_contextvars()
@@ -267,7 +279,6 @@ async def request_controls(request: Request, call_next: RequestResponseEndpoint)
             duration_ms=round(elapsed_ms, 1),
         )
         if should_log_request(request.method, request.url.path, response.status_code, elapsed_ms):
-            set_write_intent(False)
             logged = await run_in_threadpool(
                 _log_request, request, response.status_code, elapsed_ms
             )
@@ -281,29 +292,41 @@ async def request_controls(request: Request, call_next: RequestResponseEndpoint)
 
 def _log_request(request: Request, status_code: int, elapsed_ms: float) -> bool:
     actor_id, actor_name, actor_role = getattr(request.state, "audit_actor", (None, None, None))
-    try:
-        with _session_scope() as session:
-            session.add(
-                RequestLog(
-                    occurred_at=utc_now(),
-                    request_id=request.state.request_id,
-                    actor_user_id=actor_id,
-                    actor_name=actor_name,
-                    actor_role=actor_role,
-                    method=request.method[:10],
-                    path=request.url.path[:500],
-                    query_string=redact_query_string(request.url.query),
-                    status_code=status_code,
-                    duration_ms=round(elapsed_ms),
-                    client_ip=request.client.host if request.client else None,
-                    user_agent=request.headers.get("user-agent", "")[:200] or None,
+    for attempt in range(3):
+        try:
+            with write_intent(), _session_scope() as session:
+                session.add(
+                    RequestLog(
+                        occurred_at=utc_now(),
+                        request_id=request.state.request_id,
+                        actor_user_id=actor_id,
+                        actor_name=actor_name,
+                        actor_role=actor_role,
+                        method=request.method[:10],
+                        path=request.url.path[:500],
+                        query_string=redact_query_string(request.url.query),
+                        status_code=status_code,
+                        duration_ms=round(elapsed_ms),
+                        client_ip=request.client.host if request.client else None,
+                        user_agent=request.headers.get("user-agent", "")[:200] or None,
+                    )
                 )
+                session.commit()
+            return True
+        except OperationalError:
+            if attempt < 2:
+                sleep(0.05 * (attempt + 1))
+                continue
+            logger.exception(
+                "Failed to write the request log request_id=%s", request.state.request_id
             )
-            session.commit()
-        return True
-    except Exception:
-        logger.exception("Failed to write the request log request_id=%s", request.state.request_id)
-        return False
+            break
+        except Exception:
+            logger.exception(
+                "Failed to write the request log request_id=%s", request.state.request_id
+            )
+            break
+    return False
 
 
 async def _controlled_response(
@@ -701,6 +724,13 @@ def openapi_schema(_ctx: Annotated[PageContext, Depends(page_context)]) -> JSONR
     return JSONResponse(app.openapi())
 
 
+@lru_cache(maxsize=1)
+def _alembic_head() -> str | None:
+    alembic_cfg = Config(str(ROOT / "alembic.ini"))
+    alembic_cfg.set_main_option("script_location", str(ROOT / "alembic"))
+    return ScriptDirectory.from_config(alembic_cfg).get_current_head()
+
+
 @app.get("/health", name="health", include_in_schema=False)
 def health() -> JSONResponse:
     try:
@@ -709,10 +739,7 @@ def health() -> JSONResponse:
             current = connection.execute(
                 text("SELECT version_num FROM alembic_version")
             ).scalar_one_or_none()
-        alembic_cfg = Config(str(ROOT / "alembic.ini"))
-        alembic_cfg.set_main_option("script_location", str(ROOT / "alembic"))
-        head = ScriptDirectory.from_config(alembic_cfg).get_current_head()
-        migrated = current == head
+        migrated = current == _alembic_head()
         enabled = foreign_keys_enabled()
         status = "ok" if migrated and enabled else "not_ready"
         return JSONResponse(

@@ -7,7 +7,7 @@ from decimal import Decimal
 from typing import Any
 
 from sqlalchemy import func, or_, select
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, selectinload
 from sqlalchemy.sql.elements import ColumnElement
 
 from app.calculations.capacity import ratio_pct
@@ -474,7 +474,10 @@ def personal(
     project_scope = access.project_condition("project.view")
     history_entries = list(
         session.scalars(
-            select(DailyEntry).where(*history_conditions).order_by(DailyEntry.work_date)
+            select(DailyEntry)
+            .options(selectinload(DailyEntry.works).selectinload(ProjectWorkEntry.metrics))
+            .where(*history_conditions)
+            .order_by(DailyEntry.work_date)
         ).all()
     )
     history_by_date = {item.work_date: item for item in history_entries}
@@ -800,20 +803,29 @@ def team(session: Session, access: Access, filters: TeamFilters) -> dict[str, An
                 )
             )
         )
-    entries = list(session.scalars(select(DailyEntry).where(*entry_conditions)).all())
+    entries = list(
+        session.scalars(
+            select(DailyEntry)
+            .options(selectinload(DailyEntry.works).selectinload(ProjectWorkEntry.metrics))
+            .where(*entry_conditions)
+        ).all()
+    )
     reportable = [entry for entry in entries if entry.status in rep_statuses]
     holiday_dates = _non_working_dates(session, filters.start, filters.end)
     days = working_days(filters.start, filters.end, settings.working_weekdays, holiday_dates)
-    submission_entries = list(
-        session.scalars(
-            select(DailyEntry).where(
-                DailyEntry.user_id.in_(member_ids),
-                DailyEntry.work_date >= filters.start,
-                DailyEntry.work_date <= filters.end,
-                DailyEntry.archived_at.is_(None),
-            )
-        ).all()
-    )
+    if filters.project_id:
+        submission_entries = list(
+            session.scalars(
+                select(DailyEntry).where(
+                    DailyEntry.user_id.in_(member_ids),
+                    DailyEntry.work_date >= filters.start,
+                    DailyEntry.work_date <= filters.end,
+                    DailyEntry.archived_at.is_(None),
+                )
+            ).all()
+        )
+    else:
+        submission_entries = entries
     by_user_date = {(entry.user_id, entry.work_date): entry for entry in submission_entries}
     team_leave_pairs = _leave_pairs(session, list(member_ids), filters.start, filters.end)
     submission_rows: list[dict[str, Any]] = []

@@ -4,6 +4,7 @@ from typing import Any
 from fastapi import APIRouter, Depends
 from fastapi.responses import Response
 from sqlalchemy import func, or_, select
+from sqlalchemy.orm import selectinload
 
 from app.domain.choices import PHASE_STATUSES, codes
 from app.domain.errors import DomainError
@@ -240,7 +241,11 @@ def project_progress(ctx: PageContext = Depends(page_context)) -> Response:
     selected_project = (
         _project(ctx, int(project_id)) if project_id and project_id.isdigit() else None
     )
-    statement = select(Project).where(Project.archived_at.is_(None), ctx.access.project_condition())
+    statement = (
+        select(Project)
+        .options(selectinload(Project.phases))
+        .where(Project.archived_at.is_(None), ctx.access.project_condition())
+    )
     if params.get("status"):
         statement = statement.where(Project.status == params["status"])
     if params.get("health"):
