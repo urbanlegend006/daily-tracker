@@ -106,18 +106,21 @@ daily-tracker/
 │  │                    # prune-activity, remove-sample-data, seed-dev-admin, seed-dev-data, reset-dev
 │  ├─ auth/             # service.py (canonical sign-in), passwords.py, accounts.py (compatibility shim)
 │  ├─ api/v1.py         # JSON API
-│  ├─ routes/           # common.py, auth, dashboard, entries, followups, search, projects, raid, admin
+│  ├─ routes/           # common.py, auth, comments, dashboard, entries, followups, leaves,
+│  │                    # notifications, projects, raid, search, admin
 │  ├─ schemas/          # entries, projects, raid, api, common
 │  ├─ services/         # daily_entries, entry_transitions, followups, projects, progress, health, raid,
-│  │                    # search, exports, dashboard, project_report, admin, app_settings, lookups, audit,
-│  │                    # retention, dev_data, seed
+│  │                    # search, exports, dashboard, project_report, project_capacity, project_requests,
+│  │                    # project_templates, project_visibility, comments_history, leaves, notifications,
+│  │                    # admin, app_settings, lookups, audit, legacy_audit, retention, demo_seed, dev_data, seed
 │  ├─ calculations/     # capacity, rates, progress (incl. health rules), risk, overdue, summaries
 │  ├─ permissions/      # catalog.py, policy.py
 │  ├─ domain/           # choices.py, errors.py
-│  ├─ models/           # identity, lookups, projects, daily, metrics, governance, system
+│  ├─ models/           # identity, id_allocation, leave, lookups, projects, daily, metrics, governance, system
 │  ├─ utils/            # timeutil.py, formatting.py
 │  ├─ templates/        # base, _macros, pages, partials/, admin/
-│  └─ static/           # css/app.css, js/{app,entry-form,charts}.js, vendor/
+│  └─ static/           # css/app.css, js/{app,activity-search,charts,dashboard,entry-form,project-form,
+│                       # project-progress,reports,theme-init}.js, vendor/
 ├─ alembic/             # env.py, versions/
 ├─ tests/               # unit/, integration/, e2e/ (acceptance + Playwright)
 ├─ tools/check_no_ai.py

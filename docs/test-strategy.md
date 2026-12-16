@@ -36,8 +36,10 @@ Run the format, lint, mypy, AI-scan and pytest commands in the [README](../READM
 | Integration | `tests/integration/test_platform.py` | Clean-database migration and no model drift, FK/UNIQUE/CHECK enforcement, rollback, backup/restore round trip via CLI, JSON API, administration, audit |
 | Integration | `tests/integration/test_demo_seed.py` | 5 demo users, 12 projects, 2 months of weekday-only entries, Admin 0-entry rule, leaves, non-project work, snapshots, RAID, and idempotency |
 | Integration | `tests/integration/test_project_dashboard_and_leaves.py` | Project Dashboard KPIs (automation savings, defect density, velocity), Leave Tracker self-service CRUD, overlap 409, and Admin/Manager-only team week/month calendar |
+| Integration | `tests/integration/test_phase_de_features.py` | Editable phases, point-in-time snapshots, settings, scheduler, leave/holiday prefill, job functions, My Requests tabs, reminder banner |
 | End-to-end | `tests/e2e/test_acceptance.py` | The 20-step John scenario through the application routes, including CSV values |
 | Browser | `tests/e2e/test_browser.py` | Dynamic work sections and metric groups, inline validation, server totals, draft save, unsaved-change warning, search, role visibility, mobile navigation, charts, zero console/CSP errors |
+| Gates & Visual | `tests/e2e/test_ui_coverage_gate.py`, `tests/e2e/test_visual_regression.py` | Route/form-field/template/actor manifest coverage gates and light/dark visual regression baselines |
 
 ## 3. Accessibility strategy
 

@@ -14,7 +14,7 @@ defaults**.
 | Password guessing | Lockout for 30 minutes after 10 failures per account (configurable); additional throttle after 60 failures from one client IP in 15 minutes; minimum 12 characters; password must differ from the email | Distributed guessing remains possible. Sign-in messages continue to distinguish account and password failures per the existing development decision. |
 | Password interception (HTTP) | No certificate is available in development: passwords cross the network in plain text. Users are told not to reuse their Pfizer network password | **Accepted for development only.** Production must use HTTPS. |
 | Stolen database file or credentials | Passwords stored only as salted Argon2id hashes (`user_credentials`); NTFS ACLs on `.env`, `archive`, `backups`, and SQLite `.db` files | An attacker with database access can read operational data; an attacker with a database copy can attempt offline cracking of weak passwords. |
-| Known or default Admin password | **Production:** none; `create-admin` / `reset-admin-password` issue random one-time passwords. **Development:** `seed-dev-admin` deliberately creates `admin` / `admin`, forced to change immediately and refused in production | Medium in development, low after first change / production. |
+| Known or default Admin password | **Production:** none; `create-admin` / `reset-admin-password` issue random one-time passwords (forced change at first sign-in). **Development:** `seed-dev-admin` creates `admin` / `admin` without forcing a change in `APP_ENV=development` and is refused in production | Medium in development, low in production. |
 | Privilege escalation | Admin-only permissions are granted only to the Admin role; the role can't be requested at registration or assigned through any screen; the Admin can't change their own status or role | Low. |
 | Unauthenticated network read access | Every page and API requires sign-in; optional `ALLOWED_CLIENT_NETWORKS` CIDR allowlist; bind Uvicorn to the corporate address only | Anyone on an allowed network can reach the sign-in page. |
 | SQL injection | SQLAlchemy Core/ORM with bound parameters only; sort/filter fields whitelisted; no string-built SQL from user input | Low |
@@ -24,16 +24,16 @@ defaults**.
 | Clickjacking | `X-Frame-Options: DENY`, CSP `frame-ancestors 'none'` | Low |
 | Duplicate submissions | Mandatory one-time form tokens on create forms; optional `Idempotency-Key` on API writes; optimistic concurrency; unique constraints | Low |
 | Lost updates | `version` columns → 409 | Low |
-| Large payload DoS | Body size limit 1 MiB; pagination caps; report date-range cap | Low |
-| Data loss | SQLite online backup + paired SQLite audit snapshot; retention; restore takes a pre-restore backup | Host disk failure → copy `backups/` to another location (documented). |
+| Large payload DoS | Body size limit 1 MiB (enforced for both `Content-Length` and chunked/streaming bodies); pagination caps; report date-range cap | Low |
+| Data loss | Single-file SQLite online backup (includes audit history); retention; restore takes a pre-restore backup | Host disk failure → copy `backups/` to another location (documented). |
 | Information leakage | Production mode: generic error pages with request id; stack traces only in logs; logs exclude form bodies; passwords never logged, audited or echoed into retry pages | Low |
 | Supply chain | Pinned versions; licenses reviewed ([open-source-dependencies.md](./open-source-dependencies.md)); AI-prohibition scanner; vendored static assets with recorded versions; no CDN at runtime (Swagger UI disabled) | Low |
 
 ## 2. Cookies and session
 
 - Starlette `SessionMiddleware` (itsdangerous-signed), cookie `dt_session`: `HttpOnly`, `SameSite=Lax`,
-  `Secure` when `APP_ENV=production`, a 12-hour maximum age and a 60-minute inactivity timeout. A separate `dt_signed_in` marker cookie only lets the sign-in
-  page say "Your session expired" rather than a generic prompt.
+  `Secure` when `APP_ENV=production`, a 12-hour maximum age and a 60-minute inactivity timeout. Sign-in redirects
+  with `?reason=expired` display `"Your session expired"` on `/login`.
 - Contents: `user_id`, `session_version`, `csrf_token`, session start time and last-activity time. No secrets, no passwords.
 - Signing in clears the old session and issues a new CSRF token. Each request checks that the account is still active
   and that `session_version` matches `user_credentials.session_version`; a password change or reset, lockout,

@@ -175,7 +175,8 @@ All lookup tables share: `id`, `code` String(48) UQ, `label` String(120) N, `des
 | planned_end_date | Date | N | CHECK planned_end_date >= start_date |
 | actual_end_date | Date | Y | CHECK actual_end_date IS NULL OR >= start_date |
 | current_phase_id | FK project_phases | Y | `use_alter=True` (circular) |
-| status | String(32) | N | CHECK in (`proposed`,`onboarding`,`active`,`on_hold`,`completed`,`cancelled`,`archived`); IX |
+| status | String(32) | N | CHECK in (`pending`,`active`,`archived`); IX |
+| is_on_hold | Boolean | N | default false |
 | current_health | String(32) | N | CHECK in (`not_assessed`,`green`,`amber`,`red`,`on_hold`,`completed`); IX; **denormalized** = latest effective health (written only by health service) |
 | priority | String(16) | N | priority CHECK |
 | total_planned_effort_min | HoursMinutes | N | default 0, CHECK ≥ 0 |
@@ -414,34 +415,17 @@ Overdue is never stored (computed: `due_date < today AND status IN ('open','in_p
 ### app_settings
 `key` String(64) PK, `value` JSON N, `value_type` CHECK in (`int`,`decimal`,`bool`,`string`,`list`,`time`,`json`), `description`, `updated_at`, `updated_by_id`, `version`. Every change audited with previous/new values.
 
-### audit_logs (legacy, append-only, read-only)
-No longer written. Existing rows are kept here unchanged. Retired `audit.db` files are merged into `audit_events` with `app.cli import-legacy-audit`.
-
-| Column | Type | Null | Notes |
-|---|---|---|---|
-| id | PK | | |
-| occurred_at | DateTime | N | IX |
-| actor_user_id | Integer | Y | IX; no foreign key, so profiles can be removed without touching history |
-| entity_type | String(64) | N | IX(entity_type, entity_id) |
-| entity_id | Integer | Y | |
-| action | String(32) | N | CHECK in (`create`,`update`,`submit`,`review`,`return`,`lock`,`unlock`,`override`,`archive`,`restore`,`controlled_delete`,`status_transition`,`assignment_change`,`settings_change`,`identity_select`,`backup`,`restore_db`) (historical values) |
-| changed_fields | JSON | Y | |
-| previous_values | JSON | Y | |
-| new_values | JSON | Y | |
-| reason | String(1000) | Y | |
-| correlation_id | String(36) | N | |
-| client_ip | String(45) | Y | |
-| user_agent | String(200) | Y | truncated |
-| authenticated_windows_principal | String(200) | Y | historical: set by the former IIS setup |
+### audit_logs (dropped)
+Removed in migration `c9d0e1f2a3b4`. Historical rows from retired `audit.db` files can be merged into `audit_events` with `app.cli import-legacy-audit`.
 
 ### Audit tables (`audit_events`, `request_logs`)
 - `audit_events`, `request_logs`, and `activity_retention` reside in the operational database (`DATABASE_PATH`).
   There is no separate audit database.
-- `audit_events`: the `audit_logs` columns without a foreign key to `users`, plus `actor_name` and `actor_role`
+- `audit_events`: append-only audit trail without a foreign key to `users`, plus `actor_name` and `actor_role`
   snapshots, a unique `event_uid` and `legacy_id`.
-- `request_logs`: one row per request (except `/static/*` and `/health`): `occurred_at`, `request_id`, actor id, name
-  and role, `method`, `path`, `query_string`, `status_code`, `duration_ms`, `client_ip`, `user_agent`,
-  `windows_principal` (historical). Request bodies and cookies are never stored.
+- `request_logs`: logs writes, errors (`>= 400`), and slow requests (`>= 1000 ms`) (excluding `/static/*` and `/health`):
+  `occurred_at`, `request_id`, actor id, name and role, `method`, `path`, `query_string` (parameter names only),
+  `status_code`, `duration_ms`, `client_ip`, `user_agent`, `windows_principal` (historical). Request bodies and cookies are never stored.
 - Triggers `audit_events_no_update/no_delete` and `request_logs_no_update` make both tables append-only,
   and `request_logs_no_delete` only allows deleting rows older than `activity_retention.cutoff` (retention export).
 

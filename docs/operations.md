@@ -41,9 +41,8 @@ floors and activity retention; it also has no downgrade.
 .\.venv\Scripts\python.exe -m app.cli restore <file> --yes     # non-interactive
 ```
 
-Stop the application before restoring. A backup pairs the SQLite online backup API with a
-restore keeps audit events recorded after the backup (merged by UID). Schedule `app.cli backup` daily with
-Windows Task Scheduler; backups older than `BACKUP_RETENTION_DAYS` are pruned automatically.
+Stop the application before restoring. A backup uses the SQLite online backup API and
+restore keeps audit events recorded after the backup (merged by UID). The app includes a built-in daily scheduler (~02:00 local time) that creates a scheduled backup, prunes read notifications older than 90 days, and reassesses health for active projects; Windows Task Scheduler can also run `app.cli backup` daily. Backups older than `BACKUP_RETENTION_DAYS` are pruned automatically.
 
 ## Accounts on the host
 
@@ -55,7 +54,7 @@ Windows Task Scheduler; backups older than `BACKUP_RETENTION_DAYS` are pruned au
 .\.venv\Scripts\python.exe -m app.cli create-user --email someone@pfizer.com --name "Full Name" --role lead
 ```
 
-Development bootstrap creates `admin` / `admin` only under `APP_ENV=development` and forces a change. Production uses `create-admin`; temporary passwords are printed once and normal features stay blocked until the first password change. See [admin-guide.md](./admin-guide.md).
+Development bootstrap creates `admin` / `admin` only under `APP_ENV=development` (without forcing a password change in dev). Production uses `create-admin`; temporary passwords are printed once and normal features stay blocked until the first password change. See [admin-guide.md](./admin-guide.md).
 
 ## Verification
 

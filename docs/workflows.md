@@ -36,14 +36,13 @@ Review-state transitions: see [business-rules.md §2](./business-rules.md#2-dail
 
 ```mermaid
 flowchart LR
-  A[Lead/Manager: Onboarding wizard] --> B[(Project: proposed)]
-  B --> C[Assign team, phases, milestones, progress method]
-  C --> D[(Status: onboarding → active)]
-  D --> E[Engineers log daily work]
-  E --> F[Lead: progress snapshot]
-  F --> G[Health rules evaluated + history]
-  G --> H[Dashboards, project progress page, CSV]
-  G -- needed --> I[Override on host: reason + expiry]
+  A[Lead/Manager: Project request or Admin: Onboarding] --> B[(Project: active)]
+  B --> C[Apply template phases/milestones, assign team, deliverables]
+  C --> D[Engineers log daily work]
+  D --> E[Lead/Manager: progress snapshot]
+  E --> F[Health rules evaluated + history]
+  F --> G[Dashboards, project progress page, CSV]
+  F -- needed --> H[Admin override: value + reason >= 10 chars]
 ```
 
 ## 3. Failed-test follow-up
@@ -71,8 +70,10 @@ items → closure with evidence/resolution, audited.
 ## 5. Accounts, administration and overrides (single Admin)
 
 A new user registers with an `@pfizer.com` email → the account is pending → the Admin activates it and confirms the
-role (or rejects it) → the user signs in. Forgotten password → the Admin issues a temporary password → the user must
+role (or rejects it) → the user signs in. Forgotten password → the user submits `/forgot-password` → the Admin approves
+or rejects from the pending-resets queue on `/admin/users` and issues a one-time temporary password → the user must
 change it at the next sign-in. Ten failed sign-ins lock the account for 30 minutes; the Admin can unlock it sooner.
 The Admin manages users/teams/roles/lookups/settings and performs progress/health overrides; every change is audited.
-Daily backup with Windows Task Scheduler; manual backup/restore from Admin → Backups or `python -m app.cli backup` /
-`restore` (restore requires the app to be stopped).
+An in-app daily scheduler (~02:00 local time) creates a backup, prunes read notifications older than 90 days, and
+reassesses health for active projects; Windows Task Scheduler or `python -m app.cli backup` / `restore` can also be
+used (restore requires the app to be stopped).

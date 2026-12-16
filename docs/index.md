@@ -15,7 +15,7 @@ Maps the planning artifacts required by spec §43 to documents.
 | 9 | Non-functional requirements | [requirements-analysis.md §7](./requirements-analysis.md#7-non-functional-requirements) |
 | 10 | Domain entities | [database-schema.md](./database-schema.md) |
 | 11 | Entity relationships | [database-schema.md §2](./database-schema.md#2-entity-relationship-diagram) |
-| 12 | Operational and audit database schema | [database-schema.md](./database-schema.md) |
+| 12 | Operational database schema (including audit tables) | [database-schema.md](./database-schema.md) |
 | 13 | Constraints and indexes | [database-schema.md §10](./database-schema.md#10-index-summary-common-searches) |
 | 14 | Business rules | [business-rules.md](./business-rules.md) |
 | 15 | Capacity formulas | [business-rules.md §3](./business-rules.md#3-capacity-and-hours-spec-20) |
@@ -28,7 +28,7 @@ Maps the planning artifacts required by spec §43 to documents.
 | 22 | UI sitemap | [ui-specification.md §1](./ui-specification.md#1-sitemap) |
 | 23 | Page-by-page specification | [ui-specification.md §2–9](./ui-specification.md) |
 | 24 | Daily-entry form specification | [ui-specification.md §4](./ui-specification.md#4-daily-entry-form-entriesnew-entriesidedit), [user-guide.md](./user-guide.md) |
-| 25 | Project-onboarding form specification | [ui-specification.md §5](./ui-specification.md#5-project-onboarding-wizard-projectsonboard) |
+| 25 | Project-onboarding form specification | [ui-specification.md §5](./ui-specification.md#5-project-onboarding-projectsonboard-projectsidedit) |
 | 26 | Search design | [ui-specification.md §6](./ui-specification.md#6-activity-search-searchactivity) |
 | 27 | Dashboard design | [ui-specification.md §8](./ui-specification.md#8-dashboards-) |
 | 28 | Validation and error-handling strategy | [architecture.md §9](./architecture.md#9-validation-and-error-handling-strategy), [api-overview.md](./api-overview.md#error-structure) |

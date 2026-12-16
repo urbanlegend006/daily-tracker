@@ -85,24 +85,31 @@ to the Admin.
 | Navigation | Required permission |
 |---|---|
 | Dashboard | `dashboard.personal` (team section if `dashboard.team`) |
-| My Daily Activity, New Daily Entry | `entry.create` |
+| My Daily Activity, New Daily Entry | `entry.create` (hidden for Admin) |
+| Leave Tracker (`/leaves`) | `leave.manage_own` (hidden for Admin) |
+| Team Leave Calendar (`/leaves/team`) | `dashboard.team` |
 | Activity Search, Follow-ups | `entry.view` |
 | Projects | `project.view` |
-| Project Onboarding | `project.onboard` |
+| Project Requests (`/project-requests`) | `project.request_create` (hidden for Admin) |
+| Project Requests (`/admin/project-requests`) | `project.approve_request` (Admin) |
+| Project Onboarding (`/projects/onboard`) | `project.create` (Admin) |
 | Project Dashboard, Reports | `report.view` |
-| Risks and Actions | `raid.create` or `raid.manage` |
-| Administration | any of `admin.users`, `admin.roles`, `admin.settings`, `admin.lookups`, `admin.backup` |
+| Risks and Actions | `raid.create` (or `raid.manage`) |
+| Team Capacity (`/capacity`) | `capacity.manage` |
+| Capacity Forecast (`/capacity/forecast`) | `dashboard.team` |
+| Request Role (`/roles/request`) | `role.request` (hidden for Admin) |
+| Administration (`/admin`, `/admin/teams`, etc.) | `admin.users` (hub) and per-section `admin.*` |
 | Audit History | `audit.view` |
-| Team capacity (`/capacity`) | `capacity.manage` (linked from the admin guide) |
 
 Controls inside pages follow the same rule: buttons for actions the actor cannot perform are not rendered.
 
 ## 4. The Admin account
 
-There is one Admin account, `admin`, created on the host with `python -m app.cli create-admin`. It has no default
+There is one Admin account, `admin`. In production (`python -m app.cli create-admin`), it has no default
 password: the command prints a random one-time password that must be changed at the first sign-in, and production mode
-refuses to start until it has been changed. `reset-admin-password` and `unlock-user admin` recover the account on the
-host. Azure AD will replace this in a later release.
+refuses to start until it has been changed. In development (`APP_ENV=development`), `seed-dev-admin` / `init-db`
+creates `admin` / `admin` without forcing a password change. `reset-admin-password` and `unlock-user admin` recover
+the account on the host. Azure AD may replace local sign-in in a future release.
 
 ## 5. Tests
 

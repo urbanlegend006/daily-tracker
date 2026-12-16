@@ -155,7 +155,7 @@ Requires: override value, reason
 
 ## 6. Project health rules (spec §19, rule `health-v1`)
 
-Precedence: project status `on_hold` → **On hold**; `completed` → **Completed**; `proposed`/no planned end or no
+Precedence: project `is_on_hold` → **On hold**; `pending`/no planned end or no
 snapshot → **Not assessed**. Otherwise evaluate every rule; result = worst level triggered (Red > Amber > Green).
 All triggered rules are stored with observed value and threshold.
 
