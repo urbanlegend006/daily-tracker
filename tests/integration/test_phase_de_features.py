@@ -17,6 +17,7 @@ from app.models import (
     NonWorkingDay,
     Notification,
     Project,
+    ProjectMilestone,
     ProjectPhase,
     User,
 )
@@ -203,21 +204,21 @@ def test_entry_reminder_and_banner(env: Env, monkeypatch: pytest.MonkeyPatch) ->
 
     monkeypatch.setattr(dashboard_service, "local_now", lambda: FixedNow.now())
     with env.sessions() as session:
-        admin = session.scalar(select(User).where(User.username == "admin1"))
-        assert admin is not None
-        reminder = dashboard_service.entry_reminder(session, admin)
+        john = session.scalar(select(User).where(User.username == "john"))
+        assert john is not None
+        reminder = dashboard_service.entry_reminder(session, john)
         assert reminder is not None and reminder["today_due"] is True
-    env.login("admin1")
+    env.login("john")
     page = env.client.get("/")
     assert "Missing daily entr" in page.text
     assert "Today's entry is still missing" in page.text
 
     with env.sessions() as session:
-        admin = session.scalar(select(User).where(User.username == "admin1"))
-        assert admin is not None
+        john = session.scalar(select(User).where(User.username == "john"))
+        assert john is not None
         session.add(
             LeavePlan(
-                user_id=admin.id,
+                user_id=john.id,
                 start_date=FixedNow.now().date() - timedelta(days=7),
                 end_date=FixedNow.now().date(),
                 leave_type="planned_leave",
@@ -225,7 +226,7 @@ def test_entry_reminder_and_banner(env: Env, monkeypatch: pytest.MonkeyPatch) ->
             )
         )
         session.commit()
-        assert dashboard_service.entry_reminder(session, admin) is None
+        assert dashboard_service.entry_reminder(session, john) is None
 
 
 def test_new_entry_prefills_leave_and_holiday(env: Env) -> None:
@@ -441,3 +442,82 @@ def test_project_dashboard_export_links(env: Env) -> None:
     assert exported.status_code in {200, 404, 409, 422}
     csv_response = env.client.get(f"/reports/export/project-progress.csv?project_id={project_id}")
     assert csv_response.status_code == 200
+
+
+def test_project_templates_onboarding(env: Env) -> None:
+    from app.domain.choices import DEFAULT_PHASES
+    from app.services.project_templates import apply_template, get_template, template_codes
+
+    assert set(template_codes()) == {"standard", "validation", "migration"}
+    assert get_template("unknown")["code"] == "standard"
+    env.login("admin1")
+    page = env.client.get("/projects/onboard")
+    assert page.status_code == 200 and 'name="template"' in page.text
+    created = env.post(
+        "/projects/onboard",
+        {
+            "code": "TPL1",
+            "name": "Validation Template Project",
+            "status": "active",
+            "priority": "medium",
+            "start_date": "2026-12-01",
+            "planned_end_date": "2026-12-31",
+            "template": "validation",
+        },
+    )
+    assert created.status_code == 303
+    with env.sessions() as session:
+        project = session.scalar(select(Project).where(Project.code == "TPL1"))
+        assert project is not None
+        names = session.scalars(
+            select(ProjectPhase.name)
+            .where(ProjectPhase.project_id == project.id)
+            .order_by(ProjectPhase.sequence)
+        ).all()
+        assert names == get_template("validation")["phases"]
+        milestones = session.scalars(
+            select(ProjectMilestone).where(ProjectMilestone.project_id == project.id)
+        ).all()
+        assert len(milestones) == 4
+        first = next(item for item in milestones if item.name == "Validation plan approved")
+        assert first.planned_completion_date.isoformat() == "2026-12-05"
+        assert first.phase_id is not None
+    edit_page = env.client.get(f"/projects/{project.id}/edit")
+    assert edit_page.status_code == 200 and 'id="f-template"' not in edit_page.text
+
+    fallback = env.post(
+        "/projects/onboard",
+        {
+            "code": "TPL2",
+            "name": "Fallback Template Project",
+            "status": "active",
+            "priority": "medium",
+            "start_date": "2026-12-01",
+            "planned_end_date": "2026-12-31",
+            "template": "no-such-template",
+        },
+    )
+    assert fallback.status_code == 303
+    with env.sessions() as session:
+        project2 = session.scalar(select(Project).where(Project.code == "TPL2"))
+        assert project2 is not None
+        names2 = session.scalars(
+            select(ProjectPhase.name)
+            .where(ProjectPhase.project_id == project2.id)
+            .order_by(ProjectPhase.sequence)
+        ).all()
+        assert names2 == list(DEFAULT_PHASES)
+        assert (
+            session.scalar(
+                select(ProjectMilestone.id).where(ProjectMilestone.project_id == project2.id)
+            )
+            is None
+        )
+        apply_template(session, project2, "migration")
+        session.commit()
+        assert (
+            session.scalar(
+                select(ProjectMilestone.id).where(ProjectMilestone.project_id == project2.id)
+            )
+            is not None
+        )

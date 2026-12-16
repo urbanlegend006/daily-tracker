@@ -7,10 +7,12 @@
 <div class="row g-3">
   {% for title, href, icon, perm, text in [
     ('Users', '/admin/users', 'people', 'admin.users', 'Activate registrations, assign roles, reset passwords and unlock accounts.'),
-    ('Project requests', '/admin/project-requests', 'inbox', 'project.approve_request', 'Approve or reject project creation and archive requests.'),
+    ('Teams', '/admin/teams', 'diagram-3', 'admin.users', 'Manage engineering teams, leads, and managers.'),
+    ('Project requests', '/admin/project-requests', 'inbox', 'project.approve_request', 'Approve or reject project creation requests.'),
     ('Roles and permissions', '/admin/roles', 'shield-check', 'admin.roles', 'Permission grants and scopes per role.'),
     ('Activity types', '/admin/lookups/activity-types', 'list-ul', 'admin.lookups', 'Configurable activity types.'),
     ('Testing categories', '/admin/lookups/testing-categories', 'tags', 'admin.lookups', 'Configurable testing categories.'),
+    ('Job functions', '/admin/lookups/job-functions', 'person-badge', 'admin.lookups', 'Configurable job functions for daily entries.'),
     ('Application settings', '/admin/settings', 'sliders', 'admin.settings', 'Thresholds for capacity, health and risk.'),
     ('Team capacity', '/capacity', 'person-workspace', 'capacity.manage', 'Set per-user standard daily capacity overrides.'),
     ('Work calendar', '/admin/calendar', 'calendar3', 'admin.settings', 'Shared holidays excluded from expected daily entries.'),

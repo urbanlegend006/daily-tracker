@@ -4,7 +4,7 @@ from dataclasses import dataclass, fields
 from datetime import date
 from typing import Any
 
-from sqlalchemy import Select, and_, exists, func, select
+from sqlalchemy import Select, and_, exists, func, or_, select
 from sqlalchemy.orm import Session, selectinload
 
 from app.domain.choices import TERMINAL
@@ -74,6 +74,7 @@ class ActivityFilters:
     has_risk: bool | None = None
     has_blocker: bool | None = None
     overdue_followup: bool | None = None
+    q: str | None = None
     sort: str = "-date"
     page: int = 1
     page_size: int = 25
@@ -91,7 +92,7 @@ class ActivityFilters:
             project_id=_int(get("project_id")),
             phase_id=_int(get("phase_id")),
             activity_type_id=_int(get("activity_type_id")),
-            entry_status=get("entry_status") or None,
+            entry_status=get("entry_status") or get("status") or None,
             work_status=get("work_status") or None,
             testing_category_id=_int(get("testing_category_id")),
             execution_type=get("execution_type") or None,
@@ -99,6 +100,7 @@ class ActivityFilters:
             has_risk=_flag(get("has_risk")),
             has_blocker=_flag(get("has_blocker")),
             overdue_followup=_flag(get("overdue_followup")),
+            q=(get("q") or "").strip() or None,
             sort=get("sort") or "-date",
             page=max(1, _int(get("page")) or 1),
             page_size=_int(get("page_size")) or 25,
@@ -186,6 +188,20 @@ def entry_conditions(filters: ActivityFilters, access: Access) -> list[Any]:
         conditions.append(DailyEntry.job_function == filters.job_function)
     if filters.entry_status:
         conditions.append(DailyEntry.status == filters.entry_status)
+    if filters.q:
+        pattern = f"%{filters.q}%"
+        conditions.append(
+            or_(
+                DailyEntry.general_notes.ilike(pattern),
+                exists().where(
+                    ProjectWorkEntry.daily_entry_id == DailyEntry.id,
+                    or_(
+                        ProjectWorkEntry.title.ilike(pattern),
+                        ProjectWorkEntry.description.ilike(pattern),
+                    ),
+                ),
+            )
+        )
     work_conditions = filters.work_conditions()
     if work_conditions:
         conditions.append(

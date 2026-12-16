@@ -471,9 +471,17 @@
         if (invalid) missing.push(node);
       });
       if (missing.length) {
+        let hint = editor.querySelector(".work-row-add-hint");
+        if (!hint) {
+          hint = el("div", { className: "alert alert-warning small py-2 mb-2 work-row-add-hint", role: "status" });
+          editor.prepend(hint);
+        }
+        hint.textContent = "Complete Project, Activity type, and Activity title on the current row before adding another.";
         missing[0].focus();
         return;
       }
+      const existingHint = editor.querySelector(".work-row-add-hint");
+      if (existingHint) existingHint.remove();
       setCollapsed(editor, true);
       updateSummary(editor);
     }
@@ -540,7 +548,7 @@
   });
   form.addEventListener("change", sync);
 
-  form.addEventListener("submit", (event) => {
+  const validateEntryForm = () => {
     const complete = collect().filter((w) => w.project_id && w.activity_type_id && w.title);
     hidden.value = JSON.stringify(complete);
     const problems = [];
@@ -559,6 +567,14 @@
         node.classList.toggle("is-invalid", missing);
         if (missing) problems.push(`Project work ${index + 1}: ${node.closest("div").querySelector("label").firstChild.textContent} is required.`);
       });
+      const blockerCheck = own(row, "has_blocker");
+      const blockerTitle = own(row, "blocker_title");
+      if (blockerCheck && blockerCheck.checked && blockerTitle && !blockerTitle.value.trim()) {
+        blockerTitle.classList.add("is-invalid");
+        problems.push(`Project work ${index + 1}: Blocker title is required when Blocker is checked.`);
+      } else if (blockerTitle) {
+        blockerTitle.classList.remove("is-invalid");
+      }
       row.querySelectorAll(".metric-group").forEach((group, mIndex) => {
         const category = own(group, "testing_category_id");
         category.classList.toggle("is-invalid", !category.value);
@@ -567,8 +583,6 @@
       });
     });
     if (problems.length) {
-      event.preventDefault();
-      event.stopImmediatePropagation();
       let summary = document.getElementById("client-errors");
       if (!summary) {
         summary = el("div", { className: "alert alert-danger", role: "alert", id: "client-errors", tabindex: "-1" });
@@ -577,6 +591,21 @@
       summary.replaceChildren(el("strong", { text: "Please correct the following:" }),
         el("ul", { className: "mb-0" }, problems.map((text) => el("li", { text }))));
       summary.focus();
+      return false;
+    }
+    return true;
+  };
+
+  form.addEventListener("dt:validate", (event) => {
+    if (!validateEntryForm()) {
+      event.preventDefault();
+    }
+  });
+
+  form.addEventListener("submit", (event) => {
+    if (!validateEntryForm()) {
+      event.preventDefault();
+      event.stopImmediatePropagation();
     }
   }, true);
 

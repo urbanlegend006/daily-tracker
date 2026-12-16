@@ -17,14 +17,15 @@
   {% endif %}
 </div>
 {{ error_summary(errors) }}
-{% if p.missing_days %}
+{% if p.missing_days and not is_admin %}
 <section class="attention-panel mb-3" role="region" aria-labelledby="missing-heading">
   <span class="attention-icon" aria-hidden="true"><i class="bi bi-calendar-x"></i></span>
   <div class="attention-copy">
     <div class="fw-semibold" id="missing-heading">{{ p.missing_days|length }} {{ 'entry needs' if p.missing_days|length == 1 else 'entries need' }} attention</div>
     <div class="small text-secondary">
       Oldest: <a href="/entries/new?work_date={{ p.missing_days[0].isoformat() }}">{{ p.missing_days[0]|date }}</a>
-      <details class="d-inline-block ms-1">
+      <span aria-hidden="true"> · </span>
+      <details class="d-inline-block">
         <summary class="d-inline fw-semibold text-decoration-underline">all {{ p.missing_days|length }} dates</summary>
         <span class="d-block mt-1">
           {% for day in p.missing_days %}<a href="/entries/new?work_date={{ day.isoformat() }}">{{ day|date }}</a>{% if not loop.last %}, {% endif %}{% endfor %}
@@ -32,7 +33,7 @@
       </details>
     </div>
   </div>
-  <a class="btn btn-sm btn-primary attention-action" href="/search/activity?status=submitted">Review entries</a>
+  <a class="btn btn-sm btn-primary attention-action" href="/entries/new?work_date={{ p.missing_days[0].isoformat() }}">Log missing entry</a>
 </section>
 {% endif %}
 {% if team %}
@@ -57,7 +58,7 @@
       <div class="fw-semibold">Admin account has no personal entries in this range</div>
       <div class="small text-secondary">Team capacity, submission and project data are available in the Team &amp; Portfolio tab.</div>
     </div>
-    <a class="btn btn-sm btn-outline-primary text-nowrap" href="#team-heading" onclick="document.querySelector('[data-bs-target=\'#team-pane\']')?.click()">View team data</a>
+    <button class="btn btn-sm btn-outline-primary text-nowrap" type="button" data-bs-tab-target="#tab-team-portfolio">View team data</button>
   </div>
   {% endif %}
   <div class="row g-3">
@@ -72,7 +73,7 @@
       <div class="kpi-icon"><i class="bi bi-clock" aria-hidden="true"></i></div>
       <div>
         <div class="kpi-label">Recorded hours</div>
-        <div class="kpi-value">{{ (p.entry.calc_total_recorded_min if p.entry else 0)|hours }}</div>
+        <div class="kpi-value">{{ (p.entry.calc_total_recorded_min if p.entry else 0)|hours }} h</div>
       </div>
     </div></div></div>
     <div class="col-6 col-xl-3"><div class="card kpi-card kpi-cyan h-100"><div class="card-body d-flex align-items-center gap-3">
@@ -205,7 +206,7 @@
         {% endcall %}
       </div>
       <div class="col-12 col-xl-4">
-        {% call collapsible_card('personal-projects-today', 'Projects worked on today', p.projects_today|length, p.projects_today|join(', ') if p.projects_today else 'None recorded yet.') %}
+        {% call collapsible_card('personal-projects-today', 'Projects worked on today', p.projects_today|length, p.projects_today|join(', ') if p.projects_today else '') %}
           <div class="small">{% if p.projects_today %}{% for code in p.projects_today %}<span class="tag-primary me-1">{{ code }}</span>{% endfor %}{% else %}<span class="text-secondary">None recorded yet.</span>{% endif %}</div>
         {% endcall %}
       </div>

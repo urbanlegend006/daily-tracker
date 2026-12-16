@@ -33,4 +33,36 @@
     project.addEventListener("change", syncPhases);
     syncPhases();
   }
+
+  const saveBtn = document.getElementById("save-search-preset");
+  const loadBtn = document.getElementById("load-search-preset");
+  const PRESET_KEY = "dt-saved-search";
+  if (saveBtn) {
+    saveBtn.addEventListener("click", () => {
+      try {
+        window.localStorage.setItem(PRESET_KEY, window.location.search || "");
+        const prevHtml = saveBtn.innerHTML;
+        saveBtn.textContent = "Filter saved!";
+        window.setTimeout(() => {
+          saveBtn.innerHTML = prevHtml;
+        }, 2000);
+      } catch (_) {}
+    });
+  }
+  if (loadBtn) {
+    loadBtn.addEventListener("click", () => {
+      try {
+        const q = window.localStorage.getItem(PRESET_KEY);
+        if (q) {
+          window.location.href = "/search/activity" + q;
+        } else {
+          const prevText = loadBtn.textContent;
+          loadBtn.textContent = "No saved filter";
+          window.setTimeout(() => {
+            loadBtn.textContent = prevText;
+          }, 2000);
+        }
+      } catch (_) {}
+    });
+  }
 })();

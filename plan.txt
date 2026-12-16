@@ -183,6 +183,42 @@ After implementing each phase:
 2. Run full `pytest` suite maintaining 100% coverage on `app/**/*.py`, updating `tests/e2e/ui_coverage_manifest.json` and visual baselines where layout changes.
 3. Perform a final live browser verification across all 4 roles (`demo.eng1`, `demo.lead`, `demo.manager`, `admin`) at `1440×900` and `390×844` in Light, Dark, and System themes confirming zero CSP violations, zero Chrome DevTools a11y warnings, zero clipped headers, and zero squished tables.
 
+---
+
+## 5. Implementation Status (16 Dec 2026)
+
+### Phase 1 — Security/Scope Leaks, CSP Violations & Broken Core Interactions
+- **1. Follow-up out-of-scope source entry link (403 leak):** **DONE** (`app/routes/followups.py`, `app/templates/followups.html`, `app/templates/followup_view.html`).
+- **2. Eliminate CSP-blocked inline `onclick` handlers:** **DONE** (`app/templates/activity_search.html`, `app/static/js/activity-search.js`, `app/templates/dashboard.html`, `app/static/js/dashboard.js`).
+- **3. Activity Search keyword (`q`) & `status` param handling:** **DONE** (`app/services/search.py` now filters `q` via SQLAlchemy `ilike` and accepts `status` fallback).
+- **4. Dashboard filter auto-custom selection & tab persistence:** **DONE** (`app/static/js/dashboard.js`).
+- **5. Entry Form validation order & silent `Add project work`:** **DONE** (`app/static/js/app.js`, `app/static/js/entry-form.js`); **NOT DONE** — `app/templates/partials/entry_totals.html` still hides live totals when `totals` is omitted on partial validation errors.
+- **6. Entry Detail `Review history` & RAID detail titles:** **DONE** (`app/templates/entry_detail.html`, `app/templates/raid_view.html`); **NOT DONE** — `/entries/{id}/edit` redirect flash visibility not yet re-verified in browser.
+
+### Phase 2 — Responsive Layout, Mobile Shell & Table System Overhaul
+- **1. Global table squishing & `.table-responsive`:** **DONE** (`app/static/css/app.css`, `app/templates/capacity_forecast.html`).
+- **2. Mobile sticky header clipping & KPI card overflow (`390×844`):** **DONE** (`app/static/css/app.css`).
+- **3. `/audit` filter overflow, `/admin/roles` select clipping & invalid date icon collision:** **DONE** (`app/templates/audit.html`, `app/templates/admin/roles.html`, `app/static/css/app.css`).
+- **4. Invalid `<form>` inside `<tr>` & unlabeled controls on `/admin/teams`:** **DONE** (`app/templates/admin/teams.html`).
+
+### Phase 3 — Navigation, Information Architecture & Role Scoping
+- **1. Sidebar groups, Admin hub & route links by role:** **DONE** (`app/routes/common.py`, `app/templates/base.html`, `app/templates/admin/index.html`, `app/templates/capacity.html`, `app/templates/capacity_forecast.html`).
+- **2. Team & Job Function assignment UI & clean user dropdowns:** **NOT DONE** — `/admin/users/new` and `/admin/users/{id}` still need Team/Job Function selectors and role-filtered Lead/Manager/Owner dropdowns.
+
+### Phase 4 — Functional Completeness, Data Integrity & Domain UX
+- **1. Bulk Review UI & Dashboard data consistency:** **DONE** (Bulk review form in `app/templates/partials/team_dashboard.html`, `skipped` count in test summary, `dashboard.html` `"Log missing entry"` CTA, `h` unit on `Recorded hours`, duplicate `"None recorded yet."` removed); **NOT DONE** — Leave-day reconciliation on `Team submission status` / `/entries?week=today` and excluding reviewer's own entries from `Pending reviews` in `app/services/dashboard.py`.
+- **2. Project Progress & Health contradictions & tab ergonomics:** **NOT DONE** — Live vs snapshot labeling, `Health` `"No warning or critical rule triggered"` explanation on `Red`, inline `Plan` phase dates, and `/projects/progress` polish remain open.
+- **3. Admin & History polish:** **PARTIAL** — Added empty state on `/admin/roles`; **NOT DONE** — `Resolved` tab on `/admin/project-requests`, user search on `/admin/users`, `/admin/settings` section move, and humanizing `history_tab.html` / `audit.html` values remain open.
+
+### Phase 5 — Visual Craft, Charts, Theme & Accessibility Polish
+- **1. 3-Mode Theme Switcher (Light / Dark / System):** **NOT DONE** (`theme-init.js` / `app.js` / `base.html` still toggle Light/Dark only).
+- **2. Chart readability & mobile axis fixes:** **NOT DONE** (`app/static/js/charts.js` integer `minInterval: 1`, categorical health Y-axis, mobile legend padding).
+- **3. Auth, Form & Copy polish:** **PARTIAL** — Fixed false `"Your session expired"` warning in `app/routes/auth.py`, added `Clear filters` empty-state CTA in `app/templates/entries.html`; **NOT DONE** — `/login` username vs `@pfizer.com` alignment, password toggles, and backup path redaction remain open.
+
+### Verification Status
+- `ruff check`, `mypy`, and `tools/check_no_ai.py`: **PASSED** on modified Python files.
+- Full `pytest` + Playwright e2e + final live browser pass: **PENDING** (targeted integration run in progress).
+
 
 ## 15. Implementation batch 3 ? F-items and polish (16 Dec 2026)
 
@@ -198,3 +234,15 @@ Completed:
 Still open: F-3 saved work templates, F-5 ICS calendar feed, F-6 CSV import, F-8 saved filters and scheduled exports, F-9 project templates, F-10 optional leave approval.
 
 Verification: ruff format/check, mypy, check_no_ai pass. Backend 539 passed at 100% coverage (10 workers). Browser + visual 115 passed (new browser test covers week submit and repeat-last-week failure path; baselines refreshed). UI coverage gate 9 passed. No todo-panel tool is available in this session, so progress is tracked here.
+
+
+## 16. Final scope (16 Dec 2026)
+
+User decisions: F-3 saved work templates, F-5 ICS calendar feed, F-6 CSV import, F-8 saved filters/scheduled exports and F-10 optional leave approval are NOT required and were dropped.
+
+F-9 project templates ? implemented:
+- Built-in templates in app/services/project_templates.py: Standard automation (seven standard phases), Computer system validation (6 phases + 4 sign-off milestones) and Migration / platform cutover (5 phases + 3 milestones).
+- Onboarding form has a Project template picker (not shown when editing); the chosen template replaces the default phases and adds its milestones, with milestone dates spread across the project dates. Unknown codes fall back to Standard.
+- Tests: integration test for all templates/fallback plus browser coverage of the picker; baselines refreshed.
+
+All required plan items are now implemented or explicitly dropped. Gates: ruff format/check, mypy, check_no_ai pass; backend 540 passed at 100% coverage (10 workers); browser + visual 116 passed; UI coverage gate 9 passed.

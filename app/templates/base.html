@@ -79,26 +79,29 @@
       </div>
       {% set groups = [
         ('Daily work', ['/', '/entries', '/entries/new', '/leaves', '/leaves/team', '/search/activity']),
-        ('Projects', ['/projects', '/project-requests', '/projects/onboard', '/projects/progress']),
+        ('Projects', ['/projects', '/project-requests', '/admin/project-requests', '/projects/onboard', '/projects/progress']),
         ('Risks and actions', ['/raid', '/followups']),
-        ('Reports and administration', ['/reports', '/capacity', '/roles/request', '/admin', '/audit'])
+        ('Reports and administration', ['/reports', '/capacity', '/capacity/forecast', '/roles/request', '/admin', '/audit'])
       ] %}
       <div class="p-2 sidebar-nav">
         {% for group_title, hrefs in groups %}
           {% set group_items = nav|selectattr('href', 'in', hrefs)|list %}
+          {% if access and access.is_admin %}
+            {% set group_items = group_items|rejectattr('href', 'in', ['/entries', '/entries/new', '/leaves', '/project-requests', '/roles/request'])|list %}
+          {% else %}
+            {% set group_items = group_items|rejectattr('href', 'equalto', '/admin/project-requests')|list %}
+          {% endif %}
           {% if group_items %}
           <div class="sidebar-section-label">{{ group_title }}</div>
           <ul class="nav flex-column mb-1">
             {% for item in group_items %}
-            {% if not (access and access.is_admin and item.href == '/roles/request') %}
-            {% set active = current_path == item.href or (item.href != '/' and current_path.startswith(item.href ~ '/') and item.href not in ['/entries', '/projects']) or (item.href == '/entries' and current_path.startswith('/entries/') and current_path != '/entries/new') or (item.href == '/projects' and current_path.startswith('/projects/') and current_path not in ['/projects/onboard', '/projects/progress']) %}
+            {% set active = current_path == item.href or (item.href != '/' and current_path.startswith(item.href ~ '/') and item.href not in ['/entries', '/projects', '/leaves', '/capacity']) or (item.href == '/entries' and current_path.startswith('/entries/') and current_path != '/entries/new') or (item.href == '/projects' and current_path.startswith('/projects/') and current_path not in ['/projects/onboard', '/projects/progress']) %}
             <li class="nav-item">
               <a class="nav-link{% if active %} active{% endif %}" href="{{ item.href }}" {% if active %}aria-current="page"{% endif %}>
                 <i class="bi bi-{{ item.icon }}" aria-hidden="true"></i>
                 <span>{{ item.title }}</span>
               </a>
             </li>
-            {% endif %}
             {% endfor %}
           </ul>
           {% endif %}
@@ -140,7 +143,7 @@
         </div>
       {% endfor %}
       </div>
-      {% if entry_reminder and request.url.path != '/entries/new' %}
+      {% if entry_reminder and request.url.path != '/entries/new' and not (access and access.is_admin) %}
       <div class="reminder-banner border rounded p-2 px-3 mb-3 d-flex flex-wrap align-items-center gap-2" role="status">
         <i class="bi bi-journal-plus" aria-hidden="true"></i>
         <span>

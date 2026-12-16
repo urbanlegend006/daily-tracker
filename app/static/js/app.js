@@ -150,6 +150,14 @@
       event.stopImmediatePropagation();
       return;
     }
+    if (trigger.form) {
+      const validateEvent = new CustomEvent("dt:validate", { cancelable: true, detail: { trigger } });
+      if (!trigger.form.dispatchEvent(validateEvent)) {
+        event.preventDefault();
+        event.stopImmediatePropagation();
+        return;
+      }
+    }
     if (trigger.dataset.confirm && !window.confirm(trigger.dataset.confirm)) {
       event.preventDefault();
       event.stopImmediatePropagation();

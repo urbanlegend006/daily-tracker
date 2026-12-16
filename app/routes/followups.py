@@ -133,6 +133,20 @@ def followups_page(ctx: PageContext = Depends(page_context)) -> Response:
         .where(Project.archived_at.is_(None), ctx.access.project_condition())
         .order_by(Project.code)
     ).all()
+    entry_ids = [item.daily_entry_id for item in items if item.daily_entry_id is not None]
+    visible_entry_ids = (
+        set(
+            ctx.session.scalars(
+                select(DailyEntry.id).where(
+                    DailyEntry.id.in_(entry_ids),
+                    DailyEntry.archived_at.is_(None),
+                    ctx.access.entry_condition(),
+                )
+            ).all()
+        )
+        if entry_ids
+        else set()
+    )
     return render(
         ctx,
         "followups.html",
@@ -142,6 +156,7 @@ def followups_page(ctx: PageContext = Depends(page_context)) -> Response:
             "query": dict(params),
             "projects": projects,
             "visible_project_ids": {project.id for project in projects},
+            "visible_entry_ids": visible_entry_ids,
             "breadcrumbs": [("Follow-ups", None)],
         },
     )
@@ -423,6 +438,10 @@ def followup_detail(followup_id: int, ctx: PageContext = Depends(page_context)) 
             "followup_view.html",
             {
                 "followup": followup,
+                "can_view_entry": (
+                    followup.daily_entry is not None
+                    and ctx.access.can_on_entry("entry.view", followup.daily_entry)
+                ),
                 "can_comment": ctx.access.can("comment.create"),
                 "item_comments": list_comments(ctx.session, "followup", followup.id),
                 "history": list_history(ctx.session, "failure_followup", followup.id),

@@ -31,6 +31,7 @@
   <div class="card-body text-center">
     {{ empty('No entries match this status filter.' if status else 'No entries yet. Create your first daily entry to get started.', 'calendar-plus') }}
     <div class="d-flex justify-content-center gap-2 pb-2">
+      {% if status %}<a class="btn btn-sm btn-outline-secondary" href="/entries">Clear filters</a>{% endif %}
       <a class="btn btn-sm btn-primary" href="/entries/new">New daily entry</a>
     </div>
   </div>

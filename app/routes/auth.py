@@ -113,12 +113,6 @@ def login_page(request: Request, session: Session = Depends(get_session)) -> Res
     csrf_token(request)
     params = request.query_params
     notice = params.get("reason")
-    if (
-        notice is None
-        and request.cookies.get(SIGNED_IN_COOKIE)
-        and not request.session.get(SESSION_USER)
-    ):
-        notice = "expired"
     return _login_page(request, notice=notice, next_path=params.get("next", "/"))
 
 

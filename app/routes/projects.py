@@ -50,6 +50,7 @@ from app.schemas.projects import (
 from app.services import health as health_service
 from app.services import progress as progress_service
 from app.services import project_requests as request_service
+from app.services import project_templates
 from app.services import projects as project_service
 from app.services.audit import capture, record
 from app.services.comments_history import list_comments, list_history
@@ -171,6 +172,7 @@ def _onboard_page(
             "form": form,
             "project": project,
             "users": _users(ctx),
+            "templates": project_templates.TEMPLATES,
             "form_token": issue_form_token(ctx.session, ctx.actor, "project")
             if not project
             else "",
@@ -191,6 +193,7 @@ def project_onboard(ctx: PageContext = Depends(page_context)) -> Response:
         "status": "active",
         "priority": "medium",
         "reporting_frequency": "weekly",
+        "template": "standard",
     }
     return _onboard_page(ctx, form)
 
@@ -211,6 +214,9 @@ async def project_create(ctx: PageContext = Depends(form_context)) -> Response:
             ctx.actor,
             data,
             create_default_phases=True,
+        )
+        project_templates.apply_template(
+            ctx.session, project, str(form.get("template") or "standard")
         )
         ctx.session.commit()
     except DomainError as error:

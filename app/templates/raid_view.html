@@ -7,7 +7,7 @@
 <div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-2">
   <div>
     <span class="text-eyebrow">Governance</span>
-    <h1 class="h2 mb-1">{{ meta.singular|capitalize }} #{{ item.id }}</h1>
+    <h1 class="h2 mb-1">{{ meta.singular|capitalize }} #{{ item.id }}{% if item.title is defined and item.title %} — {{ item.title }}{% endif %}</h1>
     <p class="mb-2">{{ badge(meta.status_kind, item.status) }}{% if item.severity is defined %} {{ badge('severity', item.severity) }}{% endif %}{% if item.priority is defined %} {{ badge('priority', item.priority) }}{% endif %}</p>
   </div>
   <div class="d-flex flex-wrap gap-2">
@@ -34,6 +34,7 @@
   <dd class="col-sm-8"><a href="{{ parent_link[1] }}">{{ parent_link[0] }}</a></dd>
   {% endif %}
   {% if kind == 'risks' %}
+    {{ row('Title', item.title|text) }}
     {{ row('Description', item.description|text) }}
     {{ row('Category', label('risk_category', item.category)) }}
     {{ row('Probability', item.probability) }}
@@ -48,6 +49,7 @@
     {{ row('Mitigation plan', item.mitigation_plan|text) }}
     {{ row('Notes', item.comments|text) }}
   {% elif kind == 'blockers' %}
+    {{ row('Title', item.title|text) }}
     {{ row('Description', item.description|text) }}
     {{ row('Severity', badge('severity', item.severity)) }}
     {{ row('Owner', user_names.get(item.owner_id, '—')) }}

@@ -136,7 +136,7 @@ def test_auth_and_common_edge_branches(env: Env) -> None:
         assert _signed_in(request, session) is None
 
     env.client.cookies.set("dt_signed_in", "1")
-    login = env.client.get("/login")
+    login = env.client.get("/login?reason=expired")
     assert "session" in login.text.lower()
     env.client.cookies.delete("dt_signed_in")
 

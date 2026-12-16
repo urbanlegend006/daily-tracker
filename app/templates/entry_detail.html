@@ -153,10 +153,18 @@
     {% endif %}
  <section class="card shadow-sm" aria-labelledby="review-history-heading">
  <div class="card-header bg-white"><h2 class="h5 mb-0" id="review-history-heading">Review history</h2></div>
-      {% if entry.comments %}
-      <ul class="list-group list-group-flush">{% for comment in entry.comments %}
+      {% if entry.comments or entry.reviewed_at or entry.locked_at %}
+      <ul class="list-group list-group-flush">
+        {% if entry.reviewed_at %}
+        <li class="list-group-item"><div class="small text-secondary">{{ entry.reviewer.display_name if entry.reviewer else 'Reviewer' }} · Reviewed · {{ entry.reviewed_at|datetime }}</div>Entry marked as reviewed.</li>
+        {% endif %}
+        {% if entry.locked_at %}
+        <li class="list-group-item"><div class="small text-secondary">{{ entry.locker.display_name if entry.locker else 'Reviewer' }} · Locked · {{ entry.locked_at|datetime }}</div>Entry locked.</li>
+        {% endif %}
+        {% for comment in entry.comments %}
         <li class="list-group-item"><div class="small text-secondary">{{ comment.author.display_name }} · {{ label('review_action', comment.action) }} · {{ comment.created_at|datetime }}</div>{{ comment.body }}</li>
-      {% endfor %}</ul>
+        {% endfor %}
+      </ul>
       {% else %}<div class="card-body text-secondary small">No review activity yet.{% if entry.submitted_at %} Submitted {{ entry.submitted_at|datetime }}.{% endif %}</div>{% endif %}
     </section>
   </div>

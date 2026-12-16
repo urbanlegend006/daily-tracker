@@ -23,11 +23,11 @@
   <form class="row g-2 align-items-end" method="post" action="/admin/teams">
     <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
     <div class="col-md-3">
-      <label class="form-label" for="t-name">Name</label>
+      <label class="form-label" for="t-name">Name <span class="text-danger" aria-hidden="true">*</span></label>
       <input class="form-control form-control-sm" id="t-name" name="name" maxlength="120" required>
     </div>
     <div class="col-md-2">
-      <label class="form-label" for="t-code">Code</label>
+      <label class="form-label" for="t-code">Code <span class="text-danger" aria-hidden="true">*</span></label>
       <input class="form-control form-control-sm" id="t-code" name="code" maxlength="40" required>
     </div>
     <div class="col-md-3">
@@ -66,35 +66,37 @@
       <tbody>
         {% for team in teams %}
         <tr>
-          <form method="post" action="/admin/teams/{{ team.id }}/edit">
-            <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-            <td class="fw-semibold">{{ team.code }}</td>
-            <td><input class="form-control form-control-sm" name="name" value="{{ team.name }}" maxlength="120" required></td>
-            <td>
-              <select class="form-select form-select-sm" name="lead_user_id">
-                <option value="">Not set</option>
-                {% for u in users %}<option value="{{ u.id }}" {% if team.lead_user_id == u.id %}selected{% endif %}>{{ u.display_name }}</option>{% endfor %}
-              </select>
-            </td>
-            <td>
-              <select class="form-select form-select-sm" name="manager_user_id">
-                <option value="">Not set</option>
-                {% for u in users %}<option value="{{ u.id }}" {% if team.manager_user_id == u.id %}selected{% endif %}>{{ u.display_name }}</option>{% endfor %}
-              </select>
-            </td>
-            <td>
-              <input class="form-check-input" type="checkbox" name="is_active" value="1" {% if team.is_active %}checked{% endif %}>
-            </td>
-            <td class="text-end">
-              <button class="btn btn-sm btn-outline-primary" type="submit">Save</button>
-            </td>
-          </form>
+          <td class="fw-semibold">{{ team.code }}</td>
+          <td><input class="form-control form-control-sm" form="team-edit-{{ team.id }}" name="name" value="{{ team.name }}" aria-label="Team name for {{ team.code }}" maxlength="120" required></td>
+          <td>
+            <select class="form-select form-select-sm" form="team-edit-{{ team.id }}" name="lead_user_id" aria-label="Team lead for {{ team.code }}">
+              <option value="">Not set</option>
+              {% for u in users %}<option value="{{ u.id }}" {% if team.lead_user_id == u.id %}selected{% endif %}>{{ u.display_name }}</option>{% endfor %}
+            </select>
+          </td>
+          <td>
+            <select class="form-select form-select-sm" form="team-edit-{{ team.id }}" name="manager_user_id" aria-label="Team manager for {{ team.code }}">
+              <option value="">Not set</option>
+              {% for u in users %}<option value="{{ u.id }}" {% if team.manager_user_id == u.id %}selected{% endif %}>{{ u.display_name }}</option>{% endfor %}
+            </select>
+          </td>
+          <td>
+            <input class="form-check-input" form="team-edit-{{ team.id }}" type="checkbox" name="is_active" value="1" aria-label="Active status for {{ team.code }}" {% if team.is_active %}checked{% endif %}>
+          </td>
+          <td class="text-end">
+            <button class="btn btn-sm btn-outline-primary" form="team-edit-{{ team.id }}" type="submit">Save</button>
+          </td>
         </tr>
         {% else %}
-        <tr><td colspan="7" class="text-secondary text-center py-3">No teams configured.</td></tr>
+        <tr><td colspan="6" class="text-secondary text-center py-3">No teams configured.</td></tr>
         {% endfor %}
       </tbody>
     </table>
   </div>
+  {% for team in teams %}
+  <form id="team-edit-{{ team.id }}" method="post" action="/admin/teams/{{ team.id }}/edit">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+  </form>
+  {% endfor %}
 </section>
 {% endblock %}

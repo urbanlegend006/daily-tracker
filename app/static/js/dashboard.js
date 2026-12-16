@@ -54,6 +54,9 @@
     [startInput, endInput].forEach((input) => {
       input.addEventListener("change", () => {
         if (exact && (startInput.value || endInput.value)) exact.value = "";
+        if (period && (startInput.value || endInput.value) && period.value !== "custom") {
+          period.value = "custom";
+        }
         updateRange();
       });
     });
@@ -79,4 +82,38 @@
       null
     );
   });
+
+  document.querySelectorAll("[data-bs-tab-target]").forEach((trigger) => {
+    trigger.addEventListener("click", () => {
+      const target = trigger.getAttribute("data-bs-tab-target");
+      const tabBtn = target ? document.querySelector(`#dashboard-tabs [data-bs-target="${target}"]`) : null;
+      if (tabBtn && window.bootstrap && window.bootstrap.Tab) {
+        window.bootstrap.Tab.getOrCreateInstance(tabBtn).show();
+      }
+    });
+  });
+
+  const TAB_KEY = "dt-dashboard-tab";
+  const dashboardTabs = document.getElementById("dashboard-tabs");
+  if (dashboardTabs) {
+    dashboardTabs.querySelectorAll('[data-bs-toggle="tab"]').forEach((tabBtn) => {
+      tabBtn.addEventListener("shown.bs.tab", () => {
+        try {
+          const target = tabBtn.getAttribute("data-bs-target");
+          if (target) window.sessionStorage.setItem(TAB_KEY, target);
+        } catch (_) {}
+      });
+    });
+    if (!window.location.search) {
+      try {
+        const savedTab = window.sessionStorage.getItem(TAB_KEY);
+        if (savedTab) {
+          const savedBtn = dashboardTabs.querySelector(`[data-bs-target="${savedTab}"]`);
+          if (savedBtn && window.bootstrap && window.bootstrap.Tab) {
+            window.bootstrap.Tab.getOrCreateInstance(savedBtn).show();
+          }
+        }
+      } catch (_) {}
+    }
+  }
 })();

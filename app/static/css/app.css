@@ -2177,9 +2177,37 @@ details[open] > summary .entry-disclosure-chevron {
 .app-main h2,
 .app-main h3,
 .summary-list dd,
-.table td,
-.table th {
+.table-wrap-text {
   overflow-wrap: anywhere;
+}
+
+.table thead th,
+.table td.num,
+.table th.num {
+  white-space: nowrap;
+}
+
+/* Prevent Bootstrap's .is-invalid SVG icon from colliding with native date picker icon */
+input[type="date"].is-invalid,
+input[type="time"].is-invalid {
+  background-position: right 2.25rem center;
+  padding-right: 3.75rem;
+}
+
+/* Keep KPI card badges/values inside card bounds on narrow mobile */
+.kpi-card .card-body > div {
+  min-width: 0;
+}
+
+/* Keep mobile header single-row so sticky/fixed offset never clips content */
+@media (max-width: 575.98px) {
+  .app-header {
+    flex-wrap: nowrap;
+  }
+  .app-header .env-pill,
+  .app-header .theme-label {
+    display: none;
+  }
 }
 
 .team-leave-table th:first-child,

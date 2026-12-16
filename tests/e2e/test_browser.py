@@ -877,6 +877,7 @@ def test_project_onboarding_full_tabs_progress_health_and_archive_ui(
 ) -> None:
     login(page, live_server, "admin1")
     page.goto(f"{live_server}/projects/onboard")
+    page.select_option("#f-template", "standard")
     page.fill("#f-code", "E2E-UI")
     page.fill("#f-name", "E2E UI Project")
     page.fill("#f-start_date", "2026-01-01")
@@ -1042,7 +1043,7 @@ def test_admin_configuration_reports_and_audit_ui(
     login(page, live_server, "admin1")
     page.goto(f"{live_server}/admin")
     expect(page.locator("main")).to_contain_text("Work calendar")
-    expect(page.locator("main")).not_to_contain_text("Teams")
+    expect(page.locator("main")).to_contain_text("Teams")
 
     # Lookups
     page.goto(f"{live_server}/admin/lookups")
@@ -2879,7 +2880,9 @@ def test_section10_admin_empty_personal_guidance(
     expect(
         page.locator(".dashboard-note", has_text="Admin account has no personal entries")
     ).to_be_visible()
-    expect(page.locator("a[href='#team-heading']")).to_have_text("View team data")
+    expect(page.locator("button[data-bs-tab-target='#tab-team-portfolio']")).to_have_text(
+        "View team data"
+    )
     sign_out(page)
     assert console_errors == []
 
@@ -3391,18 +3394,15 @@ def test_admin_teams_capacity_forecast_and_bulk_review(
     page.goto(f"{live_server}/capacity/forecast")
     expect(page.locator("h1")).to_contain_text("Capacity Forecast")
     page.goto(f"{live_server}/")
-    csrf_token = page.get_attribute("meta[name='csrf-token']", "content")
-    page.evaluate(
-        """async (token) => {
-            await fetch('/dashboard/team/bulk-review', {
-                method: 'POST',
-                headers: {'x-csrf-token': token,
-                          'content-type': 'application/x-www-form-urlencoded'},
-                body: 'csrf_token=' + encodeURIComponent(token),
-            });
-        }""",
-        csrf_token,
-    )
+    page.click("#tab-team-portfolio-btn")
+    summary = page.locator("summary", has_text="Pending reviews")
+    if summary.count() and page.locator("input[name='entry_ids']").first.is_hidden():
+        summary.first.click()
+    checkbox = page.locator("input[name='entry_ids']").first
+    if checkbox.count():
+        checkbox.check()
+        page.locator("button:has-text('Mark selected reviewed')").first.click()
+        expect(page.locator(".alert-success")).to_be_visible()
     sign_out(page)
     assert console_errors == []
 
@@ -3568,7 +3568,9 @@ def test_section11_long_project_name_wraps_table(
     page.evaluate(
         """() => {
           const cell = document.querySelector('table tbody tr td:nth-child(2)');
-          if (cell) cell.textContent = 'L'.repeat(200);
+          const span = cell && cell.querySelector('.table-truncate-name');
+          if (span) span.textContent = 'L'.repeat(200);
+          else if (cell) cell.textContent = 'L'.repeat(200);
         }"""
     )
     widths = page.evaluate(
@@ -3794,5 +3796,53 @@ def test_phase_c_d_new_ui_features(page: Page, live_server: str, console_errors:
     first_row.locator("select[data-field='activity_type_id']").select_option(index=1)
     first_row.locator(".quick-hours-btn").first.click()
     expect(page.locator("#totals-panel")).to_contain_text("1.00")
+    sign_out(page)
+    assert console_errors == []
+
+
+def test_ui_ux_audit_fixes(page: Page, live_server: str, console_errors: list[str]) -> None:
+    login(page, live_server, "admin1")
+
+    # 1. Activity Search: Save/Load preset without CSP errors and q param preserved.
+    page.goto(f"{live_server}/search/activity?q=test&status=submitted", wait_until="networkidle")
+    expect(page.locator("#s-q")).to_have_value("test")
+    expect(page.locator("#s-estatus")).to_have_value("submitted")
+    page.click("#save-search-preset")
+    expect(page.locator("#save-search-preset")).to_contain_text("Filter saved!")
+    page.click("#load-search-preset")
+    page.wait_for_load_state("networkidle")
+
+    # 2. Dashboard: editing From date switches period to custom.
+    page.goto(f"{live_server}/", wait_until="networkidle")
+    page.click("#tab-my-overview-btn")
+    page.fill("#p-start", "2026-12-01")
+    page.dispatch_event("#p-start", "change")
+    expect(page.locator("#p-period")).to_have_value("custom")
+
+    # 3. Entry form: Add project work shows inline hint when required fields are empty.
+    page.goto(f"{live_server}/entries/new", wait_until="networkidle")
+    first_row = page.locator(".work-row").first
+    first_row.locator("select[data-field='project_id']").select_option(index=1)
+    page.click("#add-work")
+    expect(first_row.locator(".work-row-add-hint")).to_be_visible()
+
+    # 4. Admin Teams & Roles: accessible labels and role-scope-select.
+    page.goto(f"{live_server}/admin/teams", wait_until="networkidle")
+    expect(page.locator("input[name='name'][form^='team-edit-']").first).to_have_attribute(
+        "aria-label", re.compile("Team name")
+    )
+    page.goto(f"{live_server}/admin/roles", wait_until="networkidle")
+    expect(page.locator("select.role-scope-select").first).to_be_visible()
+
+    # 5. Mobile (390x844): no horizontal page overflow on forecast & entries.
+    page.set_viewport_size({"width": 390, "height": 844})
+    for path in ("/capacity/forecast", "/entries"):
+        page.goto(f"{live_server}{path}", wait_until="networkidle")
+        overflow = page.evaluate(
+            "() => document.documentElement.scrollWidth > document.documentElement.clientWidth"
+        )
+        assert overflow is False, f"Unexpected horizontal overflow on {path}"
+
+    page.set_viewport_size({"width": 1280, "height": 800})
     sign_out(page)
     assert console_errors == []
