@@ -15,8 +15,8 @@
       {{ input('description', 'Description', form, field_errors, col='col-md-4', attrs='maxlength="500"') }}
     </div>
     <h2 class="h6 mb-2">Permissions</h2>
-    <div class="table-responsive">
-      <table class="table table-sm mb-0">
+    <div class="table-responsive responsive-table-scroll responsive-table-role-requests" role="region" aria-label="Role permissions" tabindex="0">
+      <table class="table table-sm mb-0 role-request-permissions">
         <thead><tr><th scope="col">Permission</th><th scope="col">Scope</th></tr></thead>
         <tbody>
         {% for code, description in permissions.items() %}

@@ -96,7 +96,7 @@ def test_account_css_styles_card_actions_popover_and_compact_sidebar() -> None:
     assert ".header-account-wrap:hover" not in ACCOUNT_CSS
     assert ".header-account-menu:hover" not in ACCOUNT_CSS
     assert "@media (min-width: 992px)" in ACCOUNT_CSS
-    assert "@media (min-width: 992px) and (max-height: 880px)" in ACCOUNT_CSS
+    assert "@media (min-width: 992px) and (max-height: 940px)" in ACCOUNT_CSS
 
 
 def test_app_js_handles_only_mobile_header_account_popover() -> None:

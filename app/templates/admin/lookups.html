@@ -8,7 +8,7 @@
 <p class="text-secondary small">Codes are permanent identifiers. Deactivate values instead of deleting them; existing records keep their values.</p>
 {% if child.get('errors') %}{{ error_summary(child.errors) }}{% endif %}
 <section class="card shadow-sm mb-3">
-  <div class="table-responsive">
+  <div class="table-responsive responsive-table-scroll responsive-table-lookups" role="region" aria-label="Lookup values" tabindex="0">
     <table class="table table-sm align-middle mb-0 lookup-table">
       <thead>
         <tr>

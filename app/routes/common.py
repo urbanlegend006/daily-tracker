@@ -119,7 +119,7 @@ NAVIGATION: tuple[tuple[str, str, str, str | None], ...] = (
     ("My Daily Activity", "/entries", "calendar-check", "entry.create"),
     ("New daily entry", "/entries/new", "plus-circle", "entry.create"),
     ("Leave Tracker", "/leaves", "calendar2-week", "leave.manage_own"),
-    ("Team Leave Calendar", "/leaves/team", "calendar3", "dashboard.team"),
+    ("Team Leave Calendar", "/leaves/team", "calendar3", "leave.view_team"),
     ("Activity Search", "/search/activity", "search", "entry.view"),
     ("Projects", "/projects", "kanban", "project.view"),
     ("Project Requests", "/project-requests", "inbox", "project.request_create"),

@@ -98,18 +98,33 @@ def entry_reminder(session: Session, actor: User) -> dict[str, Any] | None:
         for day in expected
         if day < today and day not in recorded and (actor.id, day) not in leave_pairs
     ]
-    end_of_day = getattr(settings, "end_of_day_time", "22:00")
-    today_due = (
-        today in expected
-        and today not in recorded
-        and (actor.id, today) not in leave_pairs
-        and now.strftime("%H:%M") >= end_of_day
+    today_draft_id = session.scalar(
+        select(DailyEntry.id)
+        .where(
+            DailyEntry.user_id == actor.id,
+            DailyEntry.work_date == today,
+            DailyEntry.status == "draft",
+            DailyEntry.archived_at.is_(None),
+        )
+        .order_by(DailyEntry.id.desc())
+        .limit(1)
     )
-    if not missing and not today_due:
+    end_of_day = getattr(settings, "end_of_day_time", "22:00")
+    after_cutoff = now.strftime("%H:%M") >= end_of_day
+    today_is_working = today in expected and (actor.id, today) not in leave_pairs
+    today_due = (
+        today_is_working and today not in recorded and today_draft_id is None and after_cutoff
+    )
+    today_draft = (
+        today_is_working and today not in recorded and today_draft_id is not None and after_cutoff
+    )
+    if not missing and not today_due and not today_draft:
         return None
     return {
         "missing": missing,
         "today_due": today_due,
+        "today_draft": today_draft,
+        "today_draft_id": today_draft_id if today_draft else None,
         "today": today,
         "end_of_day_time": end_of_day,
     }

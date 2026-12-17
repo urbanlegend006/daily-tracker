@@ -92,6 +92,46 @@ def to_minutes(hours: Decimal) -> int:
     return int((hours * 60).to_integral_value())
 
 
+def _best_effort_minutes(value: object, *, fallback: int = 0) -> int:
+    """Parse a posted hour value for the partial totals panel even when validation fails."""
+    if value in (None, ""):
+        return fallback
+    try:
+        hours = Decimal(str(value))
+    except (ArithmeticError, ValueError):
+        return fallback
+    if not hours.is_finite() or hours < 0:
+        return fallback
+    return int(hours * 60)
+
+
+def best_effort_capacity_totals(
+    data: dict[str, Any], settings: app_settings.RuntimeSettings
+) -> CapacityTotals:
+    """Compute readable totals for the live totals panel from partially invalid form data."""
+    default_standard = int(Decimal(str(settings.standard_workday_hours)) * 60)
+    works = data.get("works")
+    project_min = 0
+    if isinstance(works, list):
+        for work in works:
+            if isinstance(work, dict):
+                project_min += _best_effort_minutes(work.get("hours"))
+    return calculate_capacity(
+        standard_min=_best_effort_minutes(
+            data.get("standard_capacity_hours"), fallback=default_standard
+        ),
+        leave_min=_best_effort_minutes(data.get("leave_hours")),
+        holiday_min=_best_effort_minutes(data.get("holiday_hours")),
+        project_min=project_min,
+        meeting_min=_best_effort_minutes(data.get("meeting_hours")),
+        training_min=_best_effort_minutes(data.get("training_hours")),
+        admin_min=_best_effort_minutes(data.get("admin_hours")),
+        support_min=_best_effort_minutes(data.get("support_hours")),
+        other_min=_best_effort_minutes(data.get("other_hours")),
+        **settings.productive_flags,
+    )
+
+
 def capacity_for(
     payload: DailyEntryInput, settings: app_settings.RuntimeSettings
 ) -> CapacityTotals:

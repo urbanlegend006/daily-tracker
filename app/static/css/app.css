@@ -1061,7 +1061,9 @@ a.card:hover {
 
 .summary-list dd {
   margin: 0;
-  flex-shrink: 0;
+  flex-shrink: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
   font-family: "JetBrains Mono", "Cascadia Code", monospace;
   font-weight: 600;
   font-variant-numeric: tabular-nums;
@@ -1107,6 +1109,18 @@ a.card:hover {
   color: var(--dt-red-text);
   background: var(--dt-red-bg);
   border-color: var(--dt-red-border);
+}
+
+.tone-critical {
+  color: #ffffff;
+  background: var(--dt-red);
+  border-color: var(--dt-red);
+}
+
+[data-theme="dark"] .tone-critical {
+  color: #ffffff;
+  background: #c3384a;
+  border-color: #c3384a;
 }
 
 .tone-blue {
@@ -1698,6 +1712,7 @@ a.card:hover {
 }
 
 .auth-hero {
+  background-color: #000067;
   background: var(--dt-auth-hero-gradient);
   color: var(--dt-on-primary);
   padding: 2.5rem;
@@ -2013,6 +2028,14 @@ details[open] > summary .entry-disclosure-chevron {
 @media (max-width: 1199.98px) {
   .summary-card {
     position: static;
+  }
+}
+
+@media (min-width: 1200px) {
+  .summary-card {
+    max-height: calc(100vh - 5.75rem);
+    overflow-y: auto;
+    overscroll-behavior: contain;
   }
 }
 

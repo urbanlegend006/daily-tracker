@@ -42,6 +42,7 @@ from app.services import app_settings
 from app.services.comments_history import list_comments, list_comments_bulk, list_history
 from app.services.daily_entries import (
     EDITABLE_STATUSES,
+    best_effort_capacity_totals,
     copy_entry,
     discard_entry,
     duplicate_entry_id,
@@ -496,6 +497,7 @@ async def entry_totals(ctx: PageContext = Depends(form_context)) -> Response:
     settings = app_settings.load(ctx.session)
     context: dict[str, Any] = {"totals": None, "warnings": [], "problems": [], "groups": []}
     entry = None
+    raw_data: dict[str, Any] | None = None
     entry_id = raw.get("entry_id")
     if entry_id and str(entry_id).isdigit():
         entry = load_entry(ctx.session, int(str(entry_id)))
@@ -560,6 +562,15 @@ async def entry_totals(ctx: PageContext = Depends(form_context)) -> Response:
     except DomainError as error:
         context["problems"] = error.details or [FieldError(error.code, error.message)]
         context["totals"] = None
+        if raw_data is not None:
+            fallback_totals = best_effort_capacity_totals(raw_data, settings)
+            context["totals"] = fallback_totals
+            context["utilization"] = ratio_pct(
+                fallback_totals.productive_min, fallback_totals.available_min
+            )
+            context["allocation"] = ratio_pct(
+                fallback_totals.project_min, fallback_totals.available_min
+            )
     except (ValueError, ArithmeticError):
         context["problems"] = [FieldError("invalid", "Some values are not valid numbers.")]
     return render(ctx, "partials/entry_totals.html", context)

@@ -8,7 +8,7 @@
     <h1 class="h2 mb-1">Roadmap &amp; Capacity Forecast</h1>
     <p class="text-secondary small mb-0">Active projects, target dates, and planned capacity vs effort baselines.</p>
   </div>
-  <a class="btn btn-sm btn-outline-secondary" href="/capacity">Current capacity</a>
+  {% if access.can('capacity.manage') %}<a class="btn btn-sm btn-outline-secondary" href="/capacity">Current capacity</a>{% endif %}
 </div>
 
 <section class="card shadow-sm">

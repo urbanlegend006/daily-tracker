@@ -1,5 +1,8 @@
 """Display formatting shared by templates and CSV exports. Never emits None/NaN/null."""
 
+from __future__ import annotations
+
+import ast
 from datetime import date, datetime
 from decimal import Decimal
 
@@ -94,9 +97,12 @@ ENUM_KEYS = {
     "priority",
     "review_status",
     "root_cause_status",
+    "failure_category",
     "job_function",
     "execution_type",
     "health",
+    "calculated_health",
+    "effective_health",
     "day_status",
     "entry_status",
     "work_status",
@@ -105,6 +111,52 @@ ENUM_KEYS = {
     "leave_type",
     "day_portion",
 }
+
+USER_ID_KEYS = {
+    "user_id",
+    "author_id",
+    "reviewer_id",
+    "reviewed_by_id",
+    "locked_by_id",
+    "unlocked_by_id",
+    "owner_id",
+    "action_owner_id",
+    "review_owner_id",
+    "requester_id",
+    "recipient_user_id",
+    "lead_id",
+    "engineering_lead_id",
+    "manager_id",
+    "project_manager_id",
+    "validation_lead_id",
+    "created_by_id",
+    "updated_by_id",
+    "actor_id",
+    "approved_by_id",
+    "assigned_by_id",
+    "assigned_to_id",
+    "requested_by_id",
+    "override_by_id",
+    "confirmed_by_id",
+    "resolved_by_id",
+    "closed_by_id",
+    "submitted_by_id",
+}
+
+
+def _format_sequence(value: object) -> str | None:
+    if isinstance(value, list | tuple):
+        return ", ".join(str(item) for item in value) if value else "-"
+    if isinstance(value, str):
+        stripped = value.strip()
+        if stripped.startswith("[") and stripped.endswith("]"):
+            try:
+                parsed = ast.literal_eval(stripped)
+            except (SyntaxError, ValueError):
+                return None
+            if isinstance(parsed, list | tuple):
+                return ", ".join(str(item) for item in parsed) if parsed else "-"
+    return None
 
 
 def audit_value(
@@ -115,9 +167,12 @@ def audit_value(
 ) -> object:
     """Render an audit value as a label/name/date instead of a raw id or enum code."""
     if value is None or value == "":
-        return "—"
+        return "-"
     if isinstance(value, bool):
         return "Yes" if value else "No"
+    sequence = _format_sequence(value)
+    if sequence is not None:
+        return sequence
     if key:
         if key == "project_id" and projects:
             try:
@@ -125,27 +180,7 @@ def audit_value(
             except (TypeError, ValueError):
                 numeric = None
             return projects.get(numeric, value) if numeric is not None else value
-        if (
-            key
-            in {
-                "user_id",
-                "author_id",
-                "reviewer_id",
-                "owner_id",
-                "lead_id",
-                "engineering_lead_id",
-                "manager_id",
-                "project_manager_id",
-                "validation_lead_id",
-                "created_by_id",
-                "updated_by_id",
-                "actor_id",
-                "approved_by_id",
-                "assigned_to_id",
-                "requested_by_id",
-            }
-            and users
-        ):
+        if key in USER_ID_KEYS and users:
             try:
                 numeric = int(str(value))
             except (TypeError, ValueError):
@@ -163,6 +198,22 @@ def audit_value(
                 parsed = None
             if parsed is not None:
                 return fmt_datetime(parsed)
+        if key.endswith("_min"):
+            try:
+                minutes = Decimal(str(value))
+            except (ArithmeticError, ValueError):
+                minutes = None
+            if minutes is not None and minutes.is_finite():
+                return f"{hours(int(minutes))} h"
+        if key.endswith("_bp"):
+            try:
+                basis_points = Decimal(str(value))
+            except (ArithmeticError, ValueError):
+                basis_points = None
+            if basis_points is not None and basis_points.is_finite():
+                return format_percent(basis_points / Decimal(100))
         if key in ENUM_KEYS and isinstance(value, str):
             return value.replace("_", " ").capitalize()
+    if value in ("", "-", "—"):
+        return "-"
     return value

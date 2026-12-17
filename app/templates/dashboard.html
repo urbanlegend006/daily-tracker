@@ -80,7 +80,7 @@
       <div class="kpi-icon"><i class="bi bi-battery-charging" aria-hidden="true"></i></div>
       <div>
         <div class="kpi-label">Available capacity</div>
-        <div class="kpi-value">{{ p.entry.calc_available_min|hours if p.entry else '—' }}</div>
+        <div class="kpi-value">{{ (p.entry.calc_available_min|hours ~ ' h') if p.entry else '—' }}</div>
       </div>
     </div></div></div>
     <div class="col-6 col-xl-3"><div class="card kpi-card kpi-value-nowrap h-100"><div class="card-body kpi-inline-body d-flex align-items-center gap-3">
@@ -274,4 +274,4 @@
 </div>
 {% endif %}
 {% endblock %}
-{% block scripts %}<script src="/static/vendor/echarts/echarts.min.js"></script><script src="/static/js/charts.js?v={{ asset_version }}"></script><script src="/static/js/dashboard.js?v={{ asset_version }}"></script>{% endblock %}
+{% block scripts %}<script src="/static/vendor/echarts/echarts.min.js?v={{ asset_version }}"></script><script src="/static/js/charts.js?v={{ asset_version }}"></script><script src="/static/js/dashboard.js?v={{ asset_version }}"></script>{% endblock %}

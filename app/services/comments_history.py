@@ -91,7 +91,12 @@ def humanize_key(key: str) -> str:
     """Turn a stored/audit field key into a readable label without changing stored data."""
     if key in KEY_LABELS:
         return KEY_LABELS[key]
-    parts = [part.replace("_", " ").strip() for part in key.split(".")]
+    cleaned = key
+    for suffix in ("_id", "_min", "_bp"):
+        if cleaned.endswith(suffix):
+            cleaned = cleaned[: -len(suffix)]
+            break
+    parts = [part.replace("_", " ").strip() for part in cleaned.split(".")]
     text = " · ".join(part.capitalize() for part in parts if part)
     return text or key
 

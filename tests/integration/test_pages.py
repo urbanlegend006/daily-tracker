@@ -243,7 +243,9 @@ def test_static_design_assets_and_head_links(env: Env) -> None:
         'src="/static/js/theme-init.js?v=',
         'href="/static/css/app.css?v=',
         'id="theme-toggle"',
-        'href="/static/vendor/fonts/inter-latin.woff2"',
+        'href="/static/vendor/fonts/inter-latin.woff2?v=',
+        'href="/static/vendor/bootstrap/bootstrap.min.css?v=',
+        'src="/static/vendor/htmx/htmx.min.js?v=',
     ):
         assert ref in login_res.text
 

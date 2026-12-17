@@ -728,7 +728,20 @@ def test_dashboard_team_charts_palette_and_resize(
         "() => window.echarts.getInstanceByDom("
         "document.getElementById('chart-tests')).getOption().color"
     )
-    assert light == ["#0000C9", "#006EB2", "#187D5A", "#A96508", "#6B4FBB", "#707382"]
+    assert light == [
+        "#0000C9",
+        "#006EB2",
+        "#187D5A",
+        "#A96508",
+        "#6B4FBB",
+        "#9C3D7A",
+        "#005E5E",
+        "#B23A48",
+        "#3F6C9E",
+        "#7A5A2E",
+        "#4E7D3A",
+        "#7B4B94",
+    ]
 
     page.set_viewport_size({"width": 1440, "height": 900})
     page.wait_for_timeout(400)
@@ -745,7 +758,20 @@ def test_dashboard_team_charts_palette_and_resize(
         "() => window.echarts.getInstanceByDom("
         "document.getElementById('chart-tests')).getOption().color"
     )
-    assert dark == ["#6397FF", "#68D1FF", "#58C99A", "#E7B45A", "#B9A6FF", "#9698A7"]
+    assert dark == [
+        "#6397FF",
+        "#68D1FF",
+        "#58C99A",
+        "#E7B45A",
+        "#B9A6FF",
+        "#F39AC7",
+        "#5ED6C8",
+        "#F07888",
+        "#A8C7FF",
+        "#D7C48C",
+        "#9FD17A",
+        "#D2A8F0",
+    ]
     sign_out(page)
     assert console_errors == []
 

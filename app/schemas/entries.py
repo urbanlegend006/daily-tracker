@@ -230,6 +230,15 @@ FIELD_LABELS = {
     "title": "Activity title",
     "testing_category_id": "Testing category",
     "work_date": "Work date",
+    "standard_capacity_hours": "Capacity",
+    "leave_hours": "Leave hours",
+    "holiday_hours": "Holiday hours",
+    "training_hours": "Training hours",
+    "meeting_hours": "Meetings hours",
+    "admin_hours": "Administrative hours",
+    "support_hours": "Support hours",
+    "other_hours": "Other non-project hours",
+    "hours": "Hours",
     "job_function": "Role or job function",
     "display_name": "Full name",
     "email": "Email",
@@ -267,7 +276,17 @@ def validation_details(error: ValidationError) -> list[FieldError]:
         message = str(item["msg"]).removeprefix("Value error, ")
         leaf = loc[-1] if loc else None
         label = FIELD_LABELS.get(leaf) if isinstance(leaf, str) else None
-        if label and item["type"] in {
+        if item["type"] in {"date_from_datetime_parsing", "date_parsing"}:
+            message = f"{label}: enter a valid date." if label else "Enter a valid date."
+        elif item["type"] in {"url_parsing", "url_scheme", "url_type"}:
+            message = f"{label}: enter a valid URL." if label else "Enter a valid URL."
+        elif item["type"] == "string_pattern_mismatch":
+            message = (
+                f"{label}: use only letters, numbers, dots, dashes or underscores."
+                if label
+                else "Use only letters, numbers, dots, dashes or underscores."
+            )
+        elif label and item["type"] in {
             "missing",
             "string_too_short",
             "string_type",

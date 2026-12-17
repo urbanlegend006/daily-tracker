@@ -3,12 +3,12 @@
   'green': 'green', 'completed': 'green', 'reviewed': 'green', 'locked': 'gray', 'accepted': 'green', 'delivered': 'green',
   'done': 'green', 'met': 'green', 'resolved': 'green', 'closed': 'gray', 'mitigated': 'green', 'submitted': 'blue',
   'amber': 'amber', 'returned': 'amber', 'on_hold': 'amber', 'delayed': 'amber', 'monitoring': 'amber', 'medium': 'amber', 'high': 'red',
-  'red': 'red', 'blocked': 'red', 'critical': 'red', 'rejected': 'red', 'occurred': 'red', 'late': 'red',
+  'red': 'red', 'blocked': 'red', 'critical': 'critical', 'rejected': 'red', 'occurred': 'red', 'late': 'red',
   'in_progress': 'blue', 'active': 'blue', 'onboarding': 'blue', 'open': 'blue', 'draft': 'gray',
   'not_assessed': 'gray', 'not_started': 'gray', 'archived': 'gray', 'cancelled': 'gray', 'proposed': 'gray', 'low': 'gray',
   'review': 'amber', 'pending': 'gray', 'not_applicable': 'gray'
 }.get(code, 'gray') -%}
-{%- set icon = {'green': 'check-circle', 'amber': 'exclamation-circle', 'red': 'x-octagon', 'blue': 'arrow-repeat', 'gray': 'dash-circle'}[tone] -%}
+{%- set icon = {'green': 'check-circle', 'amber': 'exclamation-circle', 'red': 'x-octagon', 'critical': 'exclamation-octagon', 'blue': 'arrow-repeat', 'gray': 'dash-circle'}[tone] -%}
 <span class="status-badge tone-{{ tone }}"><i class="bi bi-{{ icon }}" aria-hidden="true"></i> {{ label(kind, code) }}</span>
 {%- endmacro %}
 

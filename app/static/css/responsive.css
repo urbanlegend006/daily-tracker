@@ -250,3 +250,41 @@
     text-align: center;
   }
 }
+
+/* --------------------------------------------------------------------------
+   4. Remaining high-density tables and inline controls (mobile)
+   -------------------------------------------------------------------------- */
+@media (max-width: 767.98px) {
+  .table-responsive > table {
+    min-width: max-content;
+  }
+
+  .lookup-table {
+    min-width: 44rem;
+  }
+
+  .lookup-table .form-control {
+    min-width: 9rem;
+  }
+
+  .lookup-table .lookup-order {
+    min-width: 5rem;
+  }
+
+  .admin-teams-table {
+    min-width: 48rem;
+  }
+
+  .admin-teams-table .form-control,
+  .admin-teams-table .form-select {
+    min-width: 8.5rem;
+  }
+
+  .role-request-permissions {
+    min-width: 44rem;
+  }
+
+  .role-request-permissions .form-select {
+    min-width: 9rem;
+  }
+}

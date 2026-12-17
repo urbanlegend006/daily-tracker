@@ -60,7 +60,7 @@ def test_project_filter_label_and_onboarding_pattern(env: Env) -> None:
         },
     )
     assert rejected.status_code == 422
-    assert "String should match pattern" in rejected.text
+    assert "Code: use only letters, numbers, dots, dashes or underscores." in rejected.text
 
 
 def test_automation_roles_and_actual_end_date_visibility(env: Env) -> None:

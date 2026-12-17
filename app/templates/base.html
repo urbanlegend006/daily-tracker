@@ -9,14 +9,14 @@
   <title>{% block title %}Daily Tracker{% endblock %} · Daily Tracker</title>
   <link rel="icon" type="image/svg+xml" href="/static/favicon.svg">
   <link rel="manifest" href="/static/manifest.json">
-  <link rel="preload" href="/static/vendor/fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="/static/vendor/fonts/inter-latin.woff2?v={{ asset_version }}" as="font" type="font/woff2" crossorigin>
   <script src="/static/js/theme-init.js?v={{ asset_version }}"></script>
-  <link rel="stylesheet" href="/static/vendor/bootstrap/bootstrap.min.css">
-  <link rel="stylesheet" href="/static/vendor/bootstrap-icons/bootstrap-icons.min.css">
+  <link rel="stylesheet" href="/static/vendor/bootstrap/bootstrap.min.css?v={{ asset_version }}">
+  <link rel="stylesheet" href="/static/vendor/bootstrap-icons/bootstrap-icons.min.css?v={{ asset_version }}">
   <link rel="stylesheet" href="/static/css/app.css?v={{ asset_version }}">
   <link rel="stylesheet" href="/static/css/account.css?v={{ asset_version }}">
   <link rel="stylesheet" href="/static/css/responsive.css?v={{ asset_version }}">
-  <script defer src="/static/vendor/htmx/htmx.min.js"></script>
+  <script defer src="/static/vendor/htmx/htmx.min.js?v={{ asset_version }}"></script>
   {% block head %}{% endblock %}
 </head>
 <body>
@@ -62,7 +62,7 @@
           hx-swap="innerHTML"
         >
           <i class="bi bi-bell-fill" aria-hidden="true"></i>
-          <span hx-get="/notifications/badge" hx-trigger="every 60s" hx-swap="innerHTML">{% include "partials/notifications_badge.html" %}</span>
+          <span hx-get="/notifications/badge" hx-target="this" hx-trigger="every 60s" hx-swap="innerHTML">{% include "partials/notifications_badge.html" %}</span>
         </button>
         <div
           class="dropdown-menu dropdown-menu-end notification-dropdown shadow-lg"
@@ -165,6 +165,7 @@
             {% for day in entry_reminder.missing %}<a href="/entries/new?work_date={{ day.isoformat() }}">{{ day|date }}</a>{% if not loop.last %}, {% endif %}{% endfor %}.
           {% endif %}
           {% if entry_reminder.today_due %}Today's entry is still missing (past {{ entry_reminder.end_of_day_time }}). <a href="/entries/new?work_date={{ entry_reminder.today.isoformat() }}">Record today</a>.{% endif %}
+          {% if entry_reminder.today_draft %}Today's entry is still a draft (past {{ entry_reminder.end_of_day_time }}). <a href="/entries/{{ entry_reminder.today_draft_id }}/edit">Continue draft</a>.{% endif %}
         </span>
       </div>
       {% endif %}
@@ -175,7 +176,7 @@
     <span class="spinner-border spinner-border-sm text-primary" aria-hidden="true"></span>
     <span>Loading…</span>
   </div>
-  <script src="/static/vendor/bootstrap/bootstrap.bundle.min.js"></script>
+  <script src="/static/vendor/bootstrap/bootstrap.bundle.min.js?v={{ asset_version }}"></script>
   <script src="/static/js/app.js?v={{ asset_version }}"></script>
   {% block scripts %}{% endblock %}
 </body>

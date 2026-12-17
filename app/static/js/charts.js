@@ -1,8 +1,14 @@
 (() => {
   "use strict";
   // Accessible categorical palette: distinct hue and luminance, with semantic overrides below.
-  const lightPalette = ["#0000C9", "#006EB2", "#187D5A", "#A96508", "#6B4FBB", "#707382"];
-  const darkPalette  = ["#6397FF", "#68D1FF", "#58C99A", "#E7B45A", "#B9A6FF", "#9698A7"];
+  const lightPalette = [
+    "#0000C9", "#006EB2", "#187D5A", "#A96508", "#6B4FBB", "#9C3D7A",
+    "#005E5E", "#B23A48", "#3F6C9E", "#7A5A2E", "#4E7D3A", "#7B4B94",
+  ];
+  const darkPalette = [
+    "#6397FF", "#68D1FF", "#58C99A", "#E7B45A", "#B9A6FF", "#F39AC7",
+    "#5ED6C8", "#F07888", "#A8C7FF", "#D7C48C", "#9FD17A", "#D2A8F0",
+  ];
 
   const healthLight = {
     green: "#187D5A",
@@ -117,7 +123,7 @@
     return [title, ...lines].filter(Boolean).join("<br/>");
   };
 
-  const optionFor = (spec) => {
+  const optionFor = (spec, chartId) => {
     const t = getChartTheme();
     const base = {
       color: t.palette,
@@ -178,18 +184,34 @@
     }
     const stacked = spec.type === "stacked";
     const line = spec.type === "line";
+    const categories = spec.categories || [];
+    const rotateLabels = categories.length > 5 ? 30 : 0;
+    const isHealthLevel = chartId === "c-health";
     return {
       ...base,
-      grid: { left: 56, right: 24, top: 48, bottom: 96, containLabel: true },
+      grid: {
+        left: 56,
+        right: 24,
+        top: 48,
+        bottom: rotateLabels ? 118 : 96,
+        containLabel: true,
+      },
       xAxis: {
         type: "category",
-        data: spec.categories,
+        data: categories,
         name: spec.x_label,
         nameLocation: "middle",
         nameGap: 32,
         nameTextStyle: { color: t.textColor },
         axisLine: { lineStyle: { color: t.axisLineColor } },
-        axisLabel: { color: t.textColor },
+        axisLabel: {
+          color: t.textColor,
+          interval: 0,
+          rotate: rotateLabels,
+          hideOverlap: false,
+          width: 90,
+          overflow: "truncate",
+        },
       },
       yAxis: {
         type: "value",
@@ -198,7 +220,15 @@
         nameGap: 40,
         max: spec.y_max,
         nameTextStyle: { color: t.textColor },
-        axisLabel: { color: t.textColor },
+        axisLabel: {
+          color: t.textColor,
+          ...(isHealthLevel
+            ? {
+                formatter: (value) => ({ 1: "Red", 2: "Amber", 3: "Green" })[value] ?? value,
+              }
+            : {}),
+        },
+        ...(isHealthLevel ? { min: 1, max: 3, interval: 1, minInterval: 1 } : {}),
         splitLine: { lineStyle: { color: t.splitLineColor } },
       },
       series: (spec.series || []).map((series) => {
@@ -233,7 +263,13 @@
   const observers = new WeakMap();
 
   const render = (root) => {
-    if (!window.echarts) return;
+    if (!window.echarts) {
+      root.querySelectorAll("[data-chart]").forEach((node) => {
+        node.classList.add("empty-state", "d-flex", "align-items-center", "justify-content-center", "text-secondary");
+        node.textContent = "Chart unavailable — open the data table below.";
+      });
+      return;
+    }
     root.querySelectorAll("[data-chart]").forEach((node) => {
       const source = document.getElementById(`${node.id}-data`);
       if (!source) return;
@@ -248,7 +284,7 @@
       const existing = window.echarts.getInstanceByDom(node);
       if (existing) existing.dispose();
       const chart = window.echarts.init(node, null, { renderer: "svg" });
-      chart.setOption(optionFor(spec));
+      chart.setOption(optionFor(spec, node.id));
       if (!observers.has(node)) {
         const ro = new ResizeObserver(() => {
           const inst = window.echarts.getInstanceByDom(node);
