@@ -34,7 +34,7 @@ from app.models import (
 )
 from app.schemas.entries import COUNT_FIELDS
 from app.services import app_settings
-from app.services.progress import REPORTABLE_STATUSES, latest_snapshot
+from app.services.progress import latest_snapshot
 from app.utils.timeutil import local_today
 
 HEALTH_LEVEL = {"red": 1, "amber": 2, "green": 3}
@@ -64,7 +64,7 @@ def project_report(
     end = end or today
     work_conditions = [
         ProjectWorkEntry.project_id == project.id,
-        DailyEntry.status.in_(REPORTABLE_STATUSES),
+        DailyEntry.status.in_(app_settings.reportable_statuses(session)),
         DailyEntry.archived_at.is_(None),
         DailyEntry.work_date >= start,
         DailyEntry.work_date <= end,

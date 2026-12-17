@@ -221,7 +221,7 @@ def _scheduled_maintenance() -> None:
     try:
         from app.services.notifications import prune_read_notifications
 
-        with _session_scope() as session:
+        with write_intent(), _session_scope() as session:
             prune_read_notifications(session)
             projects = session.scalars(
                 select(Project).where(Project.archived_at.is_(None), Project.status == "active")
@@ -259,7 +259,10 @@ app.add_middleware(
 @app.middleware("http")
 async def request_controls(request: Request, call_next: RequestResponseEndpoint) -> Response:
     if request.url.path.startswith("/static/"):
-        return await call_next(request)
+        response = await call_next(request)
+        if response.status_code == 200 and "v" in request.query_params:
+            response.headers.setdefault("Cache-Control", "public, max-age=86400")
+        return response
     request_id = str(uuid4())
     request.state.request_id = request_id
     structlog.contextvars.clear_contextvars()

@@ -155,7 +155,7 @@ Requires: override value, reason
 
 ## 6. Project health rules (spec §19, rule `health-v1`)
 
-Precedence: project `is_on_hold` → **On hold**; `pending`/no planned end or no
+Precedence: project `on_hold` → **On hold**; `pending`/no planned end or no
 snapshot → **Not assessed**. Otherwise evaluate every rule; result = worst level triggered (Red > Amber > Green).
 All triggered rules are stored with observed value and threshold.
 
@@ -200,7 +200,7 @@ High/Critical risks require owner and target date. Changing bands triggers sever
 
 | Item | Overdue when | Terminal statuses |
 |---|---|---|
-| Failure follow-up | `now_utc > due_at` | resolved, closed, not_required |
+| Failure follow-up | `now_utc > due_at` | closed (`app/domain/choices.py::TERMINAL["followup"]`) |
 | Action item | `due_date < today(display TZ)` | done, cancelled |
 | Milestone | `planned_completion_date < today` | completed, cancelled |
 | Blocker | `target_resolution_date < today` | resolved, closed |
@@ -215,7 +215,7 @@ terminal-status sets in `app/domain/choices.py::TERMINAL` (the single definition
 |---|---|---|
 | AS-E1 | error | end ≥ start; allocation 0–100 %. |
 | AS-E2 | error | Overlapping active assignment for same user + project. |
-| AS-E3 | error | User inactive or project archived/cancelled/completed. |
+| AS-E3 | error | User inactive or project archived. |
 | AS-W1 | warning | User's total allocation across projects > 100 % on any overlapping date. |
 | AS-W2 | warning | Assignment outside project start/planned end dates. |
 
@@ -223,7 +223,7 @@ terminal-status sets in `app/domain/choices.py::TERMINAL` (the single definition
 
 - MS-E1: completion ≥ start; actual completion required when status = completed (progress forced to 100 %).
 - MS-E2: when project method = milestone_weighted, active weights sum = 100 % (validated on save of any milestone and
-  on switching method; save allowed with warning while project status is `proposed`/`onboarding`).
+  on switching method; save allowed with warning while project status is `pending`).
 - MS-E3: dependencies within same project, acyclic.
 - DL-E1: acceptance status `accepted` requires status `delivered`/`accepted`.
 

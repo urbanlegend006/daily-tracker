@@ -100,9 +100,10 @@ review, return, lock, unlock, override, archive, restore, controlled delete, sta
 settings changes) and account events (register, activate, reject, deactivate, reactivate, role change, sign-in,
 failed sign-in, lockout, unlock, password change and reset, sign-out) with changed fields, previous and new values,
 reason, actor and a request reference. Passwords are never recorded. It is read-only; there is no way to edit or
-delete audit rows in the application. **Audit History → Activity log** lists requests except
-static assets and `/health` (page views, exports, API calls) with actor name and role, path and query, status,
-duration, client IP and user agent; request bodies and cookies are never stored. Activity older than
+delete audit rows in the application. **Audit History → Activity log** records state-changing requests (writes),
+errors (`>= 400`), and slow requests (`>= 1000 ms`) excluding static assets and `/health`, with actor name and role,
+path and query parameter names only (not filter values), status, duration, client IP and user agent; request bodies and
+cookies are never stored. Activity older than
 `ACTIVITY_RETENTION_DAYS` (30) is exported daily to a JSON Lines file in `ARCHIVE_DIR` and then removed. Change history
 is never removed. Protect the archive folder and backups like the database credentials. Older records may show
 a Windows principal from the former IIS setup.

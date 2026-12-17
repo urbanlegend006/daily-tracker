@@ -118,6 +118,6 @@ def capacity_forecast(ctx: PageContext = Depends(page_context)) -> Response:
         "capacity_forecast.html",
         {
             "projects": projects,
-            "breadcrumbs": [("Portfolio Capacity & Roadmap", None)],
+            "breadcrumbs": [("Roadmap & Capacity Forecast", None)],
         },
     )

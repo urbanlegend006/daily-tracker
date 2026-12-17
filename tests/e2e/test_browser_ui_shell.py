@@ -1321,11 +1321,12 @@ def test_section11_entry_controls_align_and_have_visible_borders(
 ) -> None:
     with sqlite3.connect(live_database) as connection:
         entry_id = connection.execute(
-            "SELECT id FROM daily_entries ORDER BY id LIMIT 1"
+            "SELECT d.id FROM daily_entries d JOIN users u ON u.id = d.user_id "
+            "WHERE u.username = 'john' ORDER BY d.id LIMIT 1"
         ).fetchone()[0]
         connection.execute("UPDATE daily_entries SET status = 'draft' WHERE id = ?", (entry_id,))
         connection.commit()
-    login(page, live_server, "admin1")
+    login(page, live_server, "john")
     page.evaluate("() => localStorage.setItem('dt-theme', 'light')")
     page.set_viewport_size({"width": 1920, "height": 1080})
     page.goto(f"{live_server}/entries/{entry_id}", wait_until="load")
@@ -1333,7 +1334,7 @@ def test_section11_entry_controls_align_and_have_visible_borders(
         """() => {
           const selector = [
             '.entry-actions > .btn',
-            '.entry-actions .entry-copy-form input',
+            '.entry-actions .entry-copy-form input:not([type="hidden"])',
             '.entry-actions .entry-copy-form button',
           ].join(',');
           const controls = Array.from(document.querySelectorAll(selector));
@@ -1354,6 +1355,26 @@ def test_section11_entry_controls_align_and_have_visible_borders(
     assert alignment["heights"], alignment
     assert all(abs(height - 40) <= 1 for height in alignment["heights"]), alignment
     assert alignment["offCentre"] == 0, alignment
+    copy_alignment = page.evaluate(
+        """() => {
+          const labelEl = document.querySelector('.entry-copy-form .form-label');
+          const inputEl = document.querySelector('.entry-copy-form input[type="date"]');
+          if (!labelEl || !inputEl) return null;
+          const label = labelEl.getBoundingClientRect();
+          const input = inputEl.getBoundingClientRect();
+          return {
+            labelCentre: label.top + label.height / 2,
+            inputCentre: input.top + input.height / 2,
+            labelRight: label.right,
+            inputLeft: input.left,
+          };
+        }"""
+    )
+    if copy_alignment is not None:
+        assert abs(copy_alignment["labelCentre"] - copy_alignment["inputCentre"]) <= 3, (
+            copy_alignment
+        )
+        assert copy_alignment["labelRight"] <= copy_alignment["inputLeft"] + 1, copy_alignment
 
     page.set_viewport_size({"width": 1366, "height": 768})
     page.goto(f"{live_server}/entries/{entry_id}/edit", wait_until="load")
@@ -1472,3 +1493,255 @@ def test_dashboard_htmx_team_filters_and_error_back_navigation(
     page.click("[data-history-back]")
     expect(page.locator("h1")).to_contain_text("Dashboard")
     assert [err for err in console_errors if "404 (Not Found)" not in err] == []
+
+
+def test_sidebar_account_menu_is_click_only_and_never_shifts_under_pointer(
+    page: Page, live_server: str, console_errors: list[str]
+) -> None:
+    page.set_viewport_size({"width": 1280, "height": 720})
+    use_actor(page, live_server, "admin1")
+    page.goto(f"{live_server}/")
+    toggle = page.locator("#sidebar-user-toggle")
+    before = toggle.bounding_box()
+    assert before is not None
+    toggle.hover()
+    page.wait_for_timeout(300)
+    expect(page.locator("#sidebar-user-menu")).to_be_hidden()
+    after = toggle.bounding_box()
+    assert after is not None
+    assert abs(after["y"] - before["y"]) <= 1, (before, after)
+
+    # Clicking the chip centre must open the menu, not land on Sign out.
+    page.mouse.click(before["x"] + before["width"] / 2, before["y"] + before["height"] / 2)
+    expect(page).to_have_url(f"{live_server}/")
+    expect(toggle).to_have_attribute("aria-expanded", "true")
+    expect(page.locator("#sidebar-user-menu")).to_be_visible()
+    menu_box = page.locator("#sidebar-user-menu").bounding_box()
+    assert menu_box is not None
+    assert menu_box["y"] + menu_box["height"] <= before["y"] + 1, (menu_box, before)
+
+    page.locator("h1").click()
+    expect(page.locator("#sidebar-user-menu")).to_be_hidden()
+    expect(toggle).to_have_attribute("aria-expanded", "false")
+    sign_out(page)
+    assert console_errors == []
+
+
+def test_admin_sidebar_shows_all_links_on_laptop_and_scrolls_active_into_view(
+    page: Page, live_server: str, console_errors: list[str]
+) -> None:
+    page.set_viewport_size({"width": 1249, "height": 715})
+    use_actor(page, live_server, "admin1")
+    page.goto(f"{live_server}/")
+    metrics = page.evaluate(
+        """() => {
+          const nav = document.querySelector('.sidebar-nav');
+          const navRect = nav.getBoundingClientRect();
+          return {
+            navTop: navRect.top,
+            navBottom: navRect.bottom,
+            clientHeight: nav.clientHeight,
+            scrollHeight: nav.scrollHeight,
+            links: [...nav.querySelectorAll('a')].map((a) => {
+              const rect = a.getBoundingClientRect();
+              return {href: a.getAttribute('href'), top: rect.top, bottom: rect.bottom};
+            }),
+          };
+        }"""
+    )
+    assert metrics["scrollHeight"] <= metrics["clientHeight"] + 1, metrics
+    hidden = [
+        link["href"]
+        for link in metrics["links"]
+        if link["top"] < metrics["navTop"] - 1 or link["bottom"] > metrics["navBottom"] + 1
+    ]
+    assert hidden == [], metrics
+    expect(page.locator("#sidebar a[href='/admin']")).to_be_visible()
+    expect(page.locator("#sidebar a[href='/audit']")).to_be_visible()
+
+    page.set_viewport_size({"width": 1280, "height": 520})
+    page.goto(f"{live_server}/capacity")
+    active = page.evaluate(
+        """() => {
+          const nav = document.querySelector('.sidebar-nav');
+          const link = nav.querySelector('.nav-link.active');
+          const navRect = nav.getBoundingClientRect();
+          const linkRect = link.getBoundingClientRect();
+          return {
+            navTop: navRect.top,
+            navBottom: navRect.bottom,
+            top: linkRect.top,
+            bottom: linkRect.bottom,
+            scrollTop: nav.scrollTop,
+            overflows: nav.scrollHeight > nav.clientHeight,
+          };
+        }"""
+    )
+    assert active["overflows"] is True
+    assert active["top"] >= active["navTop"] - 1 and active["bottom"] <= active["navBottom"] + 1, (
+        active
+    )
+    assert active["scrollTop"] > 0, active
+    sign_out(page)
+    assert console_errors == []
+
+
+def test_personal_dashboard_kpi_units_stay_on_one_line_desktop_and_mobile(
+    page: Page, live_server: str, console_errors: list[str]
+) -> None:
+    page.set_viewport_size({"width": 1249, "height": 715})
+    login(page, live_server, "john")
+
+    def unit_values() -> list[dict[str, object]]:
+        if page.locator("#tab-my-overview-btn").count() > 0:
+            page.click("#tab-my-overview-btn")
+        return page.evaluate(
+            """() => {
+              const cards = document.querySelectorAll('.kpi-value-unit');
+              return [...cards].map((el) => {
+                const style = getComputedStyle(el);
+                const rect = el.getBoundingClientRect();
+                return {
+                  text: el.textContent.trim(),
+                  height: rect.height,
+                  lineHeight: parseFloat(style.lineHeight),
+                };
+              });
+            }"""
+        )
+
+    desktop = unit_values()
+    assert len(desktop) >= 2, desktop
+    for value in desktop:
+        assert float(value["height"]) <= float(value["lineHeight"]) * 1.4, value
+
+    page.set_viewport_size({"width": 390, "height": 844})
+    page.goto(f"{live_server}/")
+    mobile = unit_values()
+    assert len(mobile) >= 2, mobile
+    for value in mobile:
+        assert float(value["height"]) <= float(value["lineHeight"]) * 1.4, value
+    sign_out(page)
+    assert console_errors == []
+
+
+def test_project_detail_tabs_stay_on_a_single_row(
+    page: Page, live_server: str, console_errors: list[str]
+) -> None:
+    page.set_viewport_size({"width": 1249, "height": 715})
+    use_actor(page, live_server, "admin1")
+    page.goto(f"{live_server}/projects/1")
+    tabs = page.evaluate(
+        """() => [...document.querySelectorAll('.project-tabs .nav-link')].map((a) => {
+          const rect = a.getBoundingClientRect();
+          return {text: a.innerText.trim(), top: rect.top};
+        })"""
+    )
+    assert len(tabs) >= 9, tabs
+    tops = [tab["top"] for tab in tabs]
+    assert max(tops) - min(tops) <= 1, tabs
+    assert page.locator(".project-tabs").evaluate("el => getComputedStyle(el).overflowX") == "auto"
+    sign_out(page)
+    assert console_errors == []
+
+
+def test_leave_tracker_date_inputs_span_card_width_and_stack(
+    page: Page, live_server: str, console_errors: list[str]
+) -> None:
+    page.set_viewport_size({"width": 1280, "height": 800})
+    login(page, live_server, "john")
+    page.goto(f"{live_server}/leaves")
+    boxes = page.evaluate(
+        """() => ['f-start_date', 'f-end_date'].map((id) => {
+          const rect = document.getElementById(id).getBoundingClientRect();
+          return {id, width: rect.width, top: rect.top, bottom: rect.bottom};
+        })"""
+    )
+    assert all(box["width"] >= 240 for box in boxes), boxes
+    assert boxes[1]["top"] >= boxes[0]["bottom"] - 1, boxes
+    sign_out(page)
+    assert console_errors == []
+
+
+def test_activity_search_review_filter_aligns_with_neighbouring_controls(
+    page: Page, live_server: str, console_errors: list[str]
+) -> None:
+    login(page, live_server, "john")
+    for width in (1249, 1024):
+        page.set_viewport_size({"width": width, "height": 760})
+        page.goto(f"{live_server}/search/activity")
+        expect(page.locator("label[for='s-review']")).to_have_text("Follow-up status")
+        positions = page.evaluate(
+            """() => ['s-review', 's-has_risk', 's-has_blocker'].map((id) => {
+              const rect = document.getElementById(id).getBoundingClientRect();
+              return {id, top: rect.top, height: rect.height};
+            })"""
+        )
+        tops = [item["top"] for item in positions]
+        assert max(tops) - min(tops) <= 1, (width, positions)
+        assert positions[0]["height"] <= 42, positions[0]
+    sign_out(page)
+    assert console_errors == []
+
+
+def test_change_password_page_aligns_with_page_heading(
+    page: Page, live_server: str, console_errors: list[str]
+) -> None:
+    page.set_viewport_size({"width": 1280, "height": 800})
+    use_actor(page, live_server, "admin1")
+    page.goto(f"{live_server}/account/password")
+    offsets = page.evaluate(
+        """() => {
+          const heading = document.querySelector('.text-eyebrow').getBoundingClientRect();
+          const card = document.querySelector('main form.card').getBoundingClientRect();
+          return {headingLeft: heading.left, cardLeft: card.left, cardWidth: card.width};
+        }"""
+    )
+    assert abs(offsets["headingLeft"] - offsets["cardLeft"]) <= 1, offsets
+    assert 360 <= offsets["cardWidth"] <= 780, offsets
+    sign_out(page)
+    assert console_errors == []
+
+
+def test_entries_empty_state_keeps_cta_inside_dashed_panel(
+    page: Page, live_server: str, console_errors: list[str]
+) -> None:
+    page.set_viewport_size({"width": 1280, "height": 800})
+    use_actor(page, live_server, "admin2")
+    page.goto(f"{live_server}/entries")
+    panel = page.locator(".empty-state").first
+    expect(panel).to_be_visible()
+    cta = panel.locator("a[href='/entries/new']")
+    expect(cta).to_be_visible()
+    panel_box = panel.bounding_box()
+    cta_box = cta.bounding_box()
+    assert panel_box and cta_box
+    assert panel_box["y"] <= cta_box["y"] <= panel_box["y"] + panel_box["height"]
+    sign_out(page)
+    assert console_errors == []
+
+
+def test_audit_filter_actions_sit_left_aligned_on_toolbar_row(
+    page: Page, live_server: str, console_errors: list[str]
+) -> None:
+    page.set_viewport_size({"width": 1280, "height": 800})
+    use_actor(page, live_server, "admin1")
+    page.goto(f"{live_server}/audit")
+    metrics = page.evaluate(
+        """() => {
+          const first = document.querySelector("#a-type").getBoundingClientRect();
+          const firstCol = document.querySelector("#a-type").parentElement.getBoundingClientRect();
+          const actions = document.querySelector(".audit-actions").getBoundingClientRect();
+          const button = document.querySelector(".audit-actions .btn").getBoundingClientRect();
+          return {
+            firstLeft: first.left,
+            firstColLeft: firstCol.left,
+            actionsLeft: actions.left,
+            buttonLeft: button.left,
+          };
+        }"""
+    )
+    assert abs(metrics["buttonLeft"] - metrics["firstLeft"]) <= 1, metrics
+    assert abs(metrics["actionsLeft"] - metrics["firstColLeft"]) <= 1, metrics
+    sign_out(page)
+    assert console_errors == []

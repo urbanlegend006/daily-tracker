@@ -73,7 +73,7 @@
       <div class="kpi-icon"><i class="bi bi-clock" aria-hidden="true"></i></div>
       <div>
         <div class="kpi-label">Recorded hours</div>
-        <div class="kpi-value">{{ (p.entry.calc_total_recorded_min if p.entry else 0)|hours }} h</div>
+        <div class="kpi-value kpi-value-unit">{{ (p.entry.calc_total_recorded_min if p.entry else 0)|hours }} h</div>
       </div>
     </div></div></div>
     <div class="col-6 col-xl-3"><div class="card kpi-card kpi-cyan h-100"><div class="card-body d-flex align-items-center gap-3">
@@ -149,7 +149,7 @@
         ('Unaccounted capacity', p.history.unaccounted_min|hours ~ ' h', 'Available capacity not covered by recorded work.', '')
       ] %}
       <div class="col-6 col-xl-2"><div class="card kpi-card {{ tone }} h-100"><div class="card-body">
-        <div class="kpi-label">{{ title }} {{ metric_help(title, help) }}</div><div class="kpi-value">{{ value }}</div>
+        <div class="kpi-label">{{ title }} {{ metric_help(title, help) }}</div><div class="kpi-value kpi-value-unit">{{ value }}</div>
       </div></div></div>
       {% endfor %}
     </div>

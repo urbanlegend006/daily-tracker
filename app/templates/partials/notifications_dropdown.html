@@ -45,7 +45,8 @@
         </span>
         <span class="notification-item-content">
           <span class="notification-item-title">{{ n.title }}</span>
-          {% if n.summary %}<span class="notification-item-summary">{{ n.summary }}</span>{% endif %}
+          {% set shown_summary = notification_summary(n.title, n.summary) %}
+          {% if shown_summary %}<span class="notification-item-summary">{{ shown_summary }}</span>{% endif %}
           <span class="notification-item-meta">{{ n.created_at|datetime }}</span>
         </span>
       </button>

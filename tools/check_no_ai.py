@@ -15,17 +15,70 @@ from dataclasses import dataclass
 from pathlib import Path
 
 PROHIBITED_PACKAGES = (
-    "openai", "anthropic", "google-generativeai", "google-genai", "vertexai", "transformers",
-    "torch", "torchvision", "tensorflow", "tensorflow-cpu", "keras", "scikit-learn", "sklearn",
-    "langchain", "langchain-core", "langchain-community", "llama-index", "llama_index",
-    "llama-cpp-python", "semantic-kernel", "chromadb", "faiss", "faiss-cpu", "faiss-gpu",
-    "sentence-transformers", "huggingface-hub", "huggingface_hub", "pinecone",
-    "pinecone-client", "weaviate-client", "qdrant-client", "pymilvus", "pgvector", "lancedb",
-    "cohere", "mistralai", "groq", "ollama", "litellm", "autogen", "crewai", "haystack-ai",
-    "spacy", "gensim", "xgboost", "lightgbm", "catboost", "onnxruntime", "jax", "fastembed",
-    "instructor", "guidance", "dspy-ai", "tiktoken", "azure-ai-openai",
-    "azure-ai-inference", "@azure/openai", "@anthropic-ai/sdk", "@google/generative-ai",
-    "@huggingface/inference", "@xenova/transformers", "@tensorflow/tfjs", "ml5", "brain.js",
+    "openai",
+    "anthropic",
+    "google-generativeai",
+    "google-genai",
+    "vertexai",
+    "transformers",
+    "torch",
+    "torchvision",
+    "tensorflow",
+    "tensorflow-cpu",
+    "keras",
+    "scikit-learn",
+    "sklearn",
+    "langchain",
+    "langchain-core",
+    "langchain-community",
+    "llama-index",
+    "llama_index",
+    "llama-cpp-python",
+    "semantic-kernel",
+    "chromadb",
+    "faiss",
+    "faiss-cpu",
+    "faiss-gpu",
+    "sentence-transformers",
+    "huggingface-hub",
+    "huggingface_hub",
+    "pinecone",
+    "pinecone-client",
+    "weaviate-client",
+    "qdrant-client",
+    "pymilvus",
+    "pgvector",
+    "lancedb",
+    "cohere",
+    "mistralai",
+    "groq",
+    "ollama",
+    "litellm",
+    "autogen",
+    "crewai",
+    "haystack-ai",
+    "spacy",
+    "gensim",
+    "xgboost",
+    "lightgbm",
+    "catboost",
+    "onnxruntime",
+    "jax",
+    "fastembed",
+    "instructor",
+    "guidance",
+    "dspy-ai",
+    "tiktoken",
+    "azure-ai-openai",
+    "azure-ai-inference",
+    "@azure/openai",
+    "@anthropic-ai/sdk",
+    "@google/generative-ai",
+    "@huggingface/inference",
+    "@xenova/transformers",
+    "@tensorflow/tfjs",
+    "ml5",
+    "brain.js",
 )
 
 PYTHON_IMPORT = re.compile(
@@ -69,23 +122,77 @@ ML_USAGE = re.compile(
     r"\.predict_proba\(|\bSentenceTransformer\(|\bAutoModel\w*\b|\bVectorStore\w*\b)"
 )
 MODEL_FILE_SUFFIXES = (
-    ".onnx", ".pt", ".pth", ".safetensors", ".gguf", ".ggml", ".h5", ".keras", ".ckpt",
-    ".tflite", ".mlmodel", ".pb", ".joblib", ".faiss", ".npy", ".bin",
+    ".onnx",
+    ".pt",
+    ".pth",
+    ".safetensors",
+    ".gguf",
+    ".ggml",
+    ".h5",
+    ".keras",
+    ".ckpt",
+    ".tflite",
+    ".mlmodel",
+    ".pb",
+    ".joblib",
+    ".faiss",
+    ".npy",
+    ".bin",
 )
 SCANNED_SUFFIXES = (
-    ".py", ".js", ".mjs", ".cjs", ".ts", ".html", ".jinja", ".toml", ".ini", ".cfg", ".txt",
-    ".json", ".yaml", ".yml", ".env", ".example", ".ps1", ".sh", ".bat", ".cmd", ".lock",
+    ".py",
+    ".js",
+    ".mjs",
+    ".cjs",
+    ".ts",
+    ".html",
+    ".jinja",
+    ".toml",
+    ".ini",
+    ".cfg",
+    ".txt",
+    ".json",
+    ".yaml",
+    ".yml",
+    ".env",
+    ".example",
+    ".ps1",
+    ".sh",
+    ".bat",
+    ".cmd",
+    ".lock",
 )
-SCANNED_NAMES = ("Dockerfile", "Containerfile", "docker-compose.yml", "compose.yaml",
-                 "Pipfile", "Pipfile.lock", "poetry.lock", "uv.lock", ".env", ".env.example")
-EXCLUDED_DIRS = {".venv", "venv", ".git", "node_modules", "__pycache__", ".mypy_cache",
-                 ".ruff_cache", ".pytest_cache", "backups", "logs", "daily_tracker.egg-info",
-                 "htmlcov", ".playwright"}
+SCANNED_NAMES = (
+    "Dockerfile",
+    "Containerfile",
+    "docker-compose.yml",
+    "compose.yaml",
+    "Pipfile",
+    "Pipfile.lock",
+    "poetry.lock",
+    "uv.lock",
+    ".env",
+    ".env.example",
+)
+EXCLUDED_DIRS = {
+    ".venv",
+    "venv",
+    ".git",
+    "node_modules",
+    "__pycache__",
+    ".mypy_cache",
+    ".ruff_cache",
+    ".pytest_cache",
+    "backups",
+    "logs",
+    "daily_tracker.egg-info",
+    "htmlcov",
+    ".playwright",
+}
 # Narrow allowlist: files that explain or enforce the prohibition.
 ALLOWLIST = {
     "tools/check_no_ai.py",
     "tests/unit/test_exports_settings_ai.py",
-    "docs/Project_Requirements.md",
     "docs/security.md",
     "docs/requirements-analysis.md",
     "docs/future-roadmap.md",
@@ -94,8 +201,10 @@ ALLOWLIST = {
 }
 # Third-party minified bundles are scanned only for network endpoints and key variables.
 VENDOR_PREFIX = "app/static/vendor/"
-REQUIREMENT_FILES = re.compile(r"(requirements[\w.-]*\.txt|pyproject\.toml|package\.json|"
-                               r"[\w.-]*\.lock|Pipfile)$")
+REQUIREMENT_FILES = re.compile(
+    r"(requirements[\w.-]*\.txt|pyproject\.toml|package\.json|"
+    r"[\w.-]*\.lock|Pipfile)$"
+)
 
 
 @dataclass(frozen=True)
@@ -134,8 +243,10 @@ def scan_text(relative: str, text: str) -> list[Finding]:
     def line_of(offset: int) -> int:
         return text.count("\n", 0, offset) + 1
 
-    rules: list[tuple[str, re.Pattern[str]]] = [("llm-endpoint", ENDPOINTS),
-                                                ("ai-key-variable", KEY_VARIABLES)]
+    rules: list[tuple[str, re.Pattern[str]]] = [
+        ("llm-endpoint", ENDPOINTS),
+        ("ai-key-variable", KEY_VARIABLES),
+    ]
     if not vendor:
         rules += [("ai-feature-flag", FEATURE_FLAGS), ("ml-usage", ML_USAGE)]
         if relative.endswith(".py"):

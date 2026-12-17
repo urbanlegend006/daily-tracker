@@ -26,16 +26,17 @@
 <section class="card shadow-sm">
   {% if page.items %}
   <div class="table-responsive"><table class="table table-hover align-middle mb-0">
-    <thead><tr><th scope="col">Summary</th><th scope="col">Project</th><th scope="col">Engineer · date</th><th scope="col" class="num">Affected</th><th scope="col">Review owner</th><th scope="col">Due</th><th scope="col">Status</th></tr></thead>
+    <thead><tr><th scope="col">Summary</th><th scope="col">Project</th><th scope="col">Engineer · date</th><th scope="col" class="num">Affected</th><th scope="col">Review owner</th><th scope="col">Due</th><th scope="col">Status</th><th scope="col">Priority</th></tr></thead>
     <tbody>{% for item in page.items %}{% set late = overdue_at('followup', item.review_status, item.due_at) %}
       <tr class="{{ 'table-danger' if late else '' }}">
         <td><a href="/followups/{{ item.id }}">{{ item.failure_summary|truncate(70) }}</a></td>
         <td>{% if item.project_id in visible_project_ids %}<a href="/projects/{{ item.project_id }}?tab=followups">{{ item.project.code }}</a>{% else %}<span class="text-secondary" title="Project outside your scope">—</span>{% endif %}</td>
         <td>{% if item.daily_entry and item.daily_entry_id in visible_entry_ids %}<a href="/entries/{{ item.daily_entry_id }}">{{ item.daily_entry.user.display_name }} · {{ item.daily_entry.work_date|date }}</a>{% elif item.daily_entry %}<span class="text-secondary" title="Entry outside your scope">{{ item.daily_entry.user.display_name }} · {{ item.daily_entry.work_date|date }}</span>{% else %}<span class="text-secondary">—</span>{% endif %}</td>
         <td class="num">{{ item.affected_tests }}</td>
-        <td>{{ item.review_owner.display_name }}</td>
-        <td>{{ item.due_at|datetime }} {{ overdue_badge(late) }}</td>
-        <td>{{ badge('review_status', item.review_status) }} {{ badge('priority', item.priority) }}</td>
+        <td class="text-nowrap">{{ item.review_owner.display_name }}</td>
+        <td class="text-nowrap">{{ item.due_at|datetime }} {{ overdue_badge(late) }}</td>
+        <td class="text-nowrap">{{ badge('review_status', item.review_status) }}</td>
+        <td class="text-nowrap">{{ badge('priority', item.priority) }}</td>
       </tr>{% endfor %}</tbody>
   </table></div>
   {{ pagination(page, params, '/followups') }}

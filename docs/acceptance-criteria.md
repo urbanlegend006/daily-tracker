@@ -7,7 +7,7 @@ All tests run with `.\.venv\Scripts\python.exe -m pytest`.
 
 | # | Criterion | Verification |
 |---|---|---|
-| D1 | App starts with documented commands | README commands (`app.cli init-db`, `seed`, `create-admin`, Uvicorn); `/health`; browser tests start Uvicorn (`tests/e2e/test_browser.py`) |
+| D1 | App starts with documented commands | README commands (`app.cli init-db`, `seed`, `create-admin`, Uvicorn); `/health`; browser tests start Uvicorn (`tests/e2e/test_browser_*.py`) |
 | D2 | `data.db` created via migrations | `test_platform.py::test_migrations_create_complete_schema_on_clean_database` (also asserts no model drift); all tests use a migrated template DB |
 | D3 | FK enforcement active | same test (`foreign_keys_enabled`), `test_database_constraints_are_enforced` |
 | D4 | Dependencies free/OSS | [open-source-dependencies.md](./open-source-dependencies.md), [THIRD_PARTY_NOTICES.md](../THIRD_PARTY_NOTICES.md) |

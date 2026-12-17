@@ -1,7 +1,7 @@
 # Phase 0 — Requirement Analysis
 
-Source: `Project_Requirements.md` (master development prompt, 44 sections).
-Status: **Design baseline v1 — awaiting stakeholder review before Phase 2 implementation.**
+Source: Derived from the original 44-section project specification prompt.
+Status: **Implemented design baseline — updated to match the current codebase.**
 
 Related design documents: see [index.md](./index.md).
 
@@ -77,7 +77,7 @@ summaries, CSV exports, audit, settings, seed data, backups, documentation, auto
 | Automation Lead | Reviews entries, owns follow-up reviews, maintains progress/health/RAID for assigned projects. |
 | Automation Manager | Team-wide visibility, dashboards, capacity management, project health review; can update progress and health but cannot override them. |
 | Admin | One account (`admin`); activates registrations, assigns roles, issues temporary passwords, unlocks accounts; system configuration, teams, lookups, settings, unlock, archive and progress/health overrides. |
-| System (scheduled jobs) | Daily health recalculation; database backups are scheduled externally with Windows Task Scheduler (SD-8). Deterministic, no AI. |
+| System (scheduled jobs) | Built-in daily scheduler (~02:00 local time: SQLite backup, read-notification pruning > 90 days, active project health reassessment); optional Windows Task Scheduler (`app.cli backup`) (SD-8). Deterministic, no AI. |
 
 ## 6. Functional requirements (traceable IDs)
 
@@ -123,7 +123,7 @@ summaries, CSV exports, audit, settings, seed data, backups, documentation, auto
 | NFR-05 | p95 page response < 1 s for typical team queries on 3 years of data (12 users); designed for 500 users with indexes + pagination. |
 | NFR-06 | Integrity via DB constraints + application validation; FK enforcement on every connection. |
 | NFR-07 | UTC storage of timestamps; display in configurable TZ (default Asia/Kolkata). |
-| NFR-08 | ≥ 80 % coverage for calculation, service, validation and permission modules. |
+| NFR-08 | ≥ 80 % initial target; current `scripts/test.ps1` gate enforces 100 % coverage across `app`. |
 | NFR-09 | Ruff clean and mypy (strict where practical) clean. |
 | NFR-10 | No stack traces to users in production mode; structured logs without sensitive data. |
 | NFR-11 | Portable data-access layer (PostgreSQL migration path). |
@@ -155,7 +155,7 @@ summaries, CSV exports, audit, settings, seed data, backups, documentation, auto
 | Registration with someone else's email | Wrong attribution | Admin activation of every registration; audit with client IP + correlation ID; self-review blocked. |
 | Network access to data | Data disclosure on network | Sign-in required; store only non-confidential operational data (no PII beyond names, no GxP/patient data); client network allowlist; IT approval recommended. |
 | Plain HTTP on the network | Password and cookie sniffing | Accepted for development: development-only passwords, never the Pfizer network password; HTTPS and Azure AD in production. |
-| SQLite write concurrency | `database is locked` under bursts | WAL mode, `busy_timeout` 5 s, short transactions; scale target 12 users is far below limits; PostgreSQL path documented. |
+| SQLite write concurrency | `database is locked` under bursts | WAL mode, `busy_timeout` 20 s, audit-log retry backoff, short transactions; scale target 12 users is far below limits; PostgreSQL path documented. |
 | OneDrive sync corrupting SQLite | Data loss | Code and DB in the installation folder (not synced); backups folder configurable. |
 | Host machine off/asleep | App unavailable | Documented; run script; future: dedicated host. |
 | Corporate proxy blocks Playwright browser download | Browser tests cannot run | Use installed Edge (`channel="msedge"`). |

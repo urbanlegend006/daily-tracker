@@ -107,8 +107,9 @@ Controls inside pages follow the same rule: buttons for actions the actor cannot
 
 There is one Admin account, `admin`. In production (`python -m app.cli create-admin`), it has no default
 password: the command prints a random one-time password that must be changed at the first sign-in, and production mode
-refuses to start until it has been changed. In development (`APP_ENV=development`), `seed-dev-admin` / `init-db`
-creates `admin` / `admin` without forcing a password change. `reset-admin-password` and `unlock-user admin` recover
+refuses to start until it has been changed. In development (`APP_ENV=development`), `seed-dev-admin` creates
+`admin` / `admin` and requires a password change at first sign-in (`seed-demo` seeds `Demo-Pass-123` accounts without
+requiring a change). `reset-admin-password` and `unlock-user admin` recover
 the account on the host. Azure AD may replace local sign-in in a future release.
 
 ## 5. Tests

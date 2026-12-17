@@ -205,6 +205,9 @@ def defaults() -> dict[str, Any]:
     return values
 
 
+DEFAULT_REPORTABLE_STATUSES: tuple[str, ...] = ("submitted", "reviewed", "locked")
+
+
 def load(session: Session) -> RuntimeSettings:
     cached = session.info.get("_app_settings")
     if isinstance(cached, RuntimeSettings):
@@ -216,6 +219,13 @@ def load(session: Session) -> RuntimeSettings:
     result = RuntimeSettings(values)
     session.info["_app_settings"] = result
     return result
+
+
+def reportable_statuses(session: Session) -> tuple[str, ...]:
+    """Return configured reportable entry statuses from session-cached settings."""
+    configured = getattr(load(session), "reportable_entry_statuses", None)
+    values = configured or DEFAULT_REPORTABLE_STATUSES
+    return tuple(str(value) for value in values)
 
 
 def coerce(key: str, raw: str) -> Any:

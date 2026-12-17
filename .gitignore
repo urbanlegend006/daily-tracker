@@ -10,6 +10,7 @@ UI_Improvment_Prompt.md
 
 # Virtual environments
 .venv/
+.venv-stale-*/
 venv/
 env/
 # Environment / secrets
@@ -20,6 +21,7 @@ MySQL_Details.txt
 
 # Databases
 *.db
+*.db-journal
 *.db-shm
 *.db-wal
 *.sqlite
@@ -33,12 +35,17 @@ logs/
 
 # Test / type / lint caches
 .pytest_cache/
+.pytest-*/
 .mypy_cache/
 .ruff_cache/
 .hypothesis/
 .coverage
 .coverage.*
+coverage.xml
 htmlcov/
+.playwright/
+test-results/
+playwright-report/
 
 # Packaging
 build/

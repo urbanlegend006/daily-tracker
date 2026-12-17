@@ -9,7 +9,7 @@ flowchart TB
   end
   subgraph Host["Host machine — one Uvicorn worker"]
     AUTH["Sign-in<br/>app/auth (email + Argon2id password;<br/>replaceable by Azure AD)"]
-    MW["Middleware<br/>request id · body-size limit · client allowlist · security headers ·<br/>signed session cookie · error handlers"]
+    MW["Middleware<br/>gzip · request id · body-size limit · client allowlist · security headers ·<br/>signed session cookie · error handlers"]
     PR["Page & HTMX routes<br/>app/routes"]
     API["JSON API /api/v1<br/>app/api"]
     PERM["Access policy<br/>app/permissions"]
@@ -20,7 +20,7 @@ flowchart TB
   end
   DB[("SQLite 3 (WAL)<br/>data.db")]
   BK[("backups/*.db<br/>online snapshots")]
-  CLI["python -m app.cli<br/>init-db · seed · create-admin · backup · restore · prune-activity · reset-dev"]
+  CLI["python -m app.cli<br/>init-db · seed · create-admin · seed-demo · backup · restore · prune-activity · reset-dev"]
 
   UI -- "HTTP (corporate network)" --> MW --> PR & API
   PR --> AUTH --> ORM
@@ -59,9 +59,13 @@ constraints**. Query helpers live in the service that owns the use case (`search
 
 1. Uvicorn serves HTTP directly, bound to `127.0.0.1` or the host's corporate address, with `--no-proxy-headers` so
    the recorded client address is the real one.
-2. `request_controls` middleware assigns `X-Request-ID`, marks unsafe methods as write requests (`BEGIN IMMEDIATE` in
-   SQLite), runs daily activity-log retention, enforces `MAX_REQUEST_BYTES` (413) and the
-   optional client network allowlist, and adds security headers (CSP `default-src 'self'`, no inline script or style).
+2. `GZipMiddleware(minimum_size=1024)` compresses larger responses, and `request_controls` middleware fast-paths
+   `/static/*` requests (adding `Cache-Control: public, max-age=86400` on versioned `?v=` assets); for all other
+   requests it assigns `X-Request-ID`, marks unsafe methods as write requests (`BEGIN IMMEDIATE` in SQLite), runs daily
+   activity-log retention, logs writes/errors (`>= 400`)/slow requests (`>= 1000 ms`) to `request_logs` (with a
+   3-attempt retry on transient SQLite locks), enforces `MAX_REQUEST_BYTES` (413) and the optional client network
+   allowlist, and adds security headers (`CSP` `default-src 'self'`, `script-src 'self'`,
+   `style-src 'self' 'unsafe-inline'` for chart tooltips).
 3. `SessionMiddleware` (signed, HTTP-only, SameSite=Lax cookie, 12 h) carries `user_id`, `session_version` and
    `csrf_token`.
 4. `page_context` loads the signed-in user, ends the session if the account is no longer active or its
@@ -79,8 +83,7 @@ constraints**. Query helpers live in the service that owns the use case (`search
 
 ## 4. Data access and transactions
 
-- `app/database.py`: SQLite enables foreign keys, WAL, and a 5-second busy timeout. `/health` verifies connectivity, foreign-key enforcement,
-  and the Alembic revision.
+- `app/database.py`: SQLite enables foreign keys, WAL, and a 20-second busy timeout (`PRAGMA busy_timeout=20000`). `/health` caches the Alembic head revision (`@lru_cache`) and verifies connectivity, foreign-key enforcement, and migration currency, returning `{"status": "ok"}`.
 - `id_floors` allocator: primary keys are never reused after a row is deleted or a backup is restored.
 - One `Session` per request; multi-table writes (entry + work + metrics + blockers) commit together.
 - Optimistic concurrency: business tables have `version`; edit forms submit it; a mismatch raises
@@ -102,15 +105,16 @@ daily-tracker/
 │  ├─ main.py           # FastAPI app, middleware, exception handlers, routers, /health
 │  ├─ config.py         # pydantic-settings (environment / .env)
 │  ├─ database.py       # SQLite engine, WAL/FK pragmas, and sessions
-│  ├─ cli.py            # init-db, seed, create-admin, create-user, unlock-user, backup, restore,
-│  │                    # prune-activity, remove-sample-data, seed-dev-admin, seed-dev-data, reset-dev
+│  ├─ cli.py            # init-db, server-bind, seed, create-admin, create-user, unlock-user, backup,
+│  │                    # import-legacy-audit, restore, prune-activity, remove-sample-data, seed-dev-admin,
+│  │                    # seed-dev-data, seed-demo, reset-dev
 │  ├─ auth/             # service.py (canonical sign-in), passwords.py, accounts.py (compatibility shim)
 │  ├─ api/v1.py         # JSON API
 │  ├─ routes/           # common.py, auth, comments, dashboard, entries, followups, leaves,
 │  │                    # notifications, projects, raid, search, admin
 │  ├─ schemas/          # entries, projects, raid, api, common
 │  ├─ services/         # daily_entries, entry_transitions, followups, projects, progress, health, raid,
-│  │                    # search, exports, dashboard, project_report, project_capacity, project_requests,
+│  │                    # search, exports, dashboard, dashboard_charts, project_report, project_capacity, project_requests,
 │  │                    # project_templates, project_visibility, comments_history, leaves, notifications,
 │  │                    # admin, app_settings, lookups, audit, legacy_audit, retention, demo_seed, dev_data, seed
 │  ├─ calculations/     # capacity, rates, progress (incl. health rules), risk, overdue, summaries
@@ -118,7 +122,7 @@ daily-tracker/
 │  ├─ domain/           # choices.py, errors.py
 │  ├─ models/           # identity, id_allocation, leave, lookups, projects, daily, metrics, governance, system
 │  ├─ utils/            # timeutil.py, formatting.py
-│  ├─ templates/        # base, _macros, pages, partials/, admin/
+│  ├─ templates/        # base, _macros, _project_forms, top-level page templates, partials/, admin/
 │  └─ static/           # css/app.css, js/{app,activity-search,charts,dashboard,entry-form,project-form,
 │                       # project-progress,reports,theme-init}.js, vendor/
 ├─ alembic/             # env.py, versions/
@@ -145,8 +149,7 @@ daily-tracker/
   unsaved-change warning, duplicate-submit guard and CSRF header for HTMX.
 - `charts.js` renders ECharts (SVG, color-blind-safe palette with decal patterns) from aggregated JSON; every chart
   has a title, axis labels, legend, tooltips, empty state and a text summary (`<figcaption>`).
-- Strict CSP: `script-src 'self'; style-src 'self'` — no inline scripts, styles or event handlers. Browser tests assert
-  there are no console errors.
+- Strict CSP: `script-src 'self'; style-src 'self' 'unsafe-inline'` — no inline scripts or inline event handlers (inline styles are allowed for bundled chart tooltips). Browser tests assert there are no console errors.
 
 ## 8. Validation and error-handling strategy
 

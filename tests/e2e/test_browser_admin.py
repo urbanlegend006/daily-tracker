@@ -235,10 +235,10 @@ def test_admin_role_requests_roles_and_lookups_ui(
     page.goto(f"{live_server}/admin/lookups")
     expect(page).to_have_url(f"{live_server}/admin/lookups/activity-types")
     page.goto(f"{live_server}/admin/lookups/activity-types")
-    item = page.locator("li.list-group-item").first
+    item = page.locator("tr[data-lookup-item]").first
     item.locator("input[name='label']").fill("Documentation reviewed")
     item.locator("button:has-text('Save')").click()
-    expect(page.locator("li.list-group-item").first.locator("input[name='label']")).to_have_value(
+    expect(page.locator("tr[data-lookup-item]").first.locator("input[name='label']")).to_have_value(
         "Documentation reviewed"
     )
     sign_out(page)
@@ -616,7 +616,129 @@ def test_section11_settings_and_lookup_copy_are_human_readable(
     page.goto(f"{live_server}/admin/lookups")
     expect(page).to_have_url(f"{live_server}/admin/lookups/activity-types")
     page.goto(f"{live_server}/admin/lookups/activity-types")
-    expect(page.locator("main label[for^='l-']").first).to_have_text("Label")
-    expect(page.locator("main label[for^='o-']").first).to_have_text("Order")
+    expect(page.locator("main label[for^='l-']").first).to_contain_text("Label for")
+    expect(page.locator("main label[for^='o-']").first).to_contain_text("Order for")
+    expect(page.locator(".lookup-table thead")).to_contain_text("Code")
+    expect(page.locator(".lookup-table thead")).to_contain_text("Label")
+    expect(page.locator(".lookup-table thead")).to_contain_text("Active")
+    sign_out(page)
+    assert console_errors == []
+
+
+def test_lookup_table_columns_align_across_rows(
+    page: Page, live_server: str, console_errors: list[str]
+) -> None:
+    page.set_viewport_size({"width": 1280, "height": 800})
+    use_actor(page, live_server, "admin1")
+    page.goto(f"{live_server}/admin/lookups/activity-types")
+    expect(page.locator(".lookup-table thead")).to_be_visible()
+    headers = [text.strip() for text in page.locator(".lookup-table thead th").all_text_contents()]
+    assert headers[:5] == ["Code", "Label", "Order", "Testing", "Active"], headers
+    rows = page.locator("tr[data-lookup-item]")
+    assert rows.count() >= 2
+    first = page.evaluate(
+        """() => {
+          const rows = [...document.querySelectorAll('tr[data-lookup-item]')].slice(0, 2);
+          return rows.map((row) => {
+            const labelRect = row.querySelector("input[name='label']").getBoundingClientRect();
+            const orderRect = row.querySelector("input[name='sort_order']").getBoundingClientRect();
+            const saveRect = row.querySelector("button[type='submit']").getBoundingClientRect();
+            const codeRect = row.querySelector("code").getBoundingClientRect();
+            return {
+              labelLeft: labelRect.left,
+              labelWidth: labelRect.width,
+              orderLeft: orderRect.left,
+              orderWidth: orderRect.width,
+              saveRight: saveRect.right,
+              codeWidth: codeRect.width,
+            };
+          });
+        }"""
+    )
+    assert first[0]["labelWidth"] >= 180, first
+    assert first[0]["orderWidth"] <= 110, first
+    assert abs(first[0]["labelLeft"] - first[1]["labelLeft"]) <= 1, first
+    assert abs(first[0]["orderLeft"] - first[1]["orderLeft"]) <= 1, first
+    assert abs(first[0]["saveRight"] - first[1]["saveRight"]) <= 1, first
+    sign_out(page)
+    assert console_errors == []
+
+
+def test_followups_table_shows_status_and_priority_in_separate_columns(
+    page: Page, live_server: str, console_errors: list[str]
+) -> None:
+    page.set_viewport_size({"width": 1280, "height": 800})
+    use_actor(page, live_server, "admin1")
+    page.goto(f"{live_server}/followups")
+    header = page.locator("thead tr").first
+    expect(header).to_contain_text("Review owner")
+    expect(header).to_contain_text("Due")
+    expect(header).to_contain_text("Status")
+    expect(header).to_contain_text("Priority")
+    row = page.locator("tbody tr").first
+    expect(row).to_be_visible()
+    cells = row.locator("td")
+    assert cells.count() == 8
+    expect(cells.nth(6).locator(".status-badge")).to_have_count(1)
+    expect(cells.nth(7).locator(".status-badge")).to_have_count(1)
+    due_box = cells.nth(5).bounding_box()
+    assert due_box and due_box["width"] >= 90, due_box
+    sign_out(page)
+    assert console_errors == []
+
+
+def test_notifications_do_not_repeat_title_text_as_summary(
+    page: Page, live_server: str, live_database: Path, console_errors: list[str]
+) -> None:
+    with sqlite3.connect(live_database) as connection:
+        admin_id = connection.execute("SELECT id FROM users WHERE username = 'admin1'").fetchone()[
+            0
+        ]
+        connection.execute(
+            "INSERT INTO notifications (recipient_user_id, actor_user_id, category, entity_type,"
+            " entity_id, title, summary, link_url, is_read, created_at)"
+            " VALUES (?, NULL, 'raid', 'blocker', 1, ?, ?, '/raid', 0, CURRENT_TIMESTAMP)",
+            (
+                admin_id,
+                "Admin logged blocker: MES-DEDUPE staging credentials pending",
+                "MES-DEDUPE staging credentials pending",
+            ),
+        )
+        connection.commit()
+    use_actor(page, live_server, "admin1")
+    page.goto(f"{live_server}/notifications")
+    row = page.locator(".list-group-item", has_text="MES-DEDUPE staging credentials pending")
+    expect(row).to_have_count(1)
+    assert row.inner_text().count("MES-DEDUPE staging credentials pending") == 1
+    expect(row.locator(".notification-row-summary")).to_have_count(0)
+
+    page.goto(f"{live_server}/")
+    page.click("#notification-bell-btn")
+    page.wait_for_selector(".notification-menu-list", timeout=5000)
+    item = page.locator(".notification-item", has_text="MES-DEDUPE staging credentials pending")
+    expect(item).to_have_count(1)
+    assert item.inner_text().count("MES-DEDUPE staging credentials pending") == 1
+    expect(item.locator(".notification-item-summary")).to_have_count(0)
+    sign_out(page)
+    assert console_errors == []
+
+
+def test_backups_restore_command_is_a_code_block_with_copy_button(
+    page: Page, live_server: str, console_errors: list[str]
+) -> None:
+    page.set_viewport_size({"width": 1280, "height": 800})
+    use_actor(page, live_server, "admin1")
+    page.goto(f"{live_server}/admin/backups")
+    command = page.locator("#backup-restore-command")
+    expect(command).to_be_visible()
+    expect(command).to_have_text("python -m app.cli restore <file> --yes")
+    copy_button = page.locator("[data-copy-target='#backup-restore-command']")
+    expect(copy_button).to_be_visible()
+    page.context.grant_permissions(["clipboard-read", "clipboard-write"])
+    copy_button.click()
+    expect(copy_button.locator("[data-copy-label]")).to_have_text("Copied")
+    assert (
+        page.evaluate("navigator.clipboard.readText()") == "python -m app.cli restore <file> --yes"
+    )
     sign_out(page)
     assert console_errors == []

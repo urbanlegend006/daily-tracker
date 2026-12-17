@@ -19,8 +19,8 @@
       <div class="card-header bg-white"><h2 class="h5 mb-0">Add leave plan</h2></div>
       <form class="card-body row g-3" method="post" action="/leaves" novalidate>
         <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-        {{ input('start_date', 'Start date', form, field_errors, type='date', required=true, col='col-sm-6') }}
-        {{ input('end_date', 'End date', form, field_errors, type='date', required=true, col='col-sm-6') }}
+        {{ input('start_date', 'Start date', form, field_errors, type='date', required=true, col='col-12') }}
+        {{ input('end_date', 'End date', form, field_errors, type='date', required=true, col='col-12') }}
         {{ select('leave_type', 'Leave type', leave_types, form, field_errors, required=true, blank=None, col='col-12') }}
         {{ select('day_portion', 'Day portion', leave_portions, form, field_errors, required=true, blank=None, col='col-12') }}
         {{ input('notes', 'Notes (optional)', form, field_errors, type='textarea', col='col-12', attrs='maxlength="500"') }}

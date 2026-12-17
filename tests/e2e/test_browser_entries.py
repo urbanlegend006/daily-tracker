@@ -304,6 +304,24 @@ def test_admin_user_creation_capacity_entry_return_feedback_and_lock_flow(
     page.fill("#f-password", new_pw)
     page.click("button:has-text('Sign in')")
     page.goto(entry_url)
+    copy_alignment = page.evaluate(
+        """() => {
+          const labelEl = document.querySelector('.entry-copy-form .form-label');
+          const inputEl = document.getElementById('copy-to');
+          if (!labelEl || !inputEl) return null;
+          const label = labelEl.getBoundingClientRect();
+          const input = inputEl.getBoundingClientRect();
+          return {
+            labelCentre: label.top + label.height / 2,
+            inputCentre: input.top + input.height / 2,
+            labelRight: label.right,
+            inputLeft: input.left,
+          };
+        }"""
+    )
+    assert copy_alignment is not None
+    assert abs(copy_alignment["labelCentre"] - copy_alignment["inputCentre"]) <= 3, copy_alignment
+    assert copy_alignment["labelRight"] <= copy_alignment["inputLeft"] + 1, copy_alignment
     page.fill("#copy-to", "2026-11-27")
     page.click("button:has-text('Copy to new draft')")
     expect(page.locator("h1")).to_contain_text("Edit daily entry")
@@ -431,20 +449,20 @@ def test_entry_source_lookup_toggles_and_confirmed_work_ui(
     page.goto(f"{live_server}/admin/lookups")
     expect(page).to_have_url(f"{live_server}/admin/lookups/activity-types")
     page.goto(f"{live_server}/admin/lookups/activity-types")
-    order_input = page.locator("li.list-group-item").first.locator("input[name='sort_order']")
+    order_input = page.locator("tr[data-lookup-item]").first.locator("input[name='sort_order']")
     field_id = order_input.get_attribute("id")
     order_input.fill("5")
-    page.locator("li.list-group-item").first.locator("button:has-text('Save')").click()
+    page.locator("tr[data-lookup-item]").first.locator("button:has-text('Save')").click()
     expect(page.locator(f"#{field_id}")).to_have_value("5")
 
     # is_testing / is_active on the same item, then restore active.
-    item = page.locator(f"#{field_id}").locator("xpath=ancestor::li[1]")
+    item = page.locator(f"#{field_id}").locator("xpath=ancestor::tr[1]")
     if item.locator("input[name='is_testing']").count():
         item.locator("input[name='is_testing']").check()
     item.locator("input[name='is_active']").uncheck()
     item.locator("button:has-text('Save')").click()
     expect(page.locator(f"#{field_id}")).to_be_visible()
-    item = page.locator(f"#{field_id}").locator("xpath=ancestor::li[1]")
+    item = page.locator(f"#{field_id}").locator("xpath=ancestor::tr[1]")
     item.locator("input[name='is_active']").check()
     item.locator("button:has-text('Save')").click()
     expect(page.locator(f"#{field_id}")).to_be_visible()

@@ -38,6 +38,14 @@ from app.models import (
 )
 from app.permissions.policy import Access
 from app.services import app_settings
+from app.services.dashboard_charts import (
+    _automation_velocity_chart,
+    _bucket_dates,
+    _bucket_label,
+    _bucket_start,
+    _progress_trend_chart,
+    _test_totals,
+)
 from app.services.progress import REPORTABLE_STATUSES
 from app.utils.timeutil import local_now, local_today, utc_now
 
@@ -230,144 +238,6 @@ class PersonalFilters:
         return cls(start=start, end=end, period=period)
 
 
-def _bucket_start(day: date, *, daily: bool) -> date:
-    return day if daily else day - timedelta(days=day.weekday())
-
-
-def _bucket_dates(start: date, end: date, *, daily: bool) -> list[date]:
-    first = _bucket_start(start, daily=daily)
-    last = _bucket_start(end, daily=daily)
-    step = timedelta(days=1 if daily else 7)
-    values: list[date] = []
-    current = first
-    while current <= last:
-        values.append(current)
-        current += step
-    return values
-
-
-def _bucket_label(day: date, *, daily: bool) -> str:
-    return day.strftime("%d %b") if daily else f"Week of {day:%d %b}"
-
-
-def _test_totals(session: Session, conditions: list[Any]) -> dict[str, int]:
-    row = session.execute(
-        select(
-            func.coalesce(func.sum(TestMetricEntry.executed), 0),
-            func.coalesce(func.sum(TestMetricEntry.passed), 0),
-            func.coalesce(func.sum(TestMetricEntry.failed), 0),
-            func.coalesce(func.sum(TestMetricEntry.blocked), 0),
-            func.coalesce(func.sum(TestMetricEntry.skipped), 0),
-        )
-        .join(ProjectWorkEntry, ProjectWorkEntry.id == TestMetricEntry.work_entry_id)
-        .join(DailyEntry, DailyEntry.id == ProjectWorkEntry.daily_entry_id)
-        .join(Project, Project.id == ProjectWorkEntry.project_id)
-        .where(*conditions)
-    ).one()
-    executed, passed, failed, blocked, skipped = (int(value) for value in row)
-    return {
-        "executed": executed,
-        "passed": passed,
-        "failed": failed,
-        "blocked": blocked,
-        "skipped": skipped,
-    }
-
-
-def _progress_trend_chart(
-    session: Session, project_ids: list[int], start: date, end: date
-) -> dict[str, Any]:
-    """Build a time-series chart of planned vs actual project progress (%) over snapshot dates."""
-    if not project_ids:
-        return {
-            "type": "line",
-            "title": "Project progress trend (%)",
-            "x_label": "Snapshot date",
-            "y_label": "Progress %",
-            "categories": [],
-            "series": [],
-        }
-    rows = session.scalars(
-        select(ProjectProgressSnapshot)
-        .where(
-            ProjectProgressSnapshot.project_id.in_(project_ids),
-            ProjectProgressSnapshot.snapshot_date >= start,
-            ProjectProgressSnapshot.snapshot_date <= end,
-        )
-        .order_by(ProjectProgressSnapshot.snapshot_date.asc(), ProjectProgressSnapshot.id.asc())
-    ).all()
-    by_date: dict[date, list[ProjectProgressSnapshot]] = defaultdict(list)
-    for snap in rows:
-        by_date[snap.snapshot_date].append(snap)
-    dates = sorted(by_date)
-    planned_series: list[float | None] = []
-    actual_series: list[float | None] = []
-    for day in dates:
-        snaps = by_date[day]
-        planned_vals = [s.planned_bp / 100 for s in snaps if s.planned_bp is not None]
-        actual_vals = [
-            val / 100
-            for s in snaps
-            if (val := (s.approved_bp if s.approved_bp is not None else s.calculated_bp))
-            is not None
-        ]
-        planned_series.append(
-            round(sum(planned_vals) / len(planned_vals), 1) if planned_vals else None
-        )
-        actual_series.append(round(sum(actual_vals) / len(actual_vals), 1) if actual_vals else None)
-    return {
-        "type": "line",
-        "title": "Project progress trend (%)",
-        "x_label": "Snapshot date",
-        "y_label": "Progress %",
-        "categories": [day.strftime("%d %b") for day in dates],
-        "series": [
-            {"name": "Planned %", "data": planned_series},
-            {"name": "Actual %", "data": actual_series},
-        ],
-    }
-
-
-def _automation_velocity_chart(
-    entries: list[DailyEntry],
-    start: date,
-    end: date,
-    *,
-    project_id: int | None = None,
-) -> dict[str, Any]:
-    """Build a period chart of automated test execution and script creation/updates."""
-    daily = (end - start).days < 31
-    bucket_dates = _bucket_dates(start, end, daily=daily)
-    bucket_index = {day: idx for idx, day in enumerate(bucket_dates)}
-    executed_auto = [0] * len(bucket_dates)
-    scripts_created = [0] * len(bucket_dates)
-    scripts_updated = [0] * len(bucket_dates)
-    for entry in entries:
-        idx = bucket_index.get(_bucket_start(entry.work_date, daily=daily))
-        if idx is None:
-            continue
-        for work in entry.works:
-            if project_id is not None and work.project_id != project_id:
-                continue
-            for metric in work.metrics:
-                if metric.execution_type in ("automated", "mixed"):
-                    executed_auto[idx] += metric.scripts_executed or metric.executed
-                scripts_created[idx] += metric.scripts_created
-                scripts_updated[idx] += metric.scripts_updated
-    return {
-        "type": "bar",
-        "title": "Automation execution velocity",
-        "x_label": "Date",
-        "y_label": "Count",
-        "categories": [_bucket_label(day, daily=daily) for day in bucket_dates],
-        "series": [
-            {"name": "Automated executed", "data": executed_auto},
-            {"name": "Scripts created", "data": scripts_created},
-            {"name": "Scripts updated", "data": scripts_updated},
-        ],
-    }
-
-
 def personal(
     session: Session,
     access: Access,
@@ -435,7 +305,11 @@ def personal(
         ).all()
     )
     window_start = today - timedelta(days=7)
-    reminder_holidays = _non_working_dates(session, window_start, today - timedelta(days=1))
+    history_start = max(filters.start, actor.created_at.date())
+    holiday_start = min(window_start, filters.start)
+    holiday_end = max(today - timedelta(days=1), filters.end)
+    all_holidays = _non_working_dates(session, holiday_start, holiday_end)
+    reminder_holidays = {d for d in all_holidays if window_start <= d < today}
     expected = working_days(
         window_start,
         today - timedelta(days=1),
@@ -457,8 +331,7 @@ def personal(
     missing = [
         day for day in expected if day not in recorded_dates and (actor.id, day) not in leave_pairs
     ]
-    history_start = max(filters.start, actor.created_at.date())
-    holidays = _non_working_dates(session, filters.start, filters.end)
+    holidays = {d for d in all_holidays if filters.start <= d <= filters.end}
     expected_period_days = (
         working_days(history_start, filters.end, settings.working_weekdays, holidays)
         if history_start <= filters.end
@@ -505,21 +378,6 @@ def personal(
         recorded_by_bucket[index] += item.calc_total_recorded_min
         productive_by_bucket[index] += item.calc_productive_min
         available_by_bucket[index] += item.calc_available_min
-    allocation_rows = session.execute(
-        select(Project.code, func.sum(ProjectWorkEntry.hours_min))
-        .join(ProjectWorkEntry, ProjectWorkEntry.project_id == Project.id)
-        .join(DailyEntry, DailyEntry.id == ProjectWorkEntry.daily_entry_id)
-        .where(*history_conditions, project_scope)
-        .group_by(Project.code)
-        .order_by(func.sum(ProjectWorkEntry.hours_min).desc(), Project.code)
-    ).all()
-    visible_project_min = sum(int(minutes or 0) for _code, minutes in allocation_rows)
-    top_allocation = [(code, int(minutes or 0)) for code, minutes in allocation_rows[:9]]
-    other_allocation = sum(int(minutes or 0) for _code, minutes in allocation_rows[9:])
-    if other_allocation:
-        top_allocation.append(("Other projects", other_allocation))
-    project_codes = [code for code, _minutes in top_allocation]
-    by_project: dict[tuple[date, str], int] = defaultdict(int)
     effort_rows = session.execute(
         select(DailyEntry.work_date, Project.code, func.sum(ProjectWorkEntry.hours_min))
         .join(ProjectWorkEntry, ProjectWorkEntry.daily_entry_id == DailyEntry.id)
@@ -527,6 +385,17 @@ def personal(
         .where(*history_conditions, project_scope)
         .group_by(DailyEntry.work_date, Project.code)
     ).all()
+    totals_by_code: dict[str, int] = defaultdict(int)
+    for _work_date, code, minutes in effort_rows:
+        totals_by_code[code] += int(minutes or 0)
+    allocation_rows = sorted(totals_by_code.items(), key=lambda pair: (-pair[1], pair[0]))
+    visible_project_min = sum(minutes for _code, minutes in allocation_rows)
+    top_allocation = list(allocation_rows[:9])
+    other_allocation = sum(minutes for _code, minutes in allocation_rows[9:])
+    if other_allocation:
+        top_allocation.append(("Other projects", other_allocation))
+    project_codes = [code for code, _minutes in top_allocation]
+    by_project: dict[tuple[date, str], int] = defaultdict(int)
     for work_date, code, minutes in effort_rows:
         bucket = _bucket_start(work_date, daily=bucket_daily)
         key = code if code in project_codes else "Other projects"

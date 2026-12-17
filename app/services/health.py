@@ -26,7 +26,7 @@ from app.models import (
 )
 from app.services import app_settings
 from app.services.audit import record
-from app.services.progress import REPORTABLE_STATUSES, latest_snapshot
+from app.services.progress import latest_snapshot
 from app.utils.timeutil import local_today
 
 RULE_VERSION = "health-v1"
@@ -60,7 +60,7 @@ def health_inputs(session: Session, project: Project, as_of: date) -> dict[str, 
         .join(DailyEntry, DailyEntry.id == ProjectWorkEntry.daily_entry_id)
         .where(
             ProjectWorkEntry.project_id == project.id,
-            DailyEntry.status.in_(REPORTABLE_STATUSES),
+            DailyEntry.status.in_(app_settings.reportable_statuses(session)),
             DailyEntry.archived_at.is_(None),
             DailyEntry.work_date > window_start,
             DailyEntry.work_date <= as_of,

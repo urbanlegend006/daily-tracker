@@ -540,10 +540,12 @@ summary:focus-visible,
 .sidebar-nav {
   flex: 1 1 auto;
   min-height: 0;
+  padding: 0.5rem;
   overflow-y: auto;
 }
 
 .sidebar-user {
+  position: relative;
   margin-top: auto;
   border-top: 1px solid var(--dt-border-default);
   padding: 0.5rem;
@@ -586,17 +588,21 @@ summary:focus-visible,
 }
 
 .sidebar-user-menu {
-  max-height: 0;
-  overflow: hidden;
-  opacity: 0;
-  transition: max-height 200ms ease, opacity 160ms ease;
+  position: absolute;
+  right: 0.5rem;
+  bottom: calc(100% + 0.25rem);
+  left: 0.5rem;
+  z-index: 1030;
+  display: none;
+  padding: 0.35rem;
+  background: var(--dt-bg-card);
+  border: 1px solid var(--dt-border-default);
+  border-radius: var(--dt-radius-md);
+  box-shadow: 0 0.5rem 1.25rem rgb(0 0 0 / 0.28);
 }
 
-.sidebar-user:hover .sidebar-user-menu,
-.sidebar-user:focus-within .sidebar-user-menu,
 .sidebar-user.open .sidebar-user-menu {
-  max-height: 8rem;
-  opacity: 1;
+  display: block;
 }
 
 .sidebar-user-action {
@@ -633,6 +639,11 @@ summary:focus-visible,
     height: auto;
     overflow-y: auto;
     z-index: 1020;
+  }
+
+  .sidebar-nav {
+    scrollbar-width: thin;
+    scrollbar-color: var(--dt-border-strong) transparent;
   }
 }
 
@@ -2247,7 +2258,16 @@ input[type="time"].is-invalid {
 
 /* Entry detail and entry form action alignment */
 .entry-actions {
-  align-items: flex-end;
+  align-items: center;
+}
+
+.entry-copy-form {
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.2rem 0.35rem 0.2rem 0.7rem;
+  border: 1px solid var(--dt-border-default);
+  border-radius: var(--dt-radius-full);
+  background: var(--dt-bg-muted);
 }
 
 .entry-actions .btn,
@@ -2300,4 +2320,124 @@ input[type="time"].is-invalid {
 
 .comment-replies[open] > summary .when-open {
   display: inline;
+}
+
+/* --------------------------------------------------------------------------
+   UI polish: KPI units, project tabs, lookups, backup command
+   -------------------------------------------------------------------------- */
+.kpi-card .kpi-value.kpi-value-unit {
+  font-size: clamp(1.2rem, 1vw + 0.65rem, 1.75rem);
+  white-space: nowrap;
+}
+
+.col-xl-2 .kpi-card .kpi-value.kpi-value-unit {
+  font-size: clamp(1.15rem, 0.75vw + 0.65rem, 1.5rem);
+}
+
+.project-tabs {
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  overflow-y: hidden;
+  padding-bottom: 0.25rem;
+  scrollbar-width: thin;
+}
+
+.project-tabs .nav-link {
+  padding: 0.5rem 0.65rem;
+  font-size: 0.86rem;
+  white-space: nowrap;
+}
+
+.lookup-table th {
+  white-space: nowrap;
+}
+
+.lookup-table td {
+  vertical-align: middle;
+}
+
+.lookup-table td:first-child code {
+  white-space: nowrap;
+}
+
+.lookup-table .lookup-order {
+  width: 5.5rem;
+}
+
+.lookup-table td:last-child {
+  width: 1%;
+  white-space: nowrap;
+}
+
+.backup-command {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: stretch;
+  gap: 0.5rem;
+}
+
+.backup-command pre {
+  flex: 1 1 18rem;
+  margin: 0;
+  padding: 0.55rem 0.8rem;
+  overflow-x: auto;
+  background: var(--dt-bg-muted);
+  border: 1px solid var(--dt-border-default);
+  border-radius: var(--dt-radius-sm);
+  font-size: 0.82rem;
+}
+
+.backup-command .btn {
+  white-space: nowrap;
+}
+
+.audit-actions {
+  padding-top: 0.25rem;
+}
+
+/* Compact sidebar links on common laptop heights so every section stays visible. */
+@media (min-width: 992px) and (max-height: 820px) {
+  .app-sidebar .sidebar-nav {
+    padding: 0.25rem 0.35rem;
+  }
+
+  .app-sidebar .sidebar-section-label {
+    margin-top: 0.1rem;
+    padding: 0.5rem 0.75rem 0.15rem;
+    font-size: 0.64rem;
+  }
+
+  .app-sidebar .sidebar-section-label:first-child {
+    padding-top: 0.3rem;
+  }
+
+  .app-sidebar .nav-link {
+    gap: 0.5rem;
+    min-height: 2rem;
+    margin-bottom: 0.05rem;
+    padding: 0.25rem 0.6rem;
+    font-size: 0.84rem;
+  }
+
+  .app-sidebar .nav-link i {
+    width: 1.45rem;
+    height: 1.45rem;
+    font-size: 0.82rem;
+  }
+
+  .app-sidebar .nav-link.active {
+    padding-left: 0.7rem;
+  }
+
+  .app-sidebar .sidebar-nav ul {
+    margin-bottom: 0.05rem !important;
+  }
+
+  .sidebar-user {
+    padding: 0.35rem 0.5rem;
+  }
+
+  .sidebar-user-toggle {
+    padding: 0.45rem 0.6rem;
+  }
 }

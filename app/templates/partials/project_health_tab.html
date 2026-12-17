@@ -35,7 +35,7 @@
       <div class="table-responsive"><table class="table table-sm align-middle mb-0">
         <thead><tr><th scope="col">As of</th><th scope="col">Effective</th><th scope="col">Calculated</th><th scope="col">Source</th><th scope="col">Rules</th></tr></thead>
         <tbody>{% for item, rules in health_history %}<tr>
-          <td>{{ item.as_of_date|date }}<div class="small text-secondary">{{ item.created_at|datetime }}</div></td>
+          <td>{{ item.as_of_date|date }}<div class="small text-secondary">Recorded {{ item.created_at|datetime }}</div></td>
           <td>{{ badge('health', item.effective_health) }}{% if item.is_override %}<div class="small">Override: {{ item.override_reason }}</div>{% endif %}</td>
           <td>{{ badge('health', item.calculated_health) }}</td><td class="small">{{ {'snapshot': 'Progress snapshot', 'manual': 'Manual recalculation', 'override': 'Admin override'}.get(item.trigger_source, item.trigger_source|replace('_', ' ')) }}</td>
           <td class="small">{% for rule in rules %}{{ rule.message }}{% if not loop.last %}; {% endif %}{% else %}None{% endfor %}</td>

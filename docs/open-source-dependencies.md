@@ -22,6 +22,7 @@ pinned version recorded, license recorded, and not an AI or machine-learning lib
 | structlog | 25.1.0 | Structured request-scoped logging | PyPI | MIT / Apache-2.0 |
 | slowapi | 0.1.9 | Per-IP rate limiting for auth endpoints | PyPI | MIT |
 | typer | 0.15.2 | CLI command framework (`app/cli.py`) | PyPI | MIT |
+| click | 8.1.8 | CLI subcommand and exception handling (`typer` dependency) | PyPI | BSD-3-Clause |
 | rich | 13.9.4 | Formatted terminal output for CLI | PyPI | MIT |
 
 ## Browser assets (`app/static/vendor`, downloaded once at install time, served locally)
@@ -49,6 +50,7 @@ pinned version recorded, license recorded, and not an AI or machine-learning lib
 | pip-audit | 2.9.0 | Optional online dependency vulnerability audit | Apache-2.0 |
 | playwright | 1.51.0 | Browser tests (Chromium headless) | Apache-2.0 |
 | pytest-playwright | 0.7.0 | Playwright pytest fixtures | Apache-2.0 |
+| pillow | 13.0.0 | Visual regression screenshot diffing (`tests/e2e/test_visual_regression.py`) | MIT-CMU |
 | axe-playwright-python | 0.1.5 | WCAG accessibility auditing in Playwright | MIT |
 
 ## Deliberately not used

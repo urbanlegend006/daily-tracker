@@ -4,431 +4,325 @@ An offline, browser-based application for recording engineers' daily activity, c
 progress, project health, risks, blockers, dependencies and action items — with search, dashboards, CSV export and a
 full audit trail.
 
-The application is deterministic: every figure comes from documented formulas, SQL queries and configurable
-thresholds. It contains **no AI, LLM, machine-learning, embedding, vector-search or semantic-search functionality**,
-and `tools/check_no_ai.py` (run as part of the test suite) fails the build if any is introduced.
+Every number in Daily Tracker is deterministic: KPIs come from documented formulas, parameterized SQL queries, and
+Admin-configured thresholds. The codebase contains **no AI, LLM, machine-learning, embedding, vector-search or
+semantic-search functionality**, and `tools/check_no_ai.py` (enforced by the test suite) fails the build if any is
+introduced.
 
-For a one-page command reference covering every start mode and flag, see [quickstart.md](./quickstart.md).
-For a production Windows host, see [docs/production-deployment.md](./docs/production-deployment.md).
+- **New user?** Start with [First 5 minutes in the app](#first-5-minutes-in-the-app) or the full [User Guide](./docs/user-guide.md).
+- **Running locally?** See [Start the app locally](#start-the-app-locally) or the one-page [Quickstart](./docs/quickstart.md).
+- **Admin or operator?** See the [Admin Guide](./docs/admin-guide.md) and [Production Deployment Runbook](./docs/production-deployment.md).
 
-## Run locally (development quick start)
+## Contents
 
-Prerequisites: Windows 10/11, Python 3.12 or 3.13, and internet access for the first dependency install.
+- [Start the app locally](#start-the-app-locally)
+- [First 5 minutes in the app](#first-5-minutes-in-the-app)
+- [Features](#features)
+- [Roles and access](#roles-and-access)
+- [Configuration (`.env` and Admin Settings)](#configuration-env-and-admin-settings)
+- [Reaching the app from other VDIs](#reaching-the-app-from-other-vdis)
+- [Architecture](#architecture)
+- [Host CLI, backup and restore](#host-cli-backup-and-restore)
+- [Tests and quality gate](#tests-and-quality-gate)
+- [Troubleshooting and known limitations](#troubleshooting-and-known-limitations)
+- [Documentation](#documentation)
 
-The app can run from any user-writable folder. The examples below use `C:\dev\daily-tracker`. Do not copy an
-existing `.venv` or `__pycache__` folder from another machine; run setup on the target machine so the environment is
-created locally.
+---
 
-1. Copy or clone the project into a folder such as `C:\dev\daily-tracker`, then open a terminal in that folder.
+## Start the app locally
 
-   PowerShell:
+**Prerequisites:** Windows 10/11 (or Windows Server) and **Python 3.12 or 3.13** (SQLite ≥ 3.35 is bundled with
+Python). Internet access is only needed once to install dependencies; afterwards the app runs completely offline.
 
-   ```powershell
-   Set-Location "C:\dev\daily-tracker"
-   ```
+> Every PowerShell script in `scripts\` has a matching `.bat` wrapper for Command Prompt (for example `scripts\run.bat`
+> or `scripts\test.bat -SkipBrowser`), so you never need to change system PowerShell execution policies. Do **not** copy
+> an existing `.venv` or `__pycache__` folder between machines — let setup create `.venv` locally.
 
-   Command Prompt:
+### 1. Copy the folder and run Setup (first time)
 
-   ```bat
-   cd /d "C:\dev\daily-tracker"
-   ```
+```powershell
+Set-Location "C:\dev\daily-tracker"
+.\scripts\setup.ps1          # or scripts\setup.bat
+```
 
-2. Run the one-time setup. This creates `.venv`, installs the pinned dependencies, copies `.env.example` to `.env`
-   when needed, applies database migrations, and seeds the default data.
+This creates `.venv`, installs pinned dependencies from `requirements.txt`, copies `.env.example` to `.env` if missing,
+runs database migrations, and seeds default roles, lookups, settings, and the development `admin` account.
 
-   PowerShell:
+### 2. Choose how to launch
 
-   ```powershell
-   .\scripts\setup.ps1
-   ```
+| Goal | PowerShell / Cmd | Sign-in credentials |
+|---|---|---|
+| **Start with your current data** | `.\scripts\run.ps1` (`scripts\run.bat`) | Your existing users (or `admin` / `admin` on a fresh DB, prompting a password change on first login) |
+| **Explore with realistic demo data** *(5 users, 12 projects, ~60 days of history)* | `.\scripts\seed.ps1` then `.\scripts\run.ps1` | Password **`Demo-Pass-123`** (no password change prompt) for `demo.eng1@pfizer.com`, `demo.eng2@pfizer.com`, `demo.lead@pfizer.com`, `demo.manager@pfizer.com`, `admin` |
+| **Wipe & start clean (Admin only)** *(backs up `data.db` first)* | `.\scripts\clean-start.ps1` | `admin` / `admin` (prompts you to choose a new password on first login) |
 
-   Command Prompt:
+Open **http://127.0.0.1:8000** in your browser. Press `Ctrl+C` in the terminal to stop the server.
 
-   ```bat
-   scripts\setup.bat
-   ```
+> **Shortcut:** Running `.\scripts\run.ps1` on a fresh checkout automatically creates `.venv`, `.env`, and `data.db`
+> when missing, so you can launch with a single command. Before letting colleagues connect over the network, set a
+> unique 32+ character `SESSION_SECRET` in `.env`.
 
-3. Review `.env`. For development the defaults work, but set a unique `SESSION_SECRET` of at least 32 random
-   characters before sharing the app with other machines. The database, backup, and archive paths are relative, so
-   the folder can be moved between machines.
+---
 
-4. Start the app.
+## First 5 minutes in the app
 
-   PowerShell:
+### Step 1: Sign in or register
 
-   ```powershell
-   .\scripts\run.ps1
-   ```
+- **Already have an account (or trying demo mode)?** Sign in on `/login` with your email (or username `admin`) and password.
+- **New team member?** Click **Register for an account** (`/register`), enter your full name, your `@pfizer.com` email,
+  a password (12+ characters, not equal to your email, and never your corporate Windows password), and the role you
+  need. An Admin activates your account under **Administration → Users → Pending** before your first sign-in.
+- **Forgot your password?** Click **Request a reset** (`/forgot-password`) on the sign-in page to submit a request to
+  your Admin, who issues a one-time temporary password you replace on your next sign-in.
 
-   Command Prompt:
+### Step 2: Finish the Dashboard Getting Started checklist
 
-   ```bat
-   scripts\run.bat
-   ```
+When you land on **Dashboard** (`/`), a **Getting Started** checklist tracks four quick setup steps until complete:
 
-   If PowerShell blocks the `.ps1` scripts (execution policy), use `scripts\run.bat`. It runs the same launcher with
-   `-ExecutionPolicy Bypass` for that process only; the system policy is not changed.
+1. Add your phone/contact details under **My Profile** (`/account/profile`, from the bottom-left user menu).
+2. Save your first daily entry draft.
+3. Submit your first daily entry.
+4. Plan an upcoming day off (optional check-off) in **Leave Tracker** (`/leaves`).
 
-   `run.ps1`/`run.bat` also performs setup automatically when the virtual environment or database is missing, so a
-   fresh checkout can often be started with just this command.
+### Step 3: Log your workday cleanly
 
-5. Open http://127.0.0.1:8000 in a browser. The first development database initializes the Admin account as
-   **admin / admin**. Development does not force a password change at first sign-in; change it under **Change password**.
-   Production always requires a one-time password change (this exemption applies only when `APP_ENV=development`).
+1. Open **New Daily Entry** (`/entries/new`) or click **Start today's entry** on the Dashboard:
+   - **Don't retype yesterday:** Use **Copy previous entry** or **Repeat same weekday last week** at the top of the
+     form to pre-fill projects, phases, workstreams, and metric shells (hours and counts reset to `0` so you review
+     every figure).
+   - **Leave & holidays prefill automatically:** Entries created on your planned leave days or organization holidays
+     pre-fill leave/holiday hours so available capacity adjusts immediately.
+   - **Project work & Test metrics:** Add one section per project. Picking a testing activity opens the **Test metrics**
+     panel automatically—always record **UI** and **API** metrics as separate groups.
+   - **Live Calculated totals:** The right-hand card asks the server to recompute hours, capacity utilization,
+     overtime, unaccounted time, rates, and submission blockers as you type.
+2. Save as **Draft** anytime (unsaved-change prompts prevent accidental data loss), or **Submit entry** once complete.
+3. Open **My Daily Activity → Week view** (`/entries?week=today`) to scan your whole week in one grid and submit any
+   remaining Draft/Returned entries together with **Submit week**.
+4. If a metric group records test failures, click **Follow-up** on the saved entry to track root cause, owner, and due
+   time.
 
-6. Stop the app with `Ctrl+C` in the terminal.
+### Step 4: Search, review, and monitor
 
-The `.bat` scripts in `scripts/` mirror the `.ps1` scripts: `setup.bat`, `run.bat`, `test.bat`, `backup.bat`, and
-`restore.bat`. They accept the same arguments, for example `scripts\test.bat -SkipBrowser` or
-`scripts\test.bat -BrowserChannel chrome`.
+- **Find past work:** Use **Activity Search** (`/search/activity`) to filter by date range, project, engineer, team,
+  status, keyword (`q`), risk/blocker/follow-up flags, expand any row inline, or click **Save filter** / **Load saved**
+  to keep your favorite presets in the browser.
+- **Review as a Lead or Manager:** Switch to the **Team & Portfolio** tab on `/` to review team submission completeness,
+  missing entries, capacity exceptions, at-risk projects, and batch-mark `submitted` entries as `reviewed` using the
+  **Pending reviews** checkboxes (`Bulk review`).
+- **Deep-dive a project:** Use **Project Dashboard** (`/projects/progress`) for 13 accessible charts, effort breakdowns,
+  and one-click **Export progress CSV** / **Export project work CSV**.
+
+---
 
 ## Features
 
-- **Daily entries** — one per engineer per day; non-project time (leave, holiday, meetings, training, admin, support,
-  other); any number of project-work sections, each with any number of test-metric groups (UI and API metrics are
-  separate records); Draft → Submitted → Reviewed → Locked, with Returned and Admin unlock; copy a
-  previous entry; unsaved-change warning; server-calculated live totals; inline validation; duplicate-submit guard.
-- **Capacity and utilization** — available capacity, productive hours, capacity and project-allocation utilization,
-  overtime (with required explanation above a threshold) and unaccounted time.
-- **Test metrics** — 17 counts per group, all KPI rates with "Not applicable" for zero denominators, cross-field
-  validation in the browser and on the server.
-- **Failed-test follow-ups** — structured owner, review status, root cause, priority and due time; overdue highlighting.
-- **Projects** — onboarding, team assignments (overlap and allocation checks), phases, milestones (weights, dependencies,
-  cycle detection), deliverables, status history, archive/restore.
-- **Progress and health** — weighted-dimension or milestone progress, snapshots with history, planned vs actual,
-  effort and schedule variance, forecast completion; rule-based health with the triggering rules recorded; progress
-  and health overrides restricted to the Admin.
-- **Risks, blockers, dependencies, action items** — probability × impact matrix, severity bands, ownership rules,
-  overdue logic, "assigned to me" views.
-- **Activity Search** — 17 structured filters, sorting, pagination, expandable full detail, CSV export.
-- **Leave Tracker** — self-service planned leaves (no approval workflow) alongside organization holidays, plus an
-  Admin/Manager consolidated **Week** and **Month** calendar view across all employees.
-- **Project Dashboard** — tagged-project overview, onboarding details, team, effort by engineer/activity/week, test
-  development & execution trends, test execution velocity, automation savings trend, defect density, pass/fail trends,
-  RAID, health history and accessible ECharts visualizations.
-- **Dashboards** — tabbed **My Overview** (personal) and **Team & Portfolio** (lead/manager/admin: submission status, missing entries, utilization, capacity exceptions, project allocation, health, at-risk projects, blockers, pending reviews, overdue actions, test volume and rates, planned vs actual) with deterministic template-based summaries and Light/Dark themes.
-- **CSV exports** — ten datasets ([data dictionary](docs/csv-data-dictionary.md)).
-- **Accounts and administration** — `@pfizer.com` registration with Admin activation, Argon2id-hashed passwords,
-  lockout and temporary passwords; users, teams, role grants, lookup values, settings, backups; read-only audit
-  history.
-- **JSON API** — `/api/v1` with Pydantic schemas; OpenAPI document at `/api/openapi.json`.
+- **Daily entries & Weekly view** — One entry per engineer per day; non-project time (leave, holiday, meetings,
+  training, admin, support, other); unlimited project-work sections and test-metric groups (UI and API stored
+  separately); lifecycle `Draft → Submitted → Reviewed → Locked` (with `Returned` and Admin unlock); copy previous /
+  repeat last week; week grid & bulk week submit; never-submitted draft discard; live server-calculated totals;
+  duplicate-submit and optimistic-concurrency guards.
+- **Capacity and utilization** — Available capacity (`standard − leave − holiday`), productive hours (configurable by
+  non-project category), capacity & allocation utilization, overtime (with required explanation above threshold), and
+  unaccounted time.
+- **Test metrics & follow-ups** — 17 non-negative counts per group, zero-denominator safe rates (`"Not applicable"` /
+  `—`), client and server cross-field validation, and failed-test follow-ups with owner, due timestamp, and overdue
+  badges.
+- **Projects & onboarding templates** — Onboarding templates (*Standard automation*, *Computer system validation*,
+  *Migration / platform cutover*), project creation requests (`/project-requests`) with Admin approval queue,
+  assignments (overlap and allocation checks), editable phases, milestones (weights, dependencies, cycle checks),
+  deliverables, status history, on-hold, and Admin archive/restore.
+- **Progress and rule-based health** — Weighted-dimension or milestone progress snapshots, planned vs actual, effort and
+  schedule variance, linear forecast completion, deterministic rule-based health with recorded triggers, and
+  Admin-only progress/health overrides.
+- **Risks, blockers, dependencies, action items (RAID)** — 5×5 probability × impact matrix, configurable severity
+  bands, automatic blocker creation from blocked project work, overdue calculation, and "assigned to me" filters.
+- **Search, dashboards & exports** — 17+ filters + keyword search (`q`) + browser-saved presets in Activity Search;
+  **My Overview** and **Team & Portfolio** dashboards with bulk review, SLA age badges, **Team Leave Calendar**,
+  **Capacity Forecast** (`/capacity/forecast`), in-app **Notifications** bell & inbox, deterministic template summaries,
+  Light/Dark themes, and **10 CSV exports** ([data dictionary](./docs/csv-data-dictionary.md)).
+- **Accounts, administration & JSON API** — `@pfizer.com` self-registration, self-service `/forgot-password` requests,
+  `/roles/request` custom role requests, Argon2id passwords, IP & per-account lockout, users/teams/role-grants/lookups/
+  work-calendar/settings/backup management, read-only audit & request logs, and `/api/v1` JSON API (authenticated
+  OpenAPI schema at `/api/openapi.json`).
+
+---
+
+## Roles and access
+
+| Role | What they can do |
+|---|---|
+| **Automation Engineer** | Manage own daily entries, leave plans, follow-ups, and assigned project RAID items; view assigned projects and personal dashboard/reports. |
+| **Automation Lead** | Everything Engineers can do, plus review/lock team entries (never their own), resolve follow-ups, onboard/edit assigned projects, record progress snapshots, recalculate health, and submit project creation requests. |
+| **Automation Manager** | Portfolio-wide project/RAID visibility, Team & Portfolio dashboard, consolidated Team Leave Calendar, team capacity management (`/capacity`), role requests, and team audit history. *(Cannot override progress/health.)* |
+| **Admin** *(single `admin` account)* | Activate/reject registrations, approve password & project requests, assign roles, manage teams/lookups/work-calendar/settings/backups, unlock entries, archive projects, and apply audited progress/health overrides. Cannot be requested or granted in-app. |
+
+Full permission matrix: [docs/permissions.md](./docs/permissions.md).
+
+---
+
+## Configuration (`.env` and Admin Settings)
+
+Infrastructure settings live in `.env` (copied from `.env.example`, never committed); business thresholds (workday
+hours, increments, productive-hour flags, end-of-day cutoff, reportable statuses, health thresholds, risk bands, report
+range limits) are configured in **Administration → Settings** and audited.
+
+| Variable | Default | Purpose |
+|---|---|---|
+| `APP_ENV` | `development` | `production` requires a strong `SESSION_SECRET`, sets `Secure` cookies (HTTPS), and restricts bootstrap Admins until they change their temporary password |
+| `APP_HOST`, `APP_PORT` | `127.0.0.1`, `8000` | Server bind address and port (set `APP_HOST` to your corporate `10.x` IP to share on LAN) |
+| `DATABASE_PATH` | `./data.db` | Single SQLite database holding operational data, `audit_events`, and `request_logs` |
+| `BACKUP_DIR`, `BACKUP_RETENTION_DAYS` | `./backups`, `30` | Online SQLite backup directory and retention window |
+| `ARCHIVE_DIR`, `ACTIVITY_RETENTION_DAYS` | `./archive`, `30` | JSON Lines archive location and retention days for `request_logs` (change history is permanent) |
+| `ALLOWED_EMAIL_DOMAIN` | `pfizer.com` | Permitted email domain for registration and sign-in |
+| `LOCKOUT_THRESHOLD`, `LOCKOUT_MINUTES` | `10`, `30` | Account lockout threshold and duration |
+| `LOGIN_IP_FAILURE_LIMIT`, `LOGIN_IP_WINDOW_MINUTES` | `60`, `15` | Per-IP sign-in failure throttle window |
+| `SESSION_IDLE_TIMEOUT_MINUTES` | `60` | Session inactivity timeout (absolute session age max 12 hours) |
+| `DISPLAY_TIMEZONE` | `Asia/Kolkata` | Display time zone ("today", follow-up due times, lockout displays) |
+| `STANDARD_WORKDAY_HOURS` | `8` | Default standard capacity |
+| `SESSION_SECRET` | — | Signing secret (**≥ 32 random bytes** required in production) |
+| `ALLOWED_CLIENT_NETWORKS` | — | Optional comma-separated CIDR allowlist (e.g. `10.0.0.0/8`) |
+| `MAX_REQUEST_BYTES`, `LOG_LEVEL` | `1048576`, `INFO` | Request body size limit (bytes) and log level |
+
+---
+
+## Reaching the app from other VDIs
+
+The app binds to `127.0.0.1` by default. To let colleagues connect, set `APP_HOST` in `.env` to this machine's
+corporate `10.x` address (never share `.env` or use your corporate network password over development HTTP):
+
+1. **AWS network rules:** WorkSpaces security groups and network ACLs must allow inbound TCP `8000` between VDIs.
+2. **Segmentation / endpoint firewall:** Subnet routing or endpoint rules may block VDI-to-VDI traffic.
+3. **Host session:** The foreground process stops if your VDI sleeps, restarts, or signs out. For always-on hosting, see [docs/production-deployment.md](./docs/production-deployment.md).
+4. **DHCP & hostname:** Share your `10.x` IP (`ipconfig`), not the `198.19.x.x` management interface.
+
+Ask a colleague to open `http://<corporate-ip>:8000/health` — getting `{"status":"ok"}` confirms network reachability.
+
+---
 
 ## Architecture
 
-FastAPI + Jinja2 server-rendered pages with HTMX, Bootstrap 5, Bootstrap Icons and Apache ECharts (all served from
-`app/static/vendor`, no CDN); SQLAlchemy 2 + Alembic with SQLite 3 (WAL mode) for operational, audit, and request-history
-data. See [docs/architecture.md](docs/architecture.md).
+FastAPI + Jinja2 server-rendered pages with locally vendored Bootstrap 5, Bootstrap Icons, HTMX, and Apache ECharts (no
+CDN calls); SQLAlchemy 2 + Alembic over SQLite 3 (WAL mode, foreign keys, 20-second `PRAGMA busy_timeout`);
+`GZipMiddleware(minimum_size=1024)` + `/static/*` middleware fast-path; eager batch loading (`selectinload`) on
+dashboard and progress endpoints; and Argon2id passwords isolated in `app/auth`. See
+[docs/architecture.md](./docs/architecture.md).
 
-```
+```text
 app/        main.py · config.py · database.py · cli.py
             api/ (JSON API) · routes/ (pages, HTMX partials) · schemas/ · services/ · calculations/
             permissions/ · models/ · domain/ · utils/ · templates/ · static/
 alembic/    migrations          tests/   unit · integration · e2e
-docs/       design and guides   tools/   check_no_ai.py      scripts/  setup · run · test · backup · restore
+docs/       design and guides   tools/   check_no_ai.py      scripts/  setup · run · clean-start · seed · test · backup · restore
 ```
 
-## Prerequisites
+---
 
-- Windows 10/11 and Python 3.12 or 3.13 (SQLite ≥ 3.35 is bundled with Python).
-- Internet access only during installation (PyPI). The application runs fully offline afterwards.
-
-## Local setup
-
-### Prepare the app and configure `.env`
-
-Using PowerShell or Command Prompt, change to the project directory and prepare Python dependencies and `.env`.
-
-PowerShell:
+## Host CLI, backup and restore
 
 ```powershell
-Set-Location <installation folder>
-.\scripts\setup.ps1 -PrepareOnly
-```
-
-Command Prompt:
-
-```bat
-cd /d <installation folder>
-scripts\setup.bat -PrepareOnly
-```
-
-If `.env` does not exist, setup copies `.env.example`. Edit `.env` and set:
-
-- A unique `SESSION_SECRET` of at least 32 random bytes.
-- `DATABASE_PATH` (normally `./data.db`). Audit history is kept in this same database.
-
-`.env` is local configuration and must not be committed.
-
-### Start the database and app
-
-Use the launcher rather than starting Uvicorn directly:
-
-```powershell
-.\scripts\run.ps1
-```
-
-The launcher checks schema/default-data readiness and starts the app. On a new empty database it
-applies migrations and seeds the default roles and lookup data. Open the configured `APP_HOST` and `APP_PORT` address
-(the default is http://127.0.0.1:8000). Stop the app with Ctrl+C.
-
-The first database initialization in development now creates `admin` / `admin` and requires a password change at
-first sign-in. Never use that credential outside development. The explicit development bootstrap command remains
-available and is idempotent:
-
-```powershell
-.\.venv\Scripts\python.exe -m app.cli seed-dev-admin
-```
-
-### Launch with a clean database (admin only)
-
-To start the app with an empty database containing only the required system defaults and the
-development administrator account, run:
-
-```powershell
-.\scripts\clean-start.ps1
-```
-
-Or from Command Prompt:
-
-```bat
-scripts\clean-start.bat
-```
-
-The launcher:
-
-1. Stops the app if it is already running on the configured port.
-2. Backs up the current database to `backups/`.
-3. Deletes and recreates `data.db`.
-4. Seeds only roles, permissions, lookups, settings and the default team.
-5. Ensures the development account **`admin` / `admin`** exists.
-6. Starts the app with `scripts\run.ps1`.
-
-The clean database contains **no demo users, projects, daily entries, RAID items or activity**.
-Sign in with `admin` / `admin`. Development does not force a password change; change it under **Change password**.
-
-The script asks for confirmation before deleting anything. It also refuses to stop a process on the
-port unless that process looks like this app's Uvicorn server.
-
-Options:
-
-```powershell
-.\scripts\clean-start.ps1 -Force       # skip the confirmation prompt
-.\scripts\clean-start.ps1 -NoBackup    # do not back up the existing database
-.\scripts\clean-start.ps1 -Force -NoBackup
-```
-
-To add the demo users, projects and two months of activity afterwards, run
-`.\scripts\seed.ps1` while the app is stopped.
-
-The app is bound to `127.0.0.1` by default. To allow colleagues to connect, set `APP_HOST` in `.env` to this
-computer's corporate interface address and follow [Reaching the app from other VDIs](#reaching-the-app-from-other-vdis).
-
-### Reaching the app from other VDIs
-
-This development host is an Amazon WorkSpaces VDI. Windows Firewall is turned off on it by Group Policy, so no
-firewall rule or administrator rights are needed here. Whether another VDI can connect depends on things that can't
-be checked from inside this VDI:
-
-1. **AWS network rules.** The WorkSpaces security group and network ACLs must allow inbound TCP 8000 from other VDIs.
-   Many organizations block VDI-to-VDI traffic; ask the WorkSpaces/network team.
-2. **Corporate segmentation and endpoint policy.** Routing between VDI subnets, or a CrowdStrike firewall policy, can
-   block inbound connections.
-3. **Availability.** The app runs in your signed-in session. If the WorkSpace auto-stops, restarts or you sign out,
-   the app stops; start it again with the command above.
-4. **Changing address.** The corporate address comes from DHCP and can change after a restart or rebuild. The host
-   name also resolves to an unreachable WorkSpaces management address (`198.19.x.x`), so share the `10.x` address.
-5. **Policy.** Running a network service on a VDI may need approval under Pfizer IT policy.
-
-To test, ask a colleague on another VDI to open `http://<host corporate address>:8000/health`. A timeout means one of the
-network blockers applies; a JSON response means sign-in will work. `ALLOWED_CLIENT_NETWORKS` (see below) further
-restricts which addresses the app accepts.
-
-> **Plain HTTP on the network.** This development setup does not provide TLS, so passwords travel unencrypted when
-> colleagues connect. Use development-only passwords, never your corporate network password.
-
-### Environment configuration (`.env`)
-
-| Variable | Default | Purpose |
-|---|---|---|
-| `APP_ENV` | `development` | `production` enforces a strong `SESSION_SECRET`, secure cookies, and restricts a one-time Admin password to login/password-change until replaced |
-| `DATABASE_PATH` | `./data.db` | SQLite operational database path |
-| `BACKUP_DIR`, `BACKUP_RETENTION_DAYS` | `./backups`, `30` | Backup location and pruning |
-| `ARCHIVE_DIR`, `ACTIVITY_RETENTION_DAYS` | `./archive`, `30` | Where old request activity is exported before removal, and how many days to keep |
-| `ALLOWED_EMAIL_DOMAIN` | `pfizer.com` | Only addresses in this domain can register or sign in |
-| `LOCKOUT_THRESHOLD`, `LOCKOUT_MINUTES` | `10`, `30` | Failed sign-ins before an account locks, and for how long |
-| `LOGIN_IP_FAILURE_LIMIT`, `LOGIN_IP_WINDOW_MINUTES` | `60`, `15` | Failed sign-ins from one client IP before a temporary throttle |
-| `SESSION_IDLE_TIMEOUT_MINUTES` | `60` | Inactivity before a signed-in session expires; absolute session age remains 12 hours |
-| `DISPLAY_TIMEZONE` | `Asia/Kolkata` | Display time zone ("today", follow-up due times, lockout times) |
-| `STANDARD_WORKDAY_HOURS` | `8` | Default standard capacity |
-| `SESSION_SECRET` | — | ≥ 32 random bytes |
-| `ALLOWED_CLIENT_NETWORKS` | — | Comma-separated CIDR allowlist, for example `10.0.0.0/8` |
-| `MAX_REQUEST_BYTES`, `LOG_LEVEL` | — | Body limit, logging |
-
-Business thresholds (capacity, health, risk bands, report limits) are edited in **Administration → Settings**.
-
-### Accounts, roles and access
-
-- **Register:** open **Register**, enter your full name, your `@pfizer.com` email, a password of at least 12
-  characters, and the role you need. New accounts start as **Automation Engineer** and stay **pending** until the
-  Admin activates them, confirming the role.
-- **Sign in** with your email and password. Every failure says exactly what went wrong: unknown email, wrong
-  password (with attempts left), locked account (with the unlock time), pending, rejected or deactivated account,
-  expired page or session. After 10 failed attempts the account locks for 30 minutes.
-- **Roles:** Automation Engineer (own work), Automation Lead (reviews the team's entries; manages project plans,
-  progress and risks), Automation Manager (adds capacity, audit history and all projects), and **Admin** (users,
-  roles, settings, backups, unlock and overrides). There is one Admin account and its role can't be assigned in the
-  application. Nobody can review their own entries.
-- **Forgotten password:** ask the Admin to issue a temporary password (shown once); you must change it at your next
-  sign-in. If the Admin is locked out or forgets their password, run `reset-admin-password` or `unlock-user admin` on
-  the host (below).
-- Passwords are stored only as salted Argon2id hashes in the `user_credentials` table of the operational database. Sign-in is
-  isolated in `app/auth` so that Azure AD can replace it in a later release.
-
-Changes, sign-ins and request activity are recorded in `audit_events` and `request_logs` inside the application database (`DATABASE_PATH`)
-and shown under **Audit History** (*Changes* and *Activity log* tabs). Static assets and `/health` are excluded from
-request activity. Request activity older than 30 days is exported to `ARCHIVE_DIR` and removed daily; change history is
-kept permanently.
-
-### Development & demo seed data
-
-For rich charts, dashboards, and Leave Tracker previews, run the standalone seed script (kept separate from `run.ps1` / `run.bat` so normal app startup stays clean):
-
-```powershell
-.\scripts\seed.ps1            # backs up data.db if present, migrates, and seeds 5 demo users + 12 projects + 2 months of weekday entries
-.\scripts\seed.ps1 -Reset     # recreates a fresh DB first, then seeds demo data
-.\scripts\seed.ps1 -CleanOnly # resets to system defaults; use .\scripts\clean-start.ps1 for a one-step admin-only clean launch
-```
-
-(Or use `scripts\seed.bat` from Command Prompt.)
-
-Demo accounts (password **`Demo-Pass-123`**, immediate login):
-- `admin` (Admin — 0 daily entries)
-- `demo.manager@pfizer.com` (Automation Manager)
-- `demo.lead@pfizer.com` (Automation Lead)
-- `demo.eng1@pfizer.com`, `demo.eng2@pfizer.com` (Automation Engineers)
-
-Legacy single-user helper commands remain available under `APP_ENV=development`:
-- `.\.venv\Scripts\python.exe -m app.cli seed-dev-data` (single test account `anitkumar.sarkar@pfizer.com` + 2 projects)
-- `.\.venv\Scripts\python.exe -m app.cli remove-sample-data --yes` (removes legacy test samples)
-
-### Account commands (run on the host)
-
-```text
-.\.venv\Scripts\python.exe -m app.cli create-admin
-.\.venv\Scripts\python.exe -m app.cli reset-admin-password
-.\.venv\Scripts\python.exe -m app.cli unlock-user someone@pfizer.com
-.\.venv\Scripts\python.exe -m app.cli create-user --email someone@pfizer.com --name "Full Name" --role engineer
-```
-
-Temporary passwords are printed once and must be changed at the first sign-in.
-
-In **production**, `seed-dev-admin` is refused. An authorized operator on the production host runs `create-admin` instead; it prints a random one-time password. The service may start so the Admin can visit `/login` and `/account/password`, but that account is restricted to the password-change page until a new password is chosen. Self-registration never creates an Admin, and a second Admin cannot be assigned.
-
-## Database and migrations
-
-```text
+# Schema & migrations
 .\.venv\Scripts\python.exe -m app.cli init-db                     # alembic upgrade head
-.\.venv\Scripts\python.exe -m alembic current                     # show revision
-.\.venv\Scripts\python.exe -m app.cli prune-activity --days 30    # archive and remove old request activity
-.\.venv\Scripts\python.exe -m app.cli reset-dev --yes             # development only: recreate with defaults
+.\.venv\Scripts\python.exe -m alembic current                     # show current revision
+
+# Host account management
+.\.venv\Scripts\python.exe -m app.cli create-admin                # production bootstrap (random one-time password)
+.\.venv\Scripts\python.exe -m app.cli reset-admin-password        # new one-time password for admin
+.\.venv\Scripts\python.exe -m app.cli seed-dev-admin              # dev only: admin/admin (forced change on 1st login)
+.\.venv\Scripts\python.exe -m app.cli create-user --email someone@pfizer.com --name "Full Name" --role engineer
+.\.venv\Scripts\python.exe -m app.cli unlock-user someone@pfizer.com
+
+# Development demo & cleanup helpers (APP_ENV=development only)
+.\.venv\Scripts\python.exe -m app.cli seed-demo                   # 5 demo users, 12 projects, ~60 days of activity
+.\.venv\Scripts\python.exe -m app.cli seed-dev-data               # single test account + 2 projects
+.\.venv\Scripts\python.exe -m app.cli remove-sample-data --yes    # remove legacy sample data
+.\.venv\Scripts\python.exe -m app.cli reset-dev --yes             # wipe and recreate dev DB with defaults
+
+# Backups, restore (stop the server first), and retention
+.\.venv\Scripts\python.exe -m app.cli backup                      # online SQLite backup to backups\
+.\.venv\Scripts\python.exe -m app.cli restore .\backups\daily-tracker_YYYYMMDD_HHMMSS.db --yes
+.\.venv\Scripts\python.exe -m app.cli prune-activity --days 30    # archive and prune old request logs
+.\.venv\Scripts\python.exe -m app.cli import-legacy-audit .\audit.db
 ```
 
-## Tests and quality
+`backup` uses SQLite's online backup API to write a snapshot containing both operational data and audit history;
+`restore` merges audit records by event UID so append-only history is kept. An in-app daily scheduler (~02:00 local
+time) also creates automatic backups, prunes old read notifications, and reassesses active project health; schedule
+`app.cli backup` in Windows Task Scheduler as well for offline/host-level guarantees.
 
-Install the optional development and browser-test dependencies once:
+---
+
+## Tests and quality gate
+
+Install optional dev and browser-test dependencies once:
 
 ```powershell
 .\.venv\Scripts\python.exe -m pip install -e ".[dev,e2e]"
+.\.venv\Scripts\python.exe -m playwright install chromium
 ```
 
-```text
+Run the full quality gate:
+
+```powershell
+.\scripts\test.ps1                # format + lint + mypy + no-AI check + seed -Reset + 100% backend coverage + Playwright & UI gates
+.\scripts\test.ps1 -SkipSeed      # keep your existing data.db instead of resetting demo data
+.\scripts\test.ps1 -SkipBrowser   # run static checks and backend coverage only
+.\scripts\test.ps1 -BrowserChannel msedge   # or chrome, if Chromium download is blocked by proxy
+```
+
+Individual checks:
+
+```powershell
 .\.venv\Scripts\python.exe -m ruff format --check app tests
 .\.venv\Scripts\python.exe -m ruff check app tests
 .\.venv\Scripts\python.exe -m mypy app
-.\.venv\Scripts\python.exe -m pytest --cov=app --cov-report=term-missing --cov-fail-under=100  # all tests
 .\.venv\Scripts\python.exe tools\check_no_ai.py
+.\.venv\Scripts\python.exe -m pytest --cov=app --cov-report=term-missing:skip-covered --cov-fail-under=100 --ignore-glob=tests/e2e/test_browser_*.py --ignore=tests/e2e/test_visual_regression.py --ignore=tests/e2e/test_ui_coverage_gate.py
 ```
 
-The backend suite enforces **100% line coverage for every `app/**/*.py` module**. The Playwright suite covers every
-non-API UI route and records each flow in `tests/e2e/ui_coverage_manifest.json`; `test_ui_manifest_covers_every_ui_route`
-fails if a new UI route is added without a manifest entry, and `test_ui_manifest_pages_load` opens every manifest page in a
-real browser. Run `scripts\test.ps1` for the complete quality gate (lint, format, types, AI-prohibition check, demo seed script `scripts\seed.ps1`, full backend coverage and browser tests).
+Backend tests enforce **100% coverage across `app/`**, while `tests/e2e/test_browser_*.py`,
+`test_visual_regression.py`, and `test_ui_coverage_gate.py` verify every non-API route, interactive workflow, WCAG AA
+accessibility check (`axe-playwright-python`), and light/dark visual baselines.
 
-**Demo database reset is intentional:** `scripts\test.ps1` runs `scripts\seed.ps1 -Reset` by default, which **recreates `data.db`** and reseeds it with randomized demo users, projects and activity so dashboards and charts look realistic on every run. Pass `-SkipSeed` to keep your existing local database:
+---
 
-```powershell
-.\scripts\test.ps1 -SkipSeed
-```
+## Troubleshooting and known limitations
 
-Browser tests use Playwright (`pip install -e ".[dev,e2e]"` and then
-`python -m playwright install chromium`). If Chromium downloads are blocked but Chrome or Edge is installed, run
-`scripts/test.ps1 -BrowserChannel chrome` or `scripts/test.ps1 -BrowserChannel msedge`; the browser suite then uses
-that installed browser.
-
-## Backup and restore
-
-```text
-.\.venv\Scripts\python.exe -m app.cli backup
-.\.venv\Scripts\python.exe -m app.cli restore .\backups\daily-tracker_YYYYMMDD_HHMMSS.db --yes
-```
-
-Stop the application before restoring.
-
-Installations that still have a retired `audit.db` file (from before audit history moved into the application
-database) merge it once, then delete it. The command is safe to re-run:
-
-```text
-.\.venv\Scripts\python.exe -m app.cli import-legacy-audit .\audit.db
-``` `backup` uses SQLite's online backup API to create
-`daily-tracker_YYYYMMDD_HHMMSS.db`, which includes all audit history. `restore` merges
-audit records by event UID so append-only history is preserved. Schedule `app.cli backup` daily with Windows Task
-Scheduler.
-
-## Production considerations
-
-If `APP_ENV=production` is used, set a unique `SESSION_SECRET`, serve over HTTPS (secure cookies are enforced), change
-the Admin's temporary password, and restrict access to `.env`, `archive`, `backups`, and the SQLite `.db` files. Errors
-show a reference id; stack traces only go to the log. See
-[docs/production-deployment.md](docs/production-deployment.md) for the Windows NSSM and Task Scheduler runbooks,
-[docs/security.md](docs/security.md) for the threat model and [docs/architecture.md](docs/architecture.md) for the
-deployment topology.
-
-## Troubleshooting
+### Troubleshooting
 
 | Symptom | Fix |
 |---|---|
-| `/health` returns `migrations: pending` | Stop the server and run `.\.venv\Scripts\python.exe -m app.cli init-db`. |
-| "Change not saved" | Nothing was saved. Choose **Yes, try again** once the database is available. If the connection dropped instead, check the record before resubmitting. |
-| "Your registration is waiting for Admin activation" | The Admin activates it under **Administration → Users → Pending**. |
-| "Account locked until …" | Wait until the time shown, or ask the Admin to unlock it (`unlock-user` on the host). |
-| Admin password lost | Run `reset-admin-password` on the host and sign in with the printed temporary password. |
-| "The page expired" | Reload the page and submit again. |
-| Colleagues can't open the app | See [Reaching the app from other VDIs](#reaching-the-app-from-other-vdis). |
-| `database is locked` | Stop other processes using the `.db` file and retry. |
-| Browser tests skipped | Install Playwright and Chromium (see above). |
+| `/health` returns `503 {"status": "not_ready"}` | Stop the server and run `.\.venv\Scripts\python.exe -m app.cli init-db`. |
+| "Change not saved" (503) | Nothing was written. Choose **Yes, try again** once the database is free (or verify the record before resubmitting if the connection dropped). |
+| "Your registration is waiting for Admin activation" | Ask the Admin to activate the user under **Administration → Users → Pending**. |
+| "Account locked until …" | Wait until the unlock time, or ask the Admin to unlock it (`unlock-user` on the host or **Users** screen). |
+| Admin password lost | Run `.\.venv\Scripts\python.exe -m app.cli reset-admin-password` on the host and sign in with the printed one-time password. |
+| "The page expired" | Reload the page and submit again (one-time form or CSRF token expired). |
+| Colleagues can't connect | Verify `APP_HOST` is the `10.x` IP, `ALLOWED_CLIENT_NETWORKS` allows them, and see [Reaching the app from other VDIs](#reaching-the-app-from-other-vdis). |
+| `database is locked` | Stop other processes holding `data.db` and retry. |
+| Clean start refuses the port | Another non-app process already owns `APP_PORT`; stop it manually or update `APP_PORT` in `.env`. |
+| Browser tests skipped | Install `pip install -e ".[dev,e2e]"` and run `playwright install chromium` (or pass `-BrowserChannel msedge`). |
 
-## Known limitations
+### Known limitations
 
-- Sign-in uses local passwords over plain HTTP in development; use HTTPS before production deployment.
-- Self-registration has no email verification; the Admin confirms each registration before activating it.
-- SQLite supports one writer at a time (mitigated with WAL mode and a 5-second busy timeout).
-- The interactive Swagger UI is not served (it would require a CDN); the OpenAPI JSON is available.
-- Daily backups are scheduled outside the application (Windows Task Scheduler).
+- Development uses local passwords over plain HTTP; deploy behind HTTPS before broader production use.
+- Self-registration does not send verification emails; the Admin verifies and activates pending registrations manually.
+- SQLite allows one writer at a time (mitigated with WAL mode, a 20-second busy timeout, and request-log retry backoff;
+  one Uvicorn worker is the supported topology).
+- Interactive Swagger UI / ReDoc HTML pages are disabled (they require a CDN); the OpenAPI JSON is served to signed-in
+  users at `/api/openapi.json`.
+- While the in-app scheduler creates a daily backup (~02:00 local time) when running, external scheduling (Windows Task
+  Scheduler) is recommended for guaranteed backups regardless of app uptime.
+
+---
 
 ## Documentation
 
-[docs/index.md](docs/index.md) lists every design document. Start here: [quickstart.md](quickstart.md).
-Guides: [user](docs/user-guide.md), [admin](docs/admin-guide.md), [production deployment](docs/production-deployment.md).
-Dependencies and licenses: [docs/open-source-dependencies.md](docs/open-source-dependencies.md),
-[THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+- **Start here:** [Quickstart](./docs/quickstart.md) · [User Guide](./docs/user-guide.md) · [Admin Guide](./docs/admin-guide.md)
+- **Operations & deployment:** [Local Operations](./docs/operations.md) · [Production Deployment](./docs/production-deployment.md) · [Security](./docs/security.md)
+- **Design & specs:** [Documentation Index](./docs/index.md) · [Architecture](./docs/architecture.md) · [API & Route Overview](./docs/api-overview.md) · [Database Schema](./docs/database-schema.md) · [Business Rules](./docs/business-rules.md) · [KPI Definitions](./docs/kpi-definitions.md) · [CSV Data Dictionary](./docs/csv-data-dictionary.md) · [UI Specification](./docs/ui-specification.md) · [UI Design Language](./docs/ui-design-language.md) · [Test Strategy](./docs/test-strategy.md)
+- **Dependencies & licenses:** [Open-Source Dependencies](./docs/open-source-dependencies.md) · [THIRD_PARTY_NOTICES.md](./THIRD_PARTY_NOTICES.md) · [LICENSE](./LICENSE)
 
 ## License
 
-See [LICENSE](LICENSE). Publication and licensing remain subject to the owning organization's policies.
-
-
-## Recent Architectural & Feature Updates
-
-- **Admin Team Management (`/admin/teams`):** Create/edit teams, assign managers, and toggle active status (`admin.users`).
-- **Bulk Lead Review (`POST /dashboard/team/bulk-review`):** Batch-mark `submitted` team entries as `reviewed` (`entry.review`).
-- **Security & Integrity Hardening:** Enforced `entry.view` scope on `/entries/{id}` and `/comments/daily_entry/{id}`, restricted project archiving in `project_update` to `project.archive`, made `GET /projects/progress` strictly read-only, restored `save_project` onboarding baseline fields, and fixed ECharts dark-slate palette and Y-axis label clipping.
+See [LICENSE](./LICENSE). Publication and licensing remain subject to the owning organization's policies.

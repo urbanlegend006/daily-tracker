@@ -19,7 +19,7 @@ Not covered or not supported by the current repository:
 - IIS-hosted deployment.
 - Azure AD/SSO.
 
-For the local/development commands, see [quickstart.md](../quickstart.md). For database and
+For the local/development commands, see [quickstart.md](./quickstart.md). For database and
 operational commands, see [operations.md](./operations.md).
 
 ## Quick production runbook (NSSM)
@@ -343,12 +343,10 @@ nssm status DailyTracker
 Invoke-RestMethod http://10.x.x.x:8000/health
 ```
 
-Expected health values include:
+Expected JSON response (HTTP `200`, after verifying DB connectivity, Alembic head currency and foreign-key enforcement internally):
 
 ```text
-db: ok
-migrations: current
-foreign_keys: true
+status: ok
 ```
 
 Test from another machine on the allowed network:
@@ -463,7 +461,7 @@ proxy has not been approved and tested.
 
 ## 9. Backups and restore
 
-Schedule a daily backup with Task Scheduler, running as the service account:
+An in-app daily scheduler (~02:00 local time) creates a daily backup, prunes old read notifications and reassesses project health; in addition, schedule a daily backup with Task Scheduler, running as the service account:
 
 - Program: `C:\Apps\daily-tracker\.venv\Scripts\python.exe`
 - Arguments: `-m app.cli backup`
@@ -577,7 +575,7 @@ Health check:
 Invoke-RestMethod http://10.x.x.x:8000/health
 ```
 
-Expected values include `db: ok`, `migrations: current` and `foreign_keys: true`.
+Expected result: HTTP `200` with `status: ok` (HTTP `503` `not_ready` if migrations are pending or foreign keys are disabled).
 
 ## 12. Security hardening
 
@@ -619,7 +617,7 @@ Expected values include `db: ok`, `migrations: current` and `foreign_keys: true`
 - [ ] NSSM service or Task Scheduler task is installed with automatic start.
 - [ ] `init-db` completed.
 - [ ] `create-admin` completed and the one-time password captured.
-- [ ] `/health` returns `db: ok`, `migrations: current`, `foreign_keys: true`.
+- [ ] `/health` returns `status: ok` (HTTP `200`).
 - [ ] Remote access works from an allowed machine.
 - [ ] HTTPS is configured.
 - [ ] Daily backup task is scheduled.

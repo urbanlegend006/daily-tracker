@@ -85,7 +85,7 @@ system and the intended structure of the main page archetypes.
   with blue text and a primary icon tile.
 - **Page header:** `.text-eyebrow` + page title + one-sentence description; primary
   action on the right.
-- **Cards:** 16px radius, `--dt-border-strong` borders (`#C9C9C9` light / `#4654A3` dark), soft 32px elevation, and overflow clipping on table cards (`.card:has(> .table-responsive)`) so table corners stay inside card borders.
+- **Cards:** 16px radius, `--dt-border-strong` borders (`#C9C9C9` light / `#3E4663` dark), soft 32px elevation, and overflow clipping on table cards (`.card:has(> .table-responsive)`) so table corners stay inside card borders.
 - **Buttons:** pill primary/secondary with `inline-flex` alignment and `0.45rem` icon-to-text gap; outline action pills use semantic subtle fills in Light mode (`--dt-accent-subtle`, `--dt-amber-bg`, `--dt-red-bg`, `--dt-green-bg`, `--dt-gray-bg`) for contrast. Focus rings use the high-contrast `--dt-focus` outline across `.btn` and form controls.
 - **Pagination:** `Previous` and `Next` controls include `bi-chevron-left` / `bi-chevron-right` icons across all webtables.
 - **Tags:** `.tag-primary` for informational labels (project codes, categories,

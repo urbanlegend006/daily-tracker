@@ -25,7 +25,7 @@ from app.permissions.catalog import (
     PRIVILEGED_ROLE,
     SCOPE_RANK,
 )
-from app.services import notifications
+from app.services import lookups, notifications
 from app.services.audit import capture, record
 from app.utils.timeutil import utc_now
 
@@ -310,6 +310,7 @@ def save_lookup(
     for name in fields:
         setattr(item, name, getattr(data, name))
     session.flush()
+    lookups.invalidate_cache(session)
     record(
         session,
         request,

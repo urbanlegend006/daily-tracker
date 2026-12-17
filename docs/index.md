@@ -31,9 +31,9 @@ Maps the planning artifacts required by spec §43 to documents.
 | 25 | Project-onboarding form specification | [ui-specification.md §5](./ui-specification.md#5-project-onboarding-projectsonboard-projectsidedit) |
 | 26 | Search design | [ui-specification.md §6](./ui-specification.md#6-activity-search-searchactivity) |
 | 27 | Dashboard design | [ui-specification.md §8](./ui-specification.md#8-dashboards-) |
-| 28 | Validation and error-handling strategy | [architecture.md §9](./architecture.md#9-validation-and-error-handling-strategy), [api-overview.md](./api-overview.md#error-structure) |
+| 28 | Validation and error-handling strategy | [architecture.md §8](./architecture.md#8-validation-and-error-handling-strategy), [api-overview.md](./api-overview.md#error-structure) |
 | 29 | Security strategy | [security.md](./security.md) |
-| 30 | Accessibility strategy | [test-strategy.md §4](./test-strategy.md#4-accessibility-strategy) |
+| 30 | Accessibility strategy | [test-strategy.md §3](./test-strategy.md#3-accessibility-strategy) |
 | 31 | Automated test strategy | [test-strategy.md](./test-strategy.md) |
 | 32 | Implementation phases and dependency order | [requirements-analysis.md §10](./requirements-analysis.md#10-implementation-phases-and-dependency-order) |
 | 33 | Major risks and mitigations | [requirements-analysis.md §9](./requirements-analysis.md#9-risks-and-mitigations), [security.md §1](./security.md#1-threat-model-summary) |
@@ -42,7 +42,7 @@ Maps the planning artifacts required by spec §43 to documents.
 
 Also: [architecture.md](./architecture.md) (high-level diagram, layers, repository structure, deployment notes).
 
-Guides and references: [quickstart.md](../quickstart.md), [user-guide.md](./user-guide.md),
+Guides and references: [quickstart.md](./quickstart.md), [user-guide.md](./user-guide.md),
 [admin-guide.md](./admin-guide.md), [csv-data-dictionary.md](./csv-data-dictionary.md),
 [open-source-dependencies.md](./open-source-dependencies.md), [future-roadmap.md](./future-roadmap.md),
 root [README.md](../README.md), [LICENSE](../LICENSE) and [THIRD_PARTY_NOTICES.md](../THIRD_PARTY_NOTICES.md).

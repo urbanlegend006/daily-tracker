@@ -10,9 +10,11 @@
 3. **Sign in** with your email and password. If something is wrong, the page says exactly what: unknown email, wrong
    password (with the attempts left), a locked account (with the time it unlocks), or a pending, rejected or
    deactivated account. After 10 failed attempts the account locks for 30 minutes; the Admin can unlock it sooner.
-4. Forgot your password? Ask the Admin for a temporary password. After signing in with it you must choose a new one.
-   You can change your password at any time with **Change password** in the header; **Sign out** ends your session.
-   Every change and page you open is recorded in the audit log. Do not enter confidential, patient or personal data.
+4. Forgot your password? Use **Request a reset** (`/forgot-password`) on `/login` or ask the Admin for a temporary
+   password. After signing in with a temporary password you must choose a new one. You can change your password at any
+   time with **Change password**, or update your phone number under **My Profile**, in the user menu; **Sign out**
+   ends your session. Every change you make and recorded errors/writes are tracked in the audit log. Do not enter
+   confidential, patient or personal data.
 5. The left navigation (a menu button on small screens) shows only the areas your role can use.
 
 ## Recording your day (Automation Engineers, Leads and Managers)

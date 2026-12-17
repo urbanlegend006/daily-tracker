@@ -15,12 +15,18 @@ from sqlalchemy.orm import Session
 from app.calculations.capacity import ratio_pct
 from app.domain.choices import label
 from app.models import DailyEntry, Project, ProjectAssignment, ProjectWorkEntry, User
+from app.services import app_settings
 
-REPORTABLE_STATUSES = ("submitted", "reviewed", "locked")
+REPORTABLE_STATUSES = app_settings.DEFAULT_REPORTABLE_STATUSES
 
 
 def _project_minutes(
-    session: Session, project_id: int, user_id: int, start: date, end: date
+    session: Session,
+    project_id: int,
+    user_id: int,
+    start: date,
+    end: date,
+    reportable: tuple[str, ...],
 ) -> int:
     total = session.scalar(
         select(func.coalesce(func.sum(ProjectWorkEntry.hours_min), 0))
@@ -31,7 +37,7 @@ def _project_minutes(
             DailyEntry.archived_at.is_(None),
             DailyEntry.work_date >= start,
             DailyEntry.work_date <= end,
-            DailyEntry.status.in_(REPORTABLE_STATUSES),
+            DailyEntry.status.in_(reportable),
         )
     )
     return int(total or 0)
@@ -40,6 +46,7 @@ def _project_minutes(
 def project_capacity(
     session: Session, project: Project, start: date, end: date
 ) -> dict[str, object]:
+    reportable = app_settings.reportable_statuses(session)
     assignments = session.scalars(
         select(ProjectAssignment).where(
             ProjectAssignment.project_id == project.id,
@@ -63,12 +70,14 @@ def project_capacity(
                 DailyEntry.archived_at.is_(None),
                 DailyEntry.work_date >= window_start,
                 DailyEntry.work_date <= window_end,
-                DailyEntry.status.in_(REPORTABLE_STATUSES),
+                DailyEntry.status.in_(reportable),
             )
         ).all()
         available = sum(entry.calc_available_min for entry in entries)
         productive = sum(entry.calc_productive_min for entry in entries)
-        actual = _project_minutes(session, project.id, assignment.user_id, window_start, window_end)
+        actual = _project_minutes(
+            session, project.id, assignment.user_id, window_start, window_end, reportable
+        )
         planned = int(Decimal(available) * Decimal(assignment.allocation_bp) / Decimal(10000))
         user = session.get(User, assignment.user_id)
         total_available += available
@@ -94,7 +103,7 @@ def project_capacity(
             DailyEntry.archived_at.is_(None),
             DailyEntry.work_date >= start,
             DailyEntry.work_date <= end,
-            DailyEntry.status.in_(REPORTABLE_STATUSES),
+            DailyEntry.status.in_(reportable),
         )
         .group_by(DailyEntry.user_id)
     ).all()

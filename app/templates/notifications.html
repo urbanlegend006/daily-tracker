@@ -49,7 +49,8 @@
             {% if not n.is_read %}<span class="badge text-bg-primary">Unread</span>{% endif %}
             <span class="tag-primary">{{ 'Risks & Actions' if n.category == 'raid' else n.category|replace('_', ' ')|title }}</span>
           </div>
-          {% if n.summary %}<p class="mb-1 text-secondary small notification-row-summary">{{ n.summary }}</p>{% endif %}
+          {% set shown_summary = notification_summary(n.title, n.summary) %}
+          {% if shown_summary %}<p class="mb-1 text-secondary small notification-row-summary">{{ shown_summary }}</p>{% endif %}
           <div class="small text-secondary">{{ n.created_at|datetime }}</div>
         </div>
       </div>

@@ -330,7 +330,9 @@
   });
   document.addEventListener("htmx:afterSwap", (event) => openErrorContainers(event.target));
 
-  // Sidebar account drawer: click/touch toggle while hover/focus-within also reveals it.
+  // Sidebar account menu: click/Enter toggles an overlay menu anchored above the
+  // footer. Hover must not reveal or move the toggle, or a click aimed at the
+  // account chip can land on Sign out instead.
   const sidebarUser = document.querySelector(".sidebar-user");
   const sidebarUserToggle = document.getElementById("sidebar-user-toggle");
   if (sidebarUser && sidebarUserToggle) {
@@ -345,10 +347,58 @@
       }
     });
     document.addEventListener("keydown", (event) => {
-      if (event.key === "Escape") {
+      if (event.key === "Escape" && sidebarUser.classList.contains("open")) {
         sidebarUser.classList.remove("open");
         sidebarUserToggle.setAttribute("aria-expanded", "false");
+        sidebarUserToggle.focus();
       }
     });
   }
+
+  // Keep the active sidebar link visible when a short viewport forces the nav to scroll.
+  const sidebarNav = document.querySelector(".sidebar-nav");
+  const activeNavLink = sidebarNav && sidebarNav.querySelector(".nav-link.active");
+  if (sidebarNav && activeNavLink) {
+    const navRect = sidebarNav.getBoundingClientRect();
+    const linkRect = activeNavLink.getBoundingClientRect();
+    if (linkRect.top < navRect.top || linkRect.bottom > navRect.bottom) {
+      sidebarNav.scrollTop +=
+        linkRect.top - navRect.top - (sidebarNav.clientHeight - activeNavLink.offsetHeight) / 2;
+    }
+  }
+
+  // Copy-to-clipboard buttons (e.g. the backup restore command).
+  document.querySelectorAll("[data-copy-target]").forEach((button) => {
+    button.addEventListener("click", async () => {
+      const target = document.querySelector(button.getAttribute("data-copy-target"));
+      if (!target) return;
+      const text = target.textContent.trim();
+      const label = button.querySelector("[data-copy-label]");
+      const original = label ? label.textContent : "";
+      const showResult = (ok) => {
+        if (!label) return;
+        label.textContent = ok ? "Copied" : "Copy failed";
+        window.setTimeout(() => { label.textContent = original; }, 1800);
+      };
+      try {
+        if (navigator.clipboard && window.isSecureContext) {
+          await navigator.clipboard.writeText(text);
+        } else {
+          const area = document.createElement("textarea");
+          area.value = text;
+          area.setAttribute("readonly", "");
+          area.style.position = "fixed";
+          area.style.opacity = "0";
+          document.body.appendChild(area);
+          area.select();
+          const copied = document.execCommand("copy");
+          area.remove();
+          if (!copied) throw new Error("copy failed");
+        }
+        showResult(true);
+      } catch (error) {
+        showResult(false);
+      }
+    });
+  });
 })();

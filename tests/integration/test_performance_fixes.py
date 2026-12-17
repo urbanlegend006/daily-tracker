@@ -1,3 +1,4 @@
+from datetime import date
 from types import SimpleNamespace
 from typing import Any
 
@@ -6,8 +7,19 @@ from sqlalchemy import event, select, text
 from sqlalchemy.exc import OperationalError
 
 from app import main as app_main
-from app.models import User
-from app.services import app_settings
+from app.models import ActivityType, Project, User
+from app.permissions.policy import build_access
+from app.services import admin as admin_service
+from app.services import (
+    app_settings,
+    exports,
+    health,
+    lookups,
+    progress,
+    project_capacity,
+    project_report,
+)
+from app.services.search import ActivityFilters
 from tests.conftest import Env
 
 
@@ -41,6 +53,11 @@ def test_health_and_static_fast_path_and_gzip(env: Env, monkeypatch: pytest.Monk
 
     static = env.client.get("/static/favicon.svg")
     assert static.status_code == 200
+    assert "max-age=86400" not in static.headers.get("cache-control", "")
+
+    versioned = env.client.get("/static/favicon.svg?v=1")
+    assert versioned.status_code == 200
+    assert versioned.headers.get("cache-control") == "public, max-age=86400"
 
     env.login("admin1")
     compressed = env.client.get("/admin/roles", headers={"Accept-Encoding": "gzip"})
@@ -147,3 +164,85 @@ def test_dashboard_and_project_progress_query_count_ceilings(env: Env) -> None:
             assert count <= 30, f"GET /projects/progress executed {count} SQL queries"
         finally:
             event.remove(engine, "before_cursor_execute", before_cursor)
+
+
+def test_lookup_session_cache_and_invalidation(env: Env) -> None:
+    with env.sessions() as session:
+        first_types = lookups.active_activity_types(session)
+        second_types = lookups.active_activity_types(session)
+        assert len(first_types) == len(second_types)
+        assert first_types is not second_types
+        assert [row.id for row in first_types] == [row.id for row in second_types]
+        assert len(lookups.active_testing_categories(session)) == len(
+            lookups.active_testing_categories(session)
+        )
+        assert len(lookups.active_job_functions(session)) == len(
+            lookups.active_job_functions(session)
+        )
+
+        admin = session.scalar(select(User).where(User.username == "admin1"))
+        assert admin is not None
+        created = admin_service.save_lookup(
+            session,
+            None,
+            admin,
+            ActivityType,
+            admin_service.LookupInput(
+                code="custom_cached_lookup",
+                label="Custom Cached Lookup",
+                description="",
+                sort_order=99,
+                is_active=True,
+                is_testing=False,
+            ),
+        )
+        updated_types = lookups.active_activity_types(session)
+        assert any(item.id == created.id for item in updated_types)
+
+
+def test_unified_reportable_statuses_across_services(env: Env) -> None:
+    with env.sessions() as session:
+        admin = session.scalar(select(User).where(User.username == "admin1"))
+        project = session.scalar(select(Project).where(Project.code == "P1"))
+        assert admin is not None and project is not None
+
+        # John's seeded submitted entry on 2026-11-16 contributes 240 min (4 h) to P1.
+        assert app_settings.reportable_statuses(session) == ("submitted", "reviewed", "locked")
+        assert progress.metric_totals(session, project.id, date(2026, 11, 16)).effort_min == 240
+        cap_sub = project_capacity.project_capacity(
+            session, project, date(2026, 11, 16), date(2026, 11, 16)
+        )
+        assert cap_sub["total_project_min"] == 240
+
+        # Restrict to "locked" only -> submitted entry is excluded across all services/exports.
+        app_settings.update(session, admin, "reportable_entry_statuses", "locked")
+        assert app_settings.reportable_statuses(session) == ("locked",)
+        assert progress.metric_totals(session, project.id, date(2026, 11, 16)).effort_min == 0
+        cap_locked = project_capacity.project_capacity(
+            session, project, date(2026, 11, 16), date(2026, 11, 16)
+        )
+        assert cap_locked["total_project_min"] == 0
+        rep_locked = project_report.project_report(
+            session, project, date(2026, 11, 16), date(2026, 11, 16)
+        )
+        assert rep_locked["total_effort_min"] == 0
+        hi_locked = health.health_inputs(session, project, date(2026, 11, 16))
+        assert hi_locked["failure_rate_min_executed"] == 0
+        req: Any = SimpleNamespace(state=SimpleNamespace())
+        access = build_access(req, session, admin)
+        effort_rows = list(
+            exports.DATASETS["project-effort"].builder(
+                session,
+                access,
+                ActivityFilters(start_date=date(2026, 11, 16), end_date=date(2026, 11, 16)),
+            )
+        )
+        assert effort_rows == []
+        util_rows = list(
+            exports.DATASETS["engineer-utilization"].builder(
+                session,
+                access,
+                ActivityFilters(start_date=date(2026, 11, 16), end_date=date(2026, 11, 16)),
+            )
+        )
+        assert util_rows == []

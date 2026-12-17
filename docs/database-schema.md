@@ -10,7 +10,7 @@ Where the design below is broader, the implementation is:
 | Design item | Implemented as |
 |---|---|
 | `HoursMinutes` / `BasisPoints` TypeDecorators | Plain `INTEGER` columns suffixed `_min` / `_bp`; conversion happens in services and `app/utils/formatting.py`. |
-| Lookup tables | `activity_types` (with `is_testing`) and `testing_categories` are configurable tables. Execution types, failure categories, risk categories, dependency types, phase templates and business units are fixed code lists with labels in `app/domain/choices.py`; `projects.business_unit` is free text. |
+| Lookup tables | `activity_types` (with `is_testing`), `testing_categories` and `job_functions` are configurable tables. Execution types, failure categories, risk categories, dependency types, phase templates and business units are fixed code lists with labels in `app/domain/choices.py`; `projects.business_unit` is free text (`String(120)`). |
 | `project_progress_weights`, `progress_dimensions` | Weights stored as JSON on `project_progress_configurations.weights` (dimension code → basis points); the row with `project_id IS NULL` is the default. Dimensions are defined in `app/services/progress.py::DIMENSIONS`. |
 | `projects.current_phase_id` | `projects.current_phase` text; phases live in `project_phases`. |
 | Audit metadata **M** | `created_at`/`updated_at` on all business tables; `created_by_id` on projects, follow-ups, RAID items, snapshots and health history; `updated_by_id` on projects. |
@@ -79,7 +79,11 @@ erDiagram
   risks ||--o{ action_items : mitigates
   blockers ||--o{ action_items : resolves
   failure_follow_ups ||--o{ action_items : follows
-  users ||--o{ audit_logs : acts
+  users ||--o{ leave_plans : schedules
+  users ||--o{ role_requests : requests
+  users ||--o{ password_reset_requests : requests
+  users ||--o{ project_requests : submits
+  users ||--o{ notifications : receives
 ```
 
 ## 3. Identity and organization
@@ -116,6 +120,7 @@ Profile only; passwords live in `user_credentials`.
 | username | String(64) | N | UQ, lowercase slug |
 | display_name | String(120) | N | IX |
 | email | String(254) | Y | lowercase sign-in email (`@pfizer.com`); UQ; NULL only for the `admin` account |
+| mobile | String(32) | Y | contact phone number editable via My Profile (`/account/profile`) |
 | job_title | String(100) | Y | default "role for the day" |
 | standard_daily_hours_min | HoursMinutes | Y | per-user override of workday; CHECK 0–1440 |
 | is_active | Boolean | N | IX; true only when `account_status = 'active'`; inactive users can't sign in or be assigned |
@@ -143,21 +148,24 @@ is provisioned by a host-side setup command and cannot be granted or changed thr
 | is_primary | Boolean | N | at most one active primary per user (service rule) |
 | M, V | | | |
 
+### role_requests
+Custom role creation requests submitted by Automation Managers for Admin approval: `id` PK, `code` String(32) N, `name` String(80) N, `description` String(500) Y, `requested_permissions` JSON N, `status` CHECK in (`pending`,`approved`,`rejected`) IX, `requested_by_id` FK users RESTRICT N, `reviewed_by_id` FK users NULL, `reviewed_at` DateTime NULL, `review_notes` String(500) Y, timestamps.
+
+### password_reset_requests
+Forgot-password requests submitted from `/forgot-password` for Admin review: `id` PK, `user_id` FK users CASCADE IX N, `status` CHECK in (`pending`,`approved`,`rejected`) IX, `requested_at` DateTime N, `client_ip` String(45) Y, `reviewed_by_id` FK users NULL, `reviewed_at` DateTime NULL, `review_notes` String(500) Y.
+
+### leave_plans
+Self-service planned employee leaves (no approval workflow): `id` PK, `user_id` FK users CASCADE IX N, `start_date` Date IX N, `end_date` Date IX N (CHECK `end_date >= start_date`), `leave_type` CHECK in (`planned_leave`,`pto`,`sick`,`optional_holiday`,`other`), `day_portion` CHECK in (`full`,`half_am`,`half_pm`), `notes` String(500) Y, `created_by_id` FK users NULL, timestamps, version. Index `ix_leave_plans_user_dates (user_id, start_date, end_date)`.
+
 ## 4. Lookups (configurable, never hard-coded in templates)
 
-All lookup tables share: `id`, `code` String(48) UQ, `label` String(120) N, `description` NULL, `sort_order` Integer N default 0, `is_active` Boolean N, M, V.
+All lookup tables share: `id`, `code` String(48) UQ, `label` String(120) N, `description` NULL, `sort_order` Integer N default 0, `is_active` Boolean N, timestamps, version. Fixed lists (`execution_types`, `failure_categories`, `risk_categories`, `dependency_types`, `DEFAULT_PHASES`) live in `app/domain/choices.py` rather than separate tables.
 
-| Table | Extra columns | Seeded values |
+| Table | Extra columns | Notes |
 |---|---|---|
-| activity_types | `is_testing` Boolean (enables metric section by default), `counts_as_project` Boolean | 24 values from spec §12 |
+| activity_types | `is_testing` Boolean (enables metric section by default) | Admin-editable via `/admin/lookups/activity-types` |
 | testing_categories | — | UI, API, Integration, Database, Mobile, Performance, Security, Accessibility, Other |
-| execution_types | — | Manual, Automated, Mixed |
-| phase_templates | `default_order` | Initiation, Requirements & Planning, Test Design, Environment & Data, Test Execution, Automation, Defect Resolution, Validation & Sign-off, Closure |
-| failure_categories | — | Product defect suspected, Script failure, Data, Environment, Requirement gap, Configuration, Unknown |
-| risk_categories | — | Schedule, Resource, Technical, Environment, Requirement, Quality, Vendor/External, Other |
-| dependency_types | — | Environment, Data, Team, Vendor, Approval, Build/Release, Other |
-| business_units | — | seeded with "Engineering" (editable) |
-| progress_dimensions | `default_weight_bp`, `source` CHECK in (`metric`,`manual`) | see business-rules §5 |
+| job_functions | — | Admin-editable job functions via `/admin/lookups/job-functions` |
 
 ## 5. Projects
 
@@ -168,19 +176,20 @@ All lookup tables share: `id`, `code` String(48) UQ, `label` String(120) N, `des
 | code | String(32) | N | UQ |
 | name | String(200) | N | IX |
 | description | Text | Y | |
-| business_unit_id | FK business_units | Y | |
+| business_unit | String(120) | Y | free text |
 | customer | String(200) | Y | |
-| project_manager_id, validation_lead_id, engineering_lead_id | FK users | Y | IX each |
+| project_manager_id, validation_lead_id, engineering_lead_id | FK users | Y | |
 | start_date | Date | N | |
 | planned_end_date | Date | N | CHECK planned_end_date >= start_date |
 | actual_end_date | Date | Y | CHECK actual_end_date IS NULL OR >= start_date |
-| current_phase_id | FK project_phases | Y | `use_alter=True` (circular) |
+| current_phase | String(120) | Y | phase name text |
 | status | String(32) | N | CHECK in (`pending`,`active`,`archived`); IX |
-| is_on_hold | Boolean | N | default false |
+| on_hold | Boolean | N | default false |
+| on_hold_reason | Text | Y | |
 | current_health | String(32) | N | CHECK in (`not_assessed`,`green`,`amber`,`red`,`on_hold`,`completed`); IX; **denormalized** = latest effective health (written only by health service) |
 | priority | String(16) | N | priority CHECK |
-| total_planned_effort_min | HoursMinutes | N | default 0, CHECK ≥ 0 |
-| total_planned_capacity_min | HoursMinutes | N | CHECK ≥ 0 |
+| planned_effort_min | HoursMinutes | N | default 0, CHECK ≥ 0 |
+| planned_capacity_min | HoursMinutes | N | default 0, CHECK ≥ 0 |
 | planned_team_size | Integer | N | CHECK ≥ 0 |
 | planned_test_cases, planned_ui_test_cases, planned_api_test_cases, planned_integration_test_cases, planned_automation_candidates | Integer | N | default 0, CHECK ≥ 0 each |
 | initial_scope, success_criteria | Text | Y | |
@@ -190,6 +199,9 @@ All lookup tables share: `id`, `code` String(48) UQ, `label` String(120) N, `des
 
 ### project_status_history
 `id`, `project_id` FK CASCADE IX, `from_status`, `to_status`, `reason` String(500), `changed_at`, `changed_by_id`.
+
+### project_requests
+Lead/Manager project creation or archive requests awaiting Admin decision: `id` PK, `request_type` CHECK in (`create`,`archive`) IX, `status` CHECK in (`pending`,`approved`) IX, `requester_id` FK users IX N, `project_id` FK projects RESTRICT Y, `payload` JSON Y, `target_version` Integer Y, `reason` Text Y, `decided_by_id` FK users Y, `decided_at` DateTime Y, timestamps, version.
 
 ### project_assignments
 | Column | Type | Null | Notes |
@@ -357,22 +369,22 @@ Rates are never stored.
 |---|---|---|---|
 | id | PK | | |
 | project_id | FK | N | IX |
-| daily_entry_id | FK | N | IX |
-| project_work_entry_id | FK | N | |
-| test_metric_entry_id | FK | Y | |
+| daily_entry_id | FK | Y | IX |
+| work_entry_id | FK project_work_entries | Y | |
+| metric_id | FK test_metric_entries | Y | |
 | failure_summary | String(1000) | N | |
-| affected_tests | Integer | N | CHECK ≥ 1 |
-| failure_category_id | FK failure_categories | N | |
+| affected_tests | Integer | N | CHECK ≥ 0 |
+| failure_category | String(80) | N | code from `app/domain/choices.py` |
 | root_cause_status | String(32) | N | CHECK in (`not_started`,`under_investigation`,`product_defect`,`test_script_defect`,`test_data_issue`,`environment_issue`,`requirement_issue`,`configuration_issue`,`expected_behavior`,`other`,`confirmed`,`resolved`) |
-| review_status | String(40) | N | CHECK in (`not_required`,`pending_engineer_review`,`pending_validation_lead_review`,`pending_project_team_review`,`under_investigation`,`action_identified`,`resolved`,`closed`); IX |
+| review_status | String(40) | N | default `open`, CHECK in (`open`,`review`,`in_progress`,`closed`); IX |
 | review_owner_id | FK users | N | IX |
 | action_owner_id | FK users | Y | |
 | target_review_date | Date | N | |
-| target_review_time | Time | Y | default 22:00 Asia/Kolkata (`end_of_day_time` setting) |
+| target_review_time | Time | N | default 22:00 (`end_of_day_time` setting) |
 | due_at | DateTime (UTC) | N | IX; derived from date+time in display TZ by service |
 | completed_at | DateTime | Y | |
 | priority | String(16) | N | |
-| resolution | Text | Y | required when review_status in (resolved, closed) |
+| resolution | Text | Y | CHECK `review_status <> 'closed' OR resolution IS NOT NULL` |
 | reference_link | String(500) | Y | validated `http(s)://` or UNC/file path text; rendered as text link with `rel=noopener` |
 | comments | Text | Y | |
 | M, V, S | | | |
@@ -413,7 +425,19 @@ Overdue is never stored (computed: `due_date < today AND status IN ('open','in_p
 ## 9. System
 
 ### app_settings
-`key` String(64) PK, `value` JSON N, `value_type` CHECK in (`int`,`decimal`,`bool`,`string`,`list`,`time`,`json`), `description`, `updated_at`, `updated_by_id`, `version`. Every change audited with previous/new values.
+`key` String(64) PK, `value` JSON N, `description` Text Y, `updated_at` DateTime N, `updated_by_id` FK users Y. Every change is audited with previous/new values and memoized per SQLAlchemy session in `app/services/app_settings.py` (invalidated on `update()`).
+
+### non_working_days
+Admin-managed shared organization holidays excluded from expected-entry calculations: `id` PK, `work_date` Date N (`uq_non_working_days_work_date`), `label` String(120) N, `created_at`, `updated_at`.
+
+### login_attempt_windows
+Per-IP sign-in failure throttle buckets: `ip_hash` String(64) PK (keyed hash of client IP), `window_started_at` DateTime N, `failed_attempts` Integer CHECK `>= 0`.
+
+### entity_comments
+Threaded comments attached to operational records (`daily_entry`, project, follow-up, RAID, etc.): `id` PK, `entity_type` String(64) N, `entity_id` Integer N, `parent_id` FK entity_comments CASCADE IX Y, `author_id` FK users RESTRICT N, `body` Text N, `created_at` IX, `updated_at`. Index `ix_entity_comments_target (entity_type, entity_id)`.
+
+### notifications
+In-app bell and inbox alerts: `id` PK, `recipient_user_id` FK users CASCADE IX N, `actor_user_id` FK users SET NULL Y, `category` String(32) N, `entity_type` String(64) N, `entity_id` Integer N, `title` String(160) N, `summary` String(300) N, `link_url` String(300) N, `is_read` Boolean N, `read_at` DateTime Y, `created_at` IX N. Composite index `ix_notifications_recipient_read_created`. Read rows older than 90 days are pruned by the daily scheduler.
 
 ### audit_logs (dropped)
 Removed in migration `c9d0e1f2a3b4`. Historical rows from retired `audit.db` files can be merged into `audit_events` with `app.cli import-legacy-audit`.
@@ -462,7 +486,7 @@ same transaction as the change.
 | Review status | `ix_followup_review_status` |
 | Project health / status | `ix_projects_current_health`, `ix_projects_status` |
 | Archived state | `archived_at` indexed on daily_entries, projects, risks, blockers, action_items |
-| Created timestamp | `created_at` on daily_entries, audit_logs (`occurred_at`) |
+| Created / occurred timestamp | `created_at` on `daily_entries`, `occurred_at` on `audit_events` and `request_logs` |
 
 ## 11. Archive / delete behavior
 

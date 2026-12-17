@@ -55,6 +55,17 @@ def _truncate(text: str | None, limit: int) -> str:
     return cleaned[: limit - 1].rstrip() + "…"
 
 
+def display_summary(title: str | None, summary: str | None) -> str:
+    """Return the notification summary only when it adds information beyond the title."""
+    text = " ".join((summary or "").split())
+    if not text:
+        return ""
+    clean_title = " ".join((title or "").split()).casefold()
+    if text.casefold() in clean_title:
+        return ""
+    return text
+
+
 def active_admin_ids(session: Session) -> list[int]:
     """Return user IDs of all active non-system Admin users."""
     return list(

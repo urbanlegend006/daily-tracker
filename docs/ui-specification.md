@@ -103,10 +103,11 @@ Filters: project (required), optional start/end date, phase (narrows effort and 
 the project list). Shows KPI cards (planned, actual, variance, effort consumed, automation progress, forecast),
 onboarding and team, effort by engineer and activity type, test metrics by category with totals and rates, current
 risks and blockers, dependencies, pending actions, overdue milestones, historical progress table, recent activity,
-**Export progress CSV** / **Export project work CSV** buttons, and ten charts: planned vs actual progress, weekly
-effort, capacity allocation by engineer, test execution by status, pass/failure trend, defect trend, health history,
-risk distribution, milestone status, action-item status. Every chart has a title, axis labels, legend, tooltips, an
-empty state, a text summary and a keyboard-accessible data table.
+**Export progress CSV** / **Export project work CSV** buttons, and 13 charts: planned vs actual progress, weekly
+effort, capacity allocation by engineer, automation savings trend, test development and execution trend, test execution
+velocity, defect density trend, test execution by status, pass/failure trend, defect trend, health history, risk
+distribution, and action-item status. Every chart has a title, axis labels, legend, tooltips, an empty state, a text
+summary and a keyboard-accessible data table.
 
 ## 8. Dashboards (`/`)
 

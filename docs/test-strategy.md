@@ -4,7 +4,7 @@
 
 | Tool | Use |
 |---|---|
-| Pytest + pytest-cov | All automated tests; coverage gate ≥ 80 % on `app/calculations`, `app/services`, `app/schemas`, `app/permissions`, `app/domain` |
+| Pytest + pytest-cov | All automated tests; `scripts/test.ps1` enforces a 100 % coverage gate (`--cov-fail-under=100`) on `app` across the backend suites (initial target was ≥ 80 %) |
 | FastAPI TestClient (HTTPX) | Route and API integration tests, signed in through `/login` with sample accounts (cheap Argon2 parameters in tests only) |
 | Temporary SQLite databases | `tests/conftest.py` builds one template database **through the real Alembic migrations** and the seed, then copies it per test |
 | Playwright (pytest-playwright, Chromium headless) | Browser tests against a Uvicorn server started on a free port with a temporary database; skipped automatically when Playwright is not installed |
@@ -22,7 +22,7 @@ Run the format, lint, mypy, AI-scan and pytest commands in the [README](../READM
 
 | Layer | Files | Covers |
 |---|---|---|
-| Unit | `tests/unit/test_calculations.py` | Capacity, utilization, overtime, unaccounted time, full-day leave, all metric rates, zero denominators, percentage formatting |
+| Unit | `tests/unit/test_calculations.py`, `test_calculations_properties.py` | Capacity, utilization, overtime, unaccounted time, full-day leave, all metric rates, zero denominators, percentage formatting, Hypothesis property checks |
 | Unit | `tests/unit/test_progress_health.py` | Weighted progress, planned progress, forecast, every health rule and precedence |
 | Unit | `tests/unit/test_risk_overdue_summaries.py` | Risk matrix and bands, overdue rules, deterministic summaries (exact spec sentence, plurals, zero values) |
 | Unit | `tests/unit/test_entry_schemas.py` | Test-count validation, negative values, increments, leave limit, field paths |
@@ -37,6 +37,8 @@ Run the format, lint, mypy, AI-scan and pytest commands in the [README](../READM
 | Integration | `tests/integration/test_demo_seed.py` | 5 demo users, 12 projects, 2 months of weekday-only entries, Admin 0-entry rule, leaves, non-project work, snapshots, RAID, and idempotency |
 | Integration | `tests/integration/test_project_dashboard_and_leaves.py` | Project Dashboard KPIs (automation savings, defect density, velocity), Leave Tracker self-service CRUD, overlap 409, and Admin/Manager-only team week/month calendar |
 | Integration | `tests/integration/test_phase_de_features.py` | Editable phases, point-in-time snapshots, settings, scheduler, leave/holiday prefill, job functions, My Requests tabs, reminder banner |
+| Integration | `tests/integration/test_auth.py`, `test_bugfixes.py`, `test_week_view.py`, `test_project_requests.py`, `test_project_request_routes.py`, `test_project_visibility.py`, `test_project_capacity.py`, `test_project_on_hold.py`, `test_notifications.py`, `test_linkages_and_ux.py`, `test_migrations.py`, `test_entry_edit_guard.py`, `test_jira_workflow_and_requests.py`, `test_section10_regressions.py`, `test_change_requests_batch*.py`, `test_plan_batch_fixes.py`, `test_coverage_*.py` | Auth/lockout, week-view submit, project requests & capacity visibility, notifications, migrations, regression suites, 100 % branch/line coverage |
+| Integration (perf) | `tests/integration/test_performance_fixes.py` | SQLite `busy_timeout`, `app_settings` session cache/invalidation, `/health` & `/static/*` fast-paths, `GZipMiddleware`, `_log_request` retry, SQL query-count bounds |
 | End-to-end | `tests/e2e/test_acceptance.py` | The 20-step John scenario through the application routes, including CSV values |
 | Browser | `tests/e2e/test_browser_*.py` (shared helpers in `browser_support.py`) | Dynamic work sections and metric groups, inline validation, server totals, draft save, unsaved-change warning, search, role visibility, mobile navigation, charts, zero console/CSP errors |
 | Gates & Visual | `tests/e2e/test_ui_coverage_gate.py`, `tests/e2e/test_visual_regression.py` | Route/form-field/template/actor manifest coverage gates and light/dark visual regression baselines |

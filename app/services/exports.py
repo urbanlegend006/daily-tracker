@@ -35,7 +35,6 @@ from app.models import (
 from app.permissions.policy import Access
 from app.schemas.entries import COUNT_FIELDS
 from app.services import app_settings
-from app.services.progress import REPORTABLE_STATUSES
 from app.services.search import ActivityFilters, entry_conditions
 from app.utils.timeutil import local_today, utc_now
 
@@ -362,7 +361,10 @@ def _utilization_rows(
             ),
         )
         .join(User, User.id == DailyEntry.user_id)
-        .where(*entry_conditions(ranged, access), DailyEntry.status.in_(REPORTABLE_STATUSES))
+        .where(
+            *entry_conditions(ranged, access),
+            DailyEntry.status.in_(app_settings.reportable_statuses(session)),
+        )
         .group_by(User.id, User.username, User.display_name)
         .order_by(User.display_name)
     )
@@ -428,7 +430,7 @@ def _effort_rows(session: Session, access: Access, filters: ActivityFilters) -> 
         .where(
             *entry_conditions(ranged, access),
             *ranged.work_conditions(),
-            DailyEntry.status.in_(REPORTABLE_STATUSES),
+            DailyEntry.status.in_(app_settings.reportable_statuses(session)),
         )
         .group_by(Project.id, Project.code, Project.name, User.display_name, ActivityType.label)
         .order_by(Project.code, User.display_name, ActivityType.label)

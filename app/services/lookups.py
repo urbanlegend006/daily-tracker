@@ -1,8 +1,13 @@
-from sqlalchemy import select
+from typing import Any, TypeVar
+
+from sqlalchemy import event, select
 from sqlalchemy.orm import Session
 
 from app.domain.errors import DomainError
 from app.models import ActivityType, JobFunction, TestingCategory
+
+LookupT = TypeVar("LookupT", ActivityType, TestingCategory, JobFunction)
+_CACHE_KEY = "_active_lookups"
 
 DEFAULT_ACTIVITY_TYPES: tuple[tuple[str, str, bool], ...] = (
     ("requirement_analysis", "Requirement analysis", False),
@@ -73,34 +78,41 @@ def ensure_defaults(session: Session) -> None:
     session.flush()
 
 
-def active_job_functions(session: Session) -> list[JobFunction]:
-    return list(
+def invalidate_cache(session: Session) -> None:
+    """Clear per-session cached active lookup lists after admin edits or flushes."""
+    session.info.pop(_CACHE_KEY, None)
+
+
+@event.listens_for(Session, "after_flush")
+def _clear_lookup_cache_after_flush(session: Session, _flush_context: object) -> None:
+    invalidate_cache(session)
+
+
+def _cached_active(session: Session, model: type[LookupT]) -> list[LookupT]:
+    cache: dict[str, list[Any]] = session.info.setdefault(_CACHE_KEY, {})
+    name = model.__name__
+    cached = cache.get(name)
+    if cached is not None:
+        return list(cached)
+    rows = list(
         session.scalars(
-            select(JobFunction)
-            .where(JobFunction.is_active.is_(True))
-            .order_by(JobFunction.sort_order, JobFunction.label)
+            select(model).where(model.is_active.is_(True)).order_by(model.sort_order, model.label)
         ).all()
     )
+    cache[name] = rows
+    return list(rows)
+
+
+def active_job_functions(session: Session) -> list[JobFunction]:
+    return _cached_active(session, JobFunction)
 
 
 def active_activity_types(session: Session) -> list[ActivityType]:
-    return list(
-        session.scalars(
-            select(ActivityType)
-            .where(ActivityType.is_active.is_(True))
-            .order_by(ActivityType.sort_order, ActivityType.label)
-        ).all()
-    )
+    return _cached_active(session, ActivityType)
 
 
 def active_testing_categories(session: Session) -> list[TestingCategory]:
-    return list(
-        session.scalars(
-            select(TestingCategory)
-            .where(TestingCategory.is_active.is_(True))
-            .order_by(TestingCategory.sort_order, TestingCategory.label)
-        ).all()
-    )
+    return _cached_active(session, TestingCategory)
 
 
 def activity_type_by_code(session: Session, code: str) -> ActivityType:

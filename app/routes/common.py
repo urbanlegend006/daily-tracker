@@ -25,7 +25,7 @@ from app.models import FormSubmissionToken, IdempotencyKey, User
 from app.permissions.catalog import ROLE_ACCESS_HELP, SCOPE_ACCESS_HELP
 from app.permissions.policy import Access, build_access, current_actor, require_csrf
 from app.services.comments_history import humanize_action, humanize_entity, humanize_key
-from app.services.notifications import unread_count
+from app.services.notifications import display_summary, unread_count
 from app.utils import formatting
 from app.utils.timeutil import local_today, utc_now
 
@@ -96,6 +96,7 @@ def _overdue_date(kind: str, status: str, due: Any) -> bool:
 
 env.globals["overdue_at"] = _overdue_at
 env.globals["overdue_date"] = _overdue_date
+env.globals["notification_summary"] = display_summary
 
 
 class SignInRequired(Exception):

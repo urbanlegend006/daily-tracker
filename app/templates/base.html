@@ -83,7 +83,7 @@
         ('Risks and actions', ['/raid', '/followups']),
         ('Reports and administration', ['/reports', '/capacity', '/capacity/forecast', '/roles/request', '/admin', '/audit'])
       ] %}
-      <div class="p-2 sidebar-nav">
+      <div class="sidebar-nav">
         {% for group_title, hrefs in groups %}
           {% set group_items = nav|selectattr('href', 'in', hrefs)|list %}
           {% if access and access.is_admin %}

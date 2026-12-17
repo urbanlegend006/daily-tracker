@@ -9,10 +9,11 @@ Display (`app/calculations/rates.py::format_percent`, the `pct` template filter)
 in detail views, "—" with `title="Not applicable"` in tables/charts. NaN/∞/None/null/undefined never reach the UI.
 CSV: empty cell for not applicable.
 
-Population: unless stated, only daily entries whose status ∈ `reportable_entry_statuses` (default Submitted, Reviewed,
-Locked) and non-archived rows. Dashboard history follows this same population; the current-day entry status is shown
-separately. Expected-entry counts exclude configured shared non-working days as well as weekdays excluded by
-`working_weekdays`.
+Population: unless stated, dashboard aggregations use the configured `reportable_entry_statuses` setting (default
+Submitted, Reviewed, Locked), while project progress/health/report and ranged CSV exports use `submitted`, `reviewed`,
+`locked` (`app/services/progress.py::REPORTABLE_STATUSES`), excluding archived rows. Dashboard history follows this same
+population; the current-day entry status is shown separately. Expected-entry counts exclude configured shared
+non-working days (`non_working_days`) as well as weekdays excluded by `working_weekdays`.
 
 ## 1. Test-metric KPIs (per metric group, or summed across any filter)
 
@@ -26,8 +27,8 @@ separately. Expected-entry counts exclude configured shared non-working days as 
 | Test-design progress | designed / planned × 100 | N/A | |
 | Review progress | reviewed / designed × 100 | N/A | |
 | Automation progress | automated / automation_candidates × 100 | N/A | |
-| Automation savings (h) | automated_runs × max(0, manual_min − automated_min) / 60 | 0.0 h | Baselines configurable in Admin Settings (`15` / `1` min default). |
-| Defect density (per 100 tests) | defects_raised / executed × 100 | N/A | |
+| Automation savings (h) | automated_runs × max(0, manual_min − automated_min) / 60 | 0.0 h | `automated_runs` = executed count on `automated` metric groups (fallback `scripts_executed`), via `automation_savings_hours()` (`15` / `1` min Admin defaults, 1 dp). |
+| Defect density (per 100 tests) | defects_raised / executed × 100 | N/A | Computed via `defect_density_per_100()` (1 dp, `ROUND_HALF_UP`). |
 | Defect closure rate | defects_closed / defects_raised × 100 | N/A | May exceed 100 % (closing older defects). |
 | Tests executed / passed / failed / blocked / skipped / not run | Σ counts | 0 is valid | Not-run never added to executed. |
 
@@ -60,8 +61,7 @@ separately. Expected-entry counts exclude configured shared non-working days as 
 | Effort remaining (h) | max(0, planned total − actual) | — |
 | Forecast completion | business-rules §5.3 | "Insufficient data" |
 | Project test failure rate (window) | Σfailed / Σexecuted over last N days × 100 | N/A |
-| Milestone completion | completed milestones / non-cancelled milestones × 100 | N/A |
-| Overdue milestones / actions / follow-ups | count meeting overdue rule (business-rules §8) | — |
+| Overdue actions / follow-ups / blockers / dependencies / deliverables | count meeting overdue rule (business-rules §8) | — |
 
 ## 4. Risk KPIs
 

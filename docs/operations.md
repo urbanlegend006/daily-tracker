@@ -11,7 +11,7 @@ The launcher checks database readiness, initializes and seeds a new database if 
 
 `run.ps1` is a development launcher, not a Windows Service. Production hosts should use the NSSM or
 Task Scheduler runbook in [production-deployment.md](./production-deployment.md). For the short
-development command guide, see [quickstart.md](../quickstart.md).
+development command guide, see [quickstart.md](./quickstart.md).
 
 ## Database commands
 
@@ -23,6 +23,7 @@ development command guide, see [quickstart.md](../quickstart.md).
 .\.venv\Scripts\python.exe -m app.cli seed-demo               # development only: 5 demo users, 12 projects, 2 months activity
 .\.venv\Scripts\python.exe -m app.cli seed-dev-data           # development only: single test account and data
 .\.venv\Scripts\python.exe -m app.cli remove-sample-data --yes  # development only: remove old samples
+.\.venv\Scripts\python.exe -m app.cli import-legacy-audit <file> # merge retired audit DB into audit_events
 .\.venv\Scripts\python.exe -m app.cli prune-activity --days 30  # archive and remove old request activity
 .\.venv\Scripts\python.exe -m app.cli reset-dev --yes         # development only
 ```
@@ -54,7 +55,7 @@ restore keeps audit events recorded after the backup (merged by UID). The app in
 .\.venv\Scripts\python.exe -m app.cli create-user --email someone@pfizer.com --name "Full Name" --role lead
 ```
 
-Development bootstrap creates `admin` / `admin` only under `APP_ENV=development` (without forcing a password change in dev). Production uses `create-admin`; temporary passwords are printed once and normal features stay blocked until the first password change. See [admin-guide.md](./admin-guide.md).
+Development bootstrap (`seed-dev-admin`) creates `admin` / `admin` only under `APP_ENV=development` and forces a password change at first sign-in; `seed-demo` loads 5 demo users (`Demo-Pass-123`) ready to use without forcing a change. Production uses `create-admin`; temporary passwords are printed once and normal features stay blocked until the first password change. See [admin-guide.md](./admin-guide.md).
 
 ## Verification
 
@@ -77,7 +78,8 @@ Invoke-RestMethod http://127.0.0.1:8000/health
 
 When the app runs from `run.ps1`, logs go to the console: one line per request with request id,
 method, path, status and duration, plus warnings and exceptions. Request bodies, cookies and form contents are never
-logged.
+logged. In the database, `request_logs` records writes, errors (`>= 400`), and slow requests (`>= 1000 ms`) excluding
+`/static/*` and `/health` (storing query parameter names only).
 
 When the app runs as an NSSM service, the same output is written to the configured `AppStdout` and
 `AppStderr` files. The production examples use:

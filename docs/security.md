@@ -14,7 +14,7 @@ defaults**.
 | Password guessing | Lockout for 30 minutes after 10 failures per account (configurable); additional throttle after 60 failures from one client IP in 15 minutes; minimum 12 characters; password must differ from the email | Distributed guessing remains possible. Sign-in messages continue to distinguish account and password failures per the existing development decision. |
 | Password interception (HTTP) | No certificate is available in development: passwords cross the network in plain text. Users are told not to reuse their Pfizer network password | **Accepted for development only.** Production must use HTTPS. |
 | Stolen database file or credentials | Passwords stored only as salted Argon2id hashes (`user_credentials`); NTFS ACLs on `.env`, `archive`, `backups`, and SQLite `.db` files | An attacker with database access can read operational data; an attacker with a database copy can attempt offline cracking of weak passwords. |
-| Known or default Admin password | **Production:** none; `create-admin` / `reset-admin-password` issue random one-time passwords (forced change at first sign-in). **Development:** `seed-dev-admin` creates `admin` / `admin` without forcing a change in `APP_ENV=development` and is refused in production | Medium in development, low in production. |
+| Known or default Admin password | **Production:** none; `create-admin` / `reset-admin-password` issue random one-time passwords (forced change at first sign-in). **Development:** `seed-dev-admin` creates `admin` / `admin` with forced change at first sign-in (only `seed-demo` creates demo accounts with `Demo-Pass-123` ready without forced change); dev seeders refuse in production | Medium in development, low in production. |
 | Privilege escalation | Admin-only permissions are granted only to the Admin role; the role can't be requested at registration or assigned through any screen; the Admin can't change their own status or role | Low. |
 | Unauthenticated network read access | Every page and API requires sign-in; optional `ALLOWED_CLIENT_NETWORKS` CIDR allowlist; bind Uvicorn to the corporate address only | Anyone on an allowed network can reach the sign-in page. |
 | SQL injection | SQLAlchemy Core/ORM with bound parameters only; sort/filter fields whitelisted; no string-built SQL from user input | Low |
@@ -98,6 +98,6 @@ organization's policies.
 Reviewed for this release: SQL is built only with SQLAlchemy expressions and bound parameters (sort fields are
 whitelisted); `|safe` is used only for escaped JSON script blocks and trusted macro attributes; every unsafe route
 verifies CSRF; every page route calls `Access`; admin-only permissions can't be granted to other roles; no default
-credentials exist; passwords are hashed with Argon2id and never logged; dependency licenses reviewed; AI-prohibition
+credentials exist in production; passwords are hashed with Argon2id and never logged; dependency licenses reviewed; AI-prohibition
 scan clean. Automated evidence: `tests/integration/test_auth.py`, `tests/integration/test_pages.py`,
 `test_platform.py::test_admin_user_role_and_settings_management`, `tests/e2e/test_browser_*.py` (no CSP violations).

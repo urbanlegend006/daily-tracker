@@ -927,16 +927,23 @@ def audit_page(ctx: PageContext = Depends(page_context)) -> Response:
         .limit(50)
         .offset((page_number - 1) * 50)
     ).all()
-    audit_scope_filter = ctx.access.audit_condition(AuditEvent.actor_user_id)
-    entity_types = ctx.session.scalars(
-        select(AuditEvent.entity_type)
-        .where(audit_scope_filter)
-        .distinct()
-        .order_by(AuditEvent.entity_type)
-    ).all()
-    actions = ctx.session.scalars(
-        select(AuditEvent.action).where(audit_scope_filter).distinct().order_by(AuditEvent.action)
-    ).all()
+    if tab == "changes":
+        audit_scope_filter = ctx.access.audit_condition(AuditEvent.actor_user_id)
+        entity_types = ctx.session.scalars(
+            select(AuditEvent.entity_type)
+            .where(audit_scope_filter)
+            .distinct()
+            .order_by(AuditEvent.entity_type)
+        ).all()
+        actions = ctx.session.scalars(
+            select(AuditEvent.action)
+            .where(audit_scope_filter)
+            .distinct()
+            .order_by(AuditEvent.action)
+        ).all()
+    else:
+        entity_types = []
+        actions = []
     user_stmt = select(User).where(User.is_system.is_(False))
     if ctx.access.scope("audit.view") != "all":
         user_stmt = user_stmt.where(ctx.access.user_condition("audit.view"))

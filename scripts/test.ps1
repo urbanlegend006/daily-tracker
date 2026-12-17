@@ -10,12 +10,14 @@ $ProjectRoot = Split-Path -Parent $PSScriptRoot
 Set-Location $ProjectRoot
 $Python = ".\.venv\Scripts\python.exe"
 
-& $Python -m ruff format --check app tests
+& $Python -m ruff format --check app tests tools
 if ($LASTEXITCODE -ne 0) { throw "ruff format check failed" }
-& $Python -m ruff check app tests
+& $Python -m ruff check app tests tools
 if ($LASTEXITCODE -ne 0) { throw "ruff lint failed" }
 & $Python -m mypy app
 if ($LASTEXITCODE -ne 0) { throw "mypy failed" }
+& $Python -m bandit -r app -q -lll
+if ($LASTEXITCODE -ne 0) { throw "bandit security check failed" }
 & $Python tools\check_no_ai.py
 if ($LASTEXITCODE -ne 0) { throw "AI-prohibition check failed" }
 
@@ -49,8 +51,8 @@ if (-not $SkipBrowser) {
         "tests/e2e/test_browser_axe_light.py",
         "tests/e2e/test_visual_regression.py"
     )
-    # 4 workers keeps memory in check on a VDI (more workers crashed Chromium).
-    $BrowserArgs = @("-n", "4", "--dist", "loadfile") + $BrowserModules
+    # 2 workers keeps Chromium memory stable on a VDI (4+ workers can crash workers).
+    $BrowserArgs = @("-n", "2", "--dist", "loadfile") + $BrowserModules
     if ($BrowserChannel) { $BrowserArgs += @("--browser-channel", $BrowserChannel) }
     & $Python -m pytest @BrowserArgs
     if ($LASTEXITCODE -ne 0) { throw "browser tests failed" }

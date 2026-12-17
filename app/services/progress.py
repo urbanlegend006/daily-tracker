@@ -24,11 +24,12 @@ from app.models import (
     TestMetricEntry,
     User,
 )
+from app.services import app_settings
 from app.services.audit import record
 from app.utils.timeutil import local_today, utc_now
 
 RULE_VERSION = "progress-v1"
-REPORTABLE_STATUSES = ("submitted", "reviewed", "locked")
+REPORTABLE_STATUSES = app_settings.DEFAULT_REPORTABLE_STATUSES
 
 
 @dataclass(frozen=True)
@@ -96,6 +97,7 @@ class MetricTotals:
 
 
 def metric_totals(session: Session, project_id: int, as_of: date) -> MetricTotals:
+    reportable = app_settings.reportable_statuses(session)
     metrics = session.execute(
         select(
             func.coalesce(func.sum(TestMetricEntry.designed), 0),
@@ -109,7 +111,7 @@ def metric_totals(session: Session, project_id: int, as_of: date) -> MetricTotal
         .where(
             ProjectWorkEntry.project_id == project_id,
             DailyEntry.work_date <= as_of,
-            DailyEntry.status.in_(REPORTABLE_STATUSES),
+            DailyEntry.status.in_(reportable),
             DailyEntry.archived_at.is_(None),
         )
     ).one()
@@ -119,7 +121,7 @@ def metric_totals(session: Session, project_id: int, as_of: date) -> MetricTotal
         .where(
             ProjectWorkEntry.project_id == project_id,
             DailyEntry.work_date <= as_of,
-            DailyEntry.status.in_(REPORTABLE_STATUSES),
+            DailyEntry.status.in_(reportable),
             DailyEntry.archived_at.is_(None),
         )
     )
