@@ -1,0 +1,53 @@
+"""Server-rendered checks for the visual theme foundation and login backdrop."""
+
+from __future__ import annotations
+
+from tests.conftest import Env
+
+
+def test_login_exposes_backdrop_hooks_and_serves_local_theme_css(env: Env) -> None:
+    response = env.client.get("/login", headers={"accept": "text/html"})
+    assert response.status_code == 200
+    html = response.text
+    assert 'class="auth-shell auth-shell-login" data-auth-backdrop="mesh"' in html
+    assert '<div class="auth-backdrop" aria-hidden="true"></div>' in html
+    assert html.index("auth-backdrop") < html.index("card auth-card")
+    assert 'href="/static/css/app.css?v=' in html
+    assert "http://" not in html
+    assert "https://" not in html
+
+    csp = response.headers["Content-Security-Policy"]
+    assert "default-src 'self'" in csp
+    assert "img-src 'self' data:" in csp
+
+    asset = env.client.get("/static/css/app.css")
+    assert asset.status_code == 200
+    css = asset.text
+    for marker in (
+        "--dt-glass-surface:",
+        "--dt-glass-border:",
+        "--dt-glass-blur:",
+        "--dt-glass-saturate:",
+        "--dt-glass-shadow:",
+        "--dt-motion-fast: 120ms;",
+        "--dt-motion-base: 180ms;",
+        "--dt-motion-slow: 240ms;",
+        "--dt-auth-mesh:",
+        "--dt-auth-pattern:",
+        "@supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px)))",
+        "prefers-reduced-motion: reduce",
+        "backdrop-filter: none !important;",
+        'url("/static/vendor/fonts/inter-latin.woff2")',
+    ):
+        assert marker in css, marker
+    assert "url(http" not in css
+    assert "@import" not in css
+
+
+def test_login_backdrop_is_scoped_to_login_only(env: Env) -> None:
+    for path in ("/register", "/forgot-password"):
+        response = env.client.get(path, headers={"accept": "text/html"})
+        assert response.status_code == 200, path
+        assert 'class="auth-shell"' in response.text, path
+        assert "auth-backdrop" not in response.text, path
+        assert "auth-shell-login" not in response.text, path

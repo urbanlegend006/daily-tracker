@@ -207,12 +207,12 @@ def login(page: Page, base: str, username: str, password: str = TEST_PASSWORD) -
 
 
 def ui_sign_out(page: Page) -> None:
-    """Sign out through the sidebar menu (for tests of the sign-out UI itself)."""
+    """Sign out through the sidebar account card (for tests of the sign-out UI itself)."""
     sidebar = page.locator("#sidebar")
     if not sidebar.is_visible():
         page.click("button[aria-controls='sidebar']")
-    page.click("#sidebar-user-toggle")
-    page.click(".sidebar-user-menu button:has-text('Sign out')")
+        expect(sidebar).to_be_visible()
+    page.locator("#sidebar-account .account-action-signout").click()
 
 
 def sign_out(page: Page) -> None:
@@ -321,13 +321,24 @@ def run_axe_sweep(
         if results.violations_count:
             failures.append(("/projects/{id}?tab=plan (expanded)", results.generate_report()))
 
-    # Open menus and expanded details are audited too.
+    # Visible account card and mobile account popover are audited too.
     page.goto(f"{live_server}/", wait_until="load")
-    page.click("#sidebar-user-toggle")
+    expect(page.locator("#sidebar-account")).to_be_visible()
     results = axe.run(page)
     if results.violations_count:
-        failures.append(("/#sidebar-user-menu", results.generate_report()))
+        failures.append(("/#sidebar-account", results.generate_report()))
+
+    original_viewport = page.viewport_size or {"width": 1280, "height": 720}
+    page.set_viewport_size({"width": 390, "height": 844})
+    page.goto(f"{live_server}/", wait_until="load")
+    page.click("#header-account-toggle")
+    expect(page.locator("#header-account-menu")).to_be_visible()
+    results = axe.run(page)
+    if results.violations_count:
+        failures.append(("/#header-account-menu (390px)", results.generate_report()))
     page.keyboard.press("Escape")
+    expect(page.locator("#header-account-menu")).to_be_hidden()
+    page.set_viewport_size(original_viewport)
 
     sign_out(page)
     use_actor(page, live_server, "admin1")

@@ -1,0 +1,306 @@
+/* ==========================================================================
+   Account card, shared account actions, and mobile header account popover
+   ========================================================================== */
+
+.sidebar-account {
+  margin-top: auto;
+  padding: 0.5rem 0.5rem 0.55rem;
+  border-top: 1px solid var(--dt-border-default);
+}
+
+.account-card {
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+  padding: 0.6rem 0.6rem 0.55rem;
+  border: 1px solid var(--dt-border-default);
+  border-color: var(--dt-glass-border, var(--dt-border-default));
+  border-radius: var(--dt-radius-md);
+  background: var(--dt-bg-card);
+  background: var(--dt-glass-surface, var(--dt-bg-card));
+  color: var(--dt-text-primary);
+  box-shadow: var(--dt-shadow-sm);
+  box-shadow: var(--dt-glass-shadow, var(--dt-shadow-sm));
+}
+
+@supports (backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px)) {
+  .sidebar-account .account-card,
+  .header-account-menu .account-card {
+    -webkit-backdrop-filter: blur(var(--dt-glass-blur, 10px)) saturate(var(--dt-glass-saturate, 1.25));
+    backdrop-filter: blur(var(--dt-glass-blur, 10px)) saturate(var(--dt-glass-saturate, 1.25));
+  }
+}
+
+.account-identity {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  min-width: 0;
+}
+
+.account-avatar {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 2.05rem;
+  height: 2.05rem;
+  border: 1px solid var(--dt-border-default);
+  border-radius: var(--dt-radius-full);
+  background: var(--dt-accent-subtle);
+  color: var(--dt-text-link);
+  font-size: 0.76rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  line-height: 1;
+}
+
+.account-avatar i {
+  font-size: 1rem;
+  line-height: 1;
+}
+
+.account-avatar-sm {
+  width: 1.75rem;
+  height: 1.75rem;
+  border: 0;
+  font-size: 0.66rem;
+}
+
+.account-details {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: 0.05rem;
+  min-width: 0;
+}
+
+.account-name {
+  overflow: hidden;
+  color: var(--dt-text-primary);
+  font-size: 0.86rem;
+  font-weight: 600;
+  line-height: 1.25;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.account-secondary {
+  overflow: hidden;
+  color: var(--dt-text-secondary);
+  font-size: 0.72rem;
+  line-height: 1.3;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.account-role-chip {
+  align-self: flex-start;
+  max-width: 100%;
+  margin-top: 0.15rem;
+  padding: 0.04rem 0.42rem;
+  overflow: hidden;
+  border: 1px solid var(--dt-border-default);
+  border-radius: var(--dt-radius-full);
+  background: var(--dt-accent-subtle);
+  color: var(--dt-text-primary);
+  font-size: 0.63rem;
+  font-weight: 600;
+  line-height: 1.35;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.account-actions {
+  display: flex;
+  align-items: stretch;
+  gap: 0.25rem;
+  min-width: 0;
+}
+
+.account-signout-form {
+  display: flex;
+  flex: 1 1 0;
+  min-width: 0;
+  margin: 0;
+}
+
+.account-action {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: 1.9rem;
+  padding: 0.3rem 0.35rem;
+  border: 1px solid var(--dt-border-default);
+  border-radius: var(--dt-radius-sm);
+  background: var(--dt-bg-muted);
+  color: var(--dt-text-secondary);
+  font-family: inherit;
+  font-size: 0.72rem;
+  font-weight: 600;
+  line-height: 1.15;
+  text-align: center;
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    background var(--dt-transition),
+    border-color var(--dt-transition),
+    color var(--dt-transition);
+}
+
+.account-action:hover,
+.account-action:focus-visible {
+  border-color: var(--dt-border-strong);
+  background: var(--dt-accent-subtle);
+  color: var(--dt-text-primary);
+  text-decoration: none;
+}
+
+.account-action-signout {
+  border-color: var(--dt-red-border);
+  background: var(--dt-red-bg);
+  color: var(--dt-red-text);
+}
+
+.account-action-signout:hover,
+.account-action-signout:focus-visible {
+  border-color: var(--dt-red);
+  background: var(--dt-red-bg);
+  color: var(--dt-red-text);
+}
+
+/* Mobile header trigger + click-only popover */
+.header-account-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.header-account-toggle {
+  width: 2.25rem;
+  padding: 0;
+  gap: 0;
+  border-radius: var(--dt-radius-full);
+}
+
+.header-account-toggle[aria-expanded="true"] {
+  border-color: var(--dt-border-strong);
+  background: var(--dt-accent-subtle);
+  color: var(--dt-text-primary);
+}
+
+.header-account-menu {
+  position: absolute;
+  top: calc(100% + 0.8rem);
+  right: 0;
+  z-index: 1040;
+  width: min(16.5rem, calc(100vw - 1.5rem));
+  transform-origin: top right;
+  animation: dtAccountPopIn 140ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.header-account-menu[hidden] {
+  display: none !important;
+}
+
+.header-account-menu .account-card {
+  box-shadow: var(--dt-shadow-lg);
+  box-shadow: var(--dt-glass-shadow, var(--dt-shadow-lg));
+}
+
+@keyframes dtAccountPopIn {
+  from {
+    opacity: 0;
+    transform: translateY(-4px) scale(0.98);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+/* The sidebar is always visible at >= lg, so the header shortcut is mobile-only. */
+@media (min-width: 992px) {
+  .header-account-wrap {
+    display: none !important;
+  }
+}
+
+/* Compact laptop/sidebar heights: keep the account card and every admin link visible. */
+@media (min-width: 992px) and (max-height: 880px) {
+  .app-sidebar .sidebar-nav {
+    padding: 0.2rem 0.35rem;
+  }
+
+  .app-sidebar .sidebar-section-label {
+    margin-top: 0.05rem;
+    padding: 0.35rem 0.75rem 0.1rem;
+    font-size: 0.64rem;
+  }
+
+  .app-sidebar .sidebar-section-label:first-child {
+    margin-top: 0;
+    padding-top: 0.2rem;
+  }
+
+  .app-sidebar .nav-link {
+    gap: 0.5rem;
+    min-height: 1.8rem;
+    margin-bottom: 0.03rem;
+    padding: 0.18rem 0.6rem;
+    font-size: 0.84rem;
+  }
+
+  .app-sidebar .nav-link i {
+    width: 1.45rem;
+    height: 1.45rem;
+    font-size: 0.82rem;
+  }
+
+  .app-sidebar .nav-link.active {
+    padding-left: 0.7rem;
+  }
+
+  .app-sidebar .sidebar-nav ul {
+    margin-bottom: 0.03rem !important;
+  }
+
+  .sidebar-account {
+    padding: 0.3rem 0.45rem 0.35rem;
+  }
+
+  .sidebar-account .account-card {
+    gap: 0.35rem;
+    padding: 0.45rem 0.55rem 0.4rem;
+  }
+
+  .sidebar-account .account-identity {
+    gap: 0.5rem;
+  }
+
+  .sidebar-account .account-avatar {
+    width: 1.85rem;
+    height: 1.85rem;
+    font-size: 0.7rem;
+  }
+
+  .sidebar-account .account-role-chip {
+    margin-top: 0.08rem;
+    padding-top: 0;
+    padding-bottom: 0;
+  }
+
+  .sidebar-account .account-actions {
+    gap: 0.2rem;
+  }
+
+  .sidebar-account .account-action {
+    min-height: 1.75rem;
+    padding: 0.22rem 0.3rem;
+    font-size: 0.7rem;
+  }
+}

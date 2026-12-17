@@ -101,8 +101,7 @@ def sign_out(page: Page) -> None:
     sidebar = page.locator("#sidebar")
     if not sidebar.is_visible():
         page.click("button[aria-controls='sidebar']")
-    page.click("#sidebar-user-toggle")
-    page.click(".sidebar-user-menu button:has-text('Sign out')")
+    page.locator("#sidebar-account .account-action-signout").click()
 
 
 def _images_match(actual_bytes: bytes, baseline_bytes: bytes) -> bool:

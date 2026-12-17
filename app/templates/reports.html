@@ -20,8 +20,9 @@
   </div>
   <p class="form-text mb-0 mt-2" id="reports-unapplied" role="status" hidden>Filters have changed. Apply them before exporting so the CSV matches the form.</p>
 </form>
+<p class="responsive-scroll-hint d-md-none small text-secondary mb-2" data-responsive-scroll-hint><i class="bi bi-arrow-left-right" aria-hidden="true"></i> Swipe horizontally to see all columns</p>
 <section class="card shadow-sm">
-  <div class="table-responsive"><table class="table align-middle mb-0">
+  <div class="table-responsive responsive-table-scroll responsive-table-reports" role="region" aria-label="Reports and CSV exports table" tabindex="0"><table class="table align-middle mb-0">
     <thead><tr><th scope="col">Dataset</th><th scope="col">Contents</th><th scope="col">Supported filters</th><th scope="col"><span class="visually-hidden">Export</span></th></tr></thead>
     <tbody>{% for key, spec in datasets.items() %}<tr>
       <th scope="row">{{ spec.title }}</th><td class="small">{{ spec.description }} ({{ spec.header|length }} columns)</td>

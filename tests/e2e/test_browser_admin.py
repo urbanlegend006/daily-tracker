@@ -77,7 +77,7 @@ def test_registration_activation_and_forced_password_change(
     page.click("button:has-text('Change password')")
     expect(page.locator("h1")).to_contain_text("Dashboard")
     expect(page.locator(".alert-success")).to_contain_text("Password changed.")
-    expect(page.locator("#sidebar-user-toggle")).to_be_visible()
+    expect(page.locator("#sidebar-account")).to_be_visible()
     nav = page.locator("#sidebar")
     expect(nav).to_contain_text("New daily entry")
     expect(nav).not_to_contain_text("Project Onboarding")

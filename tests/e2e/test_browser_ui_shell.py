@@ -69,9 +69,9 @@ def test_search_role_visibility_and_mobile_navigation(
     page.select_option("#d-period", "7")
     expect(page.locator("#d-work_date")).to_have_value("")
     expect(page.locator("#d-start")).not_to_have_value("")
-    page.click("#sidebar-user-toggle")
-    expect(page.locator("#sidebar-user-menu")).to_be_visible()
-    expect(page.locator("#sidebar-user-menu")).to_contain_text("Change password")
+    expect(page.locator("#sidebar-account")).to_be_visible()
+    expect(page.locator("#sidebar-account")).to_contain_text("Password")
+    expect(page.locator("#sidebar-account")).to_contain_text("Sign out")
 
     page.set_viewport_size({"width": 390, "height": 800})
     page.goto(f"{live_server}/")
@@ -498,13 +498,22 @@ def test_keyboard_skip_link_and_sidebar_menu(
     page.keyboard.press("Enter")
     assert page.evaluate("() => document.activeElement.id") == "main-content"
 
-    toggle = page.locator("#sidebar-user-toggle")
-    toggle.focus()
-    page.keyboard.press("Enter")
-    expect(toggle).to_have_attribute("aria-expanded", "true")
-    expect(page.locator(".sidebar-user-menu")).to_be_visible()
-    page.keyboard.press("Escape")
-    expect(toggle).to_have_attribute("aria-expanded", "false")
+    account = page.locator("#sidebar-account")
+    expect(account).to_be_visible()
+    actions = account.locator(".account-action")
+    expect(actions).to_have_count(3)
+    actions.nth(0).focus()
+    assert page.evaluate(
+        "() => document.activeElement.classList.contains('account-action-profile')"
+    )
+    page.keyboard.press("Tab")
+    assert page.evaluate(
+        "() => document.activeElement.classList.contains('account-action-password')"
+    )
+    page.keyboard.press("Tab")
+    assert page.evaluate(
+        "() => document.activeElement.classList.contains('account-action-signout')"
+    )
     sign_out(page)
     assert console_errors == []
 
@@ -1107,10 +1116,9 @@ def test_section10_profile_link_and_mobile_edit(
     page: Page, live_server: str, console_errors: list[str]
 ) -> None:
     login(page, live_server, "john")
-    page.locator("#sidebar-user-toggle").focus()
-    page.keyboard.press("Enter")
-    expect(page.locator("#sidebar-user-menu")).to_contain_text("My Profile")
-    page.click("a[href='/account/profile']")
+    profile_link = page.locator("#sidebar-account .account-action-profile")
+    expect(profile_link).to_be_visible()
+    profile_link.click()
     expect(page.locator("h1")).to_have_text("My Profile")
     expect(page.locator("main")).to_contain_text("john.sample@pfizer.com")
     page.fill("#f-mobile", "+1 555 010 1234")
@@ -1495,34 +1503,49 @@ def test_dashboard_htmx_team_filters_and_error_back_navigation(
     assert [err for err in console_errors if "404 (Not Found)" not in err] == []
 
 
-def test_sidebar_account_menu_is_click_only_and_never_shifts_under_pointer(
+def test_sidebar_account_actions_are_visible_ordered_and_keyboard_reachable(
     page: Page, live_server: str, console_errors: list[str]
 ) -> None:
     page.set_viewport_size({"width": 1280, "height": 720})
     use_actor(page, live_server, "admin1")
     page.goto(f"{live_server}/")
-    toggle = page.locator("#sidebar-user-toggle")
-    before = toggle.bounding_box()
-    assert before is not None
-    toggle.hover()
-    page.wait_for_timeout(300)
-    expect(page.locator("#sidebar-user-menu")).to_be_hidden()
-    after = toggle.bounding_box()
-    assert after is not None
-    assert abs(after["y"] - before["y"]) <= 1, (before, after)
+    account = page.locator("#sidebar-account")
+    expect(account).to_be_visible()
+    expect(page.locator("#sidebar-user-toggle")).to_have_count(0)
+    expect(page.locator("#sidebar-user-menu")).to_have_count(0)
 
-    # Clicking the chip centre must open the menu, not land on Sign out.
-    page.mouse.click(before["x"] + before["width"] / 2, before["y"] + before["height"] / 2)
-    expect(page).to_have_url(f"{live_server}/")
-    expect(toggle).to_have_attribute("aria-expanded", "true")
-    expect(page.locator("#sidebar-user-menu")).to_be_visible()
-    menu_box = page.locator("#sidebar-user-menu").bounding_box()
-    assert menu_box is not None
-    assert menu_box["y"] + menu_box["height"] <= before["y"] + 1, (menu_box, before)
+    actions = account.locator(".account-action")
+    expect(actions).to_have_count(3)
+    labels = [text.strip() for text in actions.all_inner_texts()]
+    assert labels == ["Profile", "Password", "Sign out"], labels
+    for index in range(3):
+        expect(actions.nth(index)).to_be_visible()
 
-    page.locator("h1").click()
-    expect(page.locator("#sidebar-user-menu")).to_be_hidden()
-    expect(toggle).to_have_attribute("aria-expanded", "false")
+    before = [actions.nth(index).bounding_box() for index in range(3)]
+    assert all(box is not None for box in before), before
+    tops = [box["y"] for box in before if box is not None]
+    assert max(tops) - min(tops) <= 1, before
+
+    account.hover()
+    page.wait_for_timeout(200)
+    after = [actions.nth(index).bounding_box() for index in range(3)]
+    assert all(box is not None for box in after), after
+    for first, second in zip(before, after, strict=False):
+        assert first is not None and second is not None
+        assert abs(second["y"] - first["y"]) <= 1, (before, after)
+
+    actions.nth(0).focus()
+    assert page.evaluate(
+        "() => document.activeElement.classList.contains('account-action-profile')"
+    )
+    page.keyboard.press("Tab")
+    assert page.evaluate(
+        "() => document.activeElement.classList.contains('account-action-password')"
+    )
+    page.keyboard.press("Tab")
+    assert page.evaluate(
+        "() => document.activeElement.classList.contains('account-action-signout')"
+    )
     sign_out(page)
     assert console_errors == []
 

@@ -14,10 +14,19 @@
   <link rel="stylesheet" href="/static/vendor/bootstrap/bootstrap.min.css">
   <link rel="stylesheet" href="/static/vendor/bootstrap-icons/bootstrap-icons.min.css">
   <link rel="stylesheet" href="/static/css/app.css?v={{ asset_version }}">
+  <link rel="stylesheet" href="/static/css/account.css?v={{ asset_version }}">
+  <link rel="stylesheet" href="/static/css/responsive.css?v={{ asset_version }}">
   <script defer src="/static/vendor/htmx/htmx.min.js"></script>
   {% block head %}{% endblock %}
 </head>
 <body>
+  {% if actor %}
+    {% set account_display_name = actor.display_name or actor.username %}
+    {% set account_name_parts = account_display_name.split() %}
+    {% set account_initials = ((account_name_parts[0][0] if account_name_parts else '') ~ (account_name_parts[1][0] if account_name_parts|length > 1 else ''))|upper %}
+    {% set account_secondary = actor.email or ('@' ~ actor.username) %}
+    {% set account_role = actor.roles[0].name if actor.roles else '' %}
+  {% endif %}
   <a class="skip-link" href="#main-content">Skip to content</a>
   <header class="navbar app-header px-3">
     <div class="d-flex align-items-center gap-2">
@@ -68,6 +77,24 @@
         </div>
       </div>
       {% endif %}
+      {% if actor and not password_change_required %}
+      <div class="header-account-wrap d-lg-none">
+        <button
+          type="button"
+          class="btn-header header-account-toggle"
+          id="header-account-toggle"
+          aria-expanded="false"
+          aria-controls="header-account-menu"
+          aria-label="Account actions for {{ account_display_name }}"
+          title="Account actions"
+        >
+          <span class="account-avatar account-avatar-sm" aria-hidden="true">{% if account_initials %}{{ account_initials }}{% else %}<i class="bi bi-person-fill"></i>{% endif %}</span>
+        </button>
+        <div class="header-account-menu" id="header-account-menu" hidden>
+          {% include "partials/account_actions.html" %}
+        </div>
+      </div>
+      {% endif %}
     </div>
   </header>
   <div class="app-shell{% if actor and not password_change_required %} app-shell-with-sidebar{% endif %}">
@@ -107,20 +134,8 @@
           {% endif %}
         {% endfor %}
       </div>
-      <div class="sidebar-user">
-        <button type="button" class="sidebar-user-toggle" id="sidebar-user-toggle" aria-expanded="false" aria-controls="sidebar-user-menu" title="Account actions for {{ actor.username }}">
-          <i class="bi bi-person-circle" aria-hidden="true"></i>
-          <span class="sidebar-user-name">{{ actor.username }}</span>
-          <i class="bi bi-chevron-up sidebar-user-chevron" aria-hidden="true"></i>
-        </button>
-        <div class="sidebar-user-menu" id="sidebar-user-menu">
-          <a class="sidebar-user-action" href="/account/profile"><i class="bi bi-person-vcard" aria-hidden="true"></i> My Profile</a>
-          <a class="sidebar-user-action" href="/account/password"><i class="bi bi-key" aria-hidden="true"></i> Change password</a>
-          <form method="post" action="/logout">
-            <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-            <button class="sidebar-user-action" type="submit"><i class="bi bi-box-arrow-right" aria-hidden="true"></i> Sign out</button>
-          </form>
-        </div>
+      <div class="sidebar-account" id="sidebar-account">
+        {% include "partials/account_actions.html" %}
       </div>
     </nav>
     {% endif %}

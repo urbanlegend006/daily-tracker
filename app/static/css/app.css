@@ -91,15 +91,60 @@
   --dt-shadow-sm: 0 1px 2px rgba(20, 21, 30, 0.05);
   --dt-shadow-md: 0 6px 18px rgba(20, 21, 30, 0.08);
   --dt-shadow-lg: 0 12px 32px rgba(20, 21, 30, 0.12);
-  --dt-shadow-card: 0 0 32px rgba(0, 0, 0, 0.08);
+  --dt-shadow-card: 0 1px 2px rgba(20, 21, 30, 0.04), 0 8px 24px rgba(20, 21, 30, 0.06);
   --dt-header-shadow: 0 4px 10px rgba(20, 21, 30, 0.05);
 
   /* Radii & Motion */
   --dt-radius-sm: 8px;
   --dt-radius-md: 12px;
   --dt-radius-lg: 14px;
+  --dt-radius-xl: 20px;
   --dt-radius-full: 9999px;
-  --dt-transition: 140ms cubic-bezier(0.22, 1, 0.36, 1);
+  --dt-motion-fast: 120ms;
+  --dt-motion-base: 180ms;
+  --dt-motion-slow: 240ms;
+  --dt-motion-ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --dt-motion-ease-standard: cubic-bezier(0.4, 0, 0.2, 1);
+  --dt-transition: var(--dt-motion-fast) var(--dt-motion-ease);
+
+  /* Subtle frosted glass (solid opaque fallback is the base rule) */
+  --dt-glass-surface: rgba(255, 255, 255, 0.78);
+  --dt-glass-surface-strong: rgba(255, 255, 255, 0.9);
+  --dt-glass-fallback: #ffffff;
+  --dt-glass-border: rgba(255, 255, 255, 0.72);
+  --dt-glass-border-subtle: rgba(20, 21, 30, 0.08);
+  --dt-glass-highlight: rgba(255, 255, 255, 0.65);
+  --dt-glass-blur: 14px;
+  --dt-glass-blur-sm: 10px;
+  --dt-glass-saturate: 140%;
+  --dt-glass-shadow:
+    0 10px 30px rgba(20, 21, 30, 0.1),
+    inset 0 1px 0 var(--dt-glass-highlight);
+
+  /* Gradient accents derived from the primary brand colour */
+  --dt-accent-gradient: linear-gradient(135deg, #2e29ff 0%, #0000c9 100%);
+  --dt-accent-gradient-hover: linear-gradient(135deg, #0000c9 0%, #00009d 100%);
+  --dt-accent-gradient-subtle: linear-gradient(180deg, rgba(46, 41, 255, 0.08), rgba(46, 41, 255, 0));
+  --dt-accent-glow: rgba(46, 41, 255, 0.18);
+  --dt-app-glow:
+    radial-gradient(60rem 30rem at 12% -6%, rgba(46, 41, 255, 0.07), transparent 70%),
+    radial-gradient(48rem 28rem at 96% 4%, rgba(0, 110, 178, 0.06), transparent 72%);
+  --dt-table-row-hover: #eef5ff;
+
+  /* Auth (login) gradient mesh + engineering pattern */
+  --dt-auth-hero-gradient: linear-gradient(160deg, #0000c9, #000067);
+  --dt-auth-hero-glass: linear-gradient(160deg, rgba(0, 0, 201, 0.92), rgba(0, 0, 103, 0.94));
+  --dt-auth-mesh:
+    radial-gradient(ellipse 58% 55% at 10% 16%, rgba(46, 41, 255, 0.22), transparent 64%),
+    radial-gradient(ellipse 50% 46% at 90% 10%, rgba(0, 110, 178, 0.17), transparent 62%),
+    radial-gradient(ellipse 58% 52% at 80% 90%, rgba(46, 41, 255, 0.15), transparent 66%),
+    radial-gradient(ellipse 44% 44% at 16% 88%, rgba(0, 110, 178, 0.12), transparent 66%);
+  --dt-auth-pattern:
+    linear-gradient(to right, rgba(46, 41, 255, 0.06) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(46, 41, 255, 0.06) 1px, transparent 1px),
+    radial-gradient(rgba(46, 41, 255, 0.14) 1px, transparent 1.4px);
+  --dt-auth-pattern-size: 44px 44px, 44px 44px, 22px 22px;
+  --dt-auth-glow: radial-gradient(circle at 32% 34%, rgba(46, 41, 255, 0.16), transparent 58%);
 
   /* Semantic aliases (UI_Improvment_Prompt.md) */
   --bg: var(--dt-bg-app);
@@ -246,8 +291,43 @@
   --dt-shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.35);
   --dt-shadow-md: 0 6px 18px rgba(0, 0, 0, 0.45);
   --dt-shadow-lg: 0 12px 32px rgba(0, 0, 0, 0.6);
-  --dt-shadow-card: 0 0 32px rgba(0, 0, 0, 0.5);
+  --dt-shadow-card: 0 1px 2px rgba(0, 0, 0, 0.3), 0 10px 28px rgba(0, 0, 0, 0.3);
   --dt-header-shadow: 0 4px 14px rgba(0, 0, 0, 0.5);
+
+  --dt-glass-surface: rgba(21, 24, 34, 0.78);
+  --dt-glass-surface-strong: rgba(24, 27, 38, 0.92);
+  --dt-glass-fallback: #151822;
+  --dt-glass-border: rgba(255, 255, 255, 0.09);
+  --dt-glass-border-subtle: rgba(255, 255, 255, 0.08);
+  --dt-glass-highlight: rgba(255, 255, 255, 0.06);
+  --dt-glass-blur: 14px;
+  --dt-glass-blur-sm: 10px;
+  --dt-glass-saturate: 140%;
+  --dt-glass-shadow:
+    0 12px 34px rgba(0, 0, 0, 0.45),
+    inset 0 1px 0 var(--dt-glass-highlight);
+
+  --dt-accent-gradient: linear-gradient(135deg, #2e29ff 0%, #0000c9 100%);
+  --dt-accent-gradient-hover: linear-gradient(135deg, #6397ff 0%, #2e29ff 100%);
+  --dt-accent-gradient-subtle: linear-gradient(180deg, rgba(99, 151, 255, 0.12), rgba(99, 151, 255, 0));
+  --dt-accent-glow: rgba(99, 151, 255, 0.22);
+  --dt-app-glow:
+    radial-gradient(60rem 30rem at 12% -6%, rgba(46, 41, 255, 0.16), transparent 70%),
+    radial-gradient(48rem 28rem at 96% 4%, rgba(53, 182, 255, 0.1), transparent 72%);
+  --dt-table-row-hover: rgba(99, 151, 255, 0.1);
+
+  --dt-auth-hero-gradient: linear-gradient(160deg, #0000c9, #000067);
+  --dt-auth-hero-glass: linear-gradient(160deg, rgba(0, 0, 150, 0.92), rgba(0, 0, 70, 0.94));
+  --dt-auth-mesh:
+    radial-gradient(ellipse 58% 55% at 10% 16%, rgba(46, 41, 255, 0.26), transparent 64%),
+    radial-gradient(ellipse 50% 46% at 90% 10%, rgba(53, 182, 255, 0.14), transparent 62%),
+    radial-gradient(ellipse 58% 52% at 80% 90%, rgba(99, 151, 255, 0.16), transparent 66%),
+    radial-gradient(ellipse 44% 44% at 16% 88%, rgba(46, 41, 255, 0.14), transparent 66%);
+  --dt-auth-pattern:
+    linear-gradient(to right, rgba(156, 192, 255, 0.055) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(156, 192, 255, 0.055) 1px, transparent 1px),
+    radial-gradient(rgba(156, 192, 255, 0.13) 1px, transparent 1.4px);
+  --dt-auth-glow: radial-gradient(circle at 32% 34%, rgba(99, 151, 255, 0.2), transparent 58%);
 
   --bs-body-bg: var(--dt-bg-app);
   --bs-body-color: var(--dt-text-primary);
@@ -288,9 +368,38 @@ body {
   letter-spacing: -0.01em;
   padding-top: 3.75rem;
   background-color: var(--dt-bg-app);
+  background-image: var(--dt-app-glow);
+  background-attachment: fixed;
+  background-repeat: no-repeat;
   color: var(--dt-text-primary);
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
+}
+
+/* Styled scrollbars (subtle, theme-aware) */
+html {
+  scrollbar-width: thin;
+  scrollbar-color: var(--dt-border-strong) transparent;
+}
+
+::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background-color: var(--dt-border-strong);
+  border: 2px solid transparent;
+  border-radius: var(--dt-radius-full);
+  background-clip: content-box;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background-color: var(--dt-text-tertiary);
 }
 
 h1,
@@ -382,10 +491,11 @@ input:focus-visible,
 select:focus-visible,
 textarea:focus-visible,
 summary:focus-visible,
-.nav-link:focus-visible {
+.nav-link:focus-visible,
+[tabindex]:focus-visible {
   outline: 3px solid var(--dt-focus);
   outline-offset: 2px;
-  box-shadow: none;
+  box-shadow: 0 0 0 5px var(--dt-focus-ring);
 }
 
 .form-control:focus,
@@ -674,7 +784,7 @@ summary:focus-visible,
   font-weight: 500;
   margin-bottom: 0.1rem;
   border-left: 3px solid transparent;
-  transition: background var(--dt-transition), color var(--dt-transition), border-color var(--dt-transition), transform var(--dt-transition);
+  transition: background var(--dt-transition), color var(--dt-transition), border-color var(--dt-transition), transform var(--dt-transition), box-shadow var(--dt-transition);
 }
 
 .app-sidebar .nav-link i {
@@ -694,6 +804,7 @@ summary:focus-visible,
 .app-sidebar .nav-link:hover {
   background: var(--dt-bg-card-hover);
   color: var(--dt-text-primary);
+  transform: translateX(2px);
 }
 
 .app-sidebar .nav-link:hover i {
@@ -703,11 +814,13 @@ summary:focus-visible,
 
 .app-sidebar .nav-link.active {
   background: var(--dt-accent-subtle);
+  background-image: var(--dt-accent-gradient-subtle);
   color: var(--dt-text-link);
   font-weight: 600;
   border-left-color: transparent;
   border-radius: var(--dt-radius-full);
   padding-left: 0.8rem;
+  box-shadow: inset 0 0 0 1px var(--dt-glass-border-subtle);
 }
 
 .app-sidebar .nav-link.active i {
@@ -765,7 +878,7 @@ summary:focus-visible,
   margin-inline: auto;
   padding: clamp(1rem, 2.2vw, 2rem) clamp(1rem, 2.2vw, 2rem) 3.25rem;
   overflow-x: visible;
-  animation: dtFadeIn 220ms ease-out;
+  animation: dtFadeIn var(--dt-motion-slow) var(--dt-motion-ease);
 }
 
 .breadcrumb {
@@ -788,7 +901,7 @@ summary:focus-visible,
    -------------------------------------------------------------------------- */
 .card {
   background-color: var(--dt-bg-card);
-  border: 1px solid var(--dt-border-strong);
+  border: 1px solid var(--dt-border-default);
   border-radius: 16px;
   box-shadow: var(--dt-shadow-card);
   color: var(--dt-text-primary);
@@ -836,15 +949,20 @@ summary:focus-visible,
 
 a.card:hover {
   transform: translateY(-2px);
-  box-shadow: var(--dt-shadow-md);
+  box-shadow: var(--dt-shadow-md), 0 8px 24px var(--dt-accent-glow);
   border-color: var(--dt-accent);
 }
 
 /* KPI Cards */
 .kpi-card {
+  --dt-kpi-accent: var(--dt-accent);
+  position: relative;
+  background-color: var(--dt-bg-card);
   border-radius: var(--dt-radius-md);
-  box-shadow: inset 4px 0 0 var(--dt-accent), var(--dt-shadow-sm);
+  border-color: var(--dt-glass-border-subtle);
+  box-shadow: inset 4px 0 0 var(--dt-kpi-accent), var(--dt-shadow-sm);
   overflow: visible;
+  animation: dtCardFadeUp var(--dt-motion-slow) var(--dt-motion-ease);
 }
 
 .kpi-card:hover,
@@ -852,39 +970,26 @@ a.card:hover {
   position: relative;
   z-index: 1090;
   transform: translateY(-2px);
-  box-shadow: inset 4px 0 0 var(--dt-accent), var(--dt-shadow-md);
+  box-shadow:
+    inset 4px 0 0 var(--dt-kpi-accent),
+    var(--dt-shadow-md),
+    0 6px 18px var(--dt-accent-glow);
 }
 
 .kpi-card.kpi-green {
-  box-shadow: inset 4px 0 0 var(--dt-green), var(--dt-shadow-sm);
+  --dt-kpi-accent: var(--dt-green);
 }
 
 .kpi-card.kpi-amber {
-  box-shadow: inset 4px 0 0 var(--dt-amber), var(--dt-shadow-sm);
+  --dt-kpi-accent: var(--dt-amber);
 }
 
 .kpi-card.kpi-red {
-  box-shadow: inset 4px 0 0 var(--dt-red), var(--dt-shadow-sm);
+  --dt-kpi-accent: var(--dt-red);
 }
 
 .kpi-card.kpi-cyan {
-  box-shadow: inset 4px 0 0 var(--dt-accent-cyan), var(--dt-shadow-sm);
-}
-
-.kpi-card.kpi-green:hover {
-  box-shadow: inset 4px 0 0 var(--dt-green), var(--dt-shadow-md);
-}
-
-.kpi-card.kpi-amber:hover {
-  box-shadow: inset 4px 0 0 var(--dt-amber), var(--dt-shadow-md);
-}
-
-.kpi-card.kpi-red:hover {
-  box-shadow: inset 4px 0 0 var(--dt-red), var(--dt-shadow-md);
-}
-
-.kpi-card.kpi-cyan:hover {
-  box-shadow: inset 4px 0 0 var(--dt-accent-cyan), var(--dt-shadow-md);
+  --dt-kpi-accent: var(--dt-accent-cyan);
 }
 
 .kpi-card .kpi-label {
@@ -1070,6 +1175,18 @@ a.card:hover {
   transition: background-color var(--dt-transition);
 }
 
+.table tbody tr:hover {
+  background-color: var(--dt-table-row-hover);
+}
+
+.table-responsive,
+.project-tabs,
+.notification-menu-list,
+.checkbox-list {
+  scrollbar-width: thin;
+  scrollbar-color: var(--dt-border-strong) transparent;
+}
+
 .num {
   font-variant-numeric: tabular-nums;
   text-align: right;
@@ -1099,7 +1216,7 @@ a.card:hover {
   border-top-left-radius: var(--dt-radius-sm);
   border-top-right-radius: var(--dt-radius-sm);
   padding: 0.55rem 1rem;
-  transition: color var(--dt-transition), background var(--dt-transition);
+  transition: color var(--dt-transition), background var(--dt-transition), box-shadow var(--dt-transition);
 }
 
 .nav-tabs .nav-link:hover {
@@ -1113,6 +1230,7 @@ a.card:hover {
   font-weight: 600;
   background-color: var(--dt-bg-card);
   border-color: var(--dt-border-default) var(--dt-border-default) var(--dt-bg-card);
+  box-shadow: inset 0 -2px 0 var(--dt-accent);
 }
 
 .page-link {
@@ -1229,8 +1347,16 @@ a.card:hover {
   gap: 0.45rem;
   white-space: nowrap;
   font-weight: 500;
-  border-radius: var(--dt-radius-full);
-  transition: transform var(--dt-transition), box-shadow var(--dt-transition), background-color var(--dt-transition), border-color var(--dt-transition);
+  border-radius: var(--dt-radius-md);
+  transition: transform var(--dt-transition), box-shadow var(--dt-transition), background-color var(--dt-transition), border-color var(--dt-transition), color var(--dt-transition);
+}
+
+.btn:hover {
+  transform: translateY(-1px);
+}
+
+.btn:active {
+  transform: translateY(0) scale(0.985);
 }
 
 .btn-sm {
@@ -1255,6 +1381,11 @@ a.card:hover {
   border-color: var(--dt-primary-hover);
   color: var(--dt-on-primary);
   transform: translateY(-1px);
+  box-shadow: var(--dt-shadow-sm), 0 6px 16px var(--dt-accent-glow);
+}
+
+.btn-primary:active {
+  transform: translateY(0) scale(0.985);
   box-shadow: var(--dt-shadow-sm);
 }
 
@@ -1408,16 +1539,16 @@ a.card:hover {
 
 .btn-outline-secondary {
   color: var(--dt-text-primary);
-  background-color: var(--dt-gray-bg);
+  background-color: var(--dt-bg-card);
   border-color: var(--dt-border-control);
-  border-width: 2px;
-  border-radius: var(--dt-radius-full);
+  border-width: 1px;
+  border-radius: var(--dt-radius-md);
 }
 
 .btn-outline-secondary:hover {
   color: var(--dt-text-primary);
   background-color: var(--dt-bg-card-hover);
-  border-color: var(--dt-border-control);
+  border-color: var(--dt-border-strong);
 }
 
 .btn-outline-primary,
@@ -1434,17 +1565,17 @@ a.card:hover {
 }
 
 .btn-secondary {
-  color: var(--dt-accent);
-  background-color: transparent;
-  border: 2px solid var(--dt-text-primary);
-  border-radius: var(--dt-radius-full);
+  color: var(--dt-text-primary);
+  background-color: var(--dt-bg-card);
+  border: 1px solid var(--dt-border-control);
+  border-radius: var(--dt-radius-md);
 }
 
 .btn-secondary:hover,
 .btn-secondary:focus {
-  color: var(--dt-on-primary);
-  background-color: var(--dt-primary-fill);
-  border-color: var(--dt-primary-fill);
+  color: var(--dt-text-primary);
+  background-color: var(--dt-bg-card-hover);
+  border-color: var(--dt-accent);
 }
 
 /* Entry Form Section Accents */
@@ -1520,8 +1651,44 @@ a.card:hover {
    9. Auth (Login & Register) Split Layout
    -------------------------------------------------------------------------- */
 .auth-shell {
+  position: relative;
   max-width: 980px;
   margin: 1.5rem auto;
+}
+
+/* Login-only Option 1 backdrop: pure CSS gradient mesh + engineering pattern */
+.auth-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  overflow: hidden;
+  pointer-events: none;
+  background-color: var(--dt-bg-app);
+  background-image: var(--dt-auth-mesh);
+  background-repeat: no-repeat;
+  background-size: cover;
+}
+
+.auth-backdrop::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background-image: var(--dt-auth-pattern);
+  background-size: var(--dt-auth-pattern-size);
+  background-repeat: repeat;
+  -webkit-mask-image: linear-gradient(to bottom, rgba(0, 0, 0, 0.9), rgba(0, 0, 0, 0.25));
+  mask-image: linear-gradient(to bottom, rgba(0, 0, 0, 0.9), rgba(0, 0, 0, 0.25));
+}
+
+.auth-backdrop::after {
+  content: "";
+  position: absolute;
+  inset: -10%;
+  background: var(--dt-auth-glow);
+  opacity: 0.55;
+  transform-origin: center;
+  animation: dtAuthDrift 26s ease-in-out infinite alternate;
+  will-change: transform;
 }
 
 .auth-card {
@@ -1531,7 +1698,7 @@ a.card:hover {
 }
 
 .auth-hero {
-  background: linear-gradient(160deg, #0000c9, #000067);
+  background: var(--dt-auth-hero-gradient);
   color: var(--dt-on-primary);
   padding: 2.5rem;
   display: flex;
@@ -1576,6 +1743,14 @@ a.card:hover {
 .auth-panel {
   padding: 2.25rem;
   background: var(--dt-bg-card);
+}
+
+.app-main:has(.auth-shell-login) {
+  animation: none;
+}
+
+.auth-shell-login .auth-card {
+  animation: dtCardFadeUp var(--dt-motion-slow) var(--dt-motion-ease);
 }
 
 /* --------------------------------------------------------------------------
@@ -1662,9 +1837,10 @@ a.card:hover {
 }
 
 .empty-state {
-  border: 2px dashed var(--dt-border-default);
+  border: 1px dashed var(--dt-border-strong);
   border-radius: var(--dt-radius-lg);
   background: var(--dt-bg-subcard, var(--dt-bg-muted));
+  background-image: var(--dt-accent-gradient-subtle);
   padding: 2.75rem 1.5rem;
   color: var(--dt-text-secondary);
 }
@@ -1679,7 +1855,7 @@ a.card:hover {
   border-radius: var(--dt-radius-md);
   border-width: 1px;
   box-shadow: var(--dt-shadow-sm);
-  animation: dtSlideDown 240ms ease-out;
+  animation: dtSlideDown var(--dt-motion-slow) var(--dt-motion-ease);
 }
 
 .loading-indicator {
@@ -1736,11 +1912,43 @@ details[open] > summary .entry-disclosure-chevron {
    -------------------------------------------------------------------------- */
 @keyframes dtFadeIn {
   from {
-    transform: translateY(6px);
+    transform: translateY(5px);
   }
 
   to {
     transform: translateY(0);
+  }
+}
+
+@keyframes dtCardFadeUp {
+  from {
+    transform: translateY(4px);
+  }
+
+  to {
+    transform: translateY(0);
+  }
+}
+
+@keyframes dtPopIn {
+  from {
+    opacity: 0;
+    transform: translateY(-5px) scale(0.98);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes dtAuthDrift {
+  from {
+    transform: translate3d(-2%, -1%, 0) scale(1);
+  }
+
+  to {
+    transform: translate3d(2%, 2%, 0) scale(1.04);
   }
 }
 
@@ -1774,6 +1982,32 @@ details[open] > summary .entry-disclosure-chevron {
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
   }
+
+  html {
+    scroll-behavior: auto !important;
+  }
+
+  .app-main,
+  .kpi-card,
+  .alert,
+  .dropdown-menu.show,
+  .sidebar-user.open .sidebar-user-menu,
+  .auth-shell-login .auth-card,
+  .auth-backdrop::after,
+  .skeleton {
+    animation: none !important;
+  }
+
+  a.card:hover,
+  .btn:hover,
+  .btn:active,
+  .btn-primary:active,
+  .kpi-card:hover,
+  .kpi-card:focus-within,
+  .app-sidebar .nav-link:hover,
+  .auth-backdrop::after {
+    transform: none !important;
+  }
 }
 
 @media (max-width: 1199.98px) {
@@ -1796,6 +2030,7 @@ details[open] > summary .entry-disclosure-chevron {
   body {
     padding-top: 0 !important;
     background: #ffffff !important;
+    background-image: none !important;
     color: #000000 !important;
   }
 
@@ -1804,7 +2039,8 @@ details[open] > summary .entry-disclosure-chevron {
   .loading-indicator,
   .btn,
   .skip-link,
-  .flash-area {
+  .flash-area,
+  .auth-backdrop {
     display: none !important;
   }
 
@@ -1817,10 +2053,25 @@ details[open] > summary .entry-disclosure-chevron {
     animation: none !important;
   }
 
-  .card {
+  .card,
+  .kpi-card,
+  .auth-card,
+  .auth-panel,
+  .auth-hero {
+    background: #ffffff !important;
     box-shadow: none !important;
     border: 1px solid #cccccc !important;
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
+    animation: none !important;
     break-inside: avoid;
+  }
+
+  .auth-hero,
+  .auth-hero h2,
+  .auth-hero p,
+  .auth-hero li {
+    color: #000000 !important;
   }
 }
 
@@ -2439,5 +2690,151 @@ input[type="time"].is-invalid {
 
   .sidebar-user-toggle {
     padding: 0.45rem 0.6rem;
+  }
+}
+
+/* --------------------------------------------------------------------------
+   Visual theme: dropdowns, subtle frosted glass, forced-colors
+   -------------------------------------------------------------------------- */
+.dropdown-menu {
+  background-color: var(--dt-bg-card);
+  border: 1px solid var(--dt-border-default);
+  border-radius: var(--dt-radius-md);
+  box-shadow: var(--dt-shadow-lg);
+}
+
+.dropdown-menu.show,
+.sidebar-user.open .sidebar-user-menu {
+  animation: dtPopIn var(--dt-motion-fast) var(--dt-motion-ease);
+}
+
+.sidebar-user-menu {
+  background-color: var(--dt-bg-card);
+}
+
+/*
+ * Subtle frosted chrome only. Base rules above remain the solid opaque fallback
+ * (var(--dt-bg-header), var(--dt-bg-sidebar), var(--dt-bg-card), var(--dt-glass-fallback)).
+ * No backdrop-filter on tables, form controls, code blocks, audit/log rows, or
+ * large scrolling containers.
+ */
+@supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .app-header {
+    background: var(--dt-glass-surface);
+    border-bottom-color: var(--dt-glass-border-subtle);
+    box-shadow: var(--dt-header-shadow), inset 0 1px 0 var(--dt-glass-highlight);
+    -webkit-backdrop-filter: blur(var(--dt-glass-blur)) saturate(var(--dt-glass-saturate));
+    backdrop-filter: blur(var(--dt-glass-blur)) saturate(var(--dt-glass-saturate));
+  }
+
+  .app-sidebar {
+    background: var(--dt-glass-surface);
+    border-right-color: var(--dt-glass-border-subtle);
+    -webkit-backdrop-filter: blur(var(--dt-glass-blur)) saturate(var(--dt-glass-saturate));
+    backdrop-filter: blur(var(--dt-glass-blur)) saturate(var(--dt-glass-saturate));
+  }
+
+  .kpi-card {
+    background-color: var(--dt-glass-surface);
+    border-color: var(--dt-glass-border-subtle);
+    -webkit-backdrop-filter: blur(var(--dt-glass-blur-sm)) saturate(var(--dt-glass-saturate));
+    backdrop-filter: blur(var(--dt-glass-blur-sm)) saturate(var(--dt-glass-saturate));
+  }
+
+  .auth-card {
+    background: transparent;
+    border-color: var(--dt-glass-border);
+    box-shadow: var(--dt-glass-shadow), var(--dt-shadow-lg);
+  }
+
+  .auth-panel {
+    background: var(--dt-glass-surface-strong);
+    -webkit-backdrop-filter: blur(var(--dt-glass-blur)) saturate(var(--dt-glass-saturate));
+    backdrop-filter: blur(var(--dt-glass-blur)) saturate(var(--dt-glass-saturate));
+  }
+
+  .auth-hero {
+    background: var(--dt-auth-hero-glass);
+    -webkit-backdrop-filter: blur(var(--dt-glass-blur-sm)) saturate(var(--dt-glass-saturate));
+    backdrop-filter: blur(var(--dt-glass-blur-sm)) saturate(var(--dt-glass-saturate));
+  }
+
+  .dropdown-menu,
+  .notification-dropdown,
+  .sidebar-user-menu,
+  .loading-indicator {
+    background-color: var(--dt-glass-surface-strong);
+    border-color: var(--dt-glass-border-subtle);
+    box-shadow: var(--dt-glass-shadow);
+    -webkit-backdrop-filter: blur(var(--dt-glass-blur)) saturate(var(--dt-glass-saturate));
+    backdrop-filter: blur(var(--dt-glass-blur)) saturate(var(--dt-glass-saturate));
+  }
+
+  .flash-area .alert {
+    background-color: color-mix(in srgb, var(--bs-alert-bg, var(--dt-bg-card)) 88%, transparent);
+    border-color: var(--dt-glass-border-subtle);
+    box-shadow: var(--dt-glass-shadow);
+    -webkit-backdrop-filter: blur(var(--dt-glass-blur-sm)) saturate(var(--dt-glass-saturate));
+    backdrop-filter: blur(var(--dt-glass-blur-sm)) saturate(var(--dt-glass-saturate));
+  }
+}
+
+@media (forced-colors: active) {
+  .app-header,
+  .app-sidebar,
+  .kpi-card,
+  .auth-card,
+  .auth-panel,
+  .auth-hero,
+  .dropdown-menu,
+  .notification-dropdown,
+  .sidebar-user-menu,
+  .loading-indicator,
+  .flash-area .alert,
+  .auth-backdrop,
+  .auth-backdrop::before,
+  .auth-backdrop::after {
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
+    background-image: none !important;
+    box-shadow: none !important;
+    animation: none !important;
+  }
+
+  .auth-backdrop,
+  .auth-backdrop::before,
+  .auth-backdrop::after {
+    display: none !important;
+  }
+
+  .app-header,
+  .app-sidebar,
+  .kpi-card,
+  .auth-panel,
+  .dropdown-menu,
+  .notification-dropdown,
+  .sidebar-user-menu,
+  .loading-indicator,
+  .flash-area .alert {
+    background: Canvas !important;
+    color: CanvasText !important;
+    border: 1px solid CanvasText !important;
+  }
+
+  .auth-card {
+    background: Canvas !important;
+    border: 1px solid CanvasText !important;
+  }
+
+  .auth-hero {
+    background: Canvas !important;
+    color: CanvasText !important;
+    border: 1px solid CanvasText !important;
+  }
+
+  .auth-hero h2,
+  .auth-hero p,
+  .auth-hero li {
+    color: CanvasText !important;
   }
 }

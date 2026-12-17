@@ -62,28 +62,28 @@
   </div>
   {% endif %}
   <div class="row g-3">
-    <div class="col-6 col-xl-3"><div class="card kpi-card h-100"><div class="card-body d-flex align-items-center gap-3">
+    <div class="col-6 col-xl-3"><div class="card kpi-card kpi-value-nowrap h-100"><div class="card-body kpi-inline-body d-flex align-items-center gap-3">
       <div class="kpi-icon"><i class="bi bi-journal-check" aria-hidden="true"></i></div>
       <div>
         <div class="kpi-label">Today's entry</div>
         <div class="mt-1">{% if p.entry %}{{ badge('entry_status', p.entry.status) }}{% else %}<span class="status-badge tone-gray"><i class="bi bi-dash-circle" aria-hidden="true"></i> Not started</span>{% endif %}</div>
       </div>
     </div></div></div>
-    <div class="col-6 col-xl-3"><div class="card kpi-card kpi-green h-100"><div class="card-body d-flex align-items-center gap-3">
+    <div class="col-6 col-xl-3"><div class="card kpi-card kpi-green kpi-value-nowrap h-100"><div class="card-body kpi-inline-body d-flex align-items-center gap-3">
       <div class="kpi-icon"><i class="bi bi-clock" aria-hidden="true"></i></div>
       <div>
         <div class="kpi-label">Recorded hours</div>
         <div class="kpi-value kpi-value-unit">{{ (p.entry.calc_total_recorded_min if p.entry else 0)|hours }} h</div>
       </div>
     </div></div></div>
-    <div class="col-6 col-xl-3"><div class="card kpi-card kpi-cyan h-100"><div class="card-body d-flex align-items-center gap-3">
+    <div class="col-6 col-xl-3"><div class="card kpi-card kpi-cyan kpi-value-nowrap h-100"><div class="card-body kpi-inline-body d-flex align-items-center gap-3">
       <div class="kpi-icon"><i class="bi bi-battery-charging" aria-hidden="true"></i></div>
       <div>
         <div class="kpi-label">Available capacity</div>
         <div class="kpi-value">{{ p.entry.calc_available_min|hours if p.entry else '—' }}</div>
       </div>
     </div></div></div>
-    <div class="col-6 col-xl-3"><div class="card kpi-card h-100"><div class="card-body d-flex align-items-center gap-3">
+    <div class="col-6 col-xl-3"><div class="card kpi-card kpi-value-nowrap h-100"><div class="card-body kpi-inline-body d-flex align-items-center gap-3">
       <div class="kpi-icon"><i class="bi bi-speedometer2" aria-hidden="true"></i></div>
       <div>
         <div class="kpi-label">Capacity utilization</div>
@@ -148,7 +148,7 @@
         ('Overtime', p.history.overtime_min|hours ~ ' h', 'Recorded hours above available capacity.', 'kpi-amber'),
         ('Unaccounted capacity', p.history.unaccounted_min|hours ~ ' h', 'Available capacity not covered by recorded work.', '')
       ] %}
-      <div class="col-6 col-xl-2"><div class="card kpi-card {{ tone }} h-100"><div class="card-body">
+      <div class="col-6 col-xl-2"><div class="card kpi-card {{ tone }} kpi-value-nowrap h-100"><div class="card-body">
         <div class="kpi-label">{{ title }} {{ metric_help(title, help) }}</div><div class="kpi-value kpi-value-unit">{{ value }}</div>
       </div></div></div>
       {% endfor %}
@@ -160,7 +160,7 @@
         ('Pass rate', p.history.test_pass_rate|pct('—'), 'kpi-green', 'Passed tests divided by executed tests in the selected period.'),
         ('Failure rate', p.history.test_failure_rate|pct('—'), 'kpi-red', 'Failed tests divided by executed tests in the selected period.')
       ] %}
-      <div class="col-6 col-xl-2"><div class="card kpi-card {{ tone }} h-100"><div class="card-body"><div class="kpi-label">{{ title }} {{ metric_help(title, help) }}</div><div class="kpi-value">{{ value }}</div></div></div></div>
+      <div class="col-6 col-xl-2"><div class="card kpi-card {{ tone }} kpi-value-nowrap h-100"><div class="card-body"><div class="kpi-label">{{ title }} {{ metric_help(title, help) }}</div><div class="kpi-value">{{ value }}</div></div></div></div>
       {% endfor %}
     </div>
     {% endif %}
@@ -194,7 +194,7 @@
     <div class="row g-3 align-items-start" id="personal-details">
       <div class="col-12">
         {% call collapsible_card('personal-project-health', 'Visible project health and progress', p.visible_projects|length, 'Portfolio health and the latest planned, calculated and approved progress.', flush=true) %}
-          {% if p.visible_projects %}<div class="table-responsive"><table class="table table-hover mb-0">
+          {% if p.visible_projects %}<p class="responsive-scroll-hint d-md-none small text-secondary mb-0 px-3 pt-2" data-responsive-scroll-hint><i class="bi bi-arrow-left-right" aria-hidden="true"></i> Swipe horizontally to see all columns</p><div class="table-responsive responsive-table-scroll responsive-table-dashboard-projects" role="region" aria-label="Visible project health and progress table" tabindex="0"><table class="table table-hover mb-0">
             <thead><tr><th scope="col">Project</th><th scope="col">Status</th><th scope="col">Health</th><th scope="col" class="num">Planned</th><th scope="col" class="num">Calculated</th><th scope="col" class="num">Approved</th><th scope="col"><span class="visually-hidden">Details</span></th></tr></thead>
             <tbody>{% for project in p.visible_projects %}{% set snap = p.snapshots.get(project.id) %}<tr>
               <th scope="row"><a href="/projects/{{ project.id }}">{{ project.code }} — {{ project.name }}</a></th>
@@ -232,7 +232,8 @@
       <div class="col-12">
         {% call collapsible_card('personal-recent', 'Recent entries', p.recent|length, 'Your latest saved daily entries.', flush=true) %}
           {% if p.recent %}
-          <div class="table-responsive"><table class="table table-hover mb-0">
+          <p class="responsive-scroll-hint d-md-none small text-secondary mb-0 px-3 pt-2" data-responsive-scroll-hint><i class="bi bi-arrow-left-right" aria-hidden="true"></i> Swipe horizontally to see all columns</p>
+          <div class="table-responsive responsive-table-scroll responsive-table-dashboard-recent" role="region" aria-label="Recent entries" tabindex="0"><table class="table table-hover mb-0">
             <thead><tr><th scope="col">Date</th><th scope="col">Status</th><th scope="col" class="num">Recorded (h)</th><th scope="col"><span class="visually-hidden">Actions</span></th></tr></thead>
             <tbody>{% for item in p.recent %}<tr>
               <td>{{ item.work_date|date }}</td><td>{{ badge('entry_status', item.status) }}</td>

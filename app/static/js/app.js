@@ -330,28 +330,30 @@
   });
   document.addEventListener("htmx:afterSwap", (event) => openErrorContainers(event.target));
 
-  // Sidebar account menu: click/Enter toggles an overlay menu anchored above the
-  // footer. Hover must not reveal or move the toggle, or a click aimed at the
-  // account chip can land on Sign out instead.
-  const sidebarUser = document.querySelector(".sidebar-user");
-  const sidebarUserToggle = document.getElementById("sidebar-user-toggle");
-  if (sidebarUser && sidebarUserToggle) {
-    sidebarUserToggle.addEventListener("click", () => {
-      const open = sidebarUser.classList.toggle("open");
-      sidebarUserToggle.setAttribute("aria-expanded", open ? "true" : "false");
+  // Mobile header account popover: click-only disclosure (never revealed by hover).
+  const headerAccountWrap = document.querySelector(".header-account-wrap");
+  const headerAccountToggle = document.getElementById("header-account-toggle");
+  const headerAccountMenu = document.getElementById("header-account-menu");
+  if (headerAccountWrap && headerAccountToggle && headerAccountMenu) {
+    const closeHeaderAccount = (returnFocus = false) => {
+      if (headerAccountMenu.hidden) return;
+      headerAccountMenu.hidden = true;
+      headerAccountToggle.setAttribute("aria-expanded", "false");
+      if (returnFocus) headerAccountToggle.focus();
+    };
+    const openHeaderAccount = () => {
+      headerAccountMenu.hidden = false;
+      headerAccountToggle.setAttribute("aria-expanded", "true");
+    };
+    headerAccountToggle.addEventListener("click", () => {
+      if (headerAccountMenu.hidden) openHeaderAccount();
+      else closeHeaderAccount();
     });
     document.addEventListener("click", (event) => {
-      if (!sidebarUser.contains(event.target)) {
-        sidebarUser.classList.remove("open");
-        sidebarUserToggle.setAttribute("aria-expanded", "false");
-      }
+      if (!headerAccountWrap.contains(event.target)) closeHeaderAccount();
     });
     document.addEventListener("keydown", (event) => {
-      if (event.key === "Escape" && sidebarUser.classList.contains("open")) {
-        sidebarUser.classList.remove("open");
-        sidebarUserToggle.setAttribute("aria-expanded", "false");
-        sidebarUserToggle.focus();
-      }
+      if (event.key === "Escape" && !headerAccountMenu.hidden) closeHeaderAccount(true);
     });
   }
 

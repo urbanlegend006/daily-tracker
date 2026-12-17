@@ -1,0 +1,18 @@
+<div class="account-card">
+  <div class="account-identity">
+    <span class="account-avatar" aria-hidden="true">{% if account_initials %}{{ account_initials }}{% else %}<i class="bi bi-person-fill"></i>{% endif %}</span>
+    <span class="account-details">
+      <span class="account-name">{{ account_display_name }}</span>
+      <span class="account-secondary">{{ account_secondary }}</span>
+      {% if account_role %}<span class="account-role-chip">{{ account_role }}</span>{% endif %}
+    </span>
+  </div>
+  <div class="account-actions" role="group" aria-label="Account actions">
+    <a class="account-action account-action-profile" data-account-action="profile" href="/account/profile">Profile</a>
+    <a class="account-action account-action-password" data-account-action="password" href="/account/password">Password</a>
+    <form class="account-signout-form" method="post" action="/logout">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <button class="account-action account-action-signout" data-account-action="signout" type="submit">Sign out</button>
+    </form>
+  </div>
+</div>

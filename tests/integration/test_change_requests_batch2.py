@@ -80,13 +80,17 @@ def test_team_management_and_team_filters_are_removed(env: Env) -> None:
     assert 'name="team_id"' not in reports.text
 
 
-def test_sidebar_user_drawer_and_capacity_bar(env: Env) -> None:
+def test_sidebar_account_card_and_capacity_bar(env: Env) -> None:
     env.login("john")
     home = env.client.get("/")
     assert "header-user-pill" not in home.text
-    assert 'id="sidebar-user-toggle"' in home.text
-    assert 'id="sidebar-user-menu"' in home.text
-    assert "Change password" in home.text
+    assert 'id="sidebar-account"' in home.text
+    assert 'id="sidebar-user-toggle"' not in home.text
+    assert 'id="sidebar-user-menu"' not in home.text
+    assert 'id="header-account-toggle"' in home.text
+    assert 'id="header-account-menu"' in home.text
+    assert "Profile" in home.text
+    assert "Password" in home.text
     assert "Sign out" in home.text
 
     css = Path("app/static/css/app.css").read_text(encoding="utf-8")

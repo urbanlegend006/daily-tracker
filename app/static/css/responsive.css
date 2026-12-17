@@ -1,0 +1,252 @@
+/* ==========================================================================
+   Daily Tracker — Responsive data layouts (Section 5d, Priority A)
+   Component-scoped rules only; loaded after app.css by base.html.
+   Uses the shared --dt-* tokens so light and dark themes stay consistent.
+   ========================================================================== */
+
+/* --------------------------------------------------------------------------
+   1. KPI values — personal metrics stay on one line; intentional wrapping
+      for mixed-value team metrics such as "7 entries / 3 engineers".
+   -------------------------------------------------------------------------- */
+.kpi-value-nowrap .kpi-value,
+.kpi-value.kpi-value-nowrap {
+  white-space: nowrap;
+  overflow-wrap: normal;
+  word-break: keep-all;
+  font-variant-numeric: tabular-nums;
+}
+
+.kpi-value.kpi-value-wrap {
+  white-space: normal;
+  overflow-wrap: break-word;
+  font-size: clamp(1.05rem, 2vw + 0.55rem, 1.45rem);
+  line-height: 1.25;
+}
+
+@media (min-width: 1200px) {
+  .col-xl-2 .kpi-value-nowrap .kpi-value {
+    font-size: clamp(1.15rem, 0.75vw + 0.65rem, 1.5rem);
+  }
+}
+
+@media (max-width: 767.98px) {
+  .team-kpi-grid {
+    --bs-gutter-x: 0.75rem;
+    --bs-gutter-y: 0.75rem;
+  }
+
+  .team-kpi-grid .kpi-card .card-body {
+    padding: 0.8rem;
+  }
+
+  .kpi-value-nowrap .kpi-value {
+    font-size: clamp(1rem, 4.8vw, 1.65rem);
+    line-height: 1.2;
+  }
+
+  .kpi-value.kpi-value-wrap {
+    font-size: clamp(1rem, 4.1vw, 1.2rem);
+    line-height: 1.2;
+  }
+
+  .kpi-inline-body {
+    gap: 0.5rem !important;
+  }
+
+  .kpi-inline-body .kpi-icon {
+    width: 2rem;
+    height: 2rem;
+    font-size: 0.95rem;
+  }
+
+  .kpi-inline-body > div:last-child {
+    min-width: 0;
+  }
+}
+
+/* --------------------------------------------------------------------------
+   2. High-density tables — desktop stays unchanged; on narrow screens the
+      table scrolls inside its wrapper with a visible scrollbar and hint.
+   -------------------------------------------------------------------------- */
+.responsive-scroll-hint {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  font-size: 0.8rem;
+  line-height: 1.3;
+  color: var(--dt-text-secondary);
+}
+
+.responsive-scroll-hint i {
+  flex: 0 0 auto;
+}
+
+@media (max-width: 767.98px) {
+  .responsive-table-scroll {
+    overflow-x: auto;
+    overflow-y: hidden;
+    -webkit-overflow-scrolling: touch;
+    overscroll-behavior-x: contain;
+    scrollbar-width: thin;
+    scrollbar-color: var(--dt-border-strong) var(--dt-bg-muted);
+  }
+
+  .responsive-table-scroll:focus-visible {
+    outline: 2px solid var(--dt-focus, var(--dt-accent));
+    outline-offset: 2px;
+  }
+
+  .responsive-table-scroll::-webkit-scrollbar {
+    height: 8px;
+  }
+
+  .responsive-table-scroll::-webkit-scrollbar-track {
+    background: var(--dt-bg-muted);
+    border-radius: var(--dt-radius-full);
+  }
+
+  .responsive-table-scroll::-webkit-scrollbar-thumb {
+    background: var(--dt-border-strong);
+    border-radius: var(--dt-radius-full);
+  }
+
+  .responsive-table-scroll::-webkit-scrollbar-thumb:hover {
+    background: var(--dt-text-secondary);
+  }
+
+  .responsive-table-projects table {
+    min-width: 48rem;
+  }
+
+  .responsive-table-projects td:not(:nth-child(2)) {
+    white-space: nowrap;
+  }
+
+  .responsive-table-projects td:nth-child(2) {
+    min-width: 12rem;
+  }
+
+  .responsive-table-followups table {
+    min-width: 62rem;
+  }
+
+  .responsive-table-followups td:not(:first-child) {
+    white-space: nowrap;
+  }
+
+  .responsive-table-followups td:first-child {
+    min-width: 15rem;
+  }
+
+  .responsive-table-reports table {
+    min-width: 48rem;
+  }
+
+  .responsive-table-reports td:nth-child(2),
+  .responsive-table-reports td:nth-child(3) {
+    min-width: 13rem;
+  }
+
+  .responsive-table-dashboard-projects table {
+    min-width: 54rem;
+  }
+
+  .responsive-table-dashboard-projects tbody th {
+    min-width: 14rem;
+  }
+
+  .responsive-table-dashboard-recent table {
+    min-width: 26rem;
+  }
+
+  .responsive-table-dashboard-recent td,
+  .responsive-table-dashboard-recent th {
+    white-space: nowrap;
+  }
+
+  .responsive-table-team-submission table {
+    min-width: 32rem;
+  }
+
+  .responsive-table-team-submission td,
+  .responsive-table-team-submission th {
+    white-space: nowrap;
+  }
+}
+
+/* --------------------------------------------------------------------------
+   3. Entry form "Copy previous entry" — scoped compact panel. Global
+      .entry-copy-form (used by entry_detail) is intentionally left untouched.
+   -------------------------------------------------------------------------- */
+.entry-copy-form.entry-form-copy {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: end;
+  gap: 0.75rem 1rem;
+  padding: 0.85rem 1rem;
+  border: 1px solid var(--dt-border-default);
+  border-radius: var(--dt-radius-lg);
+  background: var(--dt-bg-muted);
+  box-shadow: var(--dt-shadow-sm);
+  color: var(--dt-text-primary);
+}
+
+.entry-form-copy .entry-form-copy-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.65rem 0.9rem;
+  align-items: end;
+  min-width: 0;
+}
+
+.entry-form-copy .entry-form-copy-field {
+  min-width: 0;
+}
+
+.entry-form-copy .form-label {
+  margin-bottom: 0.25rem;
+}
+
+.entry-form-copy .form-select,
+.entry-form-copy .form-control {
+  width: 100%;
+  min-width: 0;
+}
+
+.entry-form-copy .entry-form-copy-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.5rem;
+  min-width: 0;
+}
+
+.entry-form-copy .entry-form-copy-actions .btn {
+  flex: 0 1 auto;
+}
+
+@media (max-width: 767.98px) {
+  .entry-copy-form.entry-form-copy {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.75rem;
+    padding: 0.85rem;
+  }
+
+  .entry-form-copy .entry-form-copy-fields {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .entry-form-copy .entry-form-copy-actions {
+    flex-direction: column;
+    align-items: stretch;
+    justify-content: stretch;
+  }
+
+  .entry-form-copy .entry-form-copy-actions .btn {
+    width: 100%;
+    flex: 1 1 auto;
+    white-space: normal;
+    text-align: center;
+  }
+}

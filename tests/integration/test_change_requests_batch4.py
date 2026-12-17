@@ -202,7 +202,7 @@ def test_error_page_keeps_signed_in_shell(env: Env) -> None:
     page = env.client.get("/admin", headers={"accept": "text/html"})
     assert page.status_code == 403
     assert 'id="sidebar"' in page.text
-    assert 'id="sidebar-user-toggle"' in page.text
+    assert 'id="sidebar-account"' in page.text
     assert "Sign out" in page.text
 
 

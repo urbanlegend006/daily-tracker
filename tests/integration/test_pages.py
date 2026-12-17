@@ -156,7 +156,9 @@ def test_shared_holiday_is_excluded_from_personal_reminders_and_completeness(env
     html = _check(env, "/")
     reminder_dates = set(re.findall(r'href="/entries/new\?work_date=(\d{4}-\d{2}-\d{2})"', html))
     assert holiday.isoformat() not in reminder_dates
-    assert reminder_dates == {day.isoformat() for day in data["missing_days"]}
+    # After the configured end-of-day cutoff the banner also links to today's entry;
+    # today is intentionally not part of the dashboard "missing days" history.
+    assert reminder_dates - {today.isoformat()} == {day.isoformat() for day in data["missing_days"]}
     assert all(
         date.fromisoformat(day).weekday() in settings.working_weekdays for day in reminder_dates
     )
