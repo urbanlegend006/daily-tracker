@@ -27,7 +27,7 @@ def test_shared_account_actions_partial_is_used_and_has_no_ids() -> None:
     assert "account-avatar" in PARTIAL
     assert "bi-person-fill" in PARTIAL
     assert "account-secondary" in PARTIAL
-    assert "account-role-chip" in PARTIAL
+    assert "account-role-chip" not in PARTIAL
 
     sidebar_account = BASE.split('id="sidebar-account"', 1)[1].split("</nav>", 1)[0]
     assert '{% include "partials/account_actions.html" %}' in sidebar_account
@@ -37,20 +37,22 @@ def test_shared_account_actions_partial_is_used_and_has_no_ids() -> None:
 
 def test_shared_actions_have_expected_order_and_signout_form() -> None:
     profile = PARTIAL.index(">Profile<")
-    password = PARTIAL.index(">Password<")
     signout = PARTIAL.index(">Sign out<")
-    assert profile < password < signout
+    assert profile < signout
     assert 'href="/account/profile"' in PARTIAL
-    assert 'href="/account/password"' in PARTIAL
+    assert 'href="/account/password"' not in PARTIAL
     assert 'method="post" action="/logout"' in PARTIAL
     assert 'name="csrf_token" value="{{ csrf_token }}"' in PARTIAL
     assert PARTIAL.count("account-action-signout") == 1
+    profile_template = (ROOT / "app/templates/profile.html").read_text(encoding="utf-8")
+    assert 'id="profile-change-password"' in profile_template
+    assert 'href="/account/password"' in profile_template
 
 
 def test_account_display_fields_are_derived_from_actor() -> None:
     assert "actor.display_name or actor.username" in BASE
-    assert "actor.email or ('@' ~ actor.username)" in BASE
-    assert "actor.roles[0].name if actor.roles else ''" in BASE
+    assert "actor.email or" in BASE
+    assert "actor.username|lower != account_display_name|lower" in BASE
     assert "account_initials" in BASE
     assert "account_initials" in PARTIAL
 
@@ -84,7 +86,7 @@ def test_account_css_styles_card_actions_popover_and_compact_sidebar() -> None:
     assert ".sidebar-account" in ACCOUNT_CSS
     assert ".account-card" in ACCOUNT_CSS
     assert ".account-avatar" in ACCOUNT_CSS
-    assert ".account-role-chip" in ACCOUNT_CSS
+    assert ".account-role-chip" not in ACCOUNT_CSS
     assert ".account-actions" in ACCOUNT_CSS
     assert ".account-action-signout" in ACCOUNT_CSS
     assert "var(--dt-red-bg)" in ACCOUNT_CSS

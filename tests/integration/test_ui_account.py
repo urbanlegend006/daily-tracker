@@ -21,19 +21,18 @@ def _assert_account_shell(html: str) -> None:
     popover = html.split('id="header-account-menu"', 1)[1].split("</header>", 1)[0]
     for block in (sidebar, popover):
         labels = re.findall(r'data-account-action="[^"]+"[^>]*>([^<]+)<', block)
-        assert [label.strip() for label in labels] == ["Profile", "Password", "Sign out"], labels
+        assert [label.strip() for label in labels] == ["Profile", "Sign out"], labels
         assert 'class="account-card"' in block
         assert 'class="account-avatar"' in block
         assert 'class="account-name"' in block
-        assert 'class="account-secondary"' in block
-        assert 'class="account-role-chip"' in block
+        assert 'class="account-role-chip"' not in block
         assert 'href="/account/profile"' in block
-        assert 'href="/account/password"' in block
+        assert 'href="/account/password"' not in block
         assert 'method="post" action="/logout"' in block
         assert 'name="csrf_token"' in block
 
     assert html.count('class="account-action account-action-profile"') == 2
-    assert html.count('class="account-action account-action-password"') == 2
+    assert html.count('class="account-action account-action-password"') == 0
     assert html.count('class="account-action account-action-signout"') == 2
 
 
@@ -44,9 +43,14 @@ def test_account_card_renders_for_engineer_and_admin(env: Env) -> None:
     _assert_account_shell(home.text)
     assert ">John<" in home.text
     assert "john.sample@pfizer.com" in home.text
-    assert "Automation Engineer" in home.text
     sidebar = home.text.split('id="sidebar-account"', 1)[1].split("</nav>", 1)[0]
     assert ">J<" in sidebar
+    assert "account-role-chip" not in sidebar
+
+    profile = env.client.get("/account/profile")
+    assert profile.status_code == 200
+    assert 'id="profile-change-password"' in profile.text
+    assert 'href="/account/password"' in profile.text
 
     for path in ("/projects", "/account/password", "/notifications"):
         page = env.client.get(path)
@@ -59,7 +63,28 @@ def test_account_card_renders_for_engineer_and_admin(env: Env) -> None:
     _assert_account_shell(admin_home.text)
     assert "Administrator 1" in admin_home.text
     assert "admin1.sample@pfizer.com" in admin_home.text
-    assert ">Admin<" in admin_home.text
+
+
+def test_admin_account_card_avoids_repeated_admin_labels(env: Env) -> None:
+    from sqlalchemy import select
+
+    from app.auth import service as accounts
+    from app.models import User
+
+    with env.sessions() as session:
+        accounts.ensure_admin(session, initial_password="admin")
+        admin = session.scalar(select(User).where(User.username == "admin"))
+        assert admin is not None and admin.credential is not None
+        admin.credential.must_change_password = False
+        session.commit()
+    assert env.sign_in("admin", "admin").status_code == 303
+    page = env.client.get("/")
+    assert page.status_code == 200
+    sidebar_block = page.text.split('id="sidebar-account"', 1)[1].split("</nav>", 1)[0]
+    assert sidebar_block.count("Admin") == 1
+    assert "@admin" not in sidebar_block
+    assert "account-role-chip" not in sidebar_block
+    assert "account-action-signout" in sidebar_block
 
 
 def test_account_static_assets_are_linked(env: Env) -> None:

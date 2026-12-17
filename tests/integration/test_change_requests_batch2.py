@@ -90,7 +90,7 @@ def test_sidebar_account_card_and_capacity_bar(env: Env) -> None:
     assert 'id="header-account-toggle"' in home.text
     assert 'id="header-account-menu"' in home.text
     assert "Profile" in home.text
-    assert "Password" in home.text
+    assert "account-action-password" not in home.text
     assert "Sign out" in home.text
 
     css = Path("app/static/css/app.css").read_text(encoding="utf-8")

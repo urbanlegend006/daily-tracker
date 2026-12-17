@@ -33,16 +33,16 @@ def test_desktop_sidebar_account_card_actions_visible_and_keyboard_reachable(
     expect(account.locator(".account-avatar")).to_be_visible()
     expect(account.locator(".account-name")).to_have_text("John")
     expect(account.locator(".account-secondary")).to_have_text("john.sample@pfizer.com")
-    expect(account.locator(".account-role-chip")).to_contain_text("Automation Engineer")
+    expect(account.locator(".account-role-chip")).to_have_count(0)
 
     actions = account.locator(".account-action")
-    expect(actions).to_have_count(3)
+    expect(actions).to_have_count(2)
     labels = [text.strip() for text in actions.all_inner_texts()]
-    assert labels == ["Profile", "Password", "Sign out"], labels
-    for index in range(3):
+    assert labels == ["Profile", "Sign out"], labels
+    for index in range(2):
         expect(actions.nth(index)).to_be_visible()
 
-    boxes = [actions.nth(index).bounding_box() for index in range(3)]
+    boxes = [actions.nth(index).bounding_box() for index in range(2)]
     assert all(box is not None for box in boxes), boxes
     tops = [box["y"] for box in boxes if box is not None]
     assert max(tops) - min(tops) <= 1, boxes
@@ -54,10 +54,6 @@ def test_desktop_sidebar_account_card_actions_visible_and_keyboard_reachable(
     actions.nth(0).focus()
     assert page.evaluate(
         "() => document.activeElement.classList.contains('account-action-profile')"
-    )
-    page.keyboard.press("Tab")
-    assert page.evaluate(
-        "() => document.activeElement.classList.contains('account-action-password')"
     )
     page.keyboard.press("Tab")
     assert page.evaluate(
@@ -99,9 +95,9 @@ def test_mobile_header_account_popover_opens_closes_and_signs_out(
     expect(menu).to_be_visible()
     expect(toggle).to_have_attribute("aria-expanded", "true")
     labels = [text.strip() for text in menu.locator(".account-action").all_inner_texts()]
-    assert labels == ["Profile", "Password", "Sign out"], labels
+    assert labels == ["Profile", "Sign out"], labels
     expect(menu.locator(".account-name")).to_have_text("Team Manager")
-    expect(menu.locator(".account-role-chip")).to_contain_text("Automation Manager")
+    expect(menu.locator(".account-role-chip")).to_have_count(0)
     box = menu.bounding_box()
     assert box is not None and box["x"] >= 0 and box["x"] + box["width"] <= 390, box
 
@@ -143,9 +139,60 @@ def test_mobile_offcanvas_sidebar_retains_account_card_and_signout(
     account = page.locator("#sidebar-account")
     expect(account).to_be_visible()
     labels = [text.strip() for text in account.locator(".account-action").all_inner_texts()]
-    assert labels == ["Profile", "Password", "Sign out"], labels
+    assert labels == ["Profile", "Sign out"], labels
     overflow = page.evaluate("() => document.documentElement.scrollWidth - window.innerWidth")
     assert overflow <= 0, overflow
     ui_sign_out(page)
     expect(page.locator("h1")).to_have_text("Sign in")
+    assert console_errors == []
+
+
+def test_profile_page_exposes_change_password_and_signout_workflow(
+    page: Page, live_server: str, console_errors: list[str]
+) -> None:
+    page.set_viewport_size({"width": 1280, "height": 800})
+    login(page, live_server, "admin1")
+    page.goto(f"{live_server}/account/profile")
+    expect(page.locator("h1")).to_have_text("My Profile")
+    expect(page.locator("main")).to_contain_text("Account details")
+    expect(page.locator("main")).to_contain_text("Contact information")
+    expect(page.locator("main")).to_contain_text("Security")
+    change_link = page.locator("#profile-change-password")
+    expect(change_link).to_be_visible()
+    expect(change_link).to_have_attribute("href", "/account/password")
+    change_link.click()
+    expect(page).to_have_url(f"{live_server}/account/password")
+    expect(page.locator("h1")).to_have_text("Change password")
+    expect(page.locator("#f-current_password")).to_be_visible()
+    expect(page.locator("#f-password")).to_be_visible()
+    expect(page.locator("#f-confirm_password")).to_be_visible()
+
+    page.goto(f"{live_server}/audit?tab=requests")
+    account = page.locator("#sidebar-account")
+    expect(account).to_be_visible()
+    expect(account.locator(".account-action-profile")).to_have_text("Profile")
+    expect(account.locator(".account-action-signout")).to_have_text("Sign out")
+    expect(account.locator(".account-action")).to_have_count(2)
+    account.locator(".account-action-profile").click()
+    expect(page.locator("h1")).to_have_text("My Profile")
+    page.goto(f"{live_server}/audit?tab=requests")
+    page.locator("#sidebar-account .account-action-signout").click()
+    expect(page).to_have_url(re.compile(r"/login\?reason=signed_out"))
+    expect(page.locator("h1")).to_have_text("Sign in")
+    assert console_errors == []
+
+
+def test_admin_account_card_has_single_identity_label(
+    page: Page, live_server: str, console_errors: list[str]
+) -> None:
+    page.set_viewport_size({"width": 1280, "height": 800})
+    login(page, live_server, "admin1")
+    account = page.locator("#sidebar-account")
+    expect(account).to_be_visible()
+    expect(account.locator(".account-name")).to_have_text("Administrator 1")
+    expect(account.locator(".account-secondary")).to_have_text("admin1.sample@pfizer.com")
+    expect(account.locator(".account-role-chip")).to_have_count(0)
+    labels = [text.strip() for text in account.locator(".account-action").all_inner_texts()]
+    assert labels == ["Profile", "Sign out"], labels
+    sign_out(page)
     assert console_errors == []

@@ -24,8 +24,7 @@
     {% set account_display_name = actor.display_name or actor.username %}
     {% set account_name_parts = account_display_name.split() %}
     {% set account_initials = ((account_name_parts[0][0] if account_name_parts else '') ~ (account_name_parts[1][0] if account_name_parts|length > 1 else ''))|upper %}
-    {% set account_secondary = actor.email or ('@' ~ actor.username) %}
-    {% set account_role = actor.roles[0].name if actor.roles else '' %}
+    {% set account_secondary = actor.email or (('@' ~ actor.username) if actor.username|lower != account_display_name|lower else '') %}
   {% endif %}
   <a class="skip-link" href="#main-content">Skip to content</a>
   <header class="navbar app-header px-3">

@@ -70,7 +70,7 @@ def test_search_role_visibility_and_mobile_navigation(
     expect(page.locator("#d-work_date")).to_have_value("")
     expect(page.locator("#d-start")).not_to_have_value("")
     expect(page.locator("#sidebar-account")).to_be_visible()
-    expect(page.locator("#sidebar-account")).to_contain_text("Password")
+    expect(page.locator("#sidebar-account")).to_contain_text("Profile")
     expect(page.locator("#sidebar-account")).to_contain_text("Sign out")
 
     page.set_viewport_size({"width": 390, "height": 800})
@@ -501,14 +501,10 @@ def test_keyboard_skip_link_and_sidebar_menu(
     account = page.locator("#sidebar-account")
     expect(account).to_be_visible()
     actions = account.locator(".account-action")
-    expect(actions).to_have_count(3)
+    expect(actions).to_have_count(2)
     actions.nth(0).focus()
     assert page.evaluate(
         "() => document.activeElement.classList.contains('account-action-profile')"
-    )
-    page.keyboard.press("Tab")
-    assert page.evaluate(
-        "() => document.activeElement.classList.contains('account-action-password')"
     )
     page.keyboard.press("Tab")
     assert page.evaluate(
@@ -1515,20 +1511,20 @@ def test_sidebar_account_actions_are_visible_ordered_and_keyboard_reachable(
     expect(page.locator("#sidebar-user-menu")).to_have_count(0)
 
     actions = account.locator(".account-action")
-    expect(actions).to_have_count(3)
+    expect(actions).to_have_count(2)
     labels = [text.strip() for text in actions.all_inner_texts()]
-    assert labels == ["Profile", "Password", "Sign out"], labels
-    for index in range(3):
+    assert labels == ["Profile", "Sign out"], labels
+    for index in range(2):
         expect(actions.nth(index)).to_be_visible()
 
-    before = [actions.nth(index).bounding_box() for index in range(3)]
+    before = [actions.nth(index).bounding_box() for index in range(2)]
     assert all(box is not None for box in before), before
     tops = [box["y"] for box in before if box is not None]
     assert max(tops) - min(tops) <= 1, before
 
     account.hover()
     page.wait_for_timeout(200)
-    after = [actions.nth(index).bounding_box() for index in range(3)]
+    after = [actions.nth(index).bounding_box() for index in range(2)]
     assert all(box is not None for box in after), after
     for first, second in zip(before, after, strict=False):
         assert first is not None and second is not None
@@ -1537,10 +1533,6 @@ def test_sidebar_account_actions_are_visible_ordered_and_keyboard_reachable(
     actions.nth(0).focus()
     assert page.evaluate(
         "() => document.activeElement.classList.contains('account-action-profile')"
-    )
-    page.keyboard.press("Tab")
-    assert page.evaluate(
-        "() => document.activeElement.classList.contains('account-action-password')"
     )
     page.keyboard.press("Tab")
     assert page.evaluate(
