@@ -52,6 +52,11 @@ SPECS: dict[str, SettingSpec] = {
     "require_followup_for_failures": SettingSpec(
         False, "boolean", "Submitting failed tests requires a linked follow-up."
     ),
+    "require_assignment_confirmation": SettingSpec(
+        False,
+        "boolean",
+        "Warn and require reviewer confirmation when logging work on an unassigned active project.",
+    ),
     "working_weekdays": SettingSpec(
         [0, 1, 2, 3, 4], "list", "Working weekdays (0 = Monday) used for missing-entry checks."
     ),
@@ -70,8 +75,22 @@ SPECS: dict[str, SettingSpec] = {
     "health_failure_min_executed": SettingSpec(
         20, "integer", "Minimum executed tests before the failure-rate rule applies.", 0, None
     ),
+    "health_effort_amber_overrun_pct": SettingSpec(
+        10.0,
+        "number",
+        "Amber when actual effort exceeds estimated effort to date by more than this %.",
+        0,
+        1000,
+    ),
+    "health_effort_red_overrun_pct": SettingSpec(
+        15.0,
+        "number",
+        "Red when actual effort exceeds estimated effort to date by more than this %.",
+        0,
+        1000,
+    ),
     "health_effort_variance_pct": SettingSpec(
-        20.0, "number", "Amber when absolute effort variance exceeds this percentage.", 0, 1000
+        10.0, "number", "Legacy amber effort variance threshold (kept for compatibility).", 0, 1000
     ),
     "health_forecast_red_grace_days": SettingSpec(
         14, "integer", "Red when forecast completion is this many days after planned end.", 0, 365
@@ -140,6 +159,7 @@ SETTING_GROUPS: tuple[tuple[str, tuple[str, ...]], ...] = (
             "productive_support",
             "productive_other",
             "require_followup_for_failures",
+            "require_assignment_confirmation",
         ),
     ),
     (
@@ -150,7 +170,8 @@ SETTING_GROUPS: tuple[tuple[str, tuple[str, ...]], ...] = (
             "health_failure_rate_pct",
             "health_failure_window_days",
             "health_failure_min_executed",
-            "health_effort_variance_pct",
+            "health_effort_amber_overrun_pct",
+            "health_effort_red_overrun_pct",
             "health_forecast_red_grace_days",
         ),
     ),
@@ -271,6 +292,12 @@ def validate_combination(values: dict[str, Any]) -> None:
             "invalid_setting",
             "The amber progress threshold must be lower than the red threshold.",
             field="health_amber_lag_pp",
+        )
+    if values["health_effort_amber_overrun_pct"] >= values["health_effort_red_overrun_pct"]:
+        raise DomainError(
+            "invalid_setting",
+            "The amber effort overrun threshold must be lower than the red threshold.",
+            field="health_effort_amber_overrun_pct",
         )
     if not (
         values["risk_band_low_max"] < values["risk_band_medium_max"] < values["risk_band_high_max"]

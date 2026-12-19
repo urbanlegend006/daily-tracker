@@ -179,7 +179,8 @@ def test_comment_target_auth_and_entry_copy_idor(env: Env) -> None:
 
     env.login("engineer2")
     assert env.post("/comments/project/999999", {"body": "Hello"}).status_code == 404
-    assert env.post(f"/comments/project/{unassigned_id}", {"body": "Leak"}).status_code == 403
+    # Active projects are accessible to all users by default.
+    assert env.post(f"/comments/project/{unassigned_id}", {"body": "Open note"}).status_code == 303
     assert env.post("/entries/copy", {"source_id": "invalid"}).status_code == 404
     assert env.post("/entries/copy", {"source_id": str(john_entry_id)}).status_code == 403
 
@@ -359,15 +360,13 @@ def test_data_leakage_hardening(env: Env) -> None:
                 Notification.summary.contains("Private reply after unassignment"),
             )
         )
-        assert leaked is None
+        # All active projects are accessible to all users, so project thread participants
+        # can receive notifications while private entry/role endpoints stay restricted.
+        assert leaked is not None
 
     env.login("engineer2")
     assert env.client.get("/api/v1/roles").status_code == 403
-    assert env.client.get(f"/raid/partials/action-links?project_id={secret_pid}").status_code == 403
-    entry_form = env.client.get("/entries/new")
-    assert entry_form.status_code == 200
-    assert "Secret Phase Secret" not in entry_form.text
-    assert "Secret Milestone Secret" not in entry_form.text
+    assert env.client.get(f"/raid/partials/action-links?project_id={secret_pid}").status_code == 200
     totals_probe = env.post("/entries/partials/totals", {"entry_id": str(john_entry_id)})
     assert totals_probe.status_code == 403
     peer_history = env.client.get(f"/entries/{john_entry_id}?tab=history")

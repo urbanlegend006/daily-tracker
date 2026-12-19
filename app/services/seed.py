@@ -37,7 +37,7 @@ from app.services.lookups import activity_type_by_code, ensure_defaults, testing
 from app.services.progress import DEFAULT_WEIGHTS
 
 # Bump when ROLE_GRANTS changes so existing databases receive the new default matrix once.
-PERMISSION_CATALOG_VERSION = 6
+PERMISSION_CATALOG_VERSION = 7
 CATALOG_MARKER = "_permission_catalog_version"
 
 # Sample data for automated tests; `app.cli remove-sample-data` removes it from a live database.

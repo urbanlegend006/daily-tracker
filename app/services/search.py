@@ -189,19 +189,40 @@ def entry_conditions(filters: ActivityFilters, access: Access) -> list[Any]:
     if filters.entry_status:
         conditions.append(DailyEntry.status == filters.entry_status)
     if filters.q:
-        pattern = f"%{filters.q}%"
-        conditions.append(
-            or_(
-                DailyEntry.general_notes.ilike(pattern),
+        raw_q = filters.q.strip()
+        pattern = f"%{raw_q}%"
+        q_clauses: list[Any] = [
+            DailyEntry.entry_code.ilike(pattern),
+            DailyEntry.general_notes.ilike(pattern),
+            exists().where(
+                ProjectWorkEntry.daily_entry_id == DailyEntry.id,
+                or_(
+                    ProjectWorkEntry.work_code.ilike(pattern),
+                    ProjectWorkEntry.title.ilike(pattern),
+                    ProjectWorkEntry.description.ilike(pattern),
+                ),
+            ),
+        ]
+        normalized = raw_q.upper().lstrip("#")
+        if normalized.startswith("DE-") and normalized[3:].isdigit():
+            q_clauses.append(DailyEntry.id == int(normalized[3:]))
+        elif normalized.startswith("WT-") and normalized[3:].isdigit():
+            q_clauses.append(
                 exists().where(
                     ProjectWorkEntry.daily_entry_id == DailyEntry.id,
-                    or_(
-                        ProjectWorkEntry.title.ilike(pattern),
-                        ProjectWorkEntry.description.ilike(pattern),
-                    ),
-                ),
+                    ProjectWorkEntry.id == int(normalized[3:]),
+                )
             )
-        )
+        elif normalized.isdigit():
+            numeric_id = int(normalized)
+            q_clauses.append(DailyEntry.id == numeric_id)
+            q_clauses.append(
+                exists().where(
+                    ProjectWorkEntry.daily_entry_id == DailyEntry.id,
+                    ProjectWorkEntry.id == numeric_id,
+                )
+            )
+        conditions.append(or_(*q_clauses))
     work_conditions = filters.work_conditions()
     if work_conditions:
         conditions.append(

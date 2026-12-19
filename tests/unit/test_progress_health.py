@@ -6,6 +6,7 @@ import pytest
 
 from app.calculations.progress import (
     calculate_planned_progress,
+    effort_rag_status,
     evaluate_project_health,
     forecast_completion_date,
     weighted_progress,
@@ -82,7 +83,11 @@ def _health(**overrides: Any) -> tuple[str, list[str]]:
         ({"active_high_or_critical_risk": True}, "amber", "H-A2"),
         ({"high_overdue_action": True}, "amber", "H-A4"),
         ({"failure_rate_pct": Decimal(30), "failure_rate_min_executed": 25}, "amber", "H-A5"),
-        ({"effort_variance_pct": Decimal(-35)}, "amber", "H-A6"),
+        ({"effort_variance_pct": Decimal(-35)}, "green", None),
+        ({"effort_variance_pct": Decimal(10)}, "green", None),
+        ({"effort_variance_pct": Decimal("10.1")}, "amber", "H-A6"),
+        ({"effort_variance_pct": Decimal(15)}, "amber", "H-A6"),
+        ({"effort_variance_pct": Decimal("15.1")}, "red", "H-R6"),
         ({"high_blocker": True}, "amber", "H-A8"),
     ],
 )
@@ -97,6 +102,33 @@ def test_health_rules(overrides: dict[str, Any], health: str, rule: str | None) 
 
 def test_failure_rate_rule_needs_minimum_volume() -> None:
     assert _health(failure_rate_pct=Decimal(90), failure_rate_min_executed=5)[0] == "green"
+
+
+def test_effort_estimate_missing_is_not_evaluated_with_clear_message() -> None:
+    health, rules = evaluate_project_health(
+        **{**BASE, "planned_bp": 5000, "actual_bp": 5000, "effort_estimate_missing": True}
+    )
+    assert health == "green"
+    assert len(rules) == 1
+    assert rules[0]["code"] == "H-E0"
+    assert rules[0]["level"] == "info"
+    assert "no effort estimate" in rules[0]["message"].lower()
+
+
+@pytest.mark.parametrize(
+    ("actual", "estimated", "expected"),
+    [
+        (0, 0, "not_evaluated"),
+        (50, 0, "not_evaluated"),
+        (80, 100, "green"),
+        (110, 100, "green"),
+        (111, 100, "amber"),
+        (115, 100, "amber"),
+        (116, 100, "red"),
+    ],
+)
+def test_effort_rag_status_thresholds(actual: int, estimated: int, expected: str) -> None:
+    assert effort_rag_status(actual, estimated) == expected
 
 
 def test_health_precedence_for_status_and_missing_snapshot() -> None:

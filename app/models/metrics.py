@@ -81,7 +81,7 @@ class TestMetricEntry(TimestampMixin, VersionMixin, Base):
             "passed + failed + blocked + skipped <= executed", name="metric_outcomes_le_executed"
         ),
         CheckConstraint(
-            "execution_type IN ('manual','automated','mixed')", name="metric_execution_type"
+            "execution_type IN ('manual','automated')", name="metric_execution_type"
         ),
     )
 

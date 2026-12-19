@@ -260,9 +260,8 @@ def test_archived_project_is_rejected_and_unassigned_project_is_flagged(env: Env
     flagged = env.post("/entries", entry_form("2026-11-19", [{**work, "project_id": p3_id}]))
     assert flagged.status_code == 303
     entry = created_entry(env, "john", date(2026, 11, 19))
-    assert entry is not None and entry.assignment_warning
-    detail = env.client.get(flagged.headers["location"])
-    assert "not assigned to P3" in detail.text
+    # Active projects are accessible to all users without assignment warnings by default.
+    assert entry is not None and not entry.assignment_warning
 
 
 def test_edits_keep_followup_links(env: Env) -> None:

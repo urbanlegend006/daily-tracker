@@ -19,6 +19,7 @@
   {% if page.items %}
   <div class="table-responsive"><table class="table table-hover align-middle mb-0">
     <thead><tr>
+      <th scope="col" class="text-nowrap">Entry ID</th>
       {{ sort_header('Date', 'date', filters.sort, params, '/search/activity') }}
       {{ sort_header('Engineer', 'engineer', filters.sort, params, '/search/activity') }}
       {{ sort_header('Status', 'status', filters.sort, params, '/search/activity') }}
@@ -30,6 +31,7 @@
     {% for entry in page.items %}{% set d = details[entry.id] %}
     <tbody class="border-top-0">
       <tr data-entry-id="{{ entry.id }}">
+        <td class="text-nowrap"><a class="font-monospace small text-decoration-none fw-semibold" href="/entries/{{ entry.id }}">{{ entry.entry_code }}</a></td>
         <td><a href="/entries/{{ entry.id }}">{{ entry.work_date|date }}</a></td>
         <td>{{ entry.user.display_name }}<div class="small text-secondary">{{ entry.job_function }} · {{ entry.team.name }}</div></td>
         <td>{{ badge('entry_status', entry.status) }}</td>
@@ -38,14 +40,14 @@
         <td class="num">{{ entry.calc_total_recorded_min|hours }}</td>
         <td class="num">{{ d.utilization|pct('—') }}</td>
       </tr>
-      <tr><td colspan="7" class="pt-0">
+      <tr><td colspan="8" class="pt-0">
         <details>
           <summary class="small">Details: {{ entry.works|length }} project activit{{ 'y' if entry.works|length == 1 else 'ies' }}, {{ d.tests.executed }} tests executed, {{ followups[entry.id]|length }} follow-up{{ '' if followups[entry.id]|length == 1 else 's' }}</summary>
           <div class="row g-3 mt-1 small">
             <div class="col-lg-8">
               {% for work in entry.works %}
               <div class="border rounded p-2 mb-2" data-work-project="{{ work.project.code }}">
-                <strong>{{ work.project.code }} · {{ work.title }}</strong> — {{ work.hours_min|hours }} h · {{ work.activity_type.label }}{% if work.phase %} · {{ work.phase.name }}{% endif %} · {{ label('work_status', work.status) }}
+                <span class="badge text-bg-light border font-monospace me-1">{{ work.work_code }}</span><strong>{{ work.project.code }} · {{ work.title }}</strong> — {{ work.hours_min|hours }} h · {{ work.activity_type.label }}{% if work.phase %} · {{ work.phase.name }}{% endif %} · {{ label('work_status', work.status) }}
                 {% if work.work_completed %}<div>Completed: {{ work.work_completed }}</div>{% endif %}
                 {% if work.work_pending %}<div>Pending: {{ work.work_pending }}</div>{% endif %}
                 {% if work.metrics %}

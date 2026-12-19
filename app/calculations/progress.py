@@ -61,6 +61,30 @@ class HealthRule(TypedDict):
     threshold: str | int | float
 
 
+def effort_rag_status(
+    actual_min: int | float,
+    estimated_min: int | float | None,
+    *,
+    amber_overrun_pct: Decimal = Decimal(10),
+    red_overrun_pct: Decimal = Decimal(15),
+) -> str:
+    """Classify actual vs. estimated effort as green, amber, red, or not_evaluated.
+
+    Under-budget and up to +amber_overrun_pct are green. Overruns > amber_overrun_pct
+    and <= red_overrun_pct are amber. Overruns > red_overrun_pct are red.
+    """
+    if estimated_min is None or estimated_min <= 0:
+        return "not_evaluated"
+    overrun_pct = (Decimal(str(actual_min)) - Decimal(str(estimated_min))) * Decimal(100) / Decimal(
+        str(estimated_min)
+    )
+    if overrun_pct > red_overrun_pct:
+        return "red"
+    if overrun_pct > amber_overrun_pct:
+        return "amber"
+    return "green"
+
+
 def evaluate_project_health(
     *,
     project_status: str,
@@ -78,11 +102,14 @@ def evaluate_project_health(
     failure_rate_pct: Decimal | None = None,
     failure_rate_min_executed: int = 0,
     effort_variance_pct: Decimal | None = None,
+    effort_estimate_missing: bool = False,
     amber_lag_bp: int = 500,
     red_lag_bp: int = 1500,
     failure_rate_threshold_pct: Decimal = Decimal(20),
     failure_rate_minimum_executed: int = 20,
-    effort_variance_threshold_pct: Decimal = Decimal(20),
+    effort_amber_overrun_pct: Decimal = Decimal(10),
+    effort_red_overrun_pct: Decimal = Decimal(15),
+    effort_variance_threshold_pct: Decimal | None = None,
     forecast_red_grace_days: int = 14,
     on_hold: bool = False,
     actual_end_date: date | None = None,
@@ -172,14 +199,31 @@ def evaluate_project_health(
             float(failure_rate_pct),
             float(failure_rate_threshold_pct),
         )
-    if effort_variance_pct is not None and abs(effort_variance_pct) > effort_variance_threshold_pct:
+    if effort_estimate_missing:
         add(
-            "H-A6",
-            "amber",
-            "Effort variance exceeds the threshold.",
-            float(effort_variance_pct),
-            float(effort_variance_threshold_pct),
+            "H-E0",
+            "info",
+            "Effort health not evaluated because no effort estimate was given for this project.",
+            "No estimate",
+            "Planned effort > 0",
         )
+    elif effort_variance_pct is not None:
+        if effort_variance_pct > effort_red_overrun_pct:
+            add(
+                "H-R6",
+                "red",
+                "Actual effort exceeds estimated effort to date by more than the red threshold.",
+                float(effort_variance_pct),
+                float(effort_red_overrun_pct),
+            )
+        elif effort_variance_pct > effort_amber_overrun_pct:
+            add(
+                "H-A6",
+                "amber",
+                "Actual effort exceeds estimated effort to date by more than the amber threshold.",
+                float(effort_variance_pct),
+                float(effort_amber_overrun_pct),
+            )
     if forecast_date is not None and planned_end_date < forecast_date <= (
         planned_end_date + timedelta(days=forecast_red_grace_days)
     ):
@@ -195,6 +239,6 @@ def evaluate_project_health(
 
     if any(rule["level"] == "red" for rule in rules):
         return "red", rules
-    if rules:
+    if any(rule["level"] == "amber" for rule in rules):
         return "amber", rules
-    return "green", []
+    return "green", rules

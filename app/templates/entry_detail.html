@@ -8,7 +8,10 @@
   <div>
     <span class="text-eyebrow">Daily work</span>
     <h1 class="h2 mb-1">Daily entry · {{ entry.user.display_name }} · {{ entry.work_date.strftime('%d %B %Y') }}</h1>
-    <div class="d-flex flex-wrap gap-2 align-items-center">{{ badge('entry_status', entry.status) }} {{ badge('day_status', entry.day_status) }}
+    <div class="d-flex flex-wrap gap-2 align-items-center">
+      <span class="badge text-bg-light border font-monospace" id="entry-code-value" data-testid="entry-code">{{ entry.entry_code }}</span>
+      <button type="button" class="btn btn-sm btn-link p-0 text-secondary text-decoration-none" data-copy-target="#entry-code-value" aria-label="Copy entry ID {{ entry.entry_code }}"><i class="bi bi-clipboard" aria-hidden="true"></i> <span class="small" data-copy-label>Copy ID</span></button>
+      {{ badge('entry_status', entry.status) }} {{ badge('day_status', entry.day_status) }}
       <span class="small text-secondary">{{ entry.job_function }} · {{ entry.team.name }}</span>
       {% if entry.assignment_warning %}<span class="status-badge tone-amber"><i class="bi bi-exclamation-triangle" aria-hidden="true"></i> Unassigned project work</span>{% endif %}
     </div>
@@ -46,68 +49,229 @@
 <div class="row g-3">
   <div class="col-12 col-xl-8">
     <section class="card shadow-sm mb-3" aria-labelledby="work-heading">
-      <div class="card-header bg-white"><h2 class="h5 mb-0" id="work-heading">Project work</h2></div>
-      <div class="card-body">
-        {% for work in entry.works %}
-        <div class="border rounded p-3 mb-3">
-          <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
-            <span class="h6 mb-0" id="work-{{ work.id }}"><a href="/projects/{{ work.project_id }}">{{ work.project.code }}</a> · {{ work.title }}</span>
-            <div class="d-flex align-items-center gap-2">
-              <span class="fw-semibold">{{ work.hours_min|hours }} h</span>
-              {% if can_followup %}<a class="btn btn-sm btn-outline-warning" href="/followups/new?project_id={{ work.project_id }}&daily_entry_id={{ entry.id }}&work_entry_id={{ work.id }}"><i class="bi bi-flag" aria-hidden="true"></i> Follow-up</a>{% endif %}
-              {% if can_raid %}<a class="btn btn-sm btn-outline-secondary" href="/raid/new?kind=risks&project_id={{ work.project_id }}&daily_entry_id={{ entry.id }}&work_entry_id={{ work.id }}"><i class="bi bi-exclamation-triangle" aria-hidden="true"></i> Log RAID</a>{% endif %}
-            </div>
-          </div>
-          <details{% if entry.status in ['draft', 'returned'] %} open{% endif %}>
-            <summary class="small fw-semibold text-primary">Work &amp; test details</summary>
-            <div class="mt-3">
-          <p class="small text-secondary mb-2">{{ work.activity_type.label }}{% if work.phase %} · {{ work.phase.name }}{% endif %} · {{ badge('work_status', work.status) }}
-            {% if work.work_item_progress_bp is not none %} · {{ work.work_item_progress_bp|bp_pct }} complete{% endif %}
-            {% if work.has_blocker %} <span class="status-badge tone-red"><i class="bi bi-sign-stop" aria-hidden="true"></i> Blocker</span>{% endif %}
-            {% if work.has_risk %} <span class="status-badge tone-amber"><i class="bi bi-exclamation-diamond" aria-hidden="true"></i> Risk</span>{% endif %}
-            {% if work.has_dependency %} <span class="status-badge tone-blue"><i class="bi bi-link-45deg" aria-hidden="true"></i> Dependency</span>{% endif %}
-            {% if work.assignment_warning %} <span class="status-badge tone-amber"><i class="bi bi-person-exclamation" aria-hidden="true"></i> Not assigned{% if work.assignment_confirmed_by_id %} (confirmed){% endif %}</span>{% endif %}
-          </p>
-          <dl class="row small mb-2">
-            {% for title, value in [('Workstream', work.workstream), ('Module', work.module), ('Feature / component', work.feature_component), ('Description', work.description), ('Work completed', work.work_completed), ('Work pending', work.work_pending), ('Next planned activity', work.next_planned_activity), ('Progress made', work.progress_made), ('Task notes', work.comments)] if value %}
-            <dt class="col-sm-3">{{ title }}</dt><dd class="col-sm-9">{{ value }}</dd>
-            {% endfor %}
-          </dl>
-          {% if work.metrics %}
-          <div class="table-responsive"><table class="table table-sm align-middle mb-0">
-            <caption class="small">Test metrics for {{ work.project.code }}</caption>
-            <thead><tr><th scope="col" class="text-nowrap">Category</th><th scope="col" class="text-nowrap">Execution</th><th scope="col" class="num text-nowrap">Planned</th><th scope="col" class="num text-nowrap">Executed</th><th scope="col" class="num text-nowrap">Passed</th><th scope="col" class="num text-nowrap">Failed</th><th scope="col" class="num text-nowrap">Blocked</th><th scope="col" class="num text-nowrap">Pass rate</th><th scope="col" class="num text-nowrap">Failure rate</th><th scope="col"><span class="visually-hidden">Actions</span></th></tr></thead>
-            <tbody>{% for metric in work.metrics %}{% set r = rates[metric.id] %}
-            <tr data-metric="{{ metric.testing_category.code }}">
-              <th scope="row">{{ metric.testing_category.label }}{% if metric.test_suite %}<div class="small text-secondary">{{ metric.test_suite }}</div>{% endif %}</th>
-              <td>{{ label('execution_type', metric.execution_type) }}</td>
-              <td class="num">{{ metric.planned }}</td><td class="num">{{ metric.executed }}</td><td class="num">{{ metric.passed }}</td><td class="num">{{ metric.failed }}</td><td class="num">{{ metric.blocked }}</td>
-              <td class="num" data-rate="pass">{{ r.pass_rate|pct }}</td><td class="num" data-rate="failure">{{ r.failure_rate|pct }}</td>
-              <td class="text-end">{% if metric.failed and can_followup %}<a class="btn btn-sm btn-outline-warning" href="/followups/new?metric_id={{ metric.id }}"><i class="bi bi-flag" aria-hidden="true"></i> Follow-up</a>{% endif %}</td>
-            </tr>
-            <tr class="small text-secondary"><td colspan="10">
-              <details><summary>Test activity details</summary>
-                <div class="row g-3 mt-1">
-                  <div class="col-md-6"><dl class="summary-list mb-0">
-                    {% for name, title in [('designed','Designed'),('reviewed','Reviewed'),('automation_candidates','Automation candidates'),('automated','Automated'),('skipped','Skipped'),('not_run','Not run'),('defects_raised','Defects raised'),('defects_retested','Defects retested'),('defects_closed','Defects closed'),('scripts_created','Scripts created'),('scripts_updated','Scripts updated'),('scripts_executed','Scripts executed')] %}<div><dt>{{ title }}</dt><dd>{{ metric[name] }}</dd></div>{% endfor %}
-                  </dl></div>
-                  <div class="col-md-6"><dl class="summary-list mb-0">
-                    <div><dt>Blocked rate</dt><dd>{{ r.blocked_rate|pct }}</dd></div><div><dt>Execution progress</dt><dd>{{ r.execution_progress|pct }}</dd></div><div><dt>Test-design progress</dt><dd>{{ r.design_progress|pct }}</dd></div>
-                    <div><dt>Review progress</dt><dd>{{ r.review_progress|pct }}</dd></div><div><dt>Automation progress</dt><dd>{{ r.automation_progress|pct }}</dd></div><div><dt>Defect closure rate</dt><dd>{{ r.defect_closure_rate|pct }}</dd></div>
-                    {% if metric.variance_explanation %}<div><dt>Variance explanation</dt><dd>{{ metric.variance_explanation }}</dd></div>{% endif %}
-                    {% if metric.notes %}<div><dt>Notes</dt><dd>{{ metric.notes }}</dd></div>{% endif %}
-                  </dl></div>
-                </div>
-              </details>
-            </td></tr>
-            {% endfor %}</tbody>
-          </table></div>
+      <div class="card-header bg-white d-flex flex-wrap justify-content-between align-items-center gap-2">
+        <div>
+          <h2 class="h5 mb-0" id="work-heading">Project work</h2>
+          {% if project_groups %}
+          <span class="small text-secondary">{{ grand_totals.project_count }} project{{ '' if grand_totals.project_count == 1 else 's' }} · {{ grand_totals.task_count }} task{{ '' if grand_totals.task_count == 1 else 's' }}{% if project_groups|length > 1 %} · Click a project to expand details{% endif %}</span>
           {% endif %}
-          {{ comments_section('project_work_entry', work.id, work_comments.get(work.id, []), '/entries/' ~ entry.id, csrf_token, can_comment, heading='Task comments', heading_level='h4') }}
-            </div>
-          </details>
         </div>
+        {% if project_groups|length > 1 %}
+        <div class="btn-group btn-group-sm" role="group" aria-label="Expand or collapse all projects">
+          <button type="button" class="btn btn-outline-secondary" data-accordion-toggle="open" data-accordion-scope="#project-work-groups">Expand all</button>
+          <button type="button" class="btn btn-outline-secondary" data-accordion-toggle="close" data-accordion-scope="#project-work-groups">Collapse all</button>
+        </div>
+        {% endif %}
+      </div>
+      <div class="card-body" id="project-work-groups">
+        {% for group in project_groups %}
+        <details class="project-work-group border rounded mb-3" data-project-group="{{ group.project.code }}"{% if project_groups|length == 1 %} open{% endif %}>
+          <summary class="project-work-summary d-flex flex-wrap justify-content-between align-items-center gap-2 px-3 py-2">
+            <div class="d-flex flex-wrap align-items-center gap-2 min-w-0">
+              <i class="bi bi-chevron-right project-group-chevron text-secondary" aria-hidden="true"></i>
+              <span class="tag-primary fw-semibold">{{ group.project.code }}</span>
+              <span class="fw-semibold text-truncate">{{ group.project.name }}</span>
+              <span class="badge text-bg-light border">{{ group.works|length }} task{{ '' if group.works|length == 1 else 's' }}</span>
+              {% if group.has_blocker %}<span class="status-badge tone-red"><i class="bi bi-sign-stop" aria-hidden="true"></i> Blocker</span>{% endif %}
+              {% if group.has_risk %}<span class="status-badge tone-amber"><i class="bi bi-exclamation-diamond" aria-hidden="true"></i> Risk</span>{% endif %}
+              {% if group.has_dependency %}<span class="status-badge tone-blue"><i class="bi bi-link-45deg" aria-hidden="true"></i> Dependency</span>{% endif %}
+            </div>
+            <div class="d-flex flex-wrap align-items-center gap-2 small text-nowrap">
+              <span class="badge text-bg-light border"><strong>{{ group.hours_min|hours }}</strong> h</span>
+              {% if group.counts.executed %}
+              <span class="badge text-bg-light border">Exec <strong>{{ group.counts.executed }}</strong></span>
+              <span class="badge text-bg-light border"><span class="text-success">{{ group.counts.passed }}P</span> / <span class="text-danger">{{ group.counts.failed }}F</span></span>
+              <span class="badge text-bg-light border">Pass <strong>{{ group.rates.pass_rate|pct('—') }}</strong></span>
+              {% endif %}
+            </div>
+          </summary>
+          <div class="border-top p-3">
+            <div class="d-flex justify-content-between align-items-center mb-2">
+              <a class="small text-decoration-none" href="/projects/{{ group.project.id }}"><i class="bi bi-box-arrow-up-right me-1" aria-hidden="true"></i>Open {{ group.project.code }} project page</a>
+            </div>
+            <div class="table-responsive mb-3" tabindex="0" role="region" aria-label="Work items for {{ group.project.code }}">
+              <table class="table table-sm table-hover align-top mb-0">
+                <caption class="visually-hidden">Work items for {{ group.project.code }}</caption>
+                <thead><tr>
+                  <th scope="col" class="text-nowrap">Task ID</th>
+                  <th scope="col">Task &amp; details</th>
+                  <th scope="col">Activity / Phase</th>
+                  <th scope="col" class="text-nowrap">Status</th>
+                  <th scope="col" class="num text-nowrap">Progress</th>
+                  <th scope="col" class="num text-nowrap">Hours</th>
+                  <th scope="col" class="text-end text-nowrap">Actions</th>
+                </tr></thead>
+                <tbody>
+                  {% for work in group.works %}
+                  <tr id="work-{{ work.id }}" data-work-code="{{ work.work_code }}">
+                    <td class="text-nowrap"><span class="font-monospace small fw-semibold" id="work-code-{{ work.id }}">{{ work.work_code }}</span></td>
+                    <td>
+                      <div class="fw-semibold">{{ work.title }}</div>
+                      <div class="d-flex flex-wrap gap-1 mt-1">
+                        {% if work.has_blocker %}<span class="status-badge tone-red"><i class="bi bi-sign-stop" aria-hidden="true"></i> Blocker</span>{% endif %}
+                        {% if work.has_risk %}<span class="status-badge tone-amber"><i class="bi bi-exclamation-diamond" aria-hidden="true"></i> Risk</span>{% endif %}
+                        {% if work.has_dependency %}<span class="status-badge tone-blue"><i class="bi bi-link-45deg" aria-hidden="true"></i> Dependency</span>{% endif %}
+                        {% if work.assignment_warning %}<span class="status-badge tone-amber"><i class="bi bi-person-exclamation" aria-hidden="true"></i> Not assigned{% if work.assignment_confirmed_by_id %} (confirmed){% endif %}</span>{% endif %}
+                      </div>
+                      {% set meta_parts = [work.workstream, work.module, work.feature_component]|select|list %}
+                      {% if meta_parts %}<div class="small text-secondary mt-1">{{ meta_parts|join(' · ') }}</div>{% endif %}
+                      {% for lbl, val in [('Description', work.description), ('Completed', work.work_completed), ('Pending', work.work_pending), ('Next step', work.next_planned_activity), ('Progress made', work.progress_made), ('Notes', work.comments)] if val %}
+                      <div class="small mt-1"><span class="text-secondary fw-semibold">{{ lbl }}:</span> {{ val }}</div>
+                      {% endfor %}
+                    </td>
+                    <td class="small">
+                      <div>{{ work.activity_type.label }}</div>
+                      {% if work.phase %}<div class="text-secondary">{{ work.phase.name }}</div>{% endif %}
+                    </td>
+                    <td class="text-nowrap">{{ badge('work_status', work.status) }}</td>
+                    <td class="num text-nowrap">{{ work.work_item_progress_bp|bp_pct('—') if work.work_item_progress_bp is not none else '—' }}</td>
+                    <td class="num fw-semibold text-nowrap">{{ work.hours_min|hours }}</td>
+                    <td class="text-end text-nowrap">
+                      {% if can_followup %}<a class="btn btn-sm btn-outline-warning" href="/followups/new?project_id={{ work.project_id }}&daily_entry_id={{ entry.id }}&work_entry_id={{ work.id }}" title="Create follow-up"><i class="bi bi-flag" aria-hidden="true"></i><span class="visually-hidden"> Follow-up</span></a>{% endif %}
+                      {% if can_raid %}<a class="btn btn-sm btn-outline-secondary" href="/raid/new?kind=risks&project_id={{ work.project_id }}&daily_entry_id={{ entry.id }}&work_entry_id={{ work.id }}" title="Log RAID item"><i class="bi bi-exclamation-triangle" aria-hidden="true"></i><span class="visually-hidden"> Log RAID</span></a>{% endif %}
+                    </td>
+                  </tr>
+                  {% endfor %}
+                </tbody>
+                <tfoot>
+                  <tr class="table-subtotal fw-semibold">
+                    <td colspan="5" class="text-end small text-uppercase text-secondary">{{ group.project.code }} subtotal</td>
+                    <td class="num text-nowrap">{{ group.hours_min|hours }}</td>
+                    <td></td>
+                  </tr>
+                </tfoot>
+              </table>
+            </div>
+            {% if group.metric_rows %}
+            <h3 class="h6 mb-2">Test metrics — {{ group.project.code }}</h3>
+            <div class="table-responsive mb-2" tabindex="0" role="region" aria-label="Test metrics for {{ group.project.code }}">
+              <table class="table table-sm table-bordered align-middle mb-0">
+                <caption class="visually-hidden">Test metrics for {{ group.project.code }}</caption>
+                <thead class="table-subtotal"><tr>
+                  <th scope="col">Task / Category</th>
+                  <th scope="col" class="text-nowrap">Type</th>
+                  <th scope="col" class="num">Plan</th>
+                  <th scope="col" class="num">Des</th>
+                  <th scope="col" class="num">Rev</th>
+                  <th scope="col" class="num">Auto</th>
+                  <th scope="col" class="num">Exec</th>
+                  <th scope="col" class="num">Pass</th>
+                  <th scope="col" class="num">Fail</th>
+                  <th scope="col" class="num">Block</th>
+                  <th scope="col" class="num">Skip</th>
+                  <th scope="col" class="num text-nowrap">Defects (R/C)</th>
+                  <th scope="col" class="num text-nowrap">Pass %</th>
+                  <th scope="col" class="num text-nowrap">Fail %</th>
+                  <th scope="col"><span class="visually-hidden">Actions</span></th>
+                </tr></thead>
+                <tbody>
+                  {% for work, metric, r in group.metric_rows %}
+                  <tr data-metric="{{ metric.testing_category.code }}">
+                    <th scope="row" class="fw-normal small">
+                      <span class="fw-semibold">{{ metric.testing_category.label }}</span>
+                      <div class="text-secondary font-monospace">{{ work.work_code }}{% if metric.test_suite %} · {{ metric.test_suite }}{% endif %}</div>
+                    </th>
+                    <td class="text-nowrap small"><span class="status-badge tone-{{ 'blue' if metric.execution_type == 'automated' else 'gray' }}">{{ label('execution_type', metric.execution_type) }}</span></td>
+                    <td class="num">{{ metric.planned }}</td>
+                    <td class="num">{{ metric.designed }}</td>
+                    <td class="num">{{ metric.reviewed }}</td>
+                    <td class="num">{{ metric.automated }}</td>
+                    <td class="num">{{ metric.executed }}</td>
+                    <td class="num">{{ metric.passed }}</td>
+                    <td class="num">{{ metric.failed }}</td>
+                    <td class="num">{{ metric.blocked }}</td>
+                    <td class="num">{{ metric.skipped }}</td>
+                    <td class="num text-nowrap">{{ metric.defects_raised }} / {{ metric.defects_closed }}</td>
+                    <td class="num" data-rate="pass">{{ r.pass_rate|pct('—') }}</td>
+                    <td class="num" data-rate="failure">{{ r.failure_rate|pct('—') }}</td>
+                    <td class="text-end">{% if metric.failed and can_followup %}<a class="btn btn-sm btn-outline-warning" href="/followups/new?metric_id={{ metric.id }}" title="Create follow-up for failed tests"><i class="bi bi-flag" aria-hidden="true"></i></a>{% endif %}</td>
+                  </tr>
+                  {% if metric.variance_explanation or metric.notes or metric.scripts_created or metric.scripts_updated or metric.scripts_executed or metric.automation_candidates or metric.defects_retested or metric.not_run %}
+                  <tr class="small text-secondary bg-body-tertiary"><td colspan="15" class="py-1 px-2">
+                    {% set extras = [] %}
+                    {% if metric.automation_candidates %}{% set _ = extras.append('Auto candidates: ' ~ metric.automation_candidates) %}{% endif %}
+                    {% if metric.not_run %}{% set _ = extras.append('Not run: ' ~ metric.not_run) %}{% endif %}
+                    {% if metric.defects_retested %}{% set _ = extras.append('Defects retested: ' ~ metric.defects_retested) %}{% endif %}
+                    {% if metric.scripts_created %}{% set _ = extras.append('Scripts created: ' ~ metric.scripts_created) %}{% endif %}
+                    {% if metric.scripts_updated %}{% set _ = extras.append('Scripts updated: ' ~ metric.scripts_updated) %}{% endif %}
+                    {% if metric.scripts_executed %}{% set _ = extras.append('Scripts executed: ' ~ metric.scripts_executed) %}{% endif %}
+                    {% if extras %}<span class="me-3">{{ extras|join(' · ') }}</span>{% endif %}
+                    {% if metric.variance_explanation %}<span class="me-3"><strong>Variance:</strong> {{ metric.variance_explanation }}</span>{% endif %}
+                    {% if metric.notes %}<span><strong>Notes:</strong> {{ metric.notes }}</span>{% endif %}
+                  </td></tr>
+                  {% endif %}
+                  {% endfor %}
+                </tbody>
+                <tfoot>
+                  <tr class="table-subtotal fw-semibold small">
+                    <td colspan="2" class="text-end text-uppercase text-secondary">{{ group.project.code }} totals</td>
+                    <td class="num">{{ group.counts.planned }}</td>
+                    <td class="num">{{ group.counts.designed }}</td>
+                    <td class="num">{{ group.counts.reviewed }}</td>
+                    <td class="num">{{ group.counts.automated }}</td>
+                    <td class="num">{{ group.counts.executed }}</td>
+                    <td class="num">{{ group.counts.passed }}</td>
+                    <td class="num">{{ group.counts.failed }}</td>
+                    <td class="num">{{ group.counts.blocked }}</td>
+                    <td class="num">{{ group.counts.skipped }}</td>
+                    <td class="num text-nowrap">{{ group.counts.defects_raised }} / {{ group.counts.defects_closed }}</td>
+                    <td class="num">{{ group.rates.pass_rate|pct('—') }}</td>
+                    <td class="num">{{ group.rates.failure_rate|pct('—') }}</td>
+                    <td></td>
+                  </tr>
+                </tfoot>
+              </table>
+            </div>
+            {% endif %}
+            {% for work in group.works %}
+            {{ comments_section('project_work_entry', work.id, work_comments.get(work.id, []), '/entries/' ~ entry.id, csrf_token, can_comment, heading='Comments · ' ~ work.work_code, heading_level='h4') }}
+            {% endfor %}
+          </div>
+        </details>
         {% else %}{{ empty('No project work recorded.') }}{% endfor %}
+
+        {% if project_groups %}
+        <div class="border rounded bg-body-tertiary p-3 mt-3" data-testid="all-projects-totals">
+          <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+            <h3 class="h6 mb-0 text-uppercase text-secondary">All-projects totals</h3>
+            <span class="small text-secondary">{{ grand_totals.project_count }} project{{ '' if grand_totals.project_count == 1 else 's' }} · {{ grand_totals.task_count }} task{{ '' if grand_totals.task_count == 1 else 's' }} · <strong>{{ grand_totals.hours_min|hours }} h</strong></span>
+          </div>
+          <div class="table-responsive" tabindex="0" role="region" aria-label="All-projects totals">
+            <table class="table table-sm mb-0 align-middle">
+              <thead><tr class="small text-secondary">
+                <th scope="col" class="num">Hours</th>
+                <th scope="col" class="num">Planned</th>
+                <th scope="col" class="num">Designed</th>
+                <th scope="col" class="num">Reviewed</th>
+                <th scope="col" class="num">Automated</th>
+                <th scope="col" class="num">Executed</th>
+                <th scope="col" class="num">Passed</th>
+                <th scope="col" class="num">Failed</th>
+                <th scope="col" class="num">Blocked</th>
+                <th scope="col" class="num">Skipped</th>
+                <th scope="col" class="num text-nowrap">Defects (R/C)</th>
+                <th scope="col" class="num text-nowrap">Pass %</th>
+                <th scope="col" class="num text-nowrap">Fail %</th>
+              </tr></thead>
+              <tbody><tr class="fw-semibold">
+                <td class="num" data-total="all-hours">{{ grand_totals.hours_min|hours }}</td>
+                <td class="num">{{ grand_totals.counts.planned }}</td>
+                <td class="num">{{ grand_totals.counts.designed }}</td>
+                <td class="num">{{ grand_totals.counts.reviewed }}</td>
+                <td class="num">{{ grand_totals.counts.automated }}</td>
+                <td class="num" data-total="all-executed">{{ grand_totals.counts.executed }}</td>
+                <td class="num">{{ grand_totals.counts.passed }}</td>
+                <td class="num">{{ grand_totals.counts.failed }}</td>
+                <td class="num">{{ grand_totals.counts.blocked }}</td>
+                <td class="num">{{ grand_totals.counts.skipped }}</td>
+                <td class="num text-nowrap">{{ grand_totals.counts.defects_raised }} / {{ grand_totals.counts.defects_closed }}</td>
+                <td class="num" data-total="all-pass-rate">{{ grand_totals.rates.pass_rate|pct('—') }}</td>
+                <td class="num" data-total="all-failure-rate">{{ grand_totals.rates.failure_rate|pct('—') }}</td>
+              </tr></tbody>
+            </table>
+          </div>
+        </div>
+        {% endif %}
       </div>
     </section>
     <section class="card shadow-sm mb-3" aria-labelledby="followup-heading">

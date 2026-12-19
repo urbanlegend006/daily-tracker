@@ -174,7 +174,7 @@
         {{ chart('personal-utilization', p.charts.utilization, utilization_summary) }}
       </div></section></div>
       <div class="col-12 col-xl-6"><section class="card h-100"><div class="card-body">
-        {% set allocation_summary %}{% if p.charts.allocation.categories %}{% for code, minutes in p.allocation %}{{ code }}: {{ minutes|hours }} h{% if not loop.last %}; {% endif %}{% endfor %}.{% else %}No project hours in reportable entries for this period.{% endif %}{% endset %}
+        {% set allocation_summary %}{% if p.charts.allocation.data %}{% for code, minutes in p.allocation %}{{ code }}: {{ minutes|hours }} h{% if not loop.last %}; {% endif %}{% endfor %}.{% else %}No project hours in reportable entries for this period.{% endif %}{% endset %}
         {{ chart('personal-allocation', p.charts.allocation, allocation_summary) }}
       </div></section></div>
       {% if p.history.tests.executed %}<div class="col-12 col-xl-6"><section class="card h-100"><div class="card-body">
@@ -234,8 +234,9 @@
           {% if p.recent %}
           <p class="responsive-scroll-hint d-md-none small text-secondary mb-0 px-3 pt-2" data-responsive-scroll-hint><i class="bi bi-arrow-left-right" aria-hidden="true"></i> Swipe horizontally to see all columns</p>
           <div class="table-responsive responsive-table-scroll responsive-table-dashboard-recent" role="region" aria-label="Recent entries" tabindex="0"><table class="table table-hover mb-0">
-            <thead><tr><th scope="col">Date</th><th scope="col">Status</th><th scope="col" class="num">Recorded (h)</th><th scope="col"><span class="visually-hidden">Actions</span></th></tr></thead>
+            <thead><tr><th scope="col">Entry ID</th><th scope="col">Date</th><th scope="col">Status</th><th scope="col" class="num">Recorded (h)</th><th scope="col"><span class="visually-hidden">Actions</span></th></tr></thead>
             <tbody>{% for item in p.recent %}<tr>
+              <td class="text-nowrap"><a class="font-monospace small text-decoration-none fw-semibold" href="/entries/{{ item.id }}">{{ item.entry_code }}</a></td>
               <td>{{ item.work_date|date }}</td><td>{{ badge('entry_status', item.status) }}</td>
               <td class="num">{{ item.calc_total_recorded_min|hours }}</td>
               <td class="text-end"><a href="/entries/{{ item.id }}" class="btn btn-sm btn-outline-secondary">Open</a></td></tr>{% endfor %}</tbody>

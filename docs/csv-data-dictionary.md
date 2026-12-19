@@ -19,6 +19,7 @@ One row per daily entry.
 | Column | Type | Meaning |
 |---|---|---|
 | `entry_id` | integer | Daily-entry ID. |
+| `entry_code` | text | Unique searchable daily-entry reference code (`DE-000001`). |
 | `work_date` | ISO date | Date the work was performed. |
 | `user_id` | integer | Engineer's user ID. |
 | `username` | text | Engineer's username. |
@@ -53,7 +54,9 @@ One row per project-work entry.
 | Column | Type | Meaning |
 |---|---|---|
 | `work_entry_id` | integer | Project-work entry ID. |
+| `work_code` | text | Unique searchable task reference code (`WT-000001`). |
 | `entry_id` | integer | Daily-entry ID. |
+| `entry_code` | text | Unique searchable daily-entry reference code (`DE-000001`). |
 | `work_date` | ISO date | Date the work was performed. |
 | `user_id` | integer | Engineer's user ID. |
 | `engineer` | text | Engineer's display name. |
@@ -86,13 +89,15 @@ One row per test-metric group with rates.
 |---|---|---|
 | `metric_id` | integer | Test-metric group ID. |
 | `work_entry_id` | integer | Project-work entry ID. |
+| `work_code` | text | Unique searchable task reference code (`WT-000001`). |
 | `entry_id` | integer | Daily-entry ID. |
+| `entry_code` | text | Unique searchable daily-entry reference code (`DE-000001`). |
 | `work_date` | ISO date | Date the work was performed. |
 | `engineer` | text | Engineer's display name. |
 | `entry_status` | code | draft, submitted, reviewed, returned or locked. |
 | `project_code` | text | Project code. |
 | `testing_category` | text | Testing-category label (UI, API, …). |
-| `execution_type` | code | manual, automated or mixed. |
+| `execution_type` | code | manual or automated. |
 | `test_suite` | text | Test suite, if recorded. |
 | `module` | text | Module, if recorded. |
 | `feature` | text | Feature, if recorded. |

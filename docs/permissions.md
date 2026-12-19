@@ -46,10 +46,10 @@ diverge. The Admin can change non-🛡 grants for the three Automation roles on 
 | `entry.unlock` | Return Reviewed or Locked entries | — | — | — | all 🛡 |
 | `leave.manage_own` | Create, edit, and remove own leave plans | own | own | own | all |
 | `leave.view_team` | View consolidated team leave calendar | — | — | all | all |
-| `followup.create` | Create failed-test follow-ups | all | team | team | all |
+| `followup.create` | Create failed-test follow-ups | all | all | all | all |
 | `followup.update` | Update failed-test follow-ups | own | team | team | all |
 | `followup.review` | Resolve or close follow-ups | — | team | team | all |
-| `project.view` | View projects | project | all | all | all |
+| `project.view` | View projects | all | all | all | all |
 | `project.onboard` | Onboard and edit projects | — | project | all | all |
 | `project.create` | Create projects directly | — | — | — | all 🛡 |
 | `project.request_create` | Submit project creation requests | — | all | all | all |
@@ -61,7 +61,7 @@ diverge. The Admin can change non-🛡 grants for the three Automation roles on 
 | `progress.override` | Override project progress | — | — | — | all 🛡 |
 | `health.update` | Recalculate project health | — | project | all | all |
 | `health.override` | Override project health | — | — | — | all 🛡 |
-| `raid.create` | Create risks, blockers, dependencies and actions | project | project | all | all |
+| `raid.create` | Create risks, blockers, dependencies and actions | all | all | all | all |
 | `raid.manage` | Edit and close risks, blockers, dependencies and actions | own | project | all | all |
 | `capacity.manage` | Manage per-user standard hours | — | — | team | all |
 | `dashboard.personal` | Personal dashboard | own | own | own | all |

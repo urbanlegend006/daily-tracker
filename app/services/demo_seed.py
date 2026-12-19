@@ -572,11 +572,7 @@ def _seed_entries(
                     exec_type = (
                         "automated"
                         if act_code in ("ui_automation", "api_automation", "automation_maintenance")
-                        else (
-                            "manual"
-                            if act_code in ("manual_test_execution", "test_case_design")
-                            else "mixed"
-                        )
+                        else "manual"
                     )
                     base_exec = int(rng.randint(8, 22) * week_factor)
                     failed = rng.randint(0, max(1, base_exec // 7))

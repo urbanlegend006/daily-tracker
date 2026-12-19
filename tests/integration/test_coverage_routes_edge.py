@@ -437,11 +437,15 @@ def test_comments_authorization_and_unknown_targets(env: Env) -> None:
         followup_id, risk_id = followup.id, risk.id
 
     env.login("engineer2")
+    # Active projects are accessible to all users by default.
     assert (
-        env.post(f"/comments/followup/{followup_id}", {"body": "nope", "next": "/"}).status_code
-        == 403
+        env.post(f"/comments/followup/{followup_id}", {"body": "open note", "next": "/"})
+        .status_code
+        == 303
     )
-    assert env.post(f"/comments/risk/{risk_id}", {"body": "nope", "next": "/"}).status_code == 403
+    assert (
+        env.post(f"/comments/risk/{risk_id}", {"body": "open note", "next": "/"}).status_code == 303
+    )
     assert env.post("/comments/not-a-kind/1", {"body": "nope", "next": "/"}).status_code == 404
 
 
@@ -462,7 +466,8 @@ def test_common_page_context_reraises_non_sign_in_http_errors(env, monkeypatch) 
 def test_project_forbidden_and_duplicate_onboarding(env: Env) -> None:
     project_id = _make_isolated_project(env, "ISO3")
     env.login("engineer2")
-    assert env.client.get(f"/projects/{project_id}").status_code == 403
+    # Active projects are accessible to all users with a role.
+    assert env.client.get(f"/projects/{project_id}").status_code == 200
     with env.sessions() as session:
         from app.models import Role
 

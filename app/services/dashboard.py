@@ -440,13 +440,17 @@ def personal(
         for index in range(len(buckets))
     ]
     allocation_chart = {
-        "type": "bar",
-        "title": "Project allocation (hours)",
-        "x_label": "Project",
-        "y_label": "Hours",
-        "categories": [code for code, _minutes in top_allocation],
-        "series": [
-            {"name": "Hours", "data": [round(minutes / 60, 2) for _code, minutes in top_allocation]}
+        "type": "pie",
+        "title": "Project allocation share (hours)",
+        "help": (
+            "Share of your total logged project hours by project over the selected period "
+            "(submitted, reviewed, and locked entries). Projects beyond the top 9 are grouped "
+            "under Other projects."
+        ),
+        "data": [
+            {"name": code, "value": round(minutes / 60, 2)}
+            for code, minutes in top_allocation
+            if minutes > 0
         ],
     }
     visible_projects = list(
@@ -478,19 +482,21 @@ def personal(
         ).all()
     }
     test_chart = {
-        "type": "stacked",
-        "title": "Test outcomes",
-        "x_label": "Period",
-        "y_label": "Tests",
-        "categories": ["Selected period"],
-        "series": [
-            {"name": name, "data": [test_totals[key]]}
+        "type": "pie",
+        "title": "Test outcomes share",
+        "help": (
+            "Distribution of your executed test outcomes (Passed, Failed, Blocked, Skipped) "
+            "across reportable entries in the selected period."
+        ),
+        "data": [
+            {"name": name, "value": test_totals[key]}
             for key, name in (
                 ("passed", "Passed"),
                 ("failed", "Failed"),
                 ("blocked", "Blocked"),
                 ("skipped", "Skipped"),
             )
+            if test_totals[key] > 0
         ],
     }
     summary = None
@@ -552,6 +558,11 @@ def personal(
             "effort": {
                 "type": "stacked",
                 "title": "Recorded effort by period (hours)",
+                "help": (
+                    "Hours logged per day (or week for ranges over 31 days), stacked by project "
+                    "plus non-project work. Includes submitted, reviewed, and locked entries; "
+                    "drafts are excluded."
+                ),
                 "x_label": "Date",
                 "y_label": "Hours",
                 "categories": categories,
@@ -560,6 +571,10 @@ def personal(
             "utilization": {
                 "type": "line",
                 "title": "Capacity utilization by period (%)",
+                "help": (
+                    "Productive hours ÷ available capacity × 100 per period, where available "
+                    "capacity = standard hours minus leave and holidays."
+                ),
                 "x_label": "Date",
                 "y_label": "Utilization %",
                 "categories": categories,
@@ -723,12 +738,21 @@ def team(session: Session, access: Access, filters: TeamFilters) -> dict[str, An
             and (member.id, day) not in team_leave_pairs
         ]
         latest = by_user_date.get((member.id, filters.end))
+        end_is_holiday = filters.end in holiday_dates
+        end_is_weekend = filters.end.weekday() not in settings.working_weekdays
+        end_on_leave = (member.id, filters.end) in team_leave_pairs
         submission_rows.append(
             {
                 "user": member,
                 "entry": latest,
                 "missing": len(missing_days),
                 "non_working": filters.end not in days,
+                "non_working_reason": (
+                    "Holiday"
+                    if end_is_holiday
+                    else ("Weekend" if end_is_weekend else None)
+                ),
+                "on_leave": end_on_leave,
             }
         )
         if missing_days:
@@ -794,6 +818,7 @@ def team(session: Session, access: Access, filters: TeamFilters) -> dict[str, An
             func.sum(TestMetricEntry.passed),
             func.sum(TestMetricEntry.failed),
             func.sum(TestMetricEntry.blocked),
+            func.sum(TestMetricEntry.skipped),
             func.sum(TestMetricEntry.executed),
         )
         .join(TestMetricEntry, TestMetricEntry.testing_category_id == TestingCategory.id)
@@ -931,6 +956,10 @@ def team(session: Session, access: Access, filters: TeamFilters) -> dict[str, An
         "effort_trend": {
             "type": "stacked",
             "title": "Recorded effort by period (hours)",
+            "help": (
+                "Total team hours per day (or week for ranges over 31 days), split into project "
+                "work and non-project time. Uses submitted, reviewed, and locked entries."
+            ),
             "x_label": "Date",
             "y_label": "Hours",
             "categories": [
@@ -944,6 +973,10 @@ def team(session: Session, access: Access, filters: TeamFilters) -> dict[str, An
         "utilization_trend": {
             "type": "line",
             "title": "Team capacity utilization by period (%)",
+            "help": (
+                "Sum of productive team hours ÷ sum of available team capacity × 100 per period "
+                "across reportable entries."
+            ),
             "x_label": "Date",
             "y_label": "Utilization %",
             "categories": [
@@ -957,6 +990,10 @@ def team(session: Session, access: Access, filters: TeamFilters) -> dict[str, An
         "allocation": {
             "type": "bar",
             "title": "Project allocation (hours)",
+            "help": (
+                "Total team hours logged per active project in the selected period from "
+                "submitted, reviewed, and locked entries."
+            ),
             "x_label": "Project",
             "y_label": "Hours",
             "categories": [code for code, _ in allocation],
@@ -967,6 +1004,10 @@ def team(session: Session, access: Access, filters: TeamFilters) -> dict[str, An
         "health": {
             "type": "pie",
             "title": "Active projects by health",
+            "help": (
+                "Count of active projects by current effective health status. Effort rules: "
+                "Green ≤ +10% overrun, Amber +10% to +15%, Red > +15% vs. estimated effort to date."
+            ),
             "data": [
                 {"name": label("health", key), "value": value, "key": key}
                 for key, value in sorted(health_counts.items())
@@ -975,6 +1016,10 @@ def team(session: Session, access: Access, filters: TeamFilters) -> dict[str, An
         "tests": {
             "type": "stacked",
             "title": "Test execution by category",
+            "help": (
+                "Executed test counts grouped by testing category and outcome (Passed, Failed, "
+                "Blocked, Skipped) across reportable entries in scope."
+            ),
             "x_label": "Testing category",
             "y_label": "Tests",
             "categories": [row[0] for row in by_category],
@@ -982,11 +1027,16 @@ def team(session: Session, access: Access, filters: TeamFilters) -> dict[str, An
                 {"name": "Passed", "data": [int(row[1] or 0) for row in by_category]},
                 {"name": "Failed", "data": [int(row[2] or 0) for row in by_category]},
                 {"name": "Blocked", "data": [int(row[3] or 0) for row in by_category]},
+                {"name": "Skipped", "data": [int(row[4] or 0) for row in by_category]},
             ],
         },
         "progress": {
             "type": "bar",
-            "title": "Planned versus actual progress (%)",
+            "title": "Current progress by project (%)",
+            "help": (
+                "Latest snapshot planned % vs. approved actual % side by side for each active "
+                "project. Compare with Portfolio average progress trend for history over time."
+            ),
             "x_label": "Project",
             "y_label": "Progress %",
             "categories": [project.code for project in projects if project.id in snapshots],

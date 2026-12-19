@@ -101,7 +101,8 @@ def test_entry_review_confirmation_copy_duplicate_and_totals_scope(env: Env) -> 
     submitted = env.post("/entries", entry_form("2026-11-17", work, intent="submit"))
     assert submitted.status_code == 303
     entry = created_entry(env, "john", date(2026, 11, 17))
-    assert entry is not None and entry.assignment_warning
+    # Unassigned active projects do not require confirmation by default.
+    assert entry is not None and not entry.assignment_warning
     with env.sessions() as session:
         work_id = session.scalar(
             select(ProjectWorkEntry.id).where(ProjectWorkEntry.daily_entry_id == entry.id)

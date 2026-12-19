@@ -40,6 +40,14 @@ def _assign_ids(session: Session, _context: object, _instances: object) -> None:
         table = _tracked_table(obj)
         if table is not None:
             pending[table].append(obj)
+        else:
+            tname = getattr(obj, "__tablename__", None)
+            obj_id = getattr(obj, "id", None)
+            if obj_id is not None:
+                if tname == "daily_entries" and not getattr(obj, "entry_code", None):
+                    obj.entry_code = f"DE-{obj_id:06d}"
+                elif tname == "project_work_entries" and not getattr(obj, "work_code", None):
+                    obj.work_code = f"WT-{obj_id:06d}"
     for table, objects in pending.items():
         floor = session.get(IdFloor, table.name)
         highest = session.execute(select(func.max(table.c.id))).scalar() or 0
@@ -47,6 +55,10 @@ def _assign_ids(session: Session, _context: object, _instances: object) -> None:
         for obj in objects:
             next_id += 1
             obj.id = next_id
+            if table.name == "daily_entries" and not getattr(obj, "entry_code", None):
+                obj.entry_code = f"DE-{next_id:06d}"
+            elif table.name == "project_work_entries" and not getattr(obj, "work_code", None):
+                obj.work_code = f"WT-{next_id:06d}"
         if floor is None:
             session.add(IdFloor(table_name=table.name, last_id=next_id))
         else:

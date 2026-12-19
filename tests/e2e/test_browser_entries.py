@@ -735,9 +735,10 @@ def test_entry_project_dropdown_hides_expired_assignment(
         expect(
             row_locator.locator('[data-field="project_id"] option', has_text="P1")
         ).to_have_count(1)
+        # Active projects remain selectable by default even after assignment expires.
         expect(
             row_locator.locator('[data-field="project_id"] option', has_text="P2")
-        ).to_have_count(0)
+        ).to_have_count(1)
 
         # A backdated entry inside the assignment window still offers the project.
         backdated = (date.today() - timedelta(days=2)).isoformat()

@@ -129,10 +129,16 @@
 
 {% macro chart(id, spec, summary) -%}
 <figure class="chart-figure mb-0">
-  <div class="chart" id="{{ id }}" data-chart="{{ id }}" role="img" aria-label="{{ spec.title }}. {{ summary }}"></div>
+  <div class="chart-header d-flex align-items-center justify-content-between gap-2 mb-2">
+    <div class="d-flex align-items-center gap-1 min-w-0">
+      <h3 class="chart-title h6 mb-0">{{ spec.title }}</h3>
+      {% if spec.help %}{{ metric_help(spec.title, spec.help) }}{% endif %}
+    </div>
+  </div>
+  {% if spec.notice %}<div class="alert alert-info py-1 px-2 small mb-2" role="status"><i class="bi bi-info-circle me-1" aria-hidden="true"></i>{{ spec.notice }}</div>{% endif %}
+  <div class="chart chart-{{ spec.type|default('default')|replace('_', '-') }}" id="{{ id }}" data-chart="{{ id }}" role="img" aria-label="{{ spec.title }}. {{ summary }}"></div>
   <script type="application/json" id="{{ id }}-data">{{ spec|json_script }}</script>
-  <figcaption class="small text-secondary mt-2">{{ summary }}</figcaption>
-    <details class="small mt-2">
+  <details class="small mt-2">
       <summary>View data table</summary>
       <div class="table-responsive mt-2">
         <table class="table table-sm table-bordered mb-0">

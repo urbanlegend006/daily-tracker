@@ -1014,6 +1014,10 @@ def _clone_entry_for_recent_day(live_database: Path, username: str) -> None:
             connection.execute("SELECT * FROM daily_entries WHERE id = ?", (src_id,)).fetchone()
         )
         entry_row.pop("id")
+        next_entry_id = (
+            connection.execute("SELECT COALESCE(MAX(id), 0) FROM daily_entries").fetchone()[0] + 1
+        )
+        entry_row["entry_code"] = f"DE-{next_entry_id:06d}"
         entry_row["work_date"] = new_day.isoformat()
         entry_row["status"] = "submitted"
         columns = ", ".join(entry_row)
@@ -1026,6 +1030,13 @@ def _clone_entry_for_recent_day(live_database: Path, username: str) -> None:
         ).fetchall():
             work_row = dict(work)
             work_row.pop("id")
+            next_work_id = (
+                connection.execute(
+                    "SELECT COALESCE(MAX(id), 0) FROM project_work_entries"
+                ).fetchone()[0]
+                + 1
+            )
+            work_row["work_code"] = f"WT-{next_work_id:06d}"
             work_row["daily_entry_id"] = new_entry_id
             w_columns = ", ".join(work_row)
             w_marks = ", ".join("?" for _ in work_row)

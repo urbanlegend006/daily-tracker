@@ -369,6 +369,51 @@
     }
   }
 
+  // Select-all checkbox for bulk actions (e.g. Pending reviews on Team & Portfolio dashboard).
+  const syncSelectAllCount = (scope, targetName) => {
+    const master = scope.querySelector(`[data-select-all="${targetName}"]`);
+    const items = [...scope.querySelectorAll(`input[type="checkbox"][name="${targetName}"]`)];
+    const checked = items.filter((box) => box.checked).length;
+    if (master) {
+      master.checked = items.length > 0 && checked === items.length;
+      master.indeterminate = checked > 0 && checked < items.length;
+    }
+    const counter = scope.querySelector("[data-select-all-count]");
+    if (counter) {
+      const noun = items.length === 1 ? "entry" : "entries";
+      counter.textContent = checked > 0
+        ? `(${checked} of ${items.length} selected)`
+        : `(${items.length} submitted ${noun})`;
+    }
+  };
+  document.addEventListener("change", (event) => {
+    const target = event.target;
+    if (!(target instanceof HTMLInputElement) || target.type !== "checkbox") return;
+    const scope = target.closest("[data-select-all-scope]");
+    if (!scope) return;
+    if (target.dataset.selectAll) {
+      const name = target.dataset.selectAll;
+      scope.querySelectorAll(`input[type="checkbox"][name="${name}"]`).forEach((box) => {
+        box.checked = target.checked;
+      });
+      syncSelectAllCount(scope, name);
+    } else if (target.name && scope.querySelector(`[data-select-all="${target.name}"]`)) {
+      syncSelectAllCount(scope, target.name);
+    }
+  });
+
+  // Expand / Collapse all project-work accordions on entry detail.
+  document.addEventListener("click", (event) => {
+    const btn = event.target.closest("[data-accordion-toggle]");
+    if (!btn) return;
+    const scope = document.querySelector(btn.getAttribute("data-accordion-scope") || "body");
+    if (!scope) return;
+    const open = btn.getAttribute("data-accordion-toggle") === "open";
+    scope.querySelectorAll("details.project-work-group").forEach((details) => {
+      details.open = open;
+    });
+  });
+
   // Copy-to-clipboard buttons (e.g. the backup restore command).
   document.querySelectorAll("[data-copy-target]").forEach((button) => {
     button.addEventListener("click", async () => {

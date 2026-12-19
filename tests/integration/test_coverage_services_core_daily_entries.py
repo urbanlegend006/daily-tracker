@@ -226,7 +226,6 @@ def test_validate_entry_projects_phases_activities_and_blockers(env: Env) -> Non
             "activity_type_inactive",
             "work_hours_required",
             "blocker_title_required",
-            "not_assigned",
         } <= codes
 
         inactive_project = _new_project(session, "ARCH1")

@@ -29,7 +29,7 @@ from app.services.audit import record
 from app.services.progress import latest_snapshot
 from app.utils.timeutil import local_today
 
-RULE_VERSION = "health-v1"
+RULE_VERSION = "health-v2"
 
 
 def _exists(session: Session, statement: Any) -> bool:
@@ -66,8 +66,13 @@ def health_inputs(session: Session, project: Project, as_of: date) -> dict[str, 
             DailyEntry.work_date <= as_of,
         )
     ).one()
+    effort_estimate_missing = (project.planned_effort_min or 0) <= 0
     effort_variance_pct = None
-    if snapshot is not None and snapshot.planned_effort_to_date_min:
+    if (
+        not effort_estimate_missing
+        and snapshot is not None
+        and snapshot.planned_effort_to_date_min
+    ):
         effort_variance_pct = ratio_pct(
             snapshot.effort_variance_min or 0, snapshot.planned_effort_to_date_min
         )
@@ -99,6 +104,7 @@ def health_inputs(session: Session, project: Project, as_of: date) -> dict[str, 
         "failure_rate_pct": ratio_pct(int(failed), int(executed)),
         "failure_rate_min_executed": int(executed),
         "effort_variance_pct": effort_variance_pct,
+        "effort_estimate_missing": effort_estimate_missing,
     }
 
 
@@ -108,7 +114,8 @@ def thresholds(settings: app_settings.RuntimeSettings) -> dict[str, Any]:
         "red_lag_bp": int(Decimal(str(settings.health_red_lag_pp)) * 100),
         "failure_rate_threshold_pct": Decimal(str(settings.health_failure_rate_pct)),
         "failure_rate_minimum_executed": int(settings.health_failure_min_executed),
-        "effort_variance_threshold_pct": Decimal(str(settings.health_effort_variance_pct)),
+        "effort_amber_overrun_pct": Decimal(str(settings.health_effort_amber_overrun_pct)),
+        "effort_red_overrun_pct": Decimal(str(settings.health_effort_red_overrun_pct)),
         "forecast_red_grace_days": int(settings.health_forecast_red_grace_days),
     }
 

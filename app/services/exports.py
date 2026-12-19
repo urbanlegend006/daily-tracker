@@ -114,6 +114,7 @@ def _daily_rows(session: Session, access: Access, filters: ActivityFilters) -> I
     for entry, username, display_name in session.execute(statement):
         yield [
             entry.id,
+            entry.entry_code,
             entry.work_date,
             entry.user_id,
             username,
@@ -145,6 +146,7 @@ def _daily_rows(session: Session, access: Access, filters: ActivityFilters) -> I
 
 DAILY_HEADER = [
     "entry_id",
+    "entry_code",
     "work_date",
     "user_id",
     "username",
@@ -203,7 +205,9 @@ def _work_rows(session: Session, access: Access, filters: ActivityFilters) -> It
     for work, entry, engineer, code, name, activity, phase in session.execute(statement):
         yield [
             work.id,
+            work.work_code,
             entry.id,
+            entry.entry_code,
             entry.work_date,
             entry.user_id,
             engineer,
@@ -232,7 +236,9 @@ def _work_rows(session: Session, access: Access, filters: ActivityFilters) -> It
 
 WORK_HEADER = [
     "work_entry_id",
+    "work_code",
     "entry_id",
+    "entry_code",
     "work_date",
     "user_id",
     "engineer",
@@ -288,7 +294,9 @@ def _metric_rows(session: Session, access: Access, filters: ActivityFilters) -> 
         yield [
             metric.id,
             work.id,
+            work.work_code,
             entry.id,
+            entry.entry_code,
             entry.work_date,
             engineer,
             entry.status,
@@ -318,7 +326,9 @@ METRIC_RATE_COLUMNS = (
 METRIC_HEADER = [
     "metric_id",
     "work_entry_id",
+    "work_code",
     "entry_id",
+    "entry_code",
     "work_date",
     "engineer",
     "entry_status",

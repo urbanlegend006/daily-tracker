@@ -381,6 +381,10 @@ def _detail(
             .limit(50)
         ).all()
         context["health_history"] = [(item, health_service.rules_of(item)) for item in history]
+        if tab == "health":
+            from app.services.project_report import project_effort_combo_chart
+
+            context["health_effort_chart"] = project_effort_combo_chart(session, project)
     if tab in ("raid", "overview"):
         context["risks"] = session.scalars(
             select(Risk)

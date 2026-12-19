@@ -64,10 +64,15 @@ def _progress_trend_chart(
     session: Session, project_ids: list[int], start: date, end: date
 ) -> dict[str, Any]:
     """Build a time-series chart of planned vs actual project progress (%) over snapshot dates."""
+    help_text = (
+        "Average planned vs. approved actual progress (%) across visible active projects "
+        "on each snapshot date within the selected period."
+    )
     if not project_ids:
         return {
             "type": "line",
-            "title": "Project progress trend (%)",
+            "title": "Portfolio average progress trend (%)",
+            "help": help_text,
             "x_label": "Snapshot date",
             "y_label": "Progress %",
             "categories": [],
@@ -103,7 +108,8 @@ def _progress_trend_chart(
         actual_series.append(round(sum(actual_vals) / len(actual_vals), 1) if actual_vals else None)
     return {
         "type": "line",
-        "title": "Project progress trend (%)",
+        "title": "Portfolio average progress trend (%)",
+        "help": help_text,
         "x_label": "Snapshot date",
         "y_label": "Progress %",
         "categories": [day.strftime("%d %b") for day in dates],
@@ -136,13 +142,18 @@ def _automation_velocity_chart(
             if project_id is not None and work.project_id != project_id:
                 continue
             for metric in work.metrics:
-                if metric.execution_type in ("automated", "mixed"):
+                if metric.execution_type == "automated":
                     executed_auto[idx] += metric.scripts_executed or metric.executed
                 scripts_created[idx] += metric.scripts_created
                 scripts_updated[idx] += metric.scripts_updated
     return {
         "type": "bar",
         "title": "Automation execution velocity",
+        "help": (
+            "Counts of automated tests executed (using scripts executed when logged, otherwise "
+            "executed count), scripts created, and scripts updated across reportable entries "
+            "(submitted, reviewed, locked). Manual test metrics are excluded from automated runs."
+        ),
         "x_label": "Date",
         "y_label": "Count",
         "categories": [_bucket_label(day, daily=daily) for day in bucket_dates],

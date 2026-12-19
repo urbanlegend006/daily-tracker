@@ -141,6 +141,7 @@ is provisioned by a host-side setup command and cannot be granted or changed thr
 | Column | Type | Null | Notes |
 |---|---|---|---|
 | id | PK | | |
+| entry_code | String(24) | N | UQ, IX — immutable `DE-000001` searchable code allocated alongside `id` |
 | user_id | FK users | N | IX |
 | team_id | FK teams | N | IX |
 | start_date | Date | N | |
@@ -305,6 +306,7 @@ Index `(project_id, snapshot_date DESC)`.
 | Column | Type | Null | Constraints / notes |
 |---|---|---|---|
 | id | PK | | |
+| entry_code | String(24) | N | UQ, IX — immutable `DE-000001` searchable code allocated alongside `id` |
 | user_id | FK users | N | IX |
 | team_id | FK teams | N | IX |
 | work_date | Date | N | IX |
@@ -330,6 +332,7 @@ Percentages (capacity utilization, project allocation utilization) are **not sto
 | Column | Type | Null | Notes |
 |---|---|---|---|
 | id | PK | | |
+| work_code | String(24) | N | UQ, IX — immutable `WT-000001` searchable task code allocated alongside `id` |
 | daily_entry_id | FK daily_entries **CASCADE** (only while Draft; service prevents deletion otherwise) | N | IX |
 | project_id | FK projects | N | IX |
 | phase_id | FK project_phases | Y | IX |
@@ -355,7 +358,7 @@ Percentages (capacity utilization, project allocation utilization) are **not sto
 | id | PK | | |
 | project_work_entry_id | FK CASCADE (Draft only, as above) | N | IX |
 | testing_category_id | FK testing_categories | N | IX |
-| execution_type_id | FK execution_types | N | IX |
+| execution_type | String(16) | N | IX; CHECK in (`manual`,`automated`) |
 | test_suite, module, feature, component | String(120) | Y | |
 | planned, designed, reviewed, automation_candidates, automated, executed, passed, failed, blocked, skipped, not_run, defects_raised, defects_retested, defects_closed, scripts_created, scripts_updated, scripts_executed | Integer | N | default 0, CHECK ≥ 0 each |
 | | | | CHECK passed + failed + blocked + skipped <= executed |

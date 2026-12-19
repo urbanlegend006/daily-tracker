@@ -136,7 +136,9 @@ def test_failed_test_followup_create_filter_and_resolve_ui(
     use_actor(page, live_server, "john")
     page.goto(f"{live_server}/entries")
     page.locator("tr", has_text="16 Nov 2026").locator("a:has-text('Open')").click()
-    page.locator("summary:has-text('Work & test details')").first.click()
+    first_group = page.locator("details.project-work-group").first
+    if first_group.get_attribute("open") is None:
+        first_group.locator("summary").first.click()
     page.locator("main a[href*='metric_id=']").first.click()
     expect(page.locator("h1")).to_contain_text("New follow-up")
 
@@ -624,7 +626,7 @@ def test_section10_team_project_filter_scopes_effort_and_automation(
         ).fetchone()[0]
         automation_runs = connection.execute(
             """SELECT COALESCE(SUM(
-                   CASE WHEN m.execution_type IN ('automated','mixed')
+                   CASE WHEN m.execution_type = 'automated'
                         THEN CASE WHEN COALESCE(m.scripts_executed, 0) = 0
                                   THEN m.executed ELSE m.scripts_executed END
                         ELSE 0 END), 0)

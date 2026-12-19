@@ -330,7 +330,7 @@ def _week_plan(ids: dict[str, int], projects: dict[str, Project]) -> list[list[d
                 "title": "Regression of result-entry module",
                 "hours": "6",
                 "status": "completed",
-                "metrics": [_metric(ui, "mixed", planned=40, executed=40, passed=40)],
+                "metrics": [_metric(ui, "manual", planned=40, executed=40, passed=40)],
             },
             {
                 "project_id": cdp,

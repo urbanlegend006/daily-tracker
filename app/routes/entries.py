@@ -110,12 +110,32 @@ def _form_options(
     activity_types = active_activity_types(session)
     categories = active_testing_categories(session)
     settings = app_settings.load(session)
+    from app.models import ProjectAssignment
+
+    assigned_ids = set(
+        session.scalars(
+            select(ProjectAssignment.project_id).where(
+                ProjectAssignment.user_id == ctx.actor.id,
+                ProjectAssignment.is_active.is_(True),
+                ProjectAssignment.start_date <= work_date,
+                (ProjectAssignment.end_date.is_(None)) | (ProjectAssignment.end_date >= work_date),
+            )
+        ).all()
+    )
+    ordered_projects = sorted(
+        visible_projects, key=lambda p: (0 if p.id in assigned_ids else 1, p.code)
+    )
     return {
-        "projects": visible_projects,
+        "projects": ordered_projects,
         "options_json": {
             "projects": [
-                {"id": p.id, "label": f"{p.code} — {p.name}", "status": p.status}
-                for p in visible_projects
+                {
+                    "id": p.id,
+                    "label": f"{p.code} — {p.name}",
+                    "status": p.status,
+                    "assigned": p.id in assigned_ids,
+                }
+                for p in ordered_projects
             ],
             "phases": phase_map,
             "activityTypes": [
@@ -643,11 +663,53 @@ def entry_detail(entry_id: int, ctx: PageContext = Depends(page_context)) -> Res
         entry.id,
         extra_targets=[("project_work_entry", wid) for wid in work_ids],
     )
+    groups_map: dict[int, dict[str, Any]] = {}
+    grand_counts = dict.fromkeys(COUNT_FIELDS, 0)
+    grand_hours_min = 0
+    for work in entry.works:
+        group = groups_map.setdefault(
+            work.project_id,
+            {
+                "project": work.project,
+                "works": [],
+                "hours_min": 0,
+                "counts": dict.fromkeys(COUNT_FIELDS, 0),
+                "has_blocker": False,
+                "has_risk": False,
+                "has_dependency": False,
+                "metric_rows": [],
+            },
+        )
+        group["works"].append(work)
+        group["hours_min"] += work.hours_min
+        grand_hours_min += work.hours_min
+        group["has_blocker"] = group["has_blocker"] or work.has_blocker
+        group["has_risk"] = group["has_risk"] or work.has_risk
+        group["has_dependency"] = group["has_dependency"] or work.has_dependency
+        for metric in work.metrics:
+            group["metric_rows"].append((work, metric, metric_rows[metric.id]))
+            for field in COUNT_FIELDS:
+                val = getattr(metric, field)
+                group["counts"][field] += val
+                grand_counts[field] += val
+    project_groups: list[dict[str, Any]] = []
+    for group in groups_map.values():
+        group["rates"] = metric_rates(group["counts"])
+        project_groups.append(group)
+    grand_totals = {
+        "project_count": len(project_groups),
+        "task_count": len(entry.works),
+        "hours_min": grand_hours_min,
+        "counts": grand_counts,
+        "rates": metric_rates(grand_counts),
+    }
     return render(
         ctx,
         "entry_detail.html",
         {
             "entry": entry,
+            "project_groups": project_groups,
+            "grand_totals": grand_totals,
             "tab": tab,
             "summary": summary,
             "followups": followups,

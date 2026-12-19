@@ -208,7 +208,7 @@ def test_dashboard_includes_progress_trend_and_automation_velocity(env: Env) -> 
 
     page = env.client.get("/")
     assert page.status_code == 200
-    assert "Project progress trend (%)" in page.text
+    assert "Portfolio average progress trend (%)" in page.text
     assert "Automation execution velocity" in page.text
 
 

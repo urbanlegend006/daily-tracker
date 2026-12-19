@@ -278,22 +278,24 @@ def validate_entry(
                 f"Activity type {activity_type.label} is no longer available.",
                 f"{prefix}.activity_type_id",
             )
-        assigned = session.scalar(
-            select(ProjectAssignment.id).where(
-                ProjectAssignment.project_id == project.id,
-                ProjectAssignment.user_id == actor.id,
-                ProjectAssignment.is_active.is_(True),
-                ProjectAssignment.start_date <= payload.work_date,
-                (ProjectAssignment.end_date.is_(None))
-                | (ProjectAssignment.end_date >= payload.work_date),
+        if settings.require_assignment_confirmation:
+            assigned = session.scalar(
+                select(ProjectAssignment.id).where(
+                    ProjectAssignment.project_id == project.id,
+                    ProjectAssignment.user_id == actor.id,
+                    ProjectAssignment.is_active.is_(True),
+                    ProjectAssignment.start_date <= payload.work_date,
+                    (ProjectAssignment.end_date.is_(None))
+                    | (ProjectAssignment.end_date >= payload.work_date),
+                )
             )
-        )
-        if assigned is None:
-            check.warn(
-                "not_assigned",
-                f"You are not assigned to {project.code} on this date; a reviewer must confirm it.",
-                f"{prefix}.project_id",
-            )
+            if assigned is None:
+                check.warn(
+                    "not_assigned",
+                    f"You are not assigned to {project.code} on this date; "
+                    "a reviewer must confirm it.",
+                    f"{prefix}.project_id",
+                )
         if submit and work.hours == 0 and work.status not in {"blocked", "on_hold", "cancelled"}:
             check.error(
                 "work_hours_required",

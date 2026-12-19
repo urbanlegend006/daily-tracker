@@ -57,6 +57,7 @@ class DailyEntry(TimestampMixin, VersionMixin, Base):
     )
 
     id: Mapped[int] = mapped_column(primary_key=True)
+    entry_code: Mapped[str] = mapped_column(String(24), unique=True, nullable=False, index=True)
     user_id: Mapped[int] = mapped_column(
         ForeignKey("users.id", ondelete="RESTRICT"), nullable=False, index=True
     )
@@ -118,6 +119,7 @@ class ProjectWorkEntry(TimestampMixin, VersionMixin, Base):
     )
 
     id: Mapped[int] = mapped_column(primary_key=True)
+    work_code: Mapped[str] = mapped_column(String(24), unique=True, nullable=False, index=True)
     daily_entry_id: Mapped[int] = mapped_column(
         ForeignKey("daily_entries.id", ondelete="CASCADE"), nullable=False, index=True
     )

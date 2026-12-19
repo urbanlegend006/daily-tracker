@@ -165,7 +165,8 @@ def test_api_identity_projects_children_and_scope(env: Env) -> None:
     assert deliverable_update.status_code == 200
 
     env.login("engineer2")
-    assert env.client.get(f"/api/v1/projects/{unassigned_project_id}").status_code == 403
+    # Active projects are readable by all users by default.
+    assert env.client.get(f"/api/v1/projects/{unassigned_project_id}").status_code == 200
 
 
 def test_api_entries_followups_and_raid(env: Env) -> None:

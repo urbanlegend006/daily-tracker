@@ -90,10 +90,12 @@ def test_followup_route_target_permission_branches(env: Env) -> None:
         _followup_form(env, work_entry_id=work_id),
         _followup_form(env, daily_entry_id=entry_id, project_id=project_id),
     ):
-        assert env.post("/followups", payload).status_code == 403
+        # All roles can raise follow-ups for any active project without assignment.
+        assert env.post("/followups", payload).status_code == 303
     env.login("engineer2")
     isolated = _isolated_project(env, "LASTISO")
-    assert env.post("/followups", _followup_form(env, project_id=isolated)).status_code == 403
+    # All users can raise follow-ups for any active project without assignment.
+    assert env.post("/followups", _followup_form(env, project_id=isolated)).status_code == 303
 
 
 def test_followup_duplicate_submission_and_comments(env: Env) -> None:
@@ -235,4 +237,5 @@ def test_raid_pagination_and_out_of_scope_create(env: Env) -> None:
             "status": "open",
         },
     )
-    assert response.status_code == 403
+    # All users can raise RAID items on any active project without assignment.
+    assert response.status_code == 303

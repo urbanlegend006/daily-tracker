@@ -51,7 +51,7 @@ class MetricInput(BaseModel):
 
     id: int | None = None
     testing_category_id: int = Field(gt=0)
-    execution_type: Literal["manual", "automated", "mixed"] = "manual"
+    execution_type: Literal["manual", "automated"] = "manual"
     test_suite: str | None = Field(default=None, max_length=120)
     module: str | None = Field(default=None, max_length=120)
     feature: str | None = Field(default=None, max_length=120)

@@ -75,20 +75,29 @@
   {% endfor %}
 </div>
 <h2 class="h5 mt-4 mb-3">Charts</h2>
-<div class="row g-3" id="project-charts">
-  <div class="col-12 col-xl-6"><section class="card h-100"><div class="card-body">{{ chart('c-progress', r.charts.progress, r.summaries.progress) }}</div></section></div>
-  <div class="col-12 col-xl-6"><section class="card h-100"><div class="card-body">{{ chart('c-effort', r.charts.effort, r.summaries.effort) }}</div></section></div>
-  <div class="col-12 col-xl-6"><section class="card h-100"><div class="card-body">{{ chart('c-allocation', r.charts.allocation, r.summaries.allocation) }}</div></section></div>
-  <div class="col-12 col-xl-6"><section class="card h-100"><div class="card-body">{{ chart('c-automation-savings', r.charts.automation_savings, r.summaries.automation_savings) }}</div></section></div>
-  <div class="col-12 col-xl-6"><section class="card h-100"><div class="card-body">{{ chart('c-test-dev-exec', r.charts.test_dev_exec, r.summaries.test_dev_exec) }}</div></section></div>
-  <div class="col-12 col-xl-6"><section class="card h-100"><div class="card-body">{{ chart('c-execution-velocity', r.charts.execution_velocity, r.summaries.execution_velocity) }}</div></section></div>
-  <div class="col-12 col-xl-6"><section class="card h-100"><div class="card-body">{{ chart('c-defect-density', r.charts.defect_density, r.summaries.defect_density) }}</div></section></div>
-  <div class="col-12 col-xl-6"><section class="card h-100"><div class="card-body">{{ chart('c-execution', r.charts.execution, r.summaries.execution) }}</div></section></div>
-  <div class="col-12 col-xl-6"><section class="card h-100"><div class="card-body">{{ chart('c-pass', r.charts.pass_trend, r.summaries.pass_trend) }}</div></section></div>
-  <div class="col-12 col-xl-6"><section class="card h-100"><div class="card-body">{{ chart('c-defects', r.charts.defects, r.summaries.defects) }}</div></section></div>
-  <div class="col-12 col-xl-6"><section class="card h-100"><div class="card-body">{{ chart('c-health', r.charts.health, r.summaries.health) }}</div></section></div>
-  <div class="col-12 col-xl-6"><section class="card h-100"><div class="card-body">{{ chart('c-risks', r.charts.risks, r.summaries.risks) }}</div></section></div>
-  <div class="col-12 col-xl-6"><section class="card h-100"><div class="card-body">{{ chart('c-actions', r.charts.actions, r.summaries.actions) }}</div></section></div>
+<div id="project-charts">
+  <h3 class="h6 text-uppercase text-secondary small fw-semibold mb-2">Effort &amp; Delivery</h3>
+  <div class="row g-3 mb-4">
+    <div class="col-12"><section class="card h-100"><div class="card-body">{{ chart('c-effort', r.charts.effort, r.summaries.effort) }}</div></section></div>
+    <div class="col-12 col-xl-6"><section class="card h-100"><div class="card-body">{{ chart('c-progress', r.charts.progress, r.summaries.progress) }}</div></section></div>
+    <div class="col-12 col-xl-6"><section class="card h-100"><div class="card-body">{{ chart('c-allocation', r.charts.allocation, r.summaries.allocation) }}</div></section></div>
+  </div>
+  <h3 class="h6 text-uppercase text-secondary small fw-semibold mb-2">Test Pipeline &amp; Quality</h3>
+  <div class="row g-3 mb-4">
+    <div class="col-12 col-xl-6"><section class="card h-100"><div class="card-body">{{ chart('c-test-dev-exec', r.charts.test_dev_exec, r.summaries.test_dev_exec) }}</div></section></div>
+    <div class="col-12 col-xl-6"><section class="card h-100"><div class="card-body">{{ chart('c-execution-velocity', r.charts.execution_velocity, r.summaries.execution_velocity) }}</div></section></div>
+    <div class="col-12 col-xl-6"><section class="card h-100"><div class="card-body">{{ chart('c-execution', r.charts.execution, r.summaries.execution) }}</div></section></div>
+    <div class="col-12 col-xl-6"><section class="card h-100"><div class="card-body">{{ chart('c-pass', r.charts.pass_trend, r.summaries.pass_trend) }}</div></section></div>
+    <div class="col-12 col-xl-6"><section class="card h-100"><div class="card-body">{{ chart('c-defects', r.charts.defects, r.summaries.defects) }}</div></section></div>
+    <div class="col-12 col-xl-6"><section class="card h-100"><div class="card-body">{{ chart('c-defect-density', r.charts.defect_density, r.summaries.defect_density) }}</div></section></div>
+  </div>
+  <h3 class="h6 text-uppercase text-secondary small fw-semibold mb-2">Automation ROI &amp; Governance</h3>
+  <div class="row g-3">
+    <div class="col-12 col-xl-6"><section class="card h-100"><div class="card-body">{{ chart('c-automation-savings', r.charts.automation_savings, r.summaries.automation_savings) }}</div></section></div>
+    <div class="col-12 col-xl-6"><section class="card h-100"><div class="card-body">{{ chart('c-health', r.charts.health, r.summaries.health) }}</div></section></div>
+    <div class="col-12 col-xl-6"><section class="card h-100"><div class="card-body">{{ chart('c-risks', r.charts.risks, r.summaries.risks) }}</div></section></div>
+    <div class="col-12 col-xl-6"><section class="card h-100"><div class="card-body">{{ chart('c-actions', r.charts.actions, r.summaries.actions) }}</div></section></div>
+  </div>
 </div>
 
 <h2 class="h5 mt-4 mb-3">Details</h2>
@@ -145,8 +154,8 @@
   </div>
   <div class="col-12">
     {% call collapsible_card('project-recent-activity', 'Recent daily activity', r.recent|length, 'Latest project work entries.', flush=true) %}
-      <table class="table table-sm mb-0"><thead><tr><th scope="col">Date</th><th scope="col">Engineer</th><th scope="col">Activity</th><th scope="col" class="num">Hours</th></tr></thead>
-        <tbody>{% for work, entry, name in r.recent %}<tr data-recent-work="{{ work.id }}"><td><a href="/entries/{{ entry.id }}">{{ entry.work_date|date }}</a></td><td>{{ name }}</td><td>{{ work.title }}</td><td class="num">{{ work.hours_min|hours }}</td></tr>{% else %}<tr><td colspan="4" class="text-secondary">No recent activity.</td></tr>{% endfor %}</tbody></table>
+      <table class="table table-sm mb-0"><thead><tr><th scope="col">Entry / Task ID</th><th scope="col">Date</th><th scope="col">Engineer</th><th scope="col">Activity</th><th scope="col" class="num">Hours</th></tr></thead>
+        <tbody>{% for work, entry, name in r.recent %}<tr data-recent-work="{{ work.id }}"><td class="text-nowrap"><a class="font-monospace small text-decoration-none fw-semibold" href="/entries/{{ entry.id }}">{{ entry.entry_code }}</a><div class="font-monospace small text-secondary">{{ work.work_code }}</div></td><td><a href="/entries/{{ entry.id }}">{{ entry.work_date|date }}</a></td><td>{{ name }}</td><td>{{ work.title }}</td><td class="num">{{ work.hours_min|hours }}</td></tr>{% else %}<tr><td colspan="5" class="text-secondary">No recent activity.</td></tr>{% endfor %}</tbody></table>
     {% endcall %}
   </div>
 </div>

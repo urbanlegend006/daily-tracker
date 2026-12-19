@@ -54,13 +54,13 @@
 <h2 class="h5 mt-4 mb-3">Details</h2>
 <div class="row g-3 align-items-start" id="team-details">
   <div class="col-12 col-xl-6">
-    {% call collapsible_card('team-submission', 'Team submission status (' ~ (t.filters.end|date) ~ ')', t.submission_rows|length, 'Latest reportable entry and missing-day count for each team member.', flush=true) %}
+    {% call collapsible_card('team-submission', 'Team daily entries (' ~ (t.filters.end|date) ~ ')', t.submission_rows|length, 'Entry status for each team member on ' ~ (t.filters.end|date) ~ ', plus missed workdays in ' ~ (t.filters.start|date) ~ ' – ' ~ (t.filters.end|date) ~ '.', flush=true) %}
       <p class="responsive-scroll-hint d-md-none small text-secondary mb-0 px-3 pt-2" data-responsive-scroll-hint><i class="bi bi-arrow-left-right" aria-hidden="true"></i> Swipe horizontally to see all columns</p>
-      <div class="table-responsive responsive-table-scroll responsive-table-team-submission" role="region" aria-label="Team submission status table" tabindex="0"><table class="table table-sm table-hover mb-0">
-        <thead><tr><th scope="col">Engineer</th><th scope="col">Status</th><th scope="col" class="num">Recorded (h)</th><th scope="col" class="num">Missing days</th></tr></thead>
+      <div class="table-responsive responsive-table-scroll responsive-table-team-submission" role="region" aria-label="Team daily entries table" tabindex="0"><table class="table table-sm table-hover mb-0">
+        <thead><tr><th scope="col">Engineer</th><th scope="col">Status on {{ t.filters.end.strftime('%d %b') }}</th><th scope="col" class="num">Hours logged</th><th scope="col" class="num">Missed workdays</th></tr></thead>
         <tbody>{% for row in t.submission_rows %}<tr>
           <td>{{ row.user.display_name }}</td>
-          <td>{% if row.entry %}<a href="/entries/{{ row.entry.id }}">{{ badge('entry_status', row.entry.status) }}</a>{% elif row.non_working %}<span class="status-badge tone-slate"><i class="bi bi-calendar2" aria-hidden="true"></i> Non-working</span>{% else %}<span class="status-badge tone-red"><i class="bi bi-x-octagon" aria-hidden="true"></i> Missing</span>{% endif %}</td>
+          <td>{% if row.entry %}<a href="/entries/{{ row.entry.id }}">{{ badge('entry_status', row.entry.status) }}</a>{% elif row.non_working %}<span class="status-badge tone-gray" title="No daily entry is expected on a {{ (row.non_working_reason or 'non-working day')|lower }}"><i class="bi bi-calendar2" aria-hidden="true"></i> {{ row.non_working_reason or 'Non-working day' }} (no entry due)</span>{% elif row.on_leave %}<span class="status-badge tone-blue" title="Planned leave recorded for this date"><i class="bi bi-calendar-check" aria-hidden="true"></i> On leave</span>{% else %}<span class="status-badge tone-red"><i class="bi bi-x-octagon" aria-hidden="true"></i> Not submitted</span>{% endif %}</td>
           <td class="num">{{ row.entry.calc_total_recorded_min|hours if row.entry else '—' }}</td>
           <td class="num">{{ row.missing }}</td></tr>
         {% else %}<tr><td colspan="4">{{ empty('No team members in scope.') }}</td></tr>{% endfor %}</tbody>
@@ -90,36 +90,63 @@
   </div>
   <div class="col-12 col-xl-6">
     {% set pending_count = t.pending_followups|length + t.awaiting_review|length %}
-    {% call collapsible_card('team-pending', 'Pending reviews', pending_count, 'Follow-ups and entries waiting for review.', flush=true) %}
-      {% if t.awaiting_review and access.can('entry.review') %}
-      <form method="post" action="/dashboard/team/bulk-review">
-        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-        <div class="card-body py-2 border-bottom d-flex justify-content-between align-items-center gap-2">
-          <span class="small text-secondary">{{ t.awaiting_review|length }} submitted entr{{ 'y' if t.awaiting_review|length == 1 else 'ies' }}</span>
-          <button class="btn btn-sm btn-primary" type="submit">Mark selected reviewed</button>
+    {% call collapsible_card('team-pending', 'Pending reviews', pending_count, 'Daily entries and failed-test follow-ups waiting for review.', flush=true) %}
+      <ul class="nav nav-tabs px-3 pt-2 bg-body-tertiary border-bottom" id="pending-reviews-tabs" role="tablist">
+        <li class="nav-item" role="presentation">
+          <button class="nav-link active py-1 px-2 small" id="pending-entries-tab" data-bs-toggle="tab" data-bs-target="#pending-entries-pane" type="button" role="tab" aria-controls="pending-entries-pane" aria-selected="true">Daily entries <span class="badge text-bg-light border ms-1">{{ t.awaiting_review|length }}</span></button>
+        </li>
+        <li class="nav-item" role="presentation">
+          <button class="nav-link py-1 px-2 small" id="pending-followups-tab" data-bs-toggle="tab" data-bs-target="#pending-followups-pane" type="button" role="tab" aria-controls="pending-followups-pane" aria-selected="false">Follow-ups <span class="badge text-bg-light border ms-1">{{ t.pending_followups|length }}</span></button>
+        </li>
+      </ul>
+      <div class="tab-content" id="pending-reviews-tab-content">
+        <div class="tab-pane fade show active" id="pending-entries-pane" role="tabpanel" aria-labelledby="pending-entries-tab" tabindex="0">
+          {% if t.awaiting_review and access.can('entry.review') %}
+          <form method="post" action="/dashboard/team/bulk-review" data-select-all-scope>
+            <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+            <div class="card-body py-2 border-bottom d-flex flex-wrap justify-content-between align-items-center gap-2">
+              <div class="form-check mb-0 d-flex align-items-center gap-2">
+                <input class="form-check-input mt-0" type="checkbox" id="bulk-review-select-all" data-select-all="entry_ids">
+                <label class="form-check-label small fw-semibold" for="bulk-review-select-all">Select all <span class="text-secondary fw-normal" data-select-all-count>({{ t.awaiting_review|length }} submitted entr{{ 'y' if t.awaiting_review|length == 1 else 'ies' }})</span></label>
+              </div>
+              <button class="btn btn-sm btn-primary" type="submit">Mark selected reviewed</button>
+            </div>
+            <ul class="list-group list-group-flush">
+              {% for entry in t.awaiting_review %}{% set age = (today - entry.work_date).days %}<li class="list-group-item d-flex flex-wrap justify-content-between align-items-center gap-2">
+                <span class="d-flex align-items-center gap-2 min-w-0">
+                  <input class="form-check-input mt-0" type="checkbox" name="entry_ids" value="{{ entry.id }}" id="bulk-review-{{ entry.id }}" aria-label="Select {{ entry.entry_code }} {{ t.names.get(entry.user_id, 'Team member') }} {{ entry.work_date|date }}">
+                  <a class="d-inline-flex align-items-center gap-2 text-decoration-none" href="/entries/{{ entry.id }}">
+                    <span class="badge text-bg-light border font-monospace text-body">{{ entry.entry_code }}</span>
+                    <span class="text-decoration-underline">{{ t.names.get(entry.user_id, 'Team member') }} · {{ entry.work_date|date }}</span>
+                  </a>
+                </span>
+                <span class="small text-nowrap"><span class="text-secondary me-1">{{ age }} d old</span>{% if age <= 2 %}<span class="status-badge tone-green">On time</span>{% elif age <= 4 %}<span class="status-badge tone-amber">Due soon</span>{% else %}<span class="status-badge tone-red">Overdue</span>{% endif %}</span>
+              </li>{% endfor %}
+            </ul>
+          </form>
+          {% elif t.awaiting_review %}
+          <ul class="list-group list-group-flush">
+            {% for entry in t.awaiting_review %}{% set age = (today - entry.work_date).days %}<li class="list-group-item d-flex flex-wrap justify-content-between align-items-center gap-2"><a class="d-inline-flex align-items-center gap-2 text-decoration-none" href="/entries/{{ entry.id }}"><span class="badge text-bg-light border font-monospace text-body">{{ entry.entry_code }}</span><span class="text-decoration-underline">{{ t.names.get(entry.user_id, 'Team member') }} · {{ entry.work_date|date }}</span></a><span class="small text-nowrap"><span class="text-secondary me-1">{{ age }} d old</span>{% if age <= 2 %}<span class="status-badge tone-green">On time</span>{% elif age <= 4 %}<span class="status-badge tone-amber">Due soon</span>{% else %}<span class="status-badge tone-red">Overdue</span>{% endif %}</span></li>{% endfor %}
+          </ul>
+          {% else %}
+          <div class="card-body text-secondary small">No daily entries awaiting review.</div>
+          {% endif %}
         </div>
-        <ul class="list-group list-group-flush">
-          {% for entry in t.awaiting_review %}{% set age = (today - entry.work_date).days %}<li class="list-group-item d-flex flex-wrap justify-content-between align-items-center gap-2">
-            <span class="d-flex align-items-center gap-2">
-              <input class="form-check-input mt-0" type="checkbox" name="entry_ids" value="{{ entry.id }}" id="bulk-review-{{ entry.id }}" aria-label="Select {{ t.names.get(entry.user_id, 'Team member') }} {{ entry.work_date|date }}">
-              <a href="/entries/{{ entry.id }}">Entry awaiting review: {{ t.names.get(entry.user_id, 'Team member') }} - {{ entry.work_date|date }}</a>
-            </span>
-            <span class="small text-nowrap"><span class="text-secondary me-1">{{ age }} d old</span>{% if age <= 2 %}<span class="status-badge tone-green">On time</span>{% elif age <= 4 %}<span class="status-badge tone-amber">Due soon</span>{% else %}<span class="status-badge tone-red">Overdue</span>{% endif %}</span>
-          </li>{% endfor %}
-        </ul>
-      </form>
-      {% if t.pending_followups %}
-      <ul class="list-group list-group-flush border-top">
-        {% for item in t.pending_followups %}<li class="list-group-item"><a href="/followups/{{ item.id }}">Follow-up: {{ item.failure_summary|truncate(70) }}</a></li>{% endfor %}
-      </ul>
-      {% endif %}
-      {% else %}
-      <ul class="list-group list-group-flush">
-        {% for item in t.pending_followups %}<li class="list-group-item"><a href="/followups/{{ item.id }}">Follow-up: {{ item.failure_summary|truncate(70) }}</a></li>{% endfor %}
-        {% for entry in t.awaiting_review %}{% set age = (today - entry.work_date).days %}<li class="list-group-item d-flex flex-wrap justify-content-between align-items-center gap-2"><a href="/entries/{{ entry.id }}">Entry awaiting review: {{ t.names.get(entry.user_id, 'Team member') }} - {{ entry.work_date|date }}</a><span class="small text-nowrap"><span class="text-secondary me-1">{{ age }} d old</span>{% if age <= 2 %}<span class="status-badge tone-green">On time</span>{% elif age <= 4 %}<span class="status-badge tone-amber">Due soon</span>{% else %}<span class="status-badge tone-red">Overdue</span>{% endif %}</span></li>{% endfor %}
-        {% if not t.pending_followups and not t.awaiting_review %}<li class="list-group-item text-secondary">Nothing awaiting review.</li>{% endif %}
-      </ul>
-      {% endif %}
+        <div class="tab-pane fade" id="pending-followups-pane" role="tabpanel" aria-labelledby="pending-followups-tab" tabindex="0">
+          {% if t.pending_followups %}
+          <ul class="list-group list-group-flush">
+            {% for item in t.pending_followups %}
+            <li class="list-group-item d-flex flex-wrap justify-content-between align-items-center gap-2">
+              <a href="/followups/{{ item.id }}">{{ item.failure_summary|truncate(80) }}</a>
+              <span class="small text-secondary text-nowrap">Due {{ item.due_at|datetime }}</span>
+            </li>
+            {% endfor %}
+          </ul>
+          {% else %}
+          <div class="card-body text-secondary small">No follow-ups awaiting review.</div>
+          {% endif %}
+        </div>
+      </div>
     {% endcall %}
   </div>
   <div class="col-12 col-xl-6">

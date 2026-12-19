@@ -36,10 +36,11 @@ if ($Reset) {
     if ($LASTEXITCODE -ne 0) { throw "Database initialization failed." }
 }
 
-Write-Host "Seeding 5 demo users, 12 projects, and 2 months of activity..."
+Write-Host "Seeding 5 demo users, 12 projects, and 2 months of activity (manual/automated metrics, entry codes DE-/WT-)..."
 & $Python -m app.cli seed-demo
 if ($LASTEXITCODE -ne 0) { throw "Demo seeding failed." }
 
 Write-Host ""
-Write-Host "Demo seed complete. Start the app with: .\scripts\run.ps1 (or scripts\run.bat)"
+Write-Host "Demo seed complete (all users can access active projects; execution types are manual/automated only)."
+Write-Host "Start the app with: .\scripts\run.ps1 (or scripts\run.bat)"
 Write-Host "To restore a clean slate later, run: .\scripts\seed.ps1 -CleanOnly"

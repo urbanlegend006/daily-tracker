@@ -153,7 +153,7 @@ Requires: override value, reason
 (≥ 10 chars), review date (≤ 90 days ahead ⚙). Calculated value is always stored alongside. Expired overrides
 (review date passed) are flagged "Override review due" and stop applying at the next snapshot. Audited.
 
-## 6. Project health rules (spec §19, rule `health-v1`)
+## 6. Project health rules (spec §19, rule `health-v2`)
 
 Precedence: project `on_hold` → **On hold**; `pending`/no planned end or no
 snapshot → **Not assessed**. Otherwise evaluate every rule; result = worst level triggered (Red > Amber > Green).
@@ -166,12 +166,14 @@ All triggered rules are stored with observed value and threshold.
 | H-R3 | Red | overdue milestone with priority `critical` | — |
 | H-R4 | Red | overdue action item with priority `critical` | — |
 | H-R5 | Red | forecast completion > planned end + N days, or today > planned end and approved < 100 % | 14 |
+| H-R6 | Red | actual effort exceeds estimated effort to date by > red overrun threshold | 15 % |
 | H-A1 | Amber | behind plan > amber threshold and ≤ red threshold | 5 |
 | H-A2 | Amber | active risk with severity `high` or `critical` | — |
 | H-A3 | Amber | overdue milestone with priority `high` | — |
 | H-A4 | Amber | overdue action item with priority `high` | — |
 | H-A5 | Amber | test failure rate over last N days > threshold, with ≥ min executed | 20 %, 14 d, 20 tests |
-| H-A6 | Amber | abs(effort variance %) > threshold | 20 % |
+| H-A6 | Amber | actual effort exceeds estimated effort to date by > amber threshold and ≤ red threshold | 10 % |
+| H-E0 | Info | effort health not evaluated because no effort estimate was given for this project (`planned_effort_min = 0`) | — |
 | H-A7 | Amber | forecast completion > planned end (≤ N days) | — |
 | H-A8 | Amber | active blocker with severity `high` | — |
 | H-G | Green | no rule triggered | — |

@@ -48,7 +48,7 @@ def test_project_dashboard_kpis_and_rename(env: Env) -> None:
                 TestMetricEntry(
                     work_entry_id=work.id,
                     testing_category_id=cat.id,
-                    execution_type="mixed",
+                    execution_type="manual",
                     executed=6,
                     passed=5,
                     failed=1,

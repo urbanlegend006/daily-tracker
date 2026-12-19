@@ -1774,8 +1774,12 @@ a.card:hover {
 .chart {
   width: 100%;
   min-width: 0;
-  height: 290px;
+  height: 320px;
   overflow: hidden;
+}
+
+.chart.chart-effort-combo {
+  height: 410px;
 }
 
 .app-main .row>*,
@@ -2396,6 +2400,33 @@ details[open] > summary .entry-disclosure-chevron {
   opacity: 1 !important;
 }
 /* Dashboard disclosure sections */
+.project-work-summary {
+  cursor: pointer;
+  list-style: none;
+  background: var(--dt-bg-card);
+  border-radius: var(--dt-radius-md);
+}
+.project-work-summary::-webkit-details-marker {
+  display: none;
+}
+.project-work-summary:hover {
+  background: var(--dt-bg-subtle, rgba(0, 0, 0, 0.03));
+}
+.project-group-chevron {
+  transition: transform 0.16s ease;
+}
+.project-work-group[open] > .project-work-summary .project-group-chevron {
+  transform: rotate(90deg);
+}
+.chart-header .chart-title {
+  color: var(--dt-text-primary);
+  font-weight: 600;
+}
+.table-subtotal > td,
+.table-subtotal > th {
+  background-color: var(--dt-bg-subtle, rgba(0, 0, 0, 0.04)) !important;
+  color: var(--dt-text-primary) !important;
+}
 .dashboard-disclosure > summary {
   cursor: pointer;
   list-style: none;

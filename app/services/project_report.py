@@ -9,6 +9,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.calculations.capacity import ratio_pct
+from app.calculations.progress import effort_rag_status
 from app.calculations.rates import (
     automation_savings_hours,
     defect_density_per_100,
@@ -50,6 +51,159 @@ def _hours(minutes: int | None) -> float:
 
 def _bp(value: int | None) -> float | None:
     return None if value is None else float(Decimal(value) / 100)
+
+
+def project_effort_combo_chart(
+    session: Session,
+    project: Project,
+    start: date | None = None,
+    end: date | None = None,
+    phase_id: int | None = None,
+) -> dict[str, Any]:
+    """Build Estimated vs. Actual cumulative effort line + daily user-effort bars."""
+    today = local_today()
+    range_start = start or project.start_date
+    range_end = end or today
+    cfg = app_settings.load(session)
+    amber_pct = Decimal(str(cfg.health_effort_amber_overrun_pct))
+    red_pct = Decimal(str(cfg.health_effort_red_overrun_pct))
+    rep_statuses = app_settings.reportable_statuses(session)
+
+    conditions = [
+        ProjectWorkEntry.project_id == project.id,
+        DailyEntry.status.in_(rep_statuses),
+        DailyEntry.archived_at.is_(None),
+        DailyEntry.work_date <= range_end,
+    ]
+    if phase_id:
+        conditions.append(ProjectWorkEntry.phase_id == phase_id)
+
+    rows = session.execute(
+        select(DailyEntry.work_date, User.display_name, func.sum(ProjectWorkEntry.hours_min))
+        .select_from(ProjectWorkEntry)
+        .join(DailyEntry, DailyEntry.id == ProjectWorkEntry.daily_entry_id)
+        .join(User, User.id == DailyEntry.user_id)
+        .where(*conditions)
+        .group_by(DailyEntry.work_date, User.display_name)
+        .order_by(DailyEntry.work_date, User.display_name)
+    ).all()
+
+    by_day_total: dict[date, int] = defaultdict(int)
+    by_day_users: dict[date, list[dict[str, Any]]] = defaultdict(list)
+    prior_minutes = 0
+    for work_date, display_name, minutes in rows:
+        mins = int(minutes or 0)
+        if work_date < range_start:
+            prior_minutes += mins
+        else:
+            by_day_total[work_date] += mins
+            by_day_users[work_date].append({"user": display_name, "hours": _hours(mins)})
+
+    # Build a smooth date axis covering activity days plus evenly spaced timeline points.
+    axis_start = (
+        max(range_start, project.start_date) if range_start < project.start_date else range_start
+    )
+    span_days = (range_end - axis_start).days
+    dates_set: set[date] = set(by_day_total)
+    if span_days >= 0:
+        step = 1 if span_days <= 90 else 7
+        current = axis_start
+        while current <= range_end:
+            dates_set.add(current)
+            current += timedelta(days=step)
+        dates_set.add(range_end)
+    dates = sorted(dates_set)
+
+    total_days = max(1, (project.planned_end_date - project.start_date).days)
+    planned_total_min = int(project.planned_effort_min or 0)
+    has_estimate = planned_total_min > 0
+    estimate_note = (
+        None
+        if has_estimate
+        else "Effort health not evaluated because no effort estimate was given for this project."
+    )
+
+    running_actual_min = prior_minutes
+    daily_hours: list[float] = []
+    daily_breakdown: list[list[dict[str, Any]]] = []
+    estimated_cumulative: list[float | None] = []
+    actual_cumulative: list[float] = []
+    amber_threshold_line: list[float | None] = []
+    red_threshold_line: list[float | None] = []
+    rag_points: list[str] = []
+
+    for day in dates:
+        day_min = by_day_total.get(day, 0)
+        running_actual_min += day_min
+        daily_hours.append(_hours(day_min))
+        daily_breakdown.append(by_day_users.get(day, []))
+        actual_cumulative.append(_hours(running_actual_min))
+        if has_estimate:
+            elapsed = max(0, (day - project.start_date).days)
+            fraction = min(Decimal(1), Decimal(elapsed) / Decimal(total_days))
+            est_min = float(Decimal(planned_total_min) * fraction)
+            est_h = round(est_min / 60, 2)
+            estimated_cumulative.append(est_h)
+            amber_threshold_line.append(
+                round(est_h * float(Decimal(1) + amber_pct / Decimal(100)), 2)
+            )
+            red_threshold_line.append(
+                round(est_h * float(Decimal(1) + red_pct / Decimal(100)), 2)
+            )
+            rag_points.append(
+                effort_rag_status(
+                    running_actual_min,
+                    est_min,
+                    amber_overrun_pct=amber_pct,
+                    red_overrun_pct=red_pct,
+                )
+            )
+        else:
+            estimated_cumulative.append(None)
+            amber_threshold_line.append(None)
+            red_threshold_line.append(None)
+            rag_points.append("not_evaluated")
+
+    series: list[dict[str, Any]] = [
+        {"name": "Daily effort (all users)", "data": daily_hours},
+        {"name": "Cumulative actual effort", "data": actual_cumulative},
+    ]
+    if has_estimate:
+        series.append({"name": "Estimated effort", "data": estimated_cumulative})
+
+    help_text = (
+        "Bars show daily project hours logged by all engineers (right axis). Lines show "
+        "cumulative actual effort vs. prorated estimated effort to date (left axis). "
+        f"Color rules: Green ≤ +{amber_pct:g}%, Amber > +{amber_pct:g}% to +{red_pct:g}%, "
+        f"Red > +{red_pct:g}%."
+    )
+    if not has_estimate:
+        help_text += (
+            " No effort estimate is set on this project, so effort health is not evaluated."
+        )
+
+    return {
+        "type": "effort_combo",
+        "title": "Estimated vs. actual effort & daily burn",
+        "help": help_text,
+        "notice": estimate_note,
+        "x_label": "Date",
+        "y_label": "Cumulative hours",
+        "y_right_label": "Daily hours",
+        "has_estimate": has_estimate,
+        "amber_threshold_pct": float(amber_pct),
+        "red_threshold_pct": float(red_pct),
+        "total_estimate_hours": _hours(planned_total_min),
+        "categories": [day.isoformat() for day in dates],
+        "daily_hours": daily_hours,
+        "daily_breakdown": daily_breakdown,
+        "estimated_cumulative": estimated_cumulative,
+        "actual_cumulative": actual_cumulative,
+        "amber_line": amber_threshold_line,
+        "red_line": red_threshold_line,
+        "rag": rag_points,
+        "series": series,
+    }
 
 
 def project_report(
@@ -140,8 +294,8 @@ def project_report(
         .order_by(DailyEntry.work_date)
     ).all()
     # [designed, reviewed, automated, executed, passed, failed,
-    #  defects_raised, defects_closed, auto_exec, manual_exec, mixed_exec, scripts_exec]
-    weekly_tests: dict[date, list[int]] = defaultdict(lambda: [0] * 12)
+    #  defects_raised, defects_closed, auto_exec, manual_exec, scripts_exec]
+    weekly_tests: dict[date, list[int]] = defaultdict(lambda: [0] * 11)
     for day, exec_type, *values in trend_rows:
         bucket = weekly_tests[_week(day)]
         for index, value in enumerate(values[:-1]):
@@ -150,11 +304,9 @@ def project_report(
         scripts_count = int(values[8] or 0)
         if exec_type == "automated":
             bucket[8] += executed_count
-        elif exec_type == "manual":
-            bucket[9] += executed_count
         else:
-            bucket[10] += executed_count
-        bucket[11] += scripts_count
+            bucket[9] += executed_count
+        bucket[10] += scripts_count
     weeks = sorted(set(weekly_effort) | set(weekly_tests))
     cfg = app_settings.load(session)
     manual_min = int(cfg.manual_minutes_per_test_case)
@@ -231,10 +383,15 @@ def project_report(
     action_counts = _count(actions, "status")
     week_labels = [week.isoformat() for week in weeks]
 
+    effort_combo = project_effort_combo_chart(session, project, start, end, phase_id)
     charts = {
         "progress": {
             "type": "line",
             "title": "Planned versus actual progress",
+            "help": (
+                "Baseline planned progress % (dashed) vs. approved actual progress % (solid) "
+                "from project snapshots across the selected date range."
+            ),
             "x_label": "Snapshot date",
             "y_label": "Progress %",
             "y_max": 100,
@@ -244,17 +401,14 @@ def project_report(
                 {"name": "Actual (approved)", "data": [_bp(s.approved_bp) for s in snapshots]},
             ],
         },
-        "effort": {
-            "type": "bar",
-            "title": "Weekly effort",
-            "x_label": "Week starting",
-            "y_label": "Hours",
-            "categories": week_labels,
-            "series": [{"name": "Hours", "data": [_hours(weekly_effort.get(w)) for w in weeks]}],
-        },
+        "effort": effort_combo,
         "execution": {
             "type": "stacked",
-            "title": "Test execution by status",
+            "title": "Execution outcomes by category",
+            "help": (
+                "Counts of Passed, Failed, Blocked, and Skipped tests grouped by testing "
+                "category for reportable entries in the selected period."
+            ),
             "x_label": "Testing category",
             "y_label": "Tests",
             "categories": [c["label"] for c in categories],
@@ -271,6 +425,10 @@ def project_report(
         "pass_trend": {
             "type": "line",
             "title": "Pass and failure trend",
+            "help": (
+                "Weekly pass rate (Passed ÷ Executed × 100) and failure rate (Failed ÷ Executed × "
+                "100) from reportable entries."
+            ),
             "x_label": "Week starting",
             "y_label": "Rate %",
             "y_max": 100,
@@ -289,6 +447,10 @@ def project_report(
         "defects": {
             "type": "line",
             "title": "Defect trend",
+            "help": (
+                "Weekly counts of defects raised and defects closed logged on this project in "
+                "reportable entries."
+            ),
             "x_label": "Week starting",
             "y_label": "Defects",
             "categories": week_labels,
@@ -300,6 +462,11 @@ def project_report(
         "automation_savings": {
             "type": "line",
             "title": "Automation savings trend",
+            "help": (
+                f"Estimated gross manual-equivalent hours saved per week: automated runs × "
+                f"({manual_min} min manual − {auto_min} min automated) ÷ 60. Rates are "
+                "configurable in Admin Settings."
+            ),
             "x_label": "Week starting",
             "y_label": "Hours saved",
             "categories": week_labels,
@@ -309,7 +476,7 @@ def project_report(
                     "data": [
                         float(
                             automation_savings_hours(
-                                weekly_tests[w][8] or weekly_tests[w][11],
+                                weekly_tests[w][8] or weekly_tests[w][10],
                                 manual_minutes_per_case=manual_min,
                                 automated_minutes_per_case=auto_min,
                             )
@@ -321,7 +488,12 @@ def project_report(
         },
         "test_dev_exec": {
             "type": "bar",
-            "title": "Test development and execution trend",
+            "title": "Test authoring & automation pipeline",
+            "help": (
+                "Weekly counts of tests Designed, Reviewed, and Automated. Test execution counts "
+                "are shown separately in Test execution velocity (by Manual vs. Automated) and "
+                "Execution outcomes by category (by status)."
+            ),
             "x_label": "Week starting",
             "y_label": "Tests",
             "categories": week_labels,
@@ -329,26 +501,32 @@ def project_report(
                 {"name": "Designed", "data": [weekly_tests[w][0] for w in weeks]},
                 {"name": "Reviewed", "data": [weekly_tests[w][1] for w in weeks]},
                 {"name": "Automated", "data": [weekly_tests[w][2] for w in weeks]},
-                {"name": "Executed", "data": [weekly_tests[w][3] for w in weeks]},
             ],
         },
         "execution_velocity": {
             "type": "stacked",
             "title": "Test execution velocity",
+            "help": (
+                "Weekly executed tests broken down by Manual vs. Automated execution type across "
+                "reportable entries."
+            ),
             "x_label": "Week starting",
             "y_label": "Executed tests",
             "categories": week_labels,
             "series": [
                 {"name": "Automated", "data": [weekly_tests[w][8] for w in weeks]},
                 {"name": "Manual", "data": [weekly_tests[w][9] for w in weeks]},
-                {"name": "Mixed", "data": [weekly_tests[w][10] for w in weeks]},
             ],
         },
         "defect_density": {
             "type": "bar",
             "title": "Defect density by category (per 100 tests)",
+            "help": (
+                "Defects raised ÷ executed tests × 100 per testing category in the selected "
+                "period. Categories with zero executed tests show 0."
+            ),
             "x_label": "Testing category",
-            "y_label": "Defects / 100 tests",
+            "y_label": "Defects / 100",
             "categories": [c["label"] for c in categories],
             "series": [
                 {
@@ -370,6 +548,10 @@ def project_report(
         "allocation": {
             "type": "bar",
             "title": "Capacity allocation by engineer",
+            "help": (
+                "Total hours logged on this project per engineer over the selected period "
+                "(submitted, reviewed, and locked entries)."
+            ),
             "x_label": "Engineer",
             "y_label": "Hours",
             "categories": [name for name, _ in by_engineer],
@@ -378,8 +560,14 @@ def project_report(
         "health": {
             "type": "line",
             "title": "Project-health history",
+            "help": (
+                "Effective project health over assessment dates (Green = 3, Amber = 2, Red = 1). "
+                "Effort overrun thresholds: Green ≤ +10%, Amber +10% to +15%, Red > +15% vs. "
+                "estimated effort to date (plus schedule, blocker, risk, and failure-rate rules)."
+            ),
+            "notice": effort_combo["notice"],
             "x_label": "Assessment date",
-            "y_label": "Level (3 green, 2 amber, 1 red)",
+            "y_label": "Health level",
             "y_max": 3,
             "categories": [h.as_of_date.isoformat() for h in health_history],
             "series": [
@@ -389,11 +577,17 @@ def project_report(
                 }
             ],
         },
-        "risks": _pie("Risk distribution (active, by severity)", risk_counts, "severity"),
-        "actions": _pie("Action-item status", action_counts, "action_status"),
+        "risks": {
+            **_pie("Risk distribution (active, by severity)", risk_counts, "severity"),
+            "help": "Count of open/active (non-mitigated, non-closed) project risks by severity.",
+        },
+        "actions": {
+            **_pie("Action-item status", action_counts, "action_status"),
+            "help": "Count of all project action items grouped by their current status.",
+        },
     }
     automation_progress = ratio_pct(totals["automated"], project.planned_automation_candidates)
-    total_auto_runs = sum(weekly_tests[w][8] or weekly_tests[w][11] for w in weeks)
+    total_auto_runs = sum(weekly_tests[w][8] or weekly_tests[w][10] for w in weeks)
     auto_savings_h = automation_savings_hours(
         total_auto_runs, manual_minutes_per_case=manual_min, automated_minutes_per_case=auto_min
     )
@@ -523,9 +717,9 @@ def _summaries(
         ),
         "test_dev_exec": (
             f"{totals['designed']} designed, {totals['reviewed']} reviewed, "
-            f"{totals['automated']} automated, {totals['executed']} executed."
-            if any(totals[k] for k in ("designed", "reviewed", "automated", "executed"))
-            else "No test authoring or execution recorded in this period."
+            f"{totals['automated']} automated."
+            if any(totals[k] for k in ("designed", "reviewed", "automated"))
+            else "No test authoring or automation recorded in this period."
         ),
         "execution_velocity": (
             f"{totals['executed']} executed across {len(weekly_effort) or 1} active week(s)."

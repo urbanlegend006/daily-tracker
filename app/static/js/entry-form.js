@@ -119,14 +119,92 @@
 
   const CORE_COUNTS = ["planned", "executed", "passed", "failed", "blocked"];
 
+  const executionToggle = (value) => {
+    const current = value === "automated" ? "automated" : "manual";
+    const groupName = `exec-type-${++uid}`;
+    const hiddenInput = el("input", {
+      type: "hidden",
+      id: `w${uid}-execution_type`,
+      "data-field": "execution_type",
+      value: current,
+    });
+    const btnGroup = el("div", {
+      className: "btn-group w-100 execution-type-toggle",
+      role: "group",
+      "aria-label": "Execution type",
+    });
+    const choices = (options.executionTypes || [["manual", "Manual"], ["automated", "Automated"]])
+      .filter(([code]) => code === "manual" || code === "automated");
+    choices.forEach(([code, text]) => {
+      const radioId = `${groupName}-${code}`;
+      const radio = el("input", {
+        type: "radio",
+        className: "btn-check",
+        name: groupName,
+        id: radioId,
+        value: code,
+        autocomplete: "off",
+      });
+      if (current === code) radio.checked = true;
+      radio.addEventListener("change", () => {
+        if (radio.checked) {
+          hiddenInput.value = code;
+          hiddenInput.dispatchEvent(new Event("change", { bubbles: true }));
+        }
+      });
+      const icon = el("i", {
+        className: `bi ${code === "automated" ? "bi-robot" : "bi-person-check"} me-1`,
+        "aria-hidden": "true",
+      });
+      const lbl = el("label", { className: "btn btn-outline-primary btn-sm", for: radioId }, [
+        icon, document.createTextNode(text),
+      ]);
+      btnGroup.append(radio, lbl);
+    });
+    const wrap = el("div", {}, [
+      hiddenInput,
+      btnGroup,
+      el("div", {
+        className: "form-text",
+        text: "Log manual and automated tests in separate test-metric groups.",
+      }),
+    ]);
+    return wrap;
+  };
+
+  const projectSelectControl = (value) => {
+    const id = `w${++uid}-project_id`;
+    const select = el("select", { className: "form-select", id, "data-field": "project_id" });
+    select.append(el("option", { value: "", text: "Select a project" }));
+    const projects = options.projects || [];
+    const hasAssignedMeta = projects.some((p) => p.assigned === true);
+    const hasOtherMeta = projects.some((p) => p.assigned === false);
+    const addOption = (parent, p) => {
+      const option = el("option", { value: p.id, text: p.label });
+      if (String(value ?? "") === String(p.id)) option.selected = true;
+      parent.append(option);
+    };
+    if (hasAssignedMeta && hasOtherMeta) {
+      const assignedGroup = el("optgroup", { label: "My assigned projects" });
+      const otherGroup = el("optgroup", { label: "Other active projects" });
+      projects.forEach((p) => addOption(p.assigned ? assignedGroup : otherGroup, p));
+      select.append(assignedGroup, otherGroup);
+    } else {
+      projects.forEach((p) => addOption(select, p));
+    }
+    return select;
+  };
+
   const buildMetric = (container, data = {}) => {
     const group = el("fieldset", { className: "metric-group border rounded p-3" });
     group.append(el("legend", { className: "float-none w-auto px-2 fs-6", text: "Test-metric group" }));
     group.append(el("input", { type: "hidden", "data-field": "id", value: data.id ?? "" }));
-    const row = el("div", { className: "row g-2" });
+    const row = el("div", { className: "row g-2 align-items-start" });
     row.append(field("Testing category", selectControl("testing_category_id",
       (options.categories || []).map((c) => [c.id, c.label]), data.testing_category_id, "Select…"), "col-md-6", true));
-    row.append(field("Execution type", selectControl("execution_type", options.executionTypes || [], data.execution_type || "manual"), "col-md-6"));
+    const execControl = executionToggle(data.execution_type);
+    const execLabel = el("label", { className: "form-label", text: "Execution type" });
+    row.append(el("div", { className: "col-md-6" }, [execLabel, execControl]));
     row.append(field("Test suite", inputControl("test_suite", data.test_suite, "text", { maxlength: 120, placeholder: "e.g. Smoke / API suite" }), "col-12"));
     CORE_COUNTS.forEach((name) => {
       const input = inputControl(name, data[name] ?? 0, "number", { min: 0, max: 1_000_000, step: 1, inputmode: "numeric" });
@@ -190,7 +268,7 @@
       el("div", { className: "work-row-actions" }, [toggle, removeHead]),
     ]));
     const grid = el("div", { className: "row g-3" });
-    const project = selectControl("project_id", (options.projects || []).map((p) => [p.id, p.label]), data.project_id, "Select a project");
+    const project = projectSelectControl(data.project_id);
     const phase = selectControl("phase_id", [], "", "Select a project first");
     populatePhases(phase, data.project_id, data.phase_id);
     const activity = selectControl("activity_type_id", (options.activityTypes || []).map((a) => [a.id, a.label]), data.activity_type_id, "Select an activity type");

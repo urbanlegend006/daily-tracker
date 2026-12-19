@@ -36,7 +36,39 @@ def _assignment(env: Env, username: str, code: str) -> ProjectAssignment:
         return assignment
 
 
-def test_project_options_follow_assignment_work_date(env: Env) -> None:
+def test_all_active_projects_accessible_without_assignment(env: Env) -> None:
+    env.login("engineer2")
+    with env.sessions() as session:
+        engineer = session.scalar(select(User).where(User.username == "engineer2"))
+        assert engineer is not None
+        assignments = session.scalars(
+            select(ProjectAssignment).where(ProjectAssignment.user_id == engineer.id)
+        ).all()
+        original = [(row.id, row.is_active) for row in assignments]
+        for row in assignments:
+            row.is_active = False
+        session.commit()
+    try:
+        codes = _project_codes(env, "2026-11-30")
+        assert {"P1", "P2"} <= codes
+        # Unassigned user can also view project details, raise RAID, and open follow-up form.
+        with env.sessions() as session:
+            p2 = session.scalar(select(Project).where(Project.code == "P2"))
+            assert p2 is not None
+            p2_id = p2.id
+        assert env.client.get(f"/projects/{p2_id}").status_code == 200
+        assert env.client.get(f"/raid/new?kind=risks&project_id={p2_id}").status_code == 200
+        assert env.client.get(f"/followups/new?project_id={p2_id}").status_code == 200
+    finally:
+        with env.sessions() as session:
+            for assignment_id, active in original:
+                row = session.get(ProjectAssignment, assignment_id)
+                assert row is not None
+                row.is_active = active
+            session.commit()
+
+
+def test_assigned_project_appears_in_options_and_no_warning_by_default(env: Env) -> None:
     env.login("john")
     assignment = _assignment(env, "john", "P2")
     original_end = assignment.end_date
@@ -48,7 +80,8 @@ def test_project_options_follow_assignment_work_date(env: Env) -> None:
         session.commit()
     try:
         assert "P2" in _project_codes(env, inside.isoformat())
-        assert "P2" not in _project_codes(env, (inside + timedelta(days=1)).isoformat())
+        # Even after assignment ends, active project remains accessible by default.
+        assert "P2" in _project_codes(env, (inside + timedelta(days=1)).isoformat())
     finally:
         with env.sessions() as session:
             row = session.get(ProjectAssignment, assignment.id)
@@ -99,29 +132,6 @@ def test_manager_entry_options_are_not_assignment_filtered(env: Env) -> None:
     env.login("manager")
     codes = _project_codes(env, "2026-11-30")
     assert {"P1", "P2"} <= codes
-
-
-def test_engineer_without_assignments_has_no_project_options(env: Env) -> None:
-    env.login("engineer2")
-    with env.sessions() as session:
-        engineer = session.scalar(select(User).where(User.username == "engineer2"))
-        assert engineer is not None
-        assignments = session.scalars(
-            select(ProjectAssignment).where(ProjectAssignment.user_id == engineer.id)
-        ).all()
-        original = [(row.id, row.is_active) for row in assignments]
-        for row in assignments:
-            row.is_active = False
-        session.commit()
-    try:
-        assert _project_codes(env, "2026-11-30") == set()
-    finally:
-        with env.sessions() as session:
-            for assignment_id, active in original:
-                row = session.get(ProjectAssignment, assignment_id)
-                assert row is not None
-                row.is_active = active
-            session.commit()
 
 
 def test_invalid_work_date_uses_today_for_project_options(env: Env) -> None:

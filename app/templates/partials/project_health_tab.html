@@ -1,4 +1,4 @@
-{% from "_macros.html" import badge, empty, input, select %}
+{% from "_macros.html" import badge, chart, empty, input, select %}
 {% set hf = child.form if child.get('kind') == 'health_override' else {} %}
 {% set fe = child.field_errors if child.get('field_errors') else {} %}
 <div class="row g-3">
@@ -10,9 +10,10 @@
         {% set source_labels = {'snapshot': 'Progress snapshot', 'manual': 'Manual recalculation', 'override': 'Admin override'} %}
         <p class="small text-secondary mb-2">Assessed {{ latest_health.created_at|datetime }} as of {{ latest_health.as_of_date|date }} ({{ source_labels.get(latest_health.trigger_source, latest_health.trigger_source|replace('_', ' ')) }}, rule {{ latest_health.rule_version }}). Calculated: {{ label('health', latest_health.calculated_health) }}.</p>
         {% if latest_health.is_override %}<p class="small">Admin override in effect: {{ latest_health.override_reason }}</p>{% endif %}
+        {% if project.planned_effort_min == 0 %}<div class="alert alert-info small py-2 mb-2" role="status"><i class="bi bi-info-circle me-1" aria-hidden="true"></i>Effort health is <strong>not evaluated</strong> because no effort estimate was given for this project.</div>{% endif %}
         <h3 class="h6">Rules that determined the result</h3>
         <ul class="small mb-0">{% for rule in latest_rules %}<li><strong>{{ rule.level|capitalize }}</strong>: {{ rule.message }} Observed {{ rule.observed|health_rule_value }}, threshold {{ rule.threshold|health_rule_value }}.</li>{% else %}<li>No warning or critical rule triggered{% if latest_health.calculated_health == 'green' %} — all Green conditions met{% endif %}.</li>{% endfor %}</ul>
-        {% else %}<p class="text-secondary small mb-0">Health has not been assessed. Record a progress snapshot first, then recalculate. Health stays <strong>Not Assessed</strong> until a snapshot exists.</p>{% endif %}
+        {% else %}{% if project.planned_effort_min == 0 %}<div class="alert alert-info small py-2 mb-2" role="status"><i class="bi bi-info-circle me-1" aria-hidden="true"></i>Effort health is <strong>not evaluated</strong> because no effort estimate was given for this project.</div>{% endif %}<p class="text-secondary small mb-0">Health has not been assessed. Record a progress snapshot first, then recalculate. Health stays <strong>Not Assessed</strong> until a snapshot exists.</p>{% endif %}
       </div>
       {% if can['health.update'] %}
       <div class="card-footer bg-white"><form method="post" action="/projects/{{ project.id }}/health/recalculate"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><button class="btn btn-sm btn-outline-primary" type="submit"><i class="bi bi-arrow-repeat" aria-hidden="true"></i> Recalculate health</button></form></div>
@@ -44,4 +45,11 @@
       {% else %}<div class="card-body">{{ empty('No health history yet.', 'heart-pulse') }}</div>{% endif %}
     </section>
   </div>
+  {% if health_effort_chart %}
+  <div class="col-12">
+    <section class="card shadow-sm"><div class="card-body">
+      {{ chart('health-effort-combo', health_effort_chart, 'Daily effort bars across all engineers overlaid with cumulative actual vs. estimated effort (Green ≤ +10%, Amber +10% to +15%, Red > +15%).') }}
+    </div></section>
+  </div>
+  {% endif %}
 </div>

@@ -11,19 +11,19 @@
   ];
 
   const healthLight = {
-    green: "#187D5A",
-    amber: "#A96508",
-    red: "#C3384A",
+    green: "#16A34A",
+    amber: "#D97706",
+    red: "#DC2626",
     not_assessed: "#707382",
-    on_hold: "#A96508",
+    on_hold: "#D97706",
     completed: "#2563B8",
   };
   const healthDark = {
-    green: "#58C99A",
-    amber: "#E7B45A",
-    red: "#F07888",
+    green: "#4ADE80",
+    amber: "#FBBF24",
+    red: "#F87171",
     not_assessed: "#9698A7",
-    on_hold: "#E7B45A",
+    on_hold: "#FBBF24",
     completed: "#72A8F5",
   };
 
@@ -77,7 +77,7 @@
     ) {
       return dark ? "#F07888" : "#C3384A";
     }
-    if (key === "blocked" || key === "mixed") return dark ? "#E7B45A" : "#A96508";
+    if (key === "blocked") return dark ? "#E7B45A" : "#A96508";
     if (key === "skipped") return dark ? "#9698A7" : "#707382";
     if (key === "designed") return dark ? "#9698A7" : "#707382";
     if (key === "reviewed") return dark ? "#68D1FF" : "#006EB2";
@@ -112,15 +112,47 @@
     return undefined;
   };
 
+  const MONTH_NAMES = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+  const formatShortDate = (raw) => {
+    const str = String(raw || "");
+    const m = str.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+    if (!m) return str;
+    const month = MONTH_NAMES[Number(m[2]) - 1];
+    return month ? `${m[3]} ${month}` : str;
+  };
+  const formatAxisLabel = (raw, maxLen = 18) => {
+    const formatted = formatShortDate(raw);
+    return formatted.length > maxLen ? `${formatted.slice(0, maxLen - 1)}…` : formatted;
+  };
+  const escHtml = (value) => String(value ?? "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
+
+  const tooltipRow = (label, value, { marker = "", indent = false, bold = false } = {}) => {
+    const padLeft = indent ? "padding-left:14px;" : "";
+    const weight = bold ? "font-weight:600;" : "";
+    return `<tr><td style="padding:2px 12px 2px 0;${padLeft}${weight}white-space:nowrap;">${marker}${escHtml(label)}</td><td style="padding:2px 0;text-align:right;font-variant-numeric:tabular-nums;${weight}white-space:nowrap;">${value}</td></tr>`;
+  };
+
+  const tooltipShell = (title, bodyHtml, theme) => (
+    `<div style="font-family:Inter,-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;font-size:12px;line-height:1.4;color:${theme.titleColor};">`
+    + (title ? `<div style="font-weight:600;margin-bottom:4px;padding-bottom:4px;border-bottom:1px solid ${theme.tooltipBorder};">${escHtml(title)}</div>` : "")
+    + `<table style="border-collapse:collapse;width:100%;">${bodyHtml}</table></div>`
+  );
+
   const axisTooltipFormatter = (params) => {
     const rows = Array.isArray(params) ? params : [params];
     if (!rows.length) return "";
+    const t = getChartTheme();
     const title = rows[0].axisValueLabel ?? rows[0].name ?? "";
-    const lines = rows.map((item) => {
+    const body = rows.map((item) => {
       const value = Array.isArray(item.value) ? item.value.join(" – ") : item.value;
-      return `${item.marker || ""}${item.seriesName}: ${value}`;
-    });
-    return [title, ...lines].filter(Boolean).join("<br/>");
+      const displayVal = value === null || value === undefined ? "—" : escHtml(value);
+      return tooltipRow(item.seriesName, displayVal, { marker: item.marker || "", bold: true });
+    }).join("");
+    return tooltipShell(title, body, t);
   };
 
   const optionFor = (spec, chartId) => {
@@ -133,9 +165,8 @@
         color: t.textColor,
       },
       title: {
+        show: false,
         text: spec.title,
-        left: 0,
-        textStyle: { fontSize: 14, fontWeight: 600, color: t.titleColor },
       },
       tooltip: {
         trigger: spec.type === "pie" ? "item" : "axis",
@@ -182,46 +213,294 @@
         }],
       };
     }
+    if (spec.type === "effort_combo") {
+      const categories = spec.categories || [];
+      const daily = spec.daily_hours || [];
+      const breakdown = spec.daily_breakdown || [];
+      const est = spec.estimated_cumulative || [];
+      const act = spec.actual_cumulative || [];
+      const amberLine = spec.amber_line || [];
+      const redLine = spec.red_line || [];
+      const rag = spec.rag || [];
+      const hasEstimate = Boolean(spec.has_estimate);
+      const amberPct = spec.amber_threshold_pct ?? 10;
+      const redPct = spec.red_threshold_pct ?? 15;
+      const ragColors = {
+        green: t.health.green,
+        amber: t.health.amber,
+        red: t.health.red,
+        not_evaluated: t.dark ? "#35B6FF" : "#0000C9",
+      };
+      const barColor = t.dark ? "rgba(99, 151, 255, 0.45)" : "rgba(0, 110, 178, 0.35)";
+      const barBorder = t.dark ? "#6397FF" : "#006EB2";
+      const estColor = t.dark ? "#AEB7D6" : "#525252";
+      const showZoom = categories.length > 35;
+
+      // Build RAG-colored actual line segments (one series per status for crisp crossing transitions).
+      const segData = {
+        green: new Array(categories.length).fill(null),
+        amber: new Array(categories.length).fill(null),
+        red: new Array(categories.length).fill(null),
+      };
+      for (let i = 0; i < categories.length; i += 1) {
+        const state = rag[i] || "not_evaluated";
+        if (state in segData) segData[state][i] = act[i];
+        if (i > 0) {
+          const prev = rag[i - 1] || "not_evaluated";
+          if (prev !== state && prev in segData && state in segData) {
+            // Bridge the transition vertex so the line never has a gap at color changes.
+            segData[state][i - 1] = act[i - 1];
+          }
+        }
+      }
+
+      const series = [
+        {
+          name: "Daily effort (all users)",
+          type: "bar",
+          yAxisIndex: 1,
+          barMaxWidth: 28,
+          data: daily,
+          itemStyle: {
+            color: barColor,
+            borderColor: barBorder,
+            borderWidth: 1,
+            borderRadius: [3, 3, 0, 0],
+          },
+          z: 1,
+        },
+      ];
+
+      if (hasEstimate) {
+        series.push({
+          name: "Estimated effort",
+          type: "line",
+          yAxisIndex: 0,
+          data: est,
+          symbol: "none",
+          smooth: false,
+          lineStyle: { color: estColor, width: 2, type: [6, 4] },
+          itemStyle: { color: estColor },
+          z: 2,
+        });
+        series.push({
+          name: `+${amberPct}% Amber threshold`,
+          type: "line",
+          yAxisIndex: 0,
+          data: amberLine,
+          symbol: "none",
+          smooth: false,
+          lineStyle: { color: t.health.amber, width: 1.75, type: [5, 3], opacity: 0.95 },
+          itemStyle: { color: t.health.amber },
+          z: 2,
+        });
+        series.push({
+          name: `+${redPct}% Red threshold`,
+          type: "line",
+          yAxisIndex: 0,
+          data: redLine,
+          symbol: "none",
+          smooth: false,
+          lineStyle: { color: t.health.red, width: 2, type: [2, 2], opacity: 0.95 },
+          itemStyle: { color: t.health.red },
+          z: 3,
+        });
+        [
+          ["green", `Actual (≤ +${amberPct}% Green)`],
+          ["amber", `Actual (+${amberPct}–${redPct}% Amber)`],
+          ["red", `Actual (> +${redPct}% Red)`],
+        ].forEach(([state, label]) => {
+          if (segData[state].some((v) => v !== null)) {
+            series.push({
+              name: label,
+              type: "line",
+              yAxisIndex: 0,
+              data: segData[state],
+              connectNulls: false,
+              showSymbol: true,
+              symbol: "circle",
+              symbolSize: 5,
+              lineStyle: { color: ragColors[state], width: 2.5 },
+              itemStyle: { color: ragColors[state] },
+              z: 4,
+            });
+          }
+        });
+      } else {
+        series.push({
+          name: "Cumulative actual effort",
+          type: "line",
+          yAxisIndex: 0,
+          data: act,
+          showSymbol: true,
+          symbol: "circle",
+          symbolSize: 5,
+          lineStyle: { color: ragColors.not_evaluated, width: 2.5 },
+          itemStyle: { color: ragColors.not_evaluated },
+          z: 4,
+        });
+      }
+
+      const rotateLabels = categories.length > 7 ? 30 : 0;
+      const denseAxis = categories.length > 12;
+      return {
+        ...base,
+        grid: {
+          left: 60,
+          right: 60,
+          top: 20,
+          bottom: showZoom ? 128 : (rotateLabels ? 96 : 74),
+          containLabel: true,
+        },
+        legend: {
+          bottom: showZoom ? 44 : 6,
+          type: "scroll",
+          textStyle: { color: t.textColor, fontSize: 11 },
+        },
+        dataZoom: showZoom
+          ? [
+              { type: "inside", xAxisIndex: 0, zoomOnMouseWheel: "shift", moveOnMouseWheel: false },
+              {
+                type: "slider",
+                xAxisIndex: 0,
+                bottom: 8,
+                height: 22,
+                borderColor: t.axisLineColor,
+                textStyle: { color: t.textColor, fontSize: 10 },
+                fillerColor: t.dark ? "rgba(99, 151, 255, 0.2)" : "rgba(0, 110, 178, 0.14)",
+                handleStyle: {
+                  color: t.dark ? "#6397FF" : "#006EB2",
+                  borderColor: t.dark ? "#CFDFFF" : "#004C7A",
+                },
+              },
+            ]
+          : undefined,
+        tooltip: {
+          ...base.tooltip,
+          trigger: "axis",
+          padding: [10, 12],
+          extraCssText: "box-shadow:0 6px 20px rgba(0,0,0,0.16);border-radius:8px;",
+          formatter: (params) => {
+            const rows = Array.isArray(params) ? params : [params];
+            if (!rows.length) return "";
+            const idx = rows[0].dataIndex;
+            const dateLabel = categories[idx] || "";
+            const dailyH = daily[idx] ?? 0;
+            let body = tooltipRow("Daily total", `${dailyH} h`, {
+              marker: `<span style="display:inline-block;width:8px;height:8px;border-radius:2px;background:${barBorder};margin-right:6px;vertical-align:middle;"></span>`,
+              bold: true,
+            });
+            const users = breakdown[idx] || [];
+            users.forEach((u) => {
+              body += tooltipRow(u.user, `${u.hours} h`, { indent: true });
+            });
+            const actH = act[idx];
+            const state = rag[idx] || "not_evaluated";
+            const dot = `<span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:${ragColors[state]};margin-right:6px;vertical-align:middle;"></span>`;
+            body += `<tr><td colspan="2" style="padding:3px 0;"><div style="border-top:1px solid ${t.tooltipBorder};"></div></td></tr>`;
+            body += tooltipRow("Cumulative actual", `${actH} h`, { marker: dot, bold: true });
+            if (hasEstimate && est[idx] !== null && est[idx] !== undefined) {
+              const estH = est[idx];
+              const diffPct = estH > 0 ? (((actH - estH) / estH) * 100).toFixed(1) : null;
+              const statusText = state === "red" ? "Red" : state === "amber" ? "Amber" : "Green";
+              body += tooltipRow("Estimated to date", `${estH} h`);
+              if (diffPct !== null) {
+                const pill = `<span style="display:inline-block;padding:1px 6px;border-radius:999px;font-size:10px;font-weight:600;color:#fff;background:${ragColors[state]};margin-left:6px;">${escHtml(statusText)}</span>`;
+                body += tooltipRow("Variance", `${Number(diffPct) > 0 ? "+" : ""}${diffPct}%${pill}`, { bold: true });
+              }
+            } else {
+              body += `<tr><td colspan="2" style="padding-top:3px;color:${t.textColor};font-style:italic;">No effort estimate set — not evaluated</td></tr>`;
+            }
+            return tooltipShell(dateLabel, body, t);
+          },
+        },
+        xAxis: {
+          type: "category",
+          data: categories,
+          name: spec.x_label,
+          nameLocation: "middle",
+          nameGap: rotateLabels ? 48 : 30,
+          nameTextStyle: { color: t.textColor, fontSize: 11 },
+          axisLine: { lineStyle: { color: t.axisLineColor } },
+          axisLabel: {
+            color: t.textColor,
+            fontSize: 11,
+            interval: denseAxis ? "auto" : 0,
+            rotate: rotateLabels,
+            hideOverlap: true,
+            formatter: (val) => formatShortDate(val),
+          },
+        },
+        yAxis: [
+          {
+            type: "value",
+            name: spec.y_label || "Cumulative hours",
+            nameLocation: "middle",
+            nameGap: 46,
+            nameTextStyle: { color: t.textColor, fontSize: 11 },
+            splitLine: { lineStyle: { color: t.splitLineColor } },
+            axisLabel: { color: t.textColor, fontSize: 11 },
+          },
+          {
+            type: "value",
+            name: spec.y_right_label || "Daily hours",
+            nameLocation: "middle",
+            nameGap: 40,
+            nameTextStyle: { color: t.textColor, fontSize: 11 },
+            splitLine: { show: false },
+            axisLabel: { color: t.textColor, fontSize: 11 },
+          },
+        ],
+        series,
+      };
+    }
     const stacked = spec.type === "stacked";
     const line = spec.type === "line";
     const categories = spec.categories || [];
     const rotateLabels = categories.length > 5 ? 30 : 0;
+    const denseAxis = categories.length > 10;
     const isHealthLevel = chartId === "c-health";
     return {
       ...base,
       grid: {
-        left: 56,
+        left: 60,
         right: 24,
-        top: 48,
-        bottom: rotateLabels ? 118 : 96,
+        top: 20,
+        bottom: rotateLabels ? 104 : 78,
         containLabel: true,
+      },
+      legend: {
+        bottom: 4,
+        type: "scroll",
+        textStyle: { color: t.textColor, fontSize: 11 },
       },
       xAxis: {
         type: "category",
         data: categories,
         name: spec.x_label,
         nameLocation: "middle",
-        nameGap: 32,
-        nameTextStyle: { color: t.textColor },
+        nameGap: rotateLabels ? 50 : 32,
+        nameTextStyle: { color: t.textColor, fontSize: 11 },
         axisLine: { lineStyle: { color: t.axisLineColor } },
         axisLabel: {
           color: t.textColor,
-          interval: 0,
+          fontSize: 11,
+          interval: denseAxis ? "auto" : 0,
           rotate: rotateLabels,
-          hideOverlap: false,
-          width: 90,
-          overflow: "truncate",
+          hideOverlap: true,
+          formatter: (val) => formatAxisLabel(val, 18),
         },
       },
       yAxis: {
         type: "value",
         name: spec.y_label,
         nameLocation: "middle",
-        nameGap: 40,
+        nameGap: isHealthLevel ? 58 : 46,
         max: spec.y_max,
-        nameTextStyle: { color: t.textColor },
+        nameTextStyle: { color: t.textColor, fontSize: 11 },
         axisLabel: {
           color: t.textColor,
+          fontSize: 11,
           ...(isHealthLevel
             ? {
                 formatter: (value) => ({ 1: "Red", 2: "Amber", 3: "Green" })[value] ?? value,
@@ -234,6 +513,24 @@
       series: (spec.series || []).map((series) => {
         const key = String(series.name || "").trim().toLowerCase();
         const color = semanticSeriesColor(series.name, t.dark);
+        if (isHealthLevel && line) {
+          const levelColor = (val) => (val === 3 ? t.health.green : val === 2 ? t.health.amber : val === 1 ? t.health.red : color);
+          const coloredData = (series.data || []).map((val) => ({
+            value: val,
+            itemStyle: { color: levelColor(val) },
+          }));
+          return {
+            name: series.name,
+            type: "line",
+            data: coloredData,
+            connectNulls: false,
+            smooth: false,
+            symbol: "circle",
+            symbolSize: 9,
+            lineStyle: { color: t.axisLineColor, width: 2 },
+            emphasis: { focus: "series" },
+          };
+        }
         return {
           name: series.name,
           type: line ? "line" : "bar",

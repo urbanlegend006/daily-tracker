@@ -143,6 +143,7 @@ class MetricOut(Out):
 
 class WorkOut(Out):
     id: int
+    work_code: str
     project_id: int
     phase_id: int | None
     activity_type_id: int
@@ -168,6 +169,7 @@ class WorkOut(Out):
 
 class EntryOut(Out):
     id: int
+    entry_code: str
     user_id: int
     team_id: int
     work_date: date
