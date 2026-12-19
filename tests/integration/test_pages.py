@@ -80,7 +80,7 @@ def test_lead_and_manager_only_pages(env: Env) -> None:
     _check(env, "/capacity")
     _check(env, "/audit")
     text = _check(env, "/?start_date=2026-11-01&end_date=2026-11-30")
-    assert "Team submission status" in text
+    assert "Team daily entries" in text
     assert 'id="chart-effort-trend"' in text and 'id="chart-utilization-trend"' in text
     assert "View data table" in text
 

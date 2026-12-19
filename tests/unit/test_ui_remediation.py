@@ -7,7 +7,7 @@ from types import SimpleNamespace
 from app.schemas.entries import validation_details
 from app.services.comments_history import humanize_key
 from app.services.daily_entries import best_effort_capacity_totals
-from app.utils.formatting import audit_value
+from app.utils.formatting import audit_value, health_rule_value
 
 
 def _settings() -> SimpleNamespace:
@@ -50,6 +50,8 @@ def test_humanize_key_strips_internal_suffixes() -> None:
 
 
 def test_audit_value_humanizes_units_lists_lookup_codes_and_user_ids() -> None:
+    assert health_rule_value("12.5") == "12.5"
+    assert health_rule_value(42) == "42"
     assert audit_value(480, "standard_capacity_min") == "8.00 h"
     assert audit_value(7000, "planned_bp") == "70%"
     assert audit_value("['H-A2']", "rules") == "H-A2"

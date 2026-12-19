@@ -48,7 +48,7 @@
     const warning = document.createElement("div");
     warning.className = "alert alert-warning m-3";
     warning.setAttribute("role", "alert");
-    warning.textContent = "The activity log could not be saved. Your completed changes are not affected; contact the host operator.";
+    warning.textContent = "The activity log could not be saved. Your completed changes are still here; try again, or ask an administrator for help.";
     document.getElementById("main-content").prepend(warning);
   }
 
@@ -89,6 +89,13 @@
       buttonRect.left + halfTooltip > mainRect.right
     );
   };
+  const closeHelpTooltips = (except = null) => {
+    document.querySelectorAll(".metric-help.tooltip-open").forEach((button) => {
+      if (button === except) return;
+      button.classList.remove("tooltip-open");
+      button.setAttribute("aria-expanded", "false");
+    });
+  };
   document.querySelectorAll(".metric-help").forEach((button) => {
     button.addEventListener("mouseenter", () => alignHelpTooltip(button));
     button.addEventListener("focus", () => alignHelpTooltip(button));
@@ -99,6 +106,25 @@
       button.addEventListener("mouseenter", () => alignHelpTooltip(button));
       button.addEventListener("focus", () => alignHelpTooltip(button));
     });
+  });
+  document.addEventListener("click", (event) => {
+    const button = event.target.closest(".metric-help");
+    if (!button) {
+      closeHelpTooltips();
+      return;
+    }
+    const opening = !button.classList.contains("tooltip-open");
+    closeHelpTooltips(button);
+    button.classList.toggle("tooltip-open", opening);
+    button.setAttribute("aria-expanded", opening ? "true" : "false");
+    if (opening) alignHelpTooltip(button);
+  });
+  document.addEventListener("keydown", (event) => {
+    if (event.key !== "Escape") return;
+    const active = document.querySelector(".metric-help.tooltip-open");
+    if (!active) return;
+    closeHelpTooltips();
+    active.focus();
   });
 
   // Auto-dismiss non-error flash alerts after 6 seconds for a cleaner UX.
@@ -130,7 +156,7 @@
     if (!fieldId || !minLength) return false;
     const field = document.getElementById(fieldId);
     if (!field || field.value.trim().length >= minLength) return false;
-    showFieldError(field, `Enter at least ${minLength} characters before continuing.`);
+    showFieldError(field, `Enter at least ${minLength} characters to continue.`);
     return true;
   }
 

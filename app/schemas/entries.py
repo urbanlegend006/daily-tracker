@@ -234,7 +234,7 @@ FIELD_LABELS = {
     "leave_hours": "Leave hours",
     "holiday_hours": "Holiday hours",
     "training_hours": "Training hours",
-    "meeting_hours": "Meetings hours",
+    "meeting_hours": "Meeting hours",
     "admin_hours": "Administrative hours",
     "support_hours": "Support hours",
     "other_hours": "Other non-project hours",

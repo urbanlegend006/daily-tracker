@@ -236,22 +236,28 @@ def validate_entry(
     for index, work in enumerate(payload.works):
         prefix = f"works[{index}]"
         if work.id is not None and work.id not in existing_works:
-            check.error("work_not_found", "A project-work section no longer exists.", prefix)
+            check.error(
+                "work_not_found",
+                "This project work is no longer available. Refresh the page and try again.",
+                prefix,
+            )
         for m_index, metric in enumerate(work.metrics):
             if metric.id is not None and metric.id not in existing_metric_ids:
                 check.error(
                     "metric_not_found",
-                    "A metric group no longer exists.",
+                    "This test-metric group is no longer available. "
+                    "Refresh the page and try again.",
                     f"{prefix}.metrics[{m_index}]",
                 )
         project = projects.get(work.project_id)
         if project is None:
-            check.error("project_not_found", "Select a valid project.", f"{prefix}.project_id")
+            check.error("project_not_found", "Choose a valid project.", f"{prefix}.project_id")
             continue
         if project.archived_at is not None or project.status != "active":
             check.error(
                 "project_inactive",
-                f"{project.code} is not open for activity ({project.status.replace('_', ' ')}).",
+                f"{project.code} is not active, so new work cannot be logged against it "
+                f"(status: {project.status.replace('_', ' ')}).",
                 f"{prefix}.project_id",
             )
         elif project.on_hold:
@@ -266,7 +272,7 @@ def validate_entry(
         if activity_type is None:
             check.error(
                 "activity_type_invalid",
-                "Select a valid activity type.",
+                "Choose a valid activity type.",
                 f"{prefix}.activity_type_id",
             )
         elif not activity_type.is_active and (
@@ -292,14 +298,14 @@ def validate_entry(
             if assigned is None:
                 check.warn(
                     "not_assigned",
-                    f"You are not assigned to {project.code} on this date; "
-                    "a reviewer must confirm it.",
+                    f"You are not assigned to {project.code} on this date. "
+                    "A reviewer will need to confirm this work.",
                     f"{prefix}.project_id",
                 )
         if submit and work.hours == 0 and work.status not in {"blocked", "on_hold", "cancelled"}:
             check.error(
                 "work_hours_required",
-                "Project work must record positive hours unless blocked, on hold or cancelled.",
+                "Enter hours greater than zero, or mark the work as blocked, on hold or cancelled.",
                 f"{prefix}.hours",
             )
         if submit and (work.has_blocker or work.status == "blocked") and not work.blocker_title:
@@ -310,7 +316,7 @@ def validate_entry(
             if not has_linked:
                 check.error(
                     "blocker_title_required",
-                    "Describe the blocker (blocker title) for blocked work.",
+                    "Add a blocker title so reviewers know what is stopping this work.",
                     f"{prefix}.blocker_title",
                 )
         for m_index, metric in enumerate(work.metrics):
@@ -384,14 +390,14 @@ def _validate_metric(
     if metric.testing_category_id not in categories:
         check.error(
             "testing_category_invalid",
-            "Select a valid testing category.",
+            "Choose a valid testing category.",
             f"{prefix}.testing_category_id",
         )
     explanation_needed = []
     if metric.planned > 0 and metric.executed > metric.planned:
-        explanation_needed.append("executed exceeds planned")
+        explanation_needed.append("executed tests are more than planned tests")
     if metric.automated > metric.automation_candidates:
-        explanation_needed.append("automated exceeds automation candidates")
+        explanation_needed.append("automated tests are more than automation candidates")
     if explanation_needed and not metric.variance_explanation:
         message = f"Explain why {' and '.join(explanation_needed)}."
         if submit:
@@ -399,18 +405,29 @@ def _validate_metric(
         else:
             check.warn("variance_explanation_required", message, f"{prefix}.variance_explanation")
     if metric.planned > 0 and metric.designed > metric.planned:
-        check.warn("designed_exceeds_planned", "Designed exceeds planned.", f"{prefix}.designed")
+        check.warn(
+            "designed_exceeds_planned",
+            "Designed tests are more than planned tests.",
+            f"{prefix}.designed",
+        )
     if metric.reviewed > metric.designed:
-        check.warn("reviewed_exceeds_designed", "Reviewed exceeds designed.", f"{prefix}.reviewed")
+        check.warn(
+            "reviewed_exceeds_designed",
+            "Reviewed tests are more than designed tests.",
+            f"{prefix}.reviewed",
+        )
     classified = metric.passed + metric.failed + metric.blocked + metric.skipped
     if metric.executed > 0 and classified < metric.executed:
         check.warn(
             "results_not_classified",
-            f"{metric.executed - classified} executed tests have no recorded outcome.",
+            f"{metric.executed - classified} executed tests have no recorded outcome yet.",
             f"{prefix}.executed",
         )
     if metric.failed > 0 and not has_followup:
-        message = "Failed tests have no follow-up yet. Create one from the saved entry."
+        message = (
+            "Failed tests have no follow-up yet. Save the entry, then add a follow-up "
+            "from its detail page."
+        )
         if submit and settings.require_followup_for_failures:
             check.error("followup_required", message, f"{prefix}.failed")
         else:

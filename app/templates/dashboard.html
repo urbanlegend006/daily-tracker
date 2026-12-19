@@ -112,7 +112,7 @@
         <div class="col-6 col-md-3"><label class="form-label small" for="p-end">To</label><input class="form-control form-control-sm" type="date" id="p-end" name="personal_end_date" value="{{ personal_end }}"></div>
         <div class="col-6 col-md-3"><button class="btn btn-sm btn-primary w-100" type="submit">Update my dashboard</button></div>
       </div>
-      <p class="form-text mb-0 mt-2">Historical KPIs use submitted, reviewed, and locked entries. Your current draft appears in “My day”.</p>
+      <p class="form-text mb-0 mt-2">Charts and historical totals include submitted, reviewed and locked entries. Your current draft appears in "My day".</p>
     </form>
     {% if p.checklist and not p.checklist.complete %}
     <section class="card shadow-sm mb-3" aria-labelledby="checklist-heading" id="first-steps">
@@ -134,14 +134,14 @@
       <i class="bi bi-graph-up text-primary" aria-hidden="true"></i>
       <div class="flex-grow-1">
         <div class="fw-semibold">No activity recorded for this period</div>
-        <div class="small text-secondary">Add or submit a work entry to begin tracking recorded time and capacity utilization.</div>
+        <div class="small text-secondary">Add or submit a daily entry to start tracking recorded time and capacity.</div>
       </div>
       {% if access.can('entry.create') %}<a class="btn btn-sm btn-outline-primary text-nowrap" href="/entries/new">New daily entry</a>{% endif %}
     </div>
     {% endif %}
     <div class="row g-3 mb-3">
       {% for title, value, help, tone in [
-        ('Recorded hours', p.history.recorded_min|hours ~ ' h', 'Project and non-project hours in reportable entries.', ''),
+        ('Recorded hours', p.history.recorded_min|hours ~ ' h', 'Project and non-project hours from submitted, reviewed and locked entries.', ''),
         ('Productive hours', p.history.productive_min|hours ~ ' h', 'Project work plus configured productive non-project activities.', 'kpi-green'),
         ('Capacity utilization', p.history.utilization|pct('—'), 'Productive hours divided by available capacity.', 'kpi-cyan'),
         ('Entry completeness', p.history.submission_rate|pct('—'), p.history.submission_count ~ ' of ' ~ p.history.expected_count ~ ' expected workdays submitted.', 'kpi-green'),
@@ -156,7 +156,7 @@
     {% if p.history.tests.executed %}
     <div class="row g-3 mb-3">
       {% for title, value, tone, help in [
-        ('Tests executed', p.history.tests.executed|number, '', 'Tests executed in reportable entries for the selected period.'),
+        ('Tests executed', p.history.tests.executed|number, '', 'Tests executed in submitted, reviewed and locked entries for the selected period.'),
         ('Pass rate', p.history.test_pass_rate|pct('—'), 'kpi-green', 'Passed tests divided by executed tests in the selected period.'),
         ('Failure rate', p.history.test_failure_rate|pct('—'), 'kpi-red', 'Failed tests divided by executed tests in the selected period.')
       ] %}
@@ -166,7 +166,7 @@
     {% endif %}
     <div class="row g-3">
       <div class="col-12 col-xl-6"><section class="card h-100"><div class="card-body">
-        {% set effort_summary %}{{ p.history.recorded_min|hours }} total hours across reportable entries, including {{ p.history.project_min|hours }} project hours. Drafts are excluded.{% endset %}
+        {% set effort_summary %}{{ p.history.recorded_min|hours }} total hours from submitted, reviewed and locked entries, including {{ p.history.project_min|hours }} project hours.{% endset %}
         {{ chart('personal-effort', p.charts.effort, effort_summary) }}
       </div></section></div>
       <div class="col-12 col-xl-6"><section class="card h-100"><div class="card-body">
@@ -174,7 +174,7 @@
         {{ chart('personal-utilization', p.charts.utilization, utilization_summary) }}
       </div></section></div>
       <div class="col-12 col-xl-6"><section class="card h-100"><div class="card-body">
-        {% set allocation_summary %}{% if p.charts.allocation.data %}{% for code, minutes in p.allocation %}{{ code }}: {{ minutes|hours }} h{% if not loop.last %}; {% endif %}{% endfor %}.{% else %}No project hours in reportable entries for this period.{% endif %}{% endset %}
+        {% set allocation_summary %}{% if p.charts.allocation.data %}{% for code, minutes in p.allocation %}{{ code }}: {{ minutes|hours }} h{% if not loop.last %}; {% endif %}{% endfor %}.{% else %}No project hours recorded in this period.{% endif %}{% endset %}
         {{ chart('personal-allocation', p.charts.allocation, allocation_summary) }}
       </div></section></div>
       {% if p.history.tests.executed %}<div class="col-12 col-xl-6"><section class="card h-100"><div class="card-body">

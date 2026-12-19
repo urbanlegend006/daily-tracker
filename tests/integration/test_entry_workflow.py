@@ -256,7 +256,7 @@ def test_archived_project_is_rejected_and_unassigned_project_is_flagged(env: Env
     env.login("john")
     work = {"activity_type_id": ids["documentation"], "title": "Docs", "hours": "2"}
     rejected = env.post("/entries", entry_form("2026-11-19", [{**work, "project_id": old_id}]))
-    assert rejected.status_code == 422 and "not open for activity" in rejected.text
+    assert rejected.status_code == 422 and "not active" in rejected.text
     flagged = env.post("/entries", entry_form("2026-11-19", [{**work, "project_id": p3_id}]))
     assert flagged.status_code == 303
     entry = created_entry(env, "john", date(2026, 11, 19))

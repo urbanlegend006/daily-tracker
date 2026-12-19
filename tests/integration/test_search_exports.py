@@ -70,6 +70,7 @@ def test_csv_exports_match_recorded_values(env: Env) -> None:
     row = _rows(daily.text)[0]
     assert row["engineer"] == "John" and row["work_date"] == "2026-11-16"
     assert row["project_hours"] == "8" and row["capacity_utilization_pct"] == "100"
+    assert row["entry_code"].startswith("DE-")
     metrics = _rows(env.client.get(f"/reports/export/test-metrics.csv?{query}").text)
     rates = {
         (r["project_code"], r["testing_category"]): (r["pass_rate_pct"], r["failure_rate_pct"])
@@ -86,8 +87,10 @@ def test_csv_exports_match_recorded_values(env: Env) -> None:
     assert utilization[0]["capacity_utilization_pct"] == "100"
     followups = _rows(env.client.get(f"/reports/export/failure-follow-ups.csv?{query}").text)
     assert followups[0]["review_status"] == "review"
+    work = _rows(env.client.get(f"/reports/export/project-work.csv?{query}").text)
+    assert work and work[0]["work_code"].startswith("WT-")
+    assert work[0]["entry_code"].startswith("DE-")
     for dataset in (
-        "project-work",
         "project-progress",
         "risks-blockers",
         "dependencies",

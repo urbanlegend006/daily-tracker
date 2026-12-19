@@ -164,7 +164,7 @@
           {% if entry_reminder.missing %}Missing daily entr{{ 'y' if entry_reminder.missing|length == 1 else 'ies' }}:
             {% for day in entry_reminder.missing %}<a href="/entries/new?work_date={{ day.isoformat() }}">{{ day|date }}</a>{% if not loop.last %}, {% endif %}{% endfor %}.
           {% endif %}
-          {% if entry_reminder.today_due %}Today's entry is still missing (past {{ entry_reminder.end_of_day_time }}). <a href="/entries/new?work_date={{ entry_reminder.today.isoformat() }}">Record today</a>.{% endif %}
+          {% if entry_reminder.today_due %}Today's entry is still missing after {{ entry_reminder.end_of_day_time }}. <a href="/entries/new?work_date={{ entry_reminder.today.isoformat() }}">Log today's entry</a>.{% endif %}
           {% if entry_reminder.today_draft %}Today's entry is still a draft (past {{ entry_reminder.end_of_day_time }}). <a href="/entries/{{ entry_reminder.today_draft_id }}/edit">Continue draft</a>.{% endif %}
         </span>
       </div>

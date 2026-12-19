@@ -198,6 +198,8 @@ def test_api_entries_followups_and_raid(env: Env) -> None:
     assert created.status_code == 201, created.text
     entry = created.json()
     entry_id, version = entry["id"], entry["version"]
+    assert entry["entry_code"] == f"DE-{entry_id:06d}"
+    assert entry["works"][0]["work_code"].startswith("WT-")
     assert created.headers["location"] == f"/api/v1/daily-entries/{entry_id}"
     duplicate = env.client.post("/api/v1/daily-entries", json=body, headers=headers)
     assert duplicate.status_code == 409

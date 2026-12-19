@@ -67,6 +67,15 @@ def test_setting_combination_checks_risk_bands() -> None:
         app_settings.validate_combination({**values, "risk_band_low_max": 10})
     with pytest.raises(DomainError):
         app_settings.validate_combination({**values, "risk_band_medium_max": 14})
+    assert values["require_assignment_confirmation"] is False
+    with pytest.raises(DomainError):
+        app_settings.validate_combination(
+            {
+                **values,
+                "health_effort_amber_overrun_pct": 15,
+                "health_effort_red_overrun_pct": 15,
+            }
+        )
 
 
 def test_audit_capture_and_sensitive_filtering(env: Env) -> None:

@@ -34,6 +34,10 @@ def test_role_capabilities_follow_specification() -> None:
     assert {"entry.review", "progress.update", "health.update", "raid.manage"} <= set(lead)
     assert {"capacity.manage", "audit.view", "dashboard.team"} <= set(manager)
     assert "progress.override" not in lead and "health.override" not in manager
+    for grants in (engineer, lead, manager):
+        assert grants["project.view"] == "all"
+        assert grants["raid.create"] == "all"
+        assert grants["followup.create"] == "all"
 
 
 def test_permission_documentation_lists_every_permission() -> None:

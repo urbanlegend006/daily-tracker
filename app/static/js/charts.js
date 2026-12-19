@@ -130,32 +130,44 @@
     .replace(/>/g, "&gt;")
     .replace(/"/g, "&quot;");
 
-  const tooltipRow = (label, value, { marker = "", indent = false, bold = false } = {}) => {
-    const padLeft = indent ? "padding-left:14px;" : "";
-    const weight = bold ? "font-weight:600;" : "";
-    return `<tr><td style="padding:2px 12px 2px 0;${padLeft}${weight}white-space:nowrap;">${marker}${escHtml(label)}</td><td style="padding:2px 0;text-align:right;font-variant-numeric:tabular-nums;${weight}white-space:nowrap;">${value}</td></tr>`;
+  const unitForSpec = (spec) => {
+    const label = `${spec.y_label || ""} ${spec.y_right_label || ""}`.toLowerCase();
+    if (label.includes("%") || label.includes("rate")) return "%";
+    if (label.includes("hour")) return " h";
+    return "";
   };
 
-  const tooltipShell = (title, bodyHtml, theme) => (
-    `<div style="font-family:Inter,-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;font-size:12px;line-height:1.4;color:${theme.titleColor};">`
-    + (title ? `<div style="font-weight:600;margin-bottom:4px;padding-bottom:4px;border-bottom:1px solid ${theme.tooltipBorder};">${escHtml(title)}</div>` : "")
-    + `<table style="border-collapse:collapse;width:100%;">${bodyHtml}</table></div>`
+  const tooltipRow = (label, value, { marker = "", indent = false, bold = false } = {}) => {
+    const classes = ["dt-chart-tip-row"];
+    if (indent) classes.push("dt-chart-tip-indent");
+    if (bold) classes.push("dt-chart-tip-strong");
+    return `<tr class="${classes.join(" ")}"><td class="dt-chart-tip-label">${marker}${escHtml(label)}:</td><td class="dt-chart-tip-value">${value}</td></tr>`;
+  };
+
+  const tooltipShell = (title, bodyHtml) => (
+    `<div class="dt-chart-tip">`
+    + (title ? `<div class="dt-chart-tip-title">${escHtml(title)}</div>` : "")
+    + `<table class="dt-chart-tip-table">${bodyHtml}</table></div>`
   );
 
-  const axisTooltipFormatter = (params) => {
+  const axisTooltipFormatter = (params, spec) => {
     const rows = Array.isArray(params) ? params : [params];
     if (!rows.length) return "";
-    const t = getChartTheme();
     const title = rows[0].axisValueLabel ?? rows[0].name ?? "";
+    const unit = unitForSpec(spec || {});
     const body = rows.map((item) => {
       const value = Array.isArray(item.value) ? item.value.join(" – ") : item.value;
-      const displayVal = value === null || value === undefined ? "—" : escHtml(value);
+      let displayVal = "—";
+      if (value !== null && value !== undefined) {
+        const numeric = typeof value === "number" || (typeof value === "string" && value.trim() !== "" && !Number.isNaN(Number(value)));
+        displayVal = `${escHtml(value)}${numeric && unit ? unit : ""}`;
+      }
       return tooltipRow(item.seriesName, displayVal, { marker: item.marker || "", bold: true });
     }).join("");
-    return tooltipShell(title, body, t);
+    return tooltipShell(title, body);
   };
 
-  const optionFor = (spec, chartId) => {
+  const optionFor = (spec, chartId, chartWidth = 600) => {
     const t = getChartTheme();
     const base = {
       color: t.palette,
@@ -174,7 +186,7 @@
         backgroundColor: t.tooltipBg,
         borderColor: t.tooltipBorder,
         textStyle: { color: t.titleColor },
-        formatter: spec.type === "pie" ? undefined : axisTooltipFormatter,
+        formatter: spec.type === "pie" ? undefined : (params) => axisTooltipFormatter(params, spec),
       },
       legend: {
         bottom: 0,
@@ -187,6 +199,7 @@
       animationEasing: "cubicOut",
     };
     if (spec.type === "pie") {
+      const narrowPie = chartWidth < 360;
       return {
         ...base,
         tooltip: {
@@ -195,10 +208,20 @@
         },
         series: [{
           type: "pie",
-          radius: ["38%", "66%"],
-          top: 28,
-          bottom: 28,
-          label: { formatter: "{b}: {c}", color: t.textColor },
+          radius: narrowPie ? ["42%", "66%"] : ["40%", "64%"],
+          center: ["50%", "44%"],
+          top: 12,
+          bottom: 38,
+          minAngle: 2,
+          avoidLabelOverlap: true,
+          label: {
+            formatter: "{b}: {c}",
+            color: t.textColor,
+            fontSize: narrowPie ? 10 : 11,
+            overflow: "truncate",
+            width: narrowPie ? 84 : 120,
+          },
+          labelLine: { length: narrowPie ? 6 : 10, length2: narrowPie ? 6 : 8 },
           itemStyle: { borderRadius: 4, borderColor: t.pieBorder, borderWidth: 2 },
           data: (spec.data || []).map((item) => {
             const color = item.key && t.health[item.key]
@@ -234,7 +257,9 @@
       const barColor = t.dark ? "rgba(99, 151, 255, 0.45)" : "rgba(0, 110, 178, 0.35)";
       const barBorder = t.dark ? "#6397FF" : "#006EB2";
       const estColor = t.dark ? "#AEB7D6" : "#525252";
-      const showZoom = categories.length > 35;
+      const availableWidth = Math.max(220, chartWidth - 132);
+      const pxPerCategory = availableWidth / Math.max(categories.length, 1);
+      const showZoom = categories.length > 35 || (chartWidth < 520 && categories.length > 20);
 
       // Build RAG-colored actual line segments (one series per status for crisp crossing transitions).
       const segData = {
@@ -341,21 +366,40 @@
         });
       }
 
-      const rotateLabels = categories.length > 7 ? 30 : 0;
-      const denseAxis = categories.length > 12;
+      const rotateLabels = categories.length > 7 || pxPerCategory < 42 ? 30 : 0;
+      const denseAxis = pxPerCategory < 26 || categories.length > 12;
+      const labelWidth = Math.max(7, Math.min(12, Math.floor(pxPerCategory / (rotateLabels ? 6 : 7))));
+      const sidePadding = chartWidth < 420 ? 42 : 56;
+      const compactLegend = chartWidth < 520;
+      const legendLabel = (name) => {
+        if (name === "Daily effort (all users)") return "Daily effort";
+        if (name === `+${amberPct}% Amber threshold`) return `Amber +${amberPct}%`;
+        if (name === `+${redPct}% Red threshold`) return `Red +${redPct}%`;
+        if (name === `Actual (≤ +${amberPct}% Green)`) return "Actual — Green";
+        if (name === `Actual (+${amberPct}%–${redPct}% Amber)`) return "Actual — Amber";
+        if (name === `Actual (> +${redPct}% Red)`) return "Actual — Red";
+        return name;
+      };
       return {
         ...base,
         grid: {
-          left: 60,
-          right: 60,
-          top: 20,
-          bottom: showZoom ? 128 : (rotateLabels ? 96 : 74),
+          left: sidePadding,
+          right: sidePadding,
+          top: 16,
+          bottom: showZoom
+            ? (compactLegend ? 172 : (rotateLabels ? 132 : 118))
+            : (rotateLabels ? 96 : 72),
           containLabel: true,
         },
         legend: {
-          bottom: showZoom ? 44 : 6,
-          type: "scroll",
-          textStyle: { color: t.textColor, fontSize: 11 },
+          bottom: showZoom ? (compactLegend ? 48 : 44) : 4,
+          type: compactLegend ? "plain" : "scroll",
+          left: "center",
+          width: compactLegend ? "92%" : undefined,
+          itemGap: compactLegend ? 8 : 10,
+          itemWidth: compactLegend ? 14 : 20,
+          textStyle: { color: t.textColor, fontSize: compactLegend ? 10 : 11 },
+          formatter: legendLabel,
         },
         dataZoom: showZoom
           ? [
@@ -396,8 +440,8 @@
             });
             const actH = act[idx];
             const state = rag[idx] || "not_evaluated";
-            const dot = `<span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:${ragColors[state]};margin-right:6px;vertical-align:middle;"></span>`;
-            body += `<tr><td colspan="2" style="padding:3px 0;"><div style="border-top:1px solid ${t.tooltipBorder};"></div></td></tr>`;
+            const dot = `<span class="dt-chart-tip-dot" style="background:${ragColors[state]};"></span>`;
+            body += `<tr class="dt-chart-tip-separator"><td colspan="2"></td></tr>`;
             body += tooltipRow("Cumulative actual", `${actH} h`, { marker: dot, bold: true });
             if (hasEstimate && est[idx] !== null && est[idx] !== undefined) {
               const estH = est[idx];
@@ -405,13 +449,13 @@
               const statusText = state === "red" ? "Red" : state === "amber" ? "Amber" : "Green";
               body += tooltipRow("Estimated to date", `${estH} h`);
               if (diffPct !== null) {
-                const pill = `<span style="display:inline-block;padding:1px 6px;border-radius:999px;font-size:10px;font-weight:600;color:#fff;background:${ragColors[state]};margin-left:6px;">${escHtml(statusText)}</span>`;
+                const pill = `<span class="dt-chart-tip-pill" style="background:${ragColors[state]};">${escHtml(statusText)}</span>`;
                 body += tooltipRow("Variance", `${Number(diffPct) > 0 ? "+" : ""}${diffPct}%${pill}`, { bold: true });
               }
             } else {
-              body += `<tr><td colspan="2" style="padding-top:3px;color:${t.textColor};font-style:italic;">No effort estimate set — not evaluated</td></tr>`;
+              body += `<tr><td colspan="2" class="dt-chart-tip-note">No effort estimate set — not evaluated</td></tr>`;
             }
-            return tooltipShell(dateLabel, body, t);
+            return tooltipShell(dateLabel, body);
           },
         },
         xAxis: {
@@ -428,7 +472,9 @@
             interval: denseAxis ? "auto" : 0,
             rotate: rotateLabels,
             hideOverlap: true,
-            formatter: (val) => formatShortDate(val),
+            width: 76,
+            overflow: "truncate",
+            formatter: (val) => formatAxisLabel(formatShortDate(val), labelWidth),
           },
         },
         yAxis: [
@@ -436,7 +482,7 @@
             type: "value",
             name: spec.y_label || "Cumulative hours",
             nameLocation: "middle",
-            nameGap: 46,
+            nameGap: chartWidth < 420 ? 38 : 46,
             nameTextStyle: { color: t.textColor, fontSize: 11 },
             splitLine: { lineStyle: { color: t.splitLineColor } },
             axisLabel: { color: t.textColor, fontSize: 11 },
@@ -445,7 +491,7 @@
             type: "value",
             name: spec.y_right_label || "Daily hours",
             nameLocation: "middle",
-            nameGap: 40,
+            nameGap: chartWidth < 420 ? 34 : 40,
             nameTextStyle: { color: t.textColor, fontSize: 11 },
             splitLine: { show: false },
             axisLabel: { color: t.textColor, fontSize: 11 },
@@ -457,29 +503,45 @@
     const stacked = spec.type === "stacked";
     const line = spec.type === "line";
     const categories = spec.categories || [];
-    const rotateLabels = categories.length > 5 ? 30 : 0;
-    const denseAxis = categories.length > 10;
+    const availableWidth = Math.max(180, chartWidth - 96);
+    const pxPerCategory = availableWidth / Math.max(categories.length, 1);
+    const longestLabel = Math.max(
+      1,
+      ...categories.map((category) => formatShortDate(String(category ?? "")).length)
+    );
+    const approxLabelWidth = Math.min(120, longestLabel * 6.4 + 10);
+    const needsRotation = (categories.length > 5 && pxPerCategory < approxLabelWidth)
+      || (chartWidth < 360 && categories.length > 3);
+    const rotateLabels = needsRotation ? (pxPerCategory < 44 ? 40 : 30) : 0;
+    const denseAxis = pxPerCategory < 28 || categories.length > 12;
+    const labelLimit = rotateLabels
+      ? 18
+      : Math.max(7, Math.min(18, Math.floor(pxPerCategory / 6.5)));
     const isHealthLevel = chartId === "c-health";
     return {
       ...base,
       grid: {
-        left: 60,
+        left: chartWidth < 360 ? 52 : 60,
         right: 24,
         top: 20,
-        bottom: rotateLabels ? 104 : 78,
+        bottom: rotateLabels ? (rotateLabels === 40 ? 112 : 100) : 78,
         containLabel: true,
       },
       legend: {
         bottom: 4,
-        type: "scroll",
-        textStyle: { color: t.textColor, fontSize: 11 },
+        type: chartWidth < 520 ? "plain" : "scroll",
+        left: "center",
+        width: chartWidth < 520 ? "92%" : undefined,
+        itemGap: chartWidth < 520 ? 8 : 10,
+        itemWidth: chartWidth < 520 ? 14 : 25,
+        textStyle: { color: t.textColor, fontSize: chartWidth < 520 ? 10 : 11 },
       },
       xAxis: {
         type: "category",
         data: categories,
         name: spec.x_label,
         nameLocation: "middle",
-        nameGap: rotateLabels ? 50 : 32,
+        nameGap: rotateLabels ? (rotateLabels === 40 ? 62 : 50) : 32,
         nameTextStyle: { color: t.textColor, fontSize: 11 },
         axisLine: { lineStyle: { color: t.axisLineColor } },
         axisLabel: {
@@ -488,7 +550,9 @@
           interval: denseAxis ? "auto" : 0,
           rotate: rotateLabels,
           hideOverlap: true,
-          formatter: (val) => formatAxisLabel(val, 18),
+          width: rotateLabels ? 120 : 90,
+          overflow: "truncate",
+          formatter: (val) => formatAxisLabel(val, labelLimit),
         },
       },
       yAxis: {
@@ -559,6 +623,14 @@
 
   const observers = new WeakMap();
 
+  const loadSpec = (node) => {
+    const source = document.getElementById(`${node.id}-data`);
+    if (!source) return null;
+    try { return JSON.parse(source.textContent); } catch (_) { return null; }
+  };
+
+  const widthFor = (node) => Math.max(240, Math.round(node.clientWidth || 600));
+
   const render = (root) => {
     if (!window.echarts) {
       root.querySelectorAll("[data-chart]").forEach((node) => {
@@ -568,10 +640,8 @@
       return;
     }
     root.querySelectorAll("[data-chart]").forEach((node) => {
-      const source = document.getElementById(`${node.id}-data`);
-      if (!source) return;
-      let spec;
-      try { spec = JSON.parse(source.textContent); } catch (_) { return; }
+      const spec = loadSpec(node);
+      if (!spec) return;
       if (isEmpty(spec)) {
         node.classList.add("empty-state", "d-flex", "align-items-center", "justify-content-center", "text-secondary");
         node.textContent = `${spec.title}: no data for the selected filters.`;
@@ -581,11 +651,23 @@
       const existing = window.echarts.getInstanceByDom(node);
       if (existing) existing.dispose();
       const chart = window.echarts.init(node, null, { renderer: "svg" });
-      chart.setOption(optionFor(spec, node.id));
+      chart.setOption(optionFor(spec, node.id, widthFor(node)));
       if (!observers.has(node)) {
+        let lastWidth = widthFor(node);
+        let frame = 0;
         const ro = new ResizeObserver(() => {
-          const inst = window.echarts.getInstanceByDom(node);
-          if (inst) inst.resize();
+          window.cancelAnimationFrame(frame);
+          frame = window.requestAnimationFrame(() => {
+            const inst = window.echarts.getInstanceByDom(node);
+            if (!inst) return;
+            const nextWidth = widthFor(node);
+            inst.resize();
+            if (Math.abs(nextWidth - lastWidth) > 8) {
+              lastWidth = nextWidth;
+              const fresh = loadSpec(node);
+              if (fresh) inst.setOption(optionFor(fresh, node.id, nextWidth), true);
+            }
+          });
         });
         ro.observe(node);
         observers.set(node, ro);

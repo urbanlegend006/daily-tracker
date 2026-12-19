@@ -40,7 +40,7 @@
         <div class="card-header bg-white"><h2 class="h5 mb-0" id="day-heading"><i class="bi bi-calendar-day text-primary me-1" aria-hidden="true"></i> Day</h2></div>
         <div class="card-body"><div class="row g-3">
           {{ input('work_date', 'Work date', form, field_errors, type='date', required=true, col='col-12 col-sm-6') }}
-          {{ input('standard_capacity_hours', 'Capacity (h)', form, field_errors, type='number', required=true, col='col-12 col-sm-6', attrs='min="0" max="24" step="' ~ increment_hours ~ '"', value=form.get('standard_capacity_hours', standard_hours)) }}
+          {{ input('standard_capacity_hours', 'Available capacity (h)', form, field_errors, type='number', col='col-12 col-sm-6', attrs='min="0" max="24" step="' ~ increment_hours ~ '"', value=form.get('standard_capacity_hours', standard_hours)) }}
           {{ select('day_status', 'Day status', choices.DAY_STATUSES, form, field_errors, blank=None, col='col-12 col-sm-6') }}
           {{ select('job_function', 'Role / job function', job_function_options, form, field_errors, required=true, col='col-12 col-sm-6') }}
         </div></div>
@@ -54,7 +54,7 @@
           {% if not projects %}
           <div class="alert alert-warning mb-2" role="status">
             <i class="bi bi-info-circle" aria-hidden="true"></i>
-            No projects are available to log time against. Ask your lead to assign you to an active project, or add non-project time below.
+            No active projects are available yet. Ask an administrator to add one, or record non-project time below.
           </div>
           {% endif %}
           <div id="work-list" class="vstack gap-3" aria-live="polite"></div>
@@ -67,12 +67,12 @@
           <summary class="card-header bg-white d-flex justify-content-between align-items-center" id="nonproject-heading">
             <span class="h6 mb-0"><i class="bi bi-clock-history text-primary me-1" aria-hidden="true"></i> Non-project time, leave &amp; notes (optional)</span>
             <span class="small text-secondary d-inline-flex align-items-center gap-2">
-              <span>Leave, holiday, meetings, training, admin, notes</span>
+              <span>Leave, holiday, meetings, training, admin and notes</span>
               <i class="bi bi-chevron-down entry-disclosure-chevron" aria-hidden="true"></i>
             </span>
           </summary>
           <div class="card-body"><div class="row g-3">
-            {% for field, title in [('leave_hours','Leave'),('holiday_hours','Holiday'),('meeting_hours','Meetings'),('training_hours','Training'),('admin_hours','Administrative'),('support_hours','Support (non-project)'),('other_hours','Other non-project')] %}
+            {% for field, title in [('leave_hours','Leave'),('holiday_hours','Holiday'),('meeting_hours','Meeting'),('training_hours','Training'),('admin_hours','Admin'),('support_hours','Support (non-project)'),('other_hours','Other non-project')] %}
             {{ input(field, title ~ ' (h)', form, field_errors, type='number', col='col-6 col-md-4', attrs='min="0" max="24" step="' ~ increment_hours ~ '"', value=form.get(field) or '0') }}
             {% endfor %}
             {{ input('general_notes', 'General notes', form, field_errors, type='textarea', col='col-12', attrs='maxlength="8000"') }}

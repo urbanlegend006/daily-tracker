@@ -391,9 +391,16 @@ def test_access_scope_helpers() -> None:
     assert access.can_on_owned("followup.update", 2, {1})
     assert access.can_on_owned("followup.update", 2, {99}) is False
 
-    project_access = _access({"entry.view": "project"}, actor_id=1, _project_ids={2})
+    project_access = _access(
+        {"entry.view": "project", "project.view": "project"},
+        actor_id=1,
+        _project_ids={2},
+    )
     other_entry = SimpleNamespace(user_id=2, team_id=2, works=[SimpleNamespace(project_id=2, id=9)])
     assert project_access.can_on_entry("entry.view", cast(Any, other_entry))
+    with pytest.raises(HTTPException) as scope_error:
+        project_access.require_on_project("project.view", 3)
+    assert scope_error.value.detail["code"] == "project_out_of_scope"
 
 
 def test_access_requires_and_admin_only_errors() -> None:

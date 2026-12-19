@@ -104,7 +104,7 @@
 
   const populatePhases = (select, projectId, selectedId = "") => {
     if (!projectId) {
-      populateSelect(select, null, "", "Select a project first", "", "");
+      populateSelect(select, null, "", "Choose a project first", "", "");
       return;
     }
     populateSelect(
@@ -166,7 +166,7 @@
       btnGroup,
       el("div", {
         className: "form-text",
-        text: "Log manual and automated tests in separate test-metric groups.",
+        text: "Use a separate test-metric group for manual and automated test runs.",
       }),
     ]);
     return wrap;
@@ -334,9 +334,9 @@
       el("i", { className: "bi bi-plus", "aria-hidden": "true" }), document.createTextNode(" Add test-metric group"),
     ]);
     const details = el("details", { className: "col-12 metric-details" }, [
-      el("summary", { className: "fw-semibold", text: "Test metrics (optional - use separate groups for UI, API, etc.)" }),
+      el("summary", { className: "fw-semibold", text: "Test metrics (optional — add one group per testing category)" }),
       el("div", { className: "mt-2 vstack gap-2" }, [
-        el("p", { className: "form-text mb-0", text: "Enter only counts for testing work performed today. Blank or omitted counts are treated as zero and do not change reported totals or project progress." }),
+        el("p", { className: "form-text mb-0", text: "Enter counts for testing completed today. Leave fields blank if they do not apply." }),
         metrics,
         el("div", {}, [addMetric]),
       ]),
@@ -488,15 +488,20 @@
     const problems = [];
     const executed = n("executed");
     ["passed", "failed", "blocked", "skipped"].forEach((name) => {
-      if (n(name) > executed) problems.push(`${countLabels[name]} cannot exceed executed.`);
+      if (n(name) > executed) {
+        problems.push(`${countLabels[name]} (${n(name)}) cannot exceed executed (${executed}).`);
+      }
     });
-    if (n("passed") + n("failed") + n("blocked") + n("skipped") > executed) {
-      problems.push("Passed + failed + blocked + skipped cannot exceed executed.");
+    const recordedOutcomes = n("passed") + n("failed") + n("blocked") + n("skipped");
+    if (recordedOutcomes > executed) {
+      problems.push(
+        `Passed, failed, blocked and skipped combined (${recordedOutcomes}) cannot exceed executed (${executed}).`
+      );
     }
     (options.countFields || []).forEach((name) => {
       const raw = ownValue(group, name);
       if (raw !== "" && (!Number.isInteger(Number(raw)) || Number(raw) < 0 || Number(raw) > 1_000_000)) {
-        problems.push(`${countLabels[name]} must be a whole number between 0 and 1,000,000.`);
+        problems.push(`${countLabels[name]} must be a whole number from 0 to 1,000,000.`);
       }
     });
     group.querySelector(".metric-check").textContent = problems.join(" ");
@@ -554,7 +559,7 @@
           hint = el("div", { className: "alert alert-warning small py-2 mb-2 work-row-add-hint", role: "status" });
           editor.prepend(hint);
         }
-        hint.textContent = "Complete Project, Activity type, and Activity title on the current row before adding another.";
+        hint.textContent = "Choose a project and activity type, then enter an activity title before adding another row.";
         missing[0].focus();
         return;
       }
@@ -595,7 +600,7 @@
     } else if (removeWork) {
       const row = removeWork.closest(".work-row");
       const saved = ownValue(row, "id");
-      if (saved && !window.confirm("Remove this saved project-work section when you save?")) return;
+      if (saved && !window.confirm("Remove this saved project work when you save the entry?")) return;
       row.remove();
       renumber();
       sync();
@@ -634,8 +639,13 @@
     if (capacityInput) {
       const capMissing = !capacityInput.value.trim();
       capacityInput.classList.toggle("is-invalid", capMissing);
-      if (capMissing) problems.push("Day: Capacity (h) is required.");
+      if (capMissing) problems.push("Enter available capacity in hours.");
     }
+    const fieldPrompts = {
+      project_id: "choose a project",
+      activity_type_id: "choose an activity type",
+      title: "enter an activity title",
+    };
     [...list.querySelectorAll(".work-row")]
       .filter((row) => !isEmptyRow(row))
       .forEach((row, index) => {
@@ -643,21 +653,25 @@
         const node = own(row, name);
         const missing = !node.value.trim();
         node.classList.toggle("is-invalid", missing);
-        if (missing) problems.push(`Project work ${index + 1}: ${node.closest("div").querySelector("label").firstChild.textContent} is required.`);
+        if (missing) problems.push(`Project work ${index + 1}: ${fieldPrompts[name]}.`);
       });
       const blockerCheck = own(row, "has_blocker");
       const blockerTitle = own(row, "blocker_title");
       if (blockerCheck && blockerCheck.checked && blockerTitle && !blockerTitle.value.trim()) {
         blockerTitle.classList.add("is-invalid");
-        problems.push(`Project work ${index + 1}: Blocker title is required when Blocker is checked.`);
+        problems.push(`Project work ${index + 1}: add a blocker title or clear the Blocker checkbox.`);
       } else if (blockerTitle) {
         blockerTitle.classList.remove("is-invalid");
       }
       row.querySelectorAll(".metric-group").forEach((group, mIndex) => {
         const category = own(group, "testing_category_id");
         category.classList.toggle("is-invalid", !category.value);
-        if (!category.value) problems.push(`Project work ${index + 1}, group ${mIndex + 1}: choose a testing category.`);
-        checkMetric(group).forEach((text) => problems.push(`Project work ${index + 1}, group ${mIndex + 1}: ${text}`));
+        if (!category.value) {
+          problems.push(`Project work ${index + 1}, test-metric group ${mIndex + 1}: choose a testing category.`);
+        }
+        checkMetric(group).forEach((text) => {
+          problems.push(`Project work ${index + 1}, test-metric group ${mIndex + 1}: ${text}`);
+        });
       });
     });
     if (problems.length) {
@@ -666,7 +680,7 @@
         summary = el("div", { className: "alert alert-danger", role: "alert", id: "client-errors", tabindex: "-1" });
         form.prepend(summary);
       }
-      summary.replaceChildren(el("strong", { text: "Please correct the following:" }),
+      summary.replaceChildren(el("strong", { text: "Please fix these issues:" }),
         el("ul", { className: "mb-0" }, problems.map((text) => el("li", { text }))));
       summary.focus();
       return false;

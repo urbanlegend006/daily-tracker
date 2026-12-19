@@ -68,11 +68,7 @@ def health_inputs(session: Session, project: Project, as_of: date) -> dict[str, 
     ).one()
     effort_estimate_missing = (project.planned_effort_min or 0) <= 0
     effort_variance_pct = None
-    if (
-        not effort_estimate_missing
-        and snapshot is not None
-        and snapshot.planned_effort_to_date_min
-    ):
+    if not effort_estimate_missing and snapshot is not None and snapshot.planned_effort_to_date_min:
         effort_variance_pct = ratio_pct(
             snapshot.effort_variance_min or 0, snapshot.planned_effort_to_date_min
         )

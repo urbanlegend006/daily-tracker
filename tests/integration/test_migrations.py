@@ -50,6 +50,16 @@ def test_populated_database_upgrades_through_followup_status_rewrite(tmp_path: P
                 created_at, updated_at, version
             ) VALUES (1, 1, 1, 1, 'Legacy work', 0, 'completed', 0, 0, 0, 0,
                       '2026-01-09 09:00:00', '2026-01-09 09:00:00', 1);
+            INSERT INTO test_metric_entries (
+                id, work_entry_id, testing_category_id, execution_type,
+                planned, designed, reviewed, automation_candidates, automated, executed,
+                passed, failed, blocked, skipped, not_run, defects_raised, defects_retested,
+                defects_closed, scripts_created, scripts_updated, scripts_executed,
+                created_at, updated_at, version
+            ) VALUES (
+                1, 1, 1, 'mixed', 1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0,
+                0, 0, 0, 0, '2026-01-09 09:00:00', '2026-01-09 09:00:00', 1
+            );
             INSERT INTO failure_follow_ups (
                 id, project_id, daily_entry_id, work_entry_id, failure_summary,
                 affected_tests, failure_category, root_cause_status, review_status,
@@ -74,6 +84,18 @@ def test_populated_database_upgrades_through_followup_status_rewrite(tmp_path: P
         row = connection.execute(
             "SELECT review_status, resolution FROM failure_follow_ups WHERE id = 1"
         ).fetchone()
+        entry_code = connection.execute(
+            "SELECT entry_code FROM daily_entries WHERE id = 1"
+        ).fetchone()
+        work_code = connection.execute(
+            "SELECT work_code FROM project_work_entries WHERE id = 1"
+        ).fetchone()
+        metric = connection.execute(
+            "SELECT execution_type FROM test_metric_entries WHERE id = 1"
+        ).fetchone()
     finally:
         connection.close()
     assert row == ("closed", "Not required")
+    assert entry_code == ("DE-000001",)
+    assert work_code == ("WT-000001",)
+    assert metric == ("manual",)

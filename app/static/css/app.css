@@ -1771,15 +1771,115 @@ a.card:hover {
 /* --------------------------------------------------------------------------
    10. Charts, Risk Matrix, Empty States, Alerts & Loading
    -------------------------------------------------------------------------- */
+.chart-figure {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+
+.chart-header {
+  align-items: flex-start !important;
+  min-height: 1.5rem;
+}
+
+.chart-header .chart-title {
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+
+.chart-figure > details {
+  margin-top: 0.5rem;
+}
+
+.chart-figure > details > summary {
+  width: max-content;
+  max-width: 100%;
+  color: var(--dt-text-secondary);
+  cursor: pointer;
+}
+
 .chart {
   width: 100%;
   min-width: 0;
-  height: 320px;
+  height: clamp(240px, 28vw, 320px);
   overflow: hidden;
+  touch-action: pan-y;
 }
 
 .chart.chart-effort-combo {
-  height: 410px;
+  height: clamp(370px, 46vw, 410px);
+}
+
+.dt-chart-tip {
+  min-width: 150px;
+  color: var(--dt-text-primary);
+  font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+.dt-chart-tip-title {
+  margin-bottom: 4px;
+  padding-bottom: 4px;
+  border-bottom: 1px solid var(--dt-border-default);
+  font-weight: 600;
+}
+
+.dt-chart-tip-table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.dt-chart-tip-row td {
+  padding: 2px 0;
+  white-space: nowrap;
+}
+
+.dt-chart-tip-label {
+  padding-right: 12px !important;
+}
+
+.dt-chart-tip-value {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.dt-chart-tip-strong td {
+  font-weight: 600;
+}
+
+.dt-chart-tip-indent .dt-chart-tip-label {
+  padding-left: 14px !important;
+}
+
+.dt-chart-tip-separator td {
+  padding: 3px 0;
+  border-top: 1px solid var(--dt-border-default);
+}
+
+.dt-chart-tip-note {
+  padding-top: 3px;
+  color: var(--dt-text-secondary);
+  font-style: italic;
+}
+
+.dt-chart-tip-dot {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin-right: 6px;
+  border-radius: 50%;
+  vertical-align: middle;
+}
+
+.dt-chart-tip-pill {
+  display: inline-block;
+  margin-left: 6px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  color: #fff;
+  font-size: 10px;
+  font-weight: 600;
 }
 
 .app-main .row>*,
@@ -1808,7 +1908,7 @@ a.card:hover {
 
 @media (max-width: 575.98px) {
   .chart {
-    height: 240px;
+    height: 260px;
   }
 }
 
@@ -2365,10 +2465,12 @@ details[open] > summary .entry-disclosure-chevron {
   text-align: left;
   transform: translateX(-50%);
   white-space: normal;
+  overflow-wrap: anywhere;
 }
 
 .metric-help:hover::after,
-.metric-help:focus-visible::after {
+.metric-help:focus-visible::after,
+.metric-help.tooltip-open::after {
   display: block;
 }
 

@@ -150,9 +150,9 @@ def _automation_velocity_chart(
         "type": "bar",
         "title": "Automation execution velocity",
         "help": (
-            "Counts of automated tests executed (using scripts executed when logged, otherwise "
-            "executed count), scripts created, and scripts updated across reportable entries "
-            "(submitted, reviewed, locked). Manual test metrics are excluded from automated runs."
+            "Weekly counts of automated tests executed, scripts created and scripts updated in "
+            "submitted, reviewed and locked entries. Automated execution uses scripts executed "
+            "when logged; otherwise it uses the executed test count. Manual test runs are excluded."
         ),
         "x_label": "Date",
         "y_label": "Count",

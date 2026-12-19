@@ -55,7 +55,8 @@ SPECS: dict[str, SettingSpec] = {
     "require_assignment_confirmation": SettingSpec(
         False,
         "boolean",
-        "Warn and require reviewer confirmation when logging work on an unassigned active project.",
+        "Warn when logging work on an active project you are not assigned to, "
+        "and ask a reviewer to confirm it.",
     ),
     "working_weekdays": SettingSpec(
         [0, 1, 2, 3, 4], "list", "Working weekdays (0 = Monday) used for missing-entry checks."
@@ -78,14 +79,14 @@ SPECS: dict[str, SettingSpec] = {
     "health_effort_amber_overrun_pct": SettingSpec(
         10.0,
         "number",
-        "Amber when actual effort exceeds estimated effort to date by more than this %.",
+        "Show Amber when actual effort is more than this % above estimated effort to date.",
         0,
         1000,
     ),
     "health_effort_red_overrun_pct": SettingSpec(
         15.0,
         "number",
-        "Red when actual effort exceeds estimated effort to date by more than this %.",
+        "Show Red when actual effort is more than this % above estimated effort to date.",
         0,
         1000,
     ),
@@ -119,7 +120,8 @@ SPECS: dict[str, SettingSpec] = {
     "reportable_entry_statuses": SettingSpec(
         ["submitted", "reviewed", "locked"],
         "status_list",
-        "Entry statuses included in KPIs and reports. Draft and returned are never reportable.",
+        "Entry statuses included in totals, charts and reports. "
+        "Draft and returned entries are excluded.",
     ),
 }
 

@@ -80,9 +80,7 @@ class TestMetricEntry(TimestampMixin, VersionMixin, Base):
         CheckConstraint(
             "passed + failed + blocked + skipped <= executed", name="metric_outcomes_le_executed"
         ),
-        CheckConstraint(
-            "execution_type IN ('manual','automated')", name="metric_execution_type"
-        ),
+        CheckConstraint("execution_type IN ('manual','automated')", name="metric_execution_type"),
     )
 
     id: Mapped[int] = mapped_column(primary_key=True)

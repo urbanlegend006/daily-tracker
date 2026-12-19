@@ -120,7 +120,8 @@ def project_effort_combo_chart(
     estimate_note = (
         None
         if has_estimate
-        else "Effort health not evaluated because no effort estimate was given for this project."
+        else "Effort health is not evaluated yet because no effort estimate "
+        "has been set for this project."
     )
 
     running_actual_min = prior_minutes
@@ -147,9 +148,7 @@ def project_effort_combo_chart(
             amber_threshold_line.append(
                 round(est_h * float(Decimal(1) + amber_pct / Decimal(100)), 2)
             )
-            red_threshold_line.append(
-                round(est_h * float(Decimal(1) + red_pct / Decimal(100)), 2)
-            )
+            red_threshold_line.append(round(est_h * float(Decimal(1) + red_pct / Decimal(100)), 2))
             rag_points.append(
                 effort_rag_status(
                     running_actual_min,
@@ -172,10 +171,10 @@ def project_effort_combo_chart(
         series.append({"name": "Estimated effort", "data": estimated_cumulative})
 
     help_text = (
-        "Bars show daily project hours logged by all engineers (right axis). Lines show "
-        "cumulative actual effort vs. prorated estimated effort to date (left axis). "
-        f"Color rules: Green ≤ +{amber_pct:g}%, Amber > +{amber_pct:g}% to +{red_pct:g}%, "
-        f"Red > +{red_pct:g}%."
+        f"Bars show daily hours logged on this project by all engineers (right axis). Lines show "
+        "cumulative actual effort against the share of the project estimate expected by each date "
+        f"(left axis). Effort status: Green up to +{amber_pct:g}%, "
+        f"Amber above +{amber_pct:g}% up to +{red_pct:g}%, Red above +{red_pct:g}%."
     )
     if not has_estimate:
         help_text += (
@@ -406,8 +405,8 @@ def project_report(
             "type": "stacked",
             "title": "Execution outcomes by category",
             "help": (
-                "Counts of Passed, Failed, Blocked, and Skipped tests grouped by testing "
-                "category for reportable entries in the selected period."
+                "Passed, failed, blocked and skipped test counts grouped by testing category "
+                "for submitted, reviewed and locked entries in the selected period."
             ),
             "x_label": "Testing category",
             "y_label": "Tests",
@@ -426,8 +425,8 @@ def project_report(
             "type": "line",
             "title": "Pass and failure trend",
             "help": (
-                "Weekly pass rate (Passed ÷ Executed × 100) and failure rate (Failed ÷ Executed × "
-                "100) from reportable entries."
+                "Weekly pass rate (passed ÷ executed tests × 100) and failure rate "
+                "(failed ÷ executed tests × 100) from submitted, reviewed and locked entries."
             ),
             "x_label": "Week starting",
             "y_label": "Rate %",
@@ -448,8 +447,8 @@ def project_report(
             "type": "line",
             "title": "Defect trend",
             "help": (
-                "Weekly counts of defects raised and defects closed logged on this project in "
-                "reportable entries."
+                "Weekly counts of defects raised and closed in submitted, reviewed and locked "
+                "entries for this project."
             ),
             "x_label": "Week starting",
             "y_label": "Defects",
@@ -490,9 +489,8 @@ def project_report(
             "type": "bar",
             "title": "Test authoring & automation pipeline",
             "help": (
-                "Weekly counts of tests Designed, Reviewed, and Automated. Test execution counts "
-                "are shown separately in Test execution velocity (by Manual vs. Automated) and "
-                "Execution outcomes by category (by status)."
+                "Weekly counts of tests designed, reviewed and automated. Executed test counts "
+                "appear separately in Test execution velocity and Execution outcomes by category."
             ),
             "x_label": "Week starting",
             "y_label": "Tests",
@@ -507,8 +505,8 @@ def project_report(
             "type": "stacked",
             "title": "Test execution velocity",
             "help": (
-                "Weekly executed tests broken down by Manual vs. Automated execution type across "
-                "reportable entries."
+                "Weekly executed tests split between manual and automated runs in submitted, "
+                "reviewed and locked entries."
             ),
             "x_label": "Week starting",
             "y_label": "Executed tests",
@@ -561,9 +559,10 @@ def project_report(
             "type": "line",
             "title": "Project-health history",
             "help": (
-                "Effective project health over assessment dates (Green = 3, Amber = 2, Red = 1). "
-                "Effort overrun thresholds: Green ≤ +10%, Amber +10% to +15%, Red > +15% vs. "
-                "estimated effort to date (plus schedule, blocker, risk, and failure-rate rules)."
+                "Project health on each assessment date: Green (3), Amber (2) or Red (1). "
+                "For effort, Green is up to +10%, Amber is above +10% up to +15%, and Red is "
+                "above +15% versus estimated effort to date. Schedule, blockers, risks and test "
+                "failure rate also affect health."
             ),
             "notice": effort_combo["notice"],
             "x_label": "Assessment date",

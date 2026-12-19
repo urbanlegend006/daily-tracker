@@ -75,8 +75,10 @@ def effort_rag_status(
     """
     if estimated_min is None or estimated_min <= 0:
         return "not_evaluated"
-    overrun_pct = (Decimal(str(actual_min)) - Decimal(str(estimated_min))) * Decimal(100) / Decimal(
-        str(estimated_min)
+    overrun_pct = (
+        (Decimal(str(actual_min)) - Decimal(str(estimated_min)))
+        * Decimal(100)
+        / Decimal(str(estimated_min))
     )
     if overrun_pct > red_overrun_pct:
         return "red"

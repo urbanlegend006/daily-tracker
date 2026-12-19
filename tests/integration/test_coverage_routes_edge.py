@@ -439,8 +439,9 @@ def test_comments_authorization_and_unknown_targets(env: Env) -> None:
     env.login("engineer2")
     # Active projects are accessible to all users by default.
     assert (
-        env.post(f"/comments/followup/{followup_id}", {"body": "open note", "next": "/"})
-        .status_code
+        env.post(
+            f"/comments/followup/{followup_id}", {"body": "open note", "next": "/"}
+        ).status_code
         == 303
     )
     assert (

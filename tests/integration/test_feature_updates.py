@@ -4,12 +4,23 @@ import json
 import re
 from datetime import date, timedelta
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 
 from app.domain.choices import EXECUTION_TYPES
-from app.models import DailyEntry, Project, ProjectWorkEntry, TestingCategory, TestMetricEntry
+from app.models import (
+    ActivityType,
+    DailyEntry,
+    Project,
+    ProjectAssignment,
+    ProjectWorkEntry,
+    TestingCategory,
+    TestMetricEntry,
+    User,
+)
+from app.services import app_settings
 from app.services.project_report import project_effort_combo_chart, project_report
 from tests.conftest import Env
+from tests.integration.test_entry_workflow import entry_form, lookup
 
 OPTIONS_RE = re.compile(r'<script type="application/json" id="entry-options">(.*?)</script>', re.S)
 
@@ -39,7 +50,14 @@ def test_entry_and_work_codes_are_persisted_and_searchable(env: Env) -> None:
         numeric_id = str(target.id)
 
     env.login("admin1")
-    for query in (entry_code, entry_code.lower(), work_code, work_code.lower(), f"#{numeric_id}"):
+    for query in (
+        entry_code,
+        entry_code.lower(),
+        work_code,
+        work_code.lower(),
+        f"#{numeric_id}",
+        numeric_id,
+    ):
         resp = env.client.get(f"/search/activity?q={query}")
         assert resp.status_code == 200
         assert entry_code in resp.text
@@ -53,6 +71,25 @@ def test_effort_combo_chart_and_chart_help_tooltips(env: Env) -> None:
         combo = project_effort_combo_chart(session, project)
         assert combo["type"] == "effort_combo"
         assert combo["help"]
+        reportable = app_settings.reportable_statuses(session)
+        work_days = session.execute(
+            select(func.min(DailyEntry.work_date), func.max(DailyEntry.work_date))
+            .join(ProjectWorkEntry, ProjectWorkEntry.daily_entry_id == DailyEntry.id)
+            .where(
+                ProjectWorkEntry.project_id == project.id,
+                DailyEntry.status.in_(reportable),
+                DailyEntry.archived_at.is_(None),
+            )
+        ).one()
+        first_day, last_day = work_days
+        assert first_day is not None and last_day is not None
+        ranged = project_effort_combo_chart(
+            session,
+            project,
+            start=first_day + timedelta(days=1),
+            end=last_day + timedelta(days=2),
+        )
+        assert ranged["actual_cumulative"][0] > 0
         assert len(combo["categories"]) == len(combo["daily_hours"]) == len(combo["rag"])
         report = project_report(session, project, project.start_date, date.today())
         assert "Executed" not in [s["name"] for s in report["charts"]["test_dev_exec"]["series"]]
@@ -101,55 +138,197 @@ def test_zero_estimate_project_clearly_reports_not_evaluated(env: Env) -> None:
 
 
 def test_multi_project_entry_detail_collapses_groups_and_shows_totals(env: Env) -> None:
-    work_date = date.today() - timedelta(days=3)
+    john_id = env.user_id("john")
     with env.sessions() as session:
+        john = session.get(User, john_id)
+        assert john is not None
         p1 = session.scalar(select(Project).where(Project.code == "P1"))
         p2 = session.scalar(select(Project).where(Project.code == "P2"))
         cat = session.scalar(select(TestingCategory))
-        assert p1 is not None and p2 is not None and cat is not None
-        entry = session.scalar(select(DailyEntry).where(DailyEntry.user_id == env.user_id("john")))
-        assert entry is not None
-        entry_id = entry.id
-        # Ensure at least two distinct projects exist on the entry.
-        existing_projects = {w.project_id for w in entry.works}
-        if p2.id not in existing_projects:
-            from app.models import ActivityType
-
-            act = session.scalar(select(ActivityType))
-            assert act is not None
-            w = ProjectWorkEntry(
+        act = session.scalar(select(ActivityType).where(ActivityType.code == "documentation"))
+        team_id = session.scalar(select(DailyEntry.team_id).where(DailyEntry.user_id == john_id))
+        existing_dates = set(
+            session.scalars(select(DailyEntry.work_date).where(DailyEntry.user_id == john_id)).all()
+        )
+        assert p1 is not None and p2 is not None and cat is not None and act is not None
+        assert team_id is not None
+        work_date = date.today() - timedelta(days=30)
+        while work_date in existing_dates or work_date.weekday() >= 5:
+            work_date -= timedelta(days=1)
+        entry = DailyEntry(
+            user_id=john_id,
+            team_id=team_id,
+            work_date=work_date,
+            job_function="Automation Engineer",
+            standard_capacity_min=480,
+            calc_project_min=240,
+            calc_total_recorded_min=240,
+            calc_available_min=480,
+            day_status="completed_as_planned",
+            status="submitted",
+        )
+        session.add(entry)
+        session.flush()
+        for project, title, minutes in (
+            (p1, "First project work", 120),
+            (p2, "Second project work", 120),
+        ):
+            work = ProjectWorkEntry(
                 daily_entry_id=entry.id,
-                project_id=p2.id,
+                project_id=project.id,
                 activity_type_id=act.id,
-                title="Cross-project smoke check",
+                title=title,
+                hours_min=minutes,
+                status="completed",
+            )
+            session.add(work)
+            session.flush()
+            if project.id == p2.id:
+                session.add(
+                    TestMetricEntry(
+                        work_entry_id=work.id,
+                        testing_category_id=cat.id,
+                        execution_type="automated",
+                        executed=10,
+                        passed=9,
+                        failed=1,
+                    )
+                )
+        single = DailyEntry(
+            user_id=john_id,
+            team_id=team_id,
+            work_date=work_date - timedelta(days=1),
+            job_function="Automation Engineer",
+            standard_capacity_min=480,
+            calc_project_min=120,
+            calc_total_recorded_min=120,
+            calc_available_min=480,
+            day_status="completed_as_planned",
+            status="submitted",
+        )
+        session.add(single)
+        session.flush()
+        session.add(
+            ProjectWorkEntry(
+                daily_entry_id=single.id,
+                project_id=p1.id,
+                activity_type_id=act.id,
+                title="Single project work",
                 hours_min=120,
                 status="completed",
             )
-            session.add(w)
-            session.flush()
-            session.add(
-                TestMetricEntry(
-                    work_entry_id=w.id,
-                    testing_category_id=cat.id,
-                    execution_type="automated",
-                    executed=10,
-                    passed=9,
-                    failed=1,
-                )
-            )
-            session.commit()
-    _ = work_date
+        )
+        session.commit()
+        entry_id = entry.id
+        single_id = single.id
     env.login("john")
     page = env.client.get(f"/entries/{entry_id}")
     assert page.status_code == 200
+    assert page.text.count('details class="project-work-group') == 2
     assert 'data-testid="entry-code"' in page.text
     assert 'data-testid="all-projects-totals"' in page.text
     assert "Expand all" in page.text
     assert "Collapse all" in page.text
-    assert "project-work-group" in page.text
-    # Multiple projects must NOT have `open` attribute on the group disclosure by default.
     pattern = (
         r'<details class="project-work-group border rounded mb-3" '
         r'data-project-group="[^"]+" open>'
     )
     assert re.search(pattern, page.text) is None
+
+    single_page = env.client.get(f"/entries/{single_id}")
+    assert single_page.status_code == 200
+    assert single_page.text.count('details class="project-work-group') == 1
+    assert re.search(pattern, single_page.text) is not None
+    assert "Expand all" not in single_page.text
+
+
+def test_assignment_confirmation_setting_flags_unassigned_project_work(env: Env) -> None:
+    john_id = env.user_id("john")
+    with env.sessions() as session:
+        john = session.get(User, john_id)
+        assert john is not None
+        admin = session.scalar(select(User).where(User.username == "admin1"))
+        assert admin is not None
+        team_id = session.scalar(select(DailyEntry.team_id).where(DailyEntry.user_id == john_id))
+        assert team_id is not None
+        existing_dates = set(
+            session.scalars(select(DailyEntry.work_date).where(DailyEntry.user_id == john_id)).all()
+        )
+        work_date = date.today() - timedelta(days=45)
+        while work_date in existing_dates or work_date.weekday() >= 5:
+            work_date -= timedelta(days=1)
+        project = Project(
+            code="UNASSIGNED",
+            name="Unassigned confirmation check",
+            start_date=date.today() - timedelta(days=60),
+            planned_end_date=date.today() + timedelta(days=60),
+            status="active",
+        )
+        session.add(project)
+        session.flush()
+        project_id = project.id
+        assert (
+            session.scalar(
+                select(ProjectAssignment.id).where(
+                    ProjectAssignment.project_id == project_id,
+                    ProjectAssignment.user_id == john_id,
+                )
+            )
+            is None
+        )
+        app_settings.update(session, admin, "require_assignment_confirmation", "true")
+        session.commit()
+    try:
+        ids = lookup(env)
+        env.login("john")
+        response = env.post(
+            "/entries",
+            entry_form(
+                work_date.isoformat(),
+                [
+                    {
+                        "project_id": project_id,
+                        "activity_type_id": ids["documentation"],
+                        "title": "Work outside the project roster",
+                        "hours": "2",
+                    }
+                ],
+                intent="draft",
+            ),
+        )
+        assert response.status_code == 303
+        with env.sessions() as session:
+            entry = session.scalar(
+                select(DailyEntry).where(
+                    DailyEntry.user_id == john_id,
+                    DailyEntry.work_date == work_date,
+                    DailyEntry.archived_at.is_(None),
+                )
+            )
+            assert entry is not None and entry.assignment_warning is True
+            work = entry.works[0]
+            assert work.assignment_warning is True
+        page = env.client.get(f"/entries/{entry.id}")
+        assert page.status_code == 200
+        assert "Unassigned project work" in page.text
+    finally:
+        with env.sessions() as session:
+            admin = session.scalar(select(User).where(User.username == "admin1"))
+            assert admin is not None
+            app_settings.update(session, admin, "require_assignment_confirmation", "false")
+            session.commit()
+
+
+def test_meeting_hours_validation_uses_plain_field_label(env: Env) -> None:
+    env.login("john")
+    response = env.post(
+        "/entries",
+        entry_form(
+            "2026-11-23",
+            [],
+            meeting_hours="-1",
+        ),
+    )
+    assert response.status_code == 422
+    assert "Meeting hours" in response.text
+    assert "Meetings hours" not in response.text

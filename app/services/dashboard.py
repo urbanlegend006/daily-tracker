@@ -748,9 +748,7 @@ def team(session: Session, access: Access, filters: TeamFilters) -> dict[str, An
                 "missing": len(missing_days),
                 "non_working": filters.end not in days,
                 "non_working_reason": (
-                    "Holiday"
-                    if end_is_holiday
-                    else ("Weekend" if end_is_weekend else None)
+                    "Holiday" if end_is_holiday else ("Weekend" if end_is_weekend else None)
                 ),
                 "on_leave": end_on_leave,
             }

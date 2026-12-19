@@ -117,7 +117,7 @@ def test_entry_form_dynamic_sections_validation_and_totals(
     row = page.locator(".work-row").first
     phase = row.locator('[data-field="phase_id"]')
     expect(phase).to_be_disabled()
-    expect(phase).to_contain_text("Select a project first")
+    expect(phase).to_contain_text("Choose a project first")
     row.locator('[data-field="project_id"]').select_option(label="P1 — Project 1")
     expect(phase).to_be_enabled()
     expect(phase).to_contain_text("Test Automation Execution")
