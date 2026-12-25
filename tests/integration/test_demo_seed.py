@@ -120,6 +120,12 @@ def test_seed_demo_data_populates_two_months_and_is_idempotent(
         assert (session.scalar(select(func.count(ProjectHealthHistory.id))) or 0) >= 12 * 2
         assert (session.scalar(select(func.count(FailureFollowUp.id))) or 0) >= 1
 
+        from app.services import health as health_service
+
+        for proj in demo_projects:
+            expected_health, _, _ = health_service.calculate(session, proj, anchor)
+            assert proj.current_health == expected_health, proj.code
+
         # Second run is idempotent
         before_entries = session.scalar(select(func.count(DailyEntry.id)))
         seed_demo_data(session, today=anchor)

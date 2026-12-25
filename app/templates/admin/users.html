@@ -36,9 +36,9 @@
   </div>
 </section>
 {% endif %}
-<nav aria-label="Filter users by status" class="mb-3"><ul class="nav nav-pills">
-  <li class="nav-item"><a class="nav-link{% if not status %} active{% endif %}" {% if not status %}aria-current="page"{% endif %} href="/admin/users">All</a></li>
-  {% for s in statuses %}<li class="nav-item"><a class="nav-link{% if status == s %} active{% endif %}" {% if status == s %}aria-current="page"{% endif %} href="/admin/users?status={{ s }}">{{ s|capitalize }} <span class="badge text-bg-{{ 'warning' if s == 'pending' and counts.get(s) else 'secondary' }}">{{ counts.get(s, 0) }}</span></a></li>{% endfor %}
+<nav aria-label="Filter users by status" class="mb-3"><ul class="nav nav-tabs">
+  <li class="nav-item"><a class="nav-link{% if not status %} active{% endif %}" {% if not status %}aria-current="page"{% endif %} href="/admin/users">All <span class="badge text-bg-light border">{{ counts.values()|sum }}</span></a></li>
+  {% for s in statuses %}<li class="nav-item"><a class="nav-link{% if status == s %} active{% endif %}" {% if status == s %}aria-current="page"{% endif %} href="/admin/users?status={{ s }}">{{ s|capitalize }} <span class="badge {% if s == 'pending' and counts.get(s) %}text-bg-warning{% else %}text-bg-light border{% endif %}">{{ counts.get(s, 0) }}</span></a></li>{% endfor %}
 </ul></nav>
 <section class="card shadow-sm"><div class="table-responsive"><table class="table table-hover align-middle mb-0">
   <thead><tr><th scope="col">Name</th><th scope="col" class="text-nowrap">Sign-in</th><th scope="col" class="text-nowrap">Role</th><th scope="col" class="text-nowrap">Requested role</th><th scope="col" class="text-nowrap">Status</th><th scope="col" class="text-nowrap">Last sign-in</th></tr></thead>
@@ -49,7 +49,8 @@
     <td>{{ role_names.get(u.requested_role, '—') if u.requested_role else '—' }}</td>
     <td>
       {% set tone = {'active': 'green', 'pending': 'amber', 'rejected': 'red', 'deactivated': 'gray'}.get(u.account_status, 'gray') %}
-      <span class="status-badge tone-{{ tone }}">{{ u.account_status|capitalize }}</span>
+      {% set icon = {'active': 'check-circle', 'pending': 'exclamation-circle', 'rejected': 'x-octagon', 'deactivated': 'dash-circle'}.get(u.account_status, 'dash-circle') %}
+      <span class="status-badge tone-{{ tone }}"><i class="bi bi-{{ icon }}" aria-hidden="true"></i> {{ u.account_status|capitalize }}</span>
       {% if is_locked(u) %}<span class="status-badge tone-red"><i class="bi bi-lock" aria-hidden="true"></i> Locked</span>{% endif %}
       {% if u.credential and u.credential.must_change_password %}<span class="status-badge tone-amber">Temporary password</span>{% endif %}
     </td>

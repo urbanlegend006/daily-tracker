@@ -13,7 +13,7 @@
   <div><label class="form-label small" for="status-filter">Status</label>
     <select class="form-select form-select-sm" id="status-filter" name="status"><option value="">All statuses</option>
       {% for code, text in choices.ENTRY_STATUSES %}<option value="{{ code }}" {% if status == code %}selected{% endif %}>{{ text }}</option>{% endfor %}</select></div>
-  <button class="btn btn-outline-primary" type="submit">Filter</button>
+  <button class="btn btn-sm btn-outline-primary" type="submit">Filter</button>
   {% if status %}<a class="btn btn-outline-secondary" href="/entries">Clear filters</a>{% endif %}
 </form>
 <section class="card shadow-sm">

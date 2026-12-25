@@ -4,6 +4,7 @@ import json
 import re
 from datetime import date, timedelta
 
+import pytest
 from sqlalchemy import func, select
 
 from app.domain.choices import EXECUTION_TYPES
@@ -12,6 +13,7 @@ from app.models import (
     DailyEntry,
     Project,
     ProjectAssignment,
+    ProjectHealthHistory,
     ProjectWorkEntry,
     TestingCategory,
     TestMetricEntry,
@@ -332,3 +334,162 @@ def test_meeting_hours_validation_uses_plain_field_label(env: Env) -> None:
     assert response.status_code == 422
     assert "Meeting hours" in response.text
     assert "Meetings hours" not in response.text
+
+
+def test_project_dashboard_shows_health_trigger_summary_and_links_health_tab(env: Env) -> None:
+    from app.models import ActionItem, ProjectProgressSnapshot, Risk
+    from app.services import health as health_service
+
+    with env.sessions() as session:
+        admin = session.scalar(select(User).where(User.username == "admin1"))
+        project = session.scalar(select(Project).order_by(Project.id))
+        assert admin is not None and project is not None
+        project_id = project.id
+        today = date(2026, 12, 25)
+        session.add(
+            ProjectProgressSnapshot(
+                project_id=project_id,
+                snapshot_date=today,
+                planned_bp=7000,
+                calculated_bp=7450,
+                approved_bp=7450,
+                actual_effort_min=6900,
+                created_by_id=admin.id,
+            )
+        )
+        session.add(
+            Risk(
+                project_id=project_id,
+                title="Staging instability",
+                probability=4,
+                impact=4,
+                risk_score=16,
+                severity="critical",
+                owner_id=admin.id,
+                identified_date=today - timedelta(days=5),
+                target_date=today + timedelta(days=5),
+                status="open",
+            )
+        )
+        session.add(
+            ActionItem(
+                project_id=project_id,
+                description="Resolve overdue action",
+                owner_id=admin.id,
+                priority="high",
+                assigned_date=today - timedelta(days=10),
+                due_date=today - timedelta(days=1),
+                status="open",
+            )
+        )
+        session.flush()
+        health_service.assess_health(
+            session, None, admin, project, as_of=today, trigger_source="manual"
+        )
+        session.commit()
+        report = project_report(session, project, date(2026, 10, 1), today)
+        codes = {rule["code"] for rule in report["latest_health_rules"]}
+        assert {"H-A2", "H-A4"}.issubset(codes)
+
+    env.login("admin1")
+    html = env.client.get(f"/projects/progress?project_id={project_id}&end_date=2026-12-25").text
+    assert f'href="/projects/{project_id}?tab=health"' in html
+    assert 'class="health-reason-amber"' in html
+    assert "Why Amber:" in html
+    assert "A high or critical risk is active." in html
+    assert "A high-priority action is overdue." in html
+    assert "View health details" in html
+
+
+@pytest.mark.parametrize(
+    ("health_status", "rules", "expected_class", "expected_label", "expected_text"),
+    [
+        (
+            "red",
+            [
+                {
+                    "code": "H-R1",
+                    "level": "red",
+                    "message": "Schedule variance breached red threshold.",
+                    "observed": -20,
+                    "threshold": -15,
+                }
+            ],
+            "health-reason-red",
+            "Why Red:",
+            "Schedule variance breached red threshold.",
+        ),
+        (
+            "amber",
+            [
+                {
+                    "code": "H-A2",
+                    "level": "amber",
+                    "message": "A high or critical risk is active.",
+                    "observed": 1,
+                    "threshold": 0,
+                }
+            ],
+            "health-reason-amber",
+            "Why Amber:",
+            "A high or critical risk is active.",
+        ),
+        (
+            "green",
+            [],
+            "health-reason-green",
+            "Green:",
+            "Overall health reflects schedule, effort, risks, blockers, overdue actions",
+        ),
+        ("not_assessed", [], None, None, None),
+    ],
+)
+def test_project_dashboard_colors_health_reason_label_by_status(
+    env: Env,
+    health_status: str,
+    rules: list[dict[str, object]],
+    expected_class: str | None,
+    expected_label: str | None,
+    expected_text: str | None,
+) -> None:
+    today = date(2026, 12, 25)
+    with env.sessions() as session:
+        admin = session.scalar(select(User).where(User.username == "admin1"))
+        project = session.scalar(select(Project).order_by(Project.id))
+        assert admin is not None and project is not None
+        project_id = project.id
+        project.current_health = health_status
+        if health_status != "not_assessed":
+            session.add(
+                ProjectHealthHistory(
+                    project_id=project_id,
+                    as_of_date=today,
+                    calculated_health=health_status,
+                    effective_health=health_status,
+                    triggered_rules=json.dumps(rules),
+                    thresholds_used={},
+                    rule_version="health-v2",
+                    trigger_source="manual",
+                    is_override=False,
+                    created_by_id=admin.id,
+                )
+            )
+        session.commit()
+
+    env.login("admin1")
+    html = env.client.get(f"/projects/progress?project_id={project_id}&end_date=2026-12-25").text
+    all_classes = ("health-reason-red", "health-reason-amber", "health-reason-green")
+    if expected_class is None:
+        for css_class in all_classes:
+            assert css_class not in html
+        assert "View health details" not in html
+        return
+
+    assert f'<span class="{expected_class}">' in html
+    assert f"<strong>{expected_label}</strong>" in html
+    assert expected_text is not None and expected_text in html
+    if health_status == "green":
+        assert "Why Green:" not in html
+    for css_class in all_classes:
+        if css_class != expected_class:
+            assert css_class not in html

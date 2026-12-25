@@ -24,6 +24,7 @@ from tests.e2e.browser_support import (
     _record_coverage,
     _record_fields,
     _write_coverage_ledger,
+    confirm_modal,
     console_errors,
     expect,
     live_database,
@@ -180,13 +181,13 @@ def test_entry_blocker_toggle_confirm_cancel_and_review_workflow(
     row.locator('[data-field="hours"]').fill("4")
     row.locator('[data-field="blocker_title"]').fill("Shared staging environment down")
 
-    page.once("dialog", lambda dialog: dialog.dismiss())
     page.click("button[value='submit']")
+    confirm_modal(page, accept=False)
     expect(page).to_have_url(f"{live_server}/entries/new?work_date=2026-11-25")
     expect(row.locator('[data-field="title"]')).to_have_value("Blocker and review UI flow")
 
-    page.once("dialog", lambda dialog: dialog.accept())
     page.click("button[value='submit']")
+    confirm_modal(page)
     expect(page.locator(".alert-success")).to_contain_text("submitted")
     entry_url = page.url
 
@@ -244,8 +245,8 @@ def test_admin_user_creation_capacity_entry_return_feedback_and_lock_flow(
     expect(page.locator("#f-standard_capacity_hours")).to_have_value("6.5")
     page.click("#nonproject-heading")
     page.fill("#f-meeting_hours", "6.5")
-    page.once("dialog", lambda d: d.accept())
     page.click("button[value='submit']")
+    confirm_modal(page)
     expect(page.locator(".alert-success")).to_contain_text("submitted")
     entry_url = page.url
     sign_out(page)
@@ -257,8 +258,8 @@ def test_admin_user_creation_capacity_entry_return_feedback_and_lock_flow(
     page.click("button[value='comment']")
     expect(page.locator(".alert-success")).to_contain_text("Comment added.")
     page.fill("#review-reason", "Please add regression notes and verify UI execution hours.")
-    page.once("dialog", lambda d: d.accept())
     page.click("button[value='return']")
+    confirm_modal(page)
     expect(page.locator(".alert-success")).to_contain_text("Entry returned to the engineer.")
     expect(page.locator("h1 + div")).to_contain_text("Returned")
     sign_out(page)
@@ -274,8 +275,8 @@ def test_admin_user_creation_capacity_entry_return_feedback_and_lock_flow(
     expect(page.locator(".alert-warning").first).to_contain_text("Returned for correction:")
     page.click("#nonproject-heading")
     page.fill("#f-general_notes", "Added regression notes as requested.")
-    page.once("dialog", lambda d: d.accept())
     page.click("button[value='submit']")
+    confirm_modal(page)
     expect(page.locator(".alert-success")).to_contain_text("Entry submitted.")
     sign_out(page)
 
@@ -284,8 +285,8 @@ def test_admin_user_creation_capacity_entry_return_feedback_and_lock_flow(
     page.goto(entry_url)
     page.click("button[value='review']")
     expect(page.locator(".alert-success")).to_contain_text("Entry marked as reviewed.")
-    page.once("dialog", lambda d: d.accept())
     page.click("button[value='lock']")
+    confirm_modal(page)
     expect(page.locator(".alert-success")).to_contain_text("Entry locked.")
     expect(page.locator("h1 + div")).to_contain_text("Locked")
     sign_out(page)
@@ -293,8 +294,8 @@ def test_admin_user_creation_capacity_entry_return_feedback_and_lock_flow(
     use_actor(page, live_server, "admin1")
     page.goto(entry_url)
     page.fill("#review-reason", "Unlocking entry so engineer can attach extra notes.")
-    page.once("dialog", lambda d: d.accept())
     page.click("button[value='unlock']")
+    confirm_modal(page)
     expect(page.locator(".alert-success")).to_contain_text("Entry unlocked and returned.")
     sign_out(page)
 
@@ -327,8 +328,8 @@ def test_admin_user_creation_capacity_entry_return_feedback_and_lock_flow(
     expect(page.locator("h1")).to_contain_text("Edit daily entry")
     expect(page.locator("#f-work_date")).to_have_value("2026-11-27")
     page.click("a:has-text('Cancel')")
-    page.once("dialog", lambda d: d.accept())
     page.click("button:has-text('Discard draft')")
+    confirm_modal(page)
     expect(page.locator(".alert-success")).to_contain_text("Draft discarded.")
     expect(page).to_have_url(f"{live_server}/entries")
     assert console_errors == []
@@ -579,8 +580,8 @@ def test_entry_approval_return_lock_and_unlock_workflow(
     row.locator('[data-field="activity_type_id"]').select_option(label="UI automation")
     row.locator('[data-field="title"]').fill("Approval workflow entry")
     row.locator('[data-field="hours"]').fill("2")
-    page.once("dialog", lambda dialog: dialog.accept())
     page.click("button[value='submit']")
+    confirm_modal(page)
     expect(page.locator(".alert-success")).to_contain_text("submitted")
     entry_url = page.url.split("?")[0]
     entry_id = entry_url.rstrip("/").split("/")[-1]
@@ -602,8 +603,8 @@ def test_entry_approval_return_lock_and_unlock_workflow(
     )
     page.goto(entry_url)
     page.fill("#review-reason", "Please add more detail to the summary.")
-    page.once("dialog", lambda dialog: dialog.accept())
     page.click("button[value='return']")
+    confirm_modal(page)
     expect(page.locator(".alert-success")).to_contain_text("returned")
 
     # Owner edits the returned entry and resubmits.
@@ -613,8 +614,8 @@ def test_entry_approval_return_lock_and_unlock_workflow(
     assert response is not None and response.status == 200
     page.locator(".work-row-toggle").first.click()
     page.fill('[data-field="title"]', "Approval workflow entry updated")
-    page.once("dialog", lambda dialog: dialog.accept())
     page.click("button[value='submit']")
+    confirm_modal(page)
     expect(page.locator(".alert-success")).to_contain_text("submitted")
 
     # Manager reviews and locks it; manager sees no unlock control.
@@ -623,8 +624,8 @@ def test_entry_approval_return_lock_and_unlock_workflow(
     page.goto(entry_url)
     page.click("button[value='review']")
     expect(page.locator(".alert-success")).to_contain_text("reviewed")
-    page.once("dialog", lambda dialog: dialog.accept())
     page.click("button[value='lock']")
+    confirm_modal(page)
     expect(page.locator(".alert-success")).to_contain_text("locked")
     assert page.locator("button[value='unlock']").count() == 0
 
@@ -646,8 +647,8 @@ def test_entry_approval_return_lock_and_unlock_workflow(
     use_actor(page, live_server, "admin1")
     page.goto(entry_url)
     page.fill("#review-reason", "Unlocking so the engineer can amend it.")
-    page.once("dialog", lambda dialog: dialog.accept())
     page.click("button[value='unlock']")
+    confirm_modal(page)
     expect(page.locator(".alert-success")).to_contain_text("unlocked and returned")
     expect(page.locator("h1 + div")).to_contain_text("Returned")
     sign_out(page)
@@ -779,8 +780,8 @@ def test_section10_entry_warning_deduplication(
     second.locator('[data-field="executed"]').fill("2")
     second.locator('[data-field="passed"]').fill("1")
     second.locator('[data-field="failed"]').fill("1")
-    page.once("dialog", lambda dialog: dialog.accept())
     page.click("button[value='submit']")
+    confirm_modal(page)
     warning = page.locator(".alert-warning", has_text="Failed tests have no follow-up")
     expect(warning).to_have_count(1)
     sign_out(page)
@@ -828,8 +829,8 @@ def test_week_bulk_submit_and_repeat_last_week(
     )
     assert created.ok, created.text()
     page.goto(f"{live_server}/entries?week={day.isoformat()}")
-    page.once("dialog", lambda dialog: dialog.accept())
     page.click("button:has-text('Submit week drafts')")
+    confirm_modal(page)
     expect(page.locator(".alert-success")).to_contain_text("Submitted")
 
     page.goto(f"{live_server}/entries/new?work_date=2027-01-05")

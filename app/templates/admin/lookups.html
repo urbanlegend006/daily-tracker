@@ -14,7 +14,7 @@
         <tr>
           <th scope="col">Code</th>
           <th scope="col">Label</th>
-          <th scope="col" class="num">Order</th>
+          <th scope="col">Order</th>
           {% if has_testing %}<th scope="col">Testing</th>{% endif %}
           <th scope="col">Active</th>
           <th scope="col"><span class="visually-hidden">Actions</span></th>
@@ -32,7 +32,7 @@
             <input form="lookup-form-{{ item.id }}" class="form-control form-control-sm{% if 'label' in fe %} is-invalid{% endif %}" id="l-{{ item.id }}" name="label" value="{{ f.label }}" required maxlength="120">
             {% for message in fe.get('label', []) %}<div class="invalid-feedback d-block">{{ message }}</div>{% endfor %}
           </td>
-          <td class="num">
+          <td>
             <label class="visually-hidden" for="o-{{ item.id }}">Order for {{ item.code }}</label>
             <input form="lookup-form-{{ item.id }}" class="form-control form-control-sm lookup-order{% if 'sort_order' in fe %} is-invalid{% endif %}" type="number" id="o-{{ item.id }}" name="sort_order" value="{{ f.sort_order }}" min="0">
             {% for message in fe.get('sort_order', []) %}<div class="invalid-feedback d-block">{{ message }}</div>{% endfor %}

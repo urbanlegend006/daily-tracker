@@ -32,8 +32,10 @@ flowchart TB
 ## 2. Application shell
 
 - Header: app name, environment badge, **Light / Dark** theme toggle, and **Notification bell** (HTMX badge polling + dropdown linking to `/notifications`).
-- Sidebar (≥ lg) with four collapsible/grouped sections (**Daily work**, **Projects**, **Risks and actions**, **Reports and administration**), each filtered by permission ([permissions.md §3](./permissions.md#3-navigation-visibility)), plus bottom user menu (**My Profile** `/account/profile`, **Change password** `/account/password`, **Sign out**). Below lg: off-canvas drawer opened by a labeled button.
-- Global missing-entry reminder banner (shown when non-Admin users have missing recent workdays or today past `end_of_day_time`).
+- Sidebar (≥ lg) with four grouped sections (**Daily work**, **Projects**, **Risks and actions**, and role-aware **Planning & Reports** / **Reports & Admin**), each filtered by permission ([permissions.md §3](./permissions.md#3-navigation-visibility)), plus bottom account card (**Profile** `/account/profile`, **Sign out**). Below lg: opaque off-canvas drawer capped at `min(300px, 85vw)` opened by a labeled button.
+- Entry reminders surface as a compact count badge on **My Daily Activity** in the sidebar and inside one unified attention panel on **Dashboard** (`/`) that separates unsubmitted drafts (linking to `/entries/{id}/edit`) from missing workdays. Secondary pages do not repeat a global top reminder banner.
+- Consequential actions (`data-confirm`) open the in-app Bootstrap confirmation modal (`#dt-confirm-modal`) instead of native `window.confirm`.
+- Main content area is capped at `max-width: 1440px` for comfortable reading on wide monitors.
 - Breadcrumbs and an `<h1>` on every page; skip link; 3 px focus outline.
 - Flash messages in an `aria-live` region; error summary (`role="alert"`, focused on load) for failures.
 - HTMX loading indicator with text; submit buttons disabled after the first click.
@@ -66,13 +68,10 @@ Two columns on ≥ xl (form 8/12, sticky **Calculated totals** card 4/12); singl
 - **Calculated totals** (`hx-post /entries/partials/totals`, debounced): project, non-project, recorded, available,
   productive hours, capacity and allocation utilization, overtime, unaccounted, tests executed, per-group rates,
   "must be fixed before submission" list and warnings.
-- **Actions**: Save draft · Submit entry (confirmation) · Cancel. Unsaved-change warning on leaving. One-time form token.
+- **Actions**: Save draft · Submit entry (in-app confirmation modal) · Cancel, pinned inside the fixed footer of the sticky right-hand **Calculated totals** card (`max-height: calc(100vh - 5rem)`). Non-project time uses a balanced 4-column grid on desktop. Unsaved-change warning on leaving. One-time form token.
 - Server errors re-render the form with all values and messages attached to the matching fields.
 
-**Entry detail** (`/entries/{id}`): status and day-status badges, deterministic summary sentence, every work section
-with metric table (pass/failure rates, expandable full counts and rates), *Follow-up* button for failed groups,
-follow-ups list, review history, hours and utilization panel, timestamps; owner actions (edit, discard never-submitted
-draft, copy to new draft); reviewer panel (assignment confirmations, comment, Mark reviewed, Return, Lock, Unlock).
+**Entry detail** (`/entries/{id}`): status and day-status badges, immutable `DE-000001` / `WT-000001` codes, deterministic summary sentence, project-grouped work sections with metric tables (pass/failure rates, expandable full counts and rates), **All-projects totals** KPI tile strip, *Follow-up* button for failed groups, follow-ups list, review history, sticky hours and utilization panel (semantic warning color for overtime / over-capacity), timestamps; owner actions (edit, discard never-submitted draft, copy to new draft); reviewer panel (assignment confirmations, comment, Mark reviewed, Return, Lock, Unlock).
 
 ## 5. Project onboarding (`/projects/onboard`, `/projects/{id}/edit`)
 
@@ -87,27 +86,24 @@ phases and deliverables. Leads and Managers request new projects at `/project-re
 
 ## 6. Activity search (`/search/activity`)
 
-GET form (shareable URLs; HTMX updates the results and pushes the URL): exact date, start/end date, engineer, team,
-role/job function, project, phase, activity type, entry status (`entry_status` or `status` alias), project-work status,
-testing category, execution type, follow-up review status, risk present, blocker present, overdue follow-up, page size,
-and **Keyword (`q`)**. *Search*, *Clear filters*, and browser-saved *Save filter* / *Load saved* presets. Results: one
-row per daily entry (date, engineer with role and team, status, project badges, project hours, recorded hours,
-utilization) with sortable headers (`aria-sort`) and pagination; each row expands to all project-work sections with
-metric rates, hours and utilization, tests executed/passed/failed, follow-ups and an *Open complete entry* link. CSV
-export buttons for daily activity, project work, test metrics and follow-ups with the same filters. Empty state and
-reverse-range error. Results are limited to the viewer's scope.
+GET form (shareable URLs; HTMX updates the results and pushes the URL): top single-row bar with **Keyword or ID (`q`)** (matches `DE-000001`, `WT-000001`, numeric ID, title, or notes), **Start/End date**, *Search*, *Clear*, *Save* / *Load* presets; remaining structured filters (exact date, engineer, role/job function, project, phase, activity type, entry status, project-work status, testing category, execution type, follow-up review status, risk present, blocker present, overdue follow-up, page size) inside a collapsible **Advanced filters** panel (auto-opened when any advanced filter is active). Results: one row per daily entry with sortable headers (`aria-sort`), pagination, and a single **Export CSV ▾** dropdown for daily activity, project work, test metrics, and follow-ups. Empty state and reverse-range error. Results are limited to the viewer's scope.
 
 ## 7. Project search and progress (`/projects/progress`)
 
 Filters: project (required), optional start/end date, phase (narrows effort and metrics), health and status (narrow
-the project list). Shows KPI cards (planned, actual, variance, effort consumed, automation progress, forecast),
-onboarding and team, effort by engineer and activity type, test metrics by category with totals and rates, current
-risks and blockers, dependencies, pending actions, overdue milestones, historical progress table, recent activity,
-**Export progress CSV** / **Export project work CSV** buttons, and 13 charts: planned vs actual progress, weekly
-effort, capacity allocation by engineer, automation savings trend, test development and execution trend, test execution
-velocity, defect density trend, test execution by status, pass/failure trend, defect trend, health history, risk
-distribution, and action-item status. Every chart has a title, axis labels, legend, tooltips, an empty state, a text
-summary and a keyboard-accessible data table.
+the project list). The project header links the health badge to `/projects/{id}?tab=health`; directly below, a summary
+line lists active `red`/`amber` triggered rules (`Why Red:` / `Why Amber:`) or a fallback `Green:` note (omitted when
+`not_assessed`), linking to **View health details**, with the info icon and label styled in the matching status color
+(`.health-reason-red`, `.health-reason-amber`, `.health-reason-green`). Shows KPI cards (planned, actual, variance,
+effort consumed, automation progress, forecast), onboarding and team, effort by engineer and activity type, test metrics
+by category with totals and rates, current risks and blockers, dependencies, pending actions, overdue milestones,
+historical progress table, recent activity, **Export progress CSV** / **Export project work CSV** buttons, and 13 charts:
+planned vs actual progress, weekly effort / **Estimated vs. actual effort & daily burn** (legend uses **Actual (within
+budget)** and tooltip labels **Effort variance** with **Within estimate** / **Over +10%** / **Over +15%**, distinct from
+overall health), capacity allocation by engineer, automation savings trend, test development and execution trend, test
+execution velocity, defect density trend, test execution by status, pass/failure trend, defect trend, health history,
+risk distribution, and action-item status. Every chart has a title, axis labels, legend, tooltips, an empty state, a text
+summary and a keyboard-accessible data table (hidden when empty).
 
 ## 8. Dashboards (`/`)
 

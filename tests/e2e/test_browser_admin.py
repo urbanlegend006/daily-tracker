@@ -24,6 +24,7 @@ from tests.e2e.browser_support import (
     _record_coverage,
     _record_fields,
     _write_coverage_ledger,
+    confirm_modal,
     console_errors,
     expect,
     live_database,
@@ -130,14 +131,14 @@ def test_admin_ui_pending_activation_role_temp_password_and_deactivate(
     expect(page.locator(".alert-success")).to_be_visible()
     expect(page.locator("main")).to_contain_text("Automation Lead")
 
-    page.once("dialog", lambda d: d.accept())
     page.click("button:has-text('Issue temporary password')")
+    confirm_modal(page)
     expect(page.locator("h1")).to_contain_text("Temporary password for Pending UI User")
     assert len(page.locator("#temporary-password").inner_text().strip()) >= 12
     page.click("a:has-text('Back to user')")
 
-    page.once("dialog", lambda d: d.accept())
     page.click("button:has-text('Deactivate')")
+    confirm_modal(page)
     expect(page.locator(".alert-success")).to_be_visible()
     expect(page.locator("#account-heading + p")).to_contain_text("Deactivated")
 
@@ -172,14 +173,14 @@ def test_admin_configuration_reports_and_audit_ui(
     page.fill("#f-label", "E2E Holiday")
     page.click("button:has-text('Add holiday')")
     expect(page.locator("main")).to_contain_text("E2E Holiday")
-    page.once("dialog", lambda d: d.accept())
     page.locator("tr", has_text="E2E Holiday").locator("button:has-text('Remove')").click()
+    confirm_modal(page)
     expect(page.locator(".alert-success")).to_be_visible()
 
     # Settings
     page.goto(f"{live_server}/admin/settings")
-    page.once("dialog", lambda d: d.accept())
     page.click("button:has-text('Save settings')")
+    confirm_modal(page)
     expect(page.locator(".alert-success")).to_be_visible()
 
     # Backups page UI (POST /admin/backups invokes app.cli.create_backup)
@@ -228,8 +229,8 @@ def test_admin_role_requests_roles_and_lookups_ui(
 
     engineer = page.locator("section.card", has_text="Automation Engineer").first
     engineer.locator("select[name='scope_entry.create']").select_option("team")
-    page.once("dialog", lambda dialog: dialog.accept())
     engineer.locator("button:has-text('Save Automation Engineer permissions')").click()
+    confirm_modal(page)
     expect(page.locator(".alert-success")).to_be_visible()
 
     page.goto(f"{live_server}/admin/lookups")
@@ -496,7 +497,7 @@ def test_admin_backup_creation_lists_file(
         page.click("button:has-text('Create backup now')")
         expect(page.locator(".alert-success")).to_contain_text("Backup created:")
         expect(page.locator("table")).to_contain_text(".db")
-        expect(page.locator("main")).to_contain_text("Size (KB)")
+        expect(page.locator("main")).to_contain_text("Size")
         page.reload()
         expect(page.locator("table")).to_contain_text(".db")
         sign_out(page)
@@ -589,8 +590,8 @@ def test_phase_update_settings_and_job_function_lookup(
     page.goto(f"{live_server}/admin/settings")
     page.fill("#s-end_of_day_time", "22:30")
     page.locator("#s-reportable_entry_statuses-locked").click()
-    page.once("dialog", lambda dialog: dialog.accept())
     page.click("button[data-confirm='Save setting changes?']")
+    confirm_modal(page)
     expect(page.locator(".alert-success")).to_contain_text("setting")
 
     page.goto(f"{live_server}/admin/lookups/job-functions")

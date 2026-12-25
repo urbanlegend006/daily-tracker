@@ -230,3 +230,28 @@ def test_active_override_expires(env):
         )
         session.commit()
         assert active_override(session, project.id, local_today()) is None
+
+
+def test_ahead_of_plan_and_under_effort_still_amber_with_risk_and_overdue_action() -> None:
+    health, rules = _health(
+        planned_bp=7000,
+        actual_bp=7450,
+        effort_variance_pct=Decimal("-63.6"),
+        active_high_or_critical_risk=True,
+        high_overdue_action=True,
+        failure_rate_pct=Decimal("6.2"),
+        failure_rate_min_executed=81,
+    )
+    assert health == "amber"
+    assert rules == ["H-A2", "H-A4"]
+
+
+def test_effort_combo_tooltip_distinguishes_effort_variance_from_overall_health() -> None:
+    from pathlib import Path
+
+    js = (Path(__file__).resolve().parents[2] / "app/static/js/charts.js").read_text(
+        encoding="utf-8"
+    )
+    assert '"Within estimate"' in js
+    assert '"Effort variance"' in js
+    assert 'tooltipRow("Variance",' not in js

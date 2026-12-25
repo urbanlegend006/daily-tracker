@@ -59,7 +59,7 @@
           <th scope="col">Name</th>
           <th scope="col">Lead</th>
           <th scope="col">Manager</th>
-          <th scope="col">Active</th>
+          <th scope="col" class="text-center">Active</th>
           <th scope="col" class="text-end">Save</th>
         </tr>
       </thead>
@@ -80,7 +80,7 @@
               {% for u in users %}<option value="{{ u.id }}" {% if team.manager_user_id == u.id %}selected{% endif %}>{{ u.display_name }}</option>{% endfor %}
             </select>
           </td>
-          <td>
+          <td class="text-center">
             <input class="form-check-input" form="team-edit-{{ team.id }}" type="checkbox" name="is_active" value="1" aria-label="Active status for {{ team.code }}" {% if team.is_active %}checked{% endif %}>
           </td>
           <td class="text-end">

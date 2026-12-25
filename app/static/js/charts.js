@@ -375,7 +375,7 @@
         if (name === "Daily effort (all users)") return "Daily effort";
         if (name === `+${amberPct}% Amber threshold`) return `Amber +${amberPct}%`;
         if (name === `+${redPct}% Red threshold`) return `Red +${redPct}%`;
-        if (name === `Actual (≤ +${amberPct}% Green)`) return "Actual — Green";
+        if (name === `Actual (≤ +${amberPct}% Green)`) return "Actual (within budget)";
         if (name === `Actual (+${amberPct}%–${redPct}% Amber)`) return "Actual — Amber";
         if (name === `Actual (> +${redPct}% Red)`) return "Actual — Red";
         return name;
@@ -446,11 +446,16 @@
             if (hasEstimate && est[idx] !== null && est[idx] !== undefined) {
               const estH = est[idx];
               const diffPct = estH > 0 ? (((actH - estH) / estH) * 100).toFixed(1) : null;
-              const statusText = state === "red" ? "Red" : state === "amber" ? "Amber" : "Green";
+              const statusText =
+                state === "red"
+                  ? `Over +${redPct}%`
+                  : state === "amber"
+                    ? `Over +${amberPct}%`
+                    : "Within estimate";
               body += tooltipRow("Estimated to date", `${estH} h`);
               if (diffPct !== null) {
                 const pill = `<span class="dt-chart-tip-pill" style="background:${ragColors[state]};">${escHtml(statusText)}</span>`;
-                body += tooltipRow("Variance", `${Number(diffPct) > 0 ? "+" : ""}${diffPct}%${pill}`, { bold: true });
+                body += tooltipRow("Effort variance", `${Number(diffPct) > 0 ? "+" : ""}${diffPct}%${pill}`, { bold: true });
               }
             } else {
               body += `<tr><td colspan="2" class="dt-chart-tip-note">No effort estimate set — not evaluated</td></tr>`;
@@ -645,8 +650,12 @@
       if (isEmpty(spec)) {
         node.classList.add("empty-state", "d-flex", "align-items-center", "justify-content-center", "text-secondary");
         node.textContent = `${spec.title}: no data for the selected filters.`;
+        const detailsEl = node.closest("figure")?.querySelector("details");
+        if (detailsEl) detailsEl.hidden = true;
         return;
       }
+      const detailsEl = node.closest("figure")?.querySelector("details");
+      if (detailsEl) detailsEl.hidden = false;
       node.classList.remove("empty-state", "d-flex", "align-items-center", "justify-content-center", "text-secondary");
       const existing = window.echarts.getInstanceByDom(node);
       if (existing) existing.dispose();

@@ -34,7 +34,6 @@ def test_login_exposes_backdrop_hooks_and_serves_local_theme_css(env: Env) -> No
         "--dt-motion-slow: 240ms;",
         "--dt-auth-mesh:",
         "--dt-auth-pattern:",
-        "@supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px)))",
         "prefers-reduced-motion: reduce",
         "backdrop-filter: none !important;",
         'url("/static/vendor/fonts/inter-latin.woff2")',
@@ -42,6 +41,27 @@ def test_login_exposes_backdrop_hooks_and_serves_local_theme_css(env: Env) -> No
         assert marker in css, marker
     assert "url(http" not in css
     assert "@import" not in css
+
+
+def test_font_preload_matches_css_url_and_no_glass_overlays(env: Env) -> None:
+    response = env.client.get("/login", headers={"accept": "text/html"})
+    assert response.status_code == 200
+    assert 'href="/static/vendor/fonts/inter-latin.woff2"' in response.text
+    assert 'href="/static/vendor/fonts/inter-latin.woff2?v=' not in response.text
+    assert 'id="dt-confirm-modal"' in response.text
+    assert 'id="dt-confirm-accept"' in response.text
+
+    app_css = env.client.get("/static/css/app.css").text
+    account_css = env.client.get("/static/css/account.css").text
+    app_js = env.client.get("/static/js/app.js").text
+    assert "max-width: 1440px;" in app_css
+    assert "border-radius: var(--dt-radius-lg);" in app_css
+    assert "@supports ((backdrop-filter: blur(1px))" not in app_css
+    assert "@supports (backdrop-filter: blur(1px))" not in account_css
+    assert '[data-theme="dark"] .btn-outline-primary' in app_css
+    assert ".form-select:disabled" in app_css
+    assert "window.confirm" not in app_js
+    assert "dt-confirm-modal" in app_js
 
 
 def test_login_backdrop_is_scoped_to_login_only(env: Env) -> None:

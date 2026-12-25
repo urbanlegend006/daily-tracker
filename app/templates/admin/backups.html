@@ -2,17 +2,21 @@
 {% from "_macros.html" import empty %}
 {% block title %}Backups{% endblock %}
 {% block content %}
-<span class="text-eyebrow">Administration</span>
-<h1 class="h2 mb-1">Database backups</h1>
-<p class="text-secondary">Backups are written to <code>{{ directory }}</code> using SQLite's online backup API. Restore with the command below while the application is stopped (see the admin guide).</p>
+<div class="d-flex flex-wrap flex-md-nowrap justify-content-between align-items-start gap-3 mb-3">
+  <div>
+    <span class="text-eyebrow">Administration</span>
+    <h1 class="h2 mb-1">Database backups</h1>
+    <p class="text-secondary mb-0">Backups are written to <code>{{ directory }}</code> using SQLite's online backup API. Restore with the command below while the application is stopped (see the admin guide).</p>
+  </div>
+  <form method="post" action="/admin/backups" class="flex-shrink-0"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><button class="btn btn-primary" type="submit"><i class="bi bi-database-down" aria-hidden="true"></i> Create backup now</button></form>
+</div>
 <div class="backup-command mb-3">
   <pre class="mb-0"><code id="backup-restore-command">python -m app.cli restore &lt;file&gt; --yes</code></pre>
   <button type="button" class="btn btn-sm btn-outline-secondary" data-copy-target="#backup-restore-command"><i class="bi bi-clipboard" aria-hidden="true"></i> <span data-copy-label>Copy</span></button>
 </div>
-<form method="post" action="/admin/backups" class="mb-3"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><button class="btn btn-primary" type="submit"><i class="bi bi-database-down" aria-hidden="true"></i> Create backup now</button></form>
 <section class="card shadow-sm">
-  {% if backups %}<div class="table-responsive"><table class="table mb-0"><thead><tr><th scope="col">File</th><th scope="col" class="num">Size (KB)</th><th scope="col">Created</th></tr></thead>
-    <tbody>{% for b in backups %}<tr><td><code>{{ b.name }}</code></td><td class="num">{{ (b.size / 1024)|round(1) }}</td><td>{{ b.modified.strftime('%d %b %Y %H:%M') }}</td></tr>{% endfor %}</tbody></table></div>
+  {% if backups %}<div class="table-responsive"><table class="table mb-0"><thead><tr><th scope="col">File</th><th scope="col" class="num pe-3">Size</th><th scope="col">Created</th></tr></thead>
+    <tbody>{% for b in backups %}{% set kb = (b.size / 1024) %}<tr><td><code>{{ b.name }}</code></td><td class="num pe-3">{% if kb >= 1024 %}{{ (kb / 1024)|round(2) }} MB{% else %}{{ kb|round(0)|int }} KB{% endif %}</td><td class="text-nowrap">{{ b.modified.strftime('%d %b %Y %H:%M') }}</td></tr>{% endfor %}</tbody></table></div>
   {% else %}<div class="card-body">{{ empty('No backups found.', 'database') }}</div>{% endif %}
 </section>
 {% endblock %}

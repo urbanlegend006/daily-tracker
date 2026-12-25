@@ -44,16 +44,14 @@ release raises the permission catalog version.
 
 ## Lookup values
 
-**Administration → Activity types / Testing categories**: add values, rename labels, reorder, mark activity types as
-testing (opens the metrics section automatically) and deactivate values. Codes are permanent; deactivated values stay
-on existing records.
+- **Administration → Lookup values** (`/admin/lookups`): manage **Activity types**, **Testing categories**, and **Job functions** — add values, rename labels, reorder, mark activity types as testing (opens the metrics section automatically) and deactivate values. Codes are permanent; deactivated values stay on existing records.
 
 ## Settings
 
 **Administration → Settings** controls standard hours, entry increment, maximum daily hours, overtime-explanation
 threshold, future/back-entry windows, productive-hour flags, follow-up end-of-day time, working weekdays, health
-thresholds (progress lag, failure rate and window, effort variance, forecast grace), risk bands, override review limit
-and report range limit. Inconsistent combinations (e.g. amber ≥ red) are rejected. Every change is audited.
+thresholds (progress lag, failure rate and window, effort overrun amber/red `%`, forecast grace), risk bands, override review limit
+and report range limit. Inconsistent combinations (e.g. amber ≥ red) are rejected. Every change is audited. A sticky bottom **Save settings** bar stays accessible as you scroll.
 
 **Administration → Work calendar** adds or removes named shared holidays. Holidays are excluded from expected-entry
 and submission-completeness calculations for all teams. They do not prevent users from recording work on a holiday.

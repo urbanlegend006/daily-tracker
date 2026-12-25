@@ -32,7 +32,7 @@
     <form method="post" action="/notifications/{{ n.id }}/open" class="notification-item-open">
       <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
       <button type="submit" class="notification-item-btn">
-        <span class="notification-icon notification-cat-{{ n.category }}" aria-hidden="true">
+        <span class="notification-icon notification-cat-{{ n.category }} mt-1 flex-shrink-0" aria-hidden="true">
           <i class="bi bi-{{ {
             'comment': 'chat-left-text',
             'reply': 'reply-fill',
@@ -44,7 +44,7 @@
           }.get(n.category, 'bell') }}"></i>
         </span>
         <span class="notification-item-content">
-          <span class="notification-item-title">{{ n.title }}</span>
+          <span class="notification-item-title">{% if not n.is_read %}<span class="notification-unread-dot d-inline-block me-1 align-middle" role="img" aria-label="Unread"></span>{% endif %}{{ n.title }}</span>
           {% set shown_summary = notification_summary(n.title, n.summary) %}
           {% if shown_summary %}<span class="notification-item-summary">{{ shown_summary }}</span>{% endif %}
           <span class="notification-item-meta">{{ n.created_at|datetime }}</span>
@@ -74,5 +74,5 @@
 </div>
 
 <div class="notification-menu-footer">
-  <a href="/notifications" class="btn btn-sm btn-outline-primary w-100">View all notifications</a>
+  <a href="/notifications" class="btn btn-sm btn-outline-secondary w-100">View all notifications</a>
 </div>

@@ -17,12 +17,16 @@
   {% endif %}
 </div>
 {{ error_summary(errors) }}
-{% if p.missing_days and not is_admin %}
+{% set has_missing = (p.missing_days and not is_admin) or (entry_reminder and entry_reminder.today_due and not is_admin) %}
+{% set has_draft_due = entry_reminder and entry_reminder.today_draft and not is_admin %}
+{% if has_missing or has_draft_due %}
 <section class="attention-panel mb-3" role="region" aria-labelledby="missing-heading">
-  <span class="attention-icon" aria-hidden="true"><i class="bi bi-calendar-x"></i></span>
+  <span class="attention-icon" aria-hidden="true"><i class="bi bi-{{ 'pencil-square' if (has_draft_due and not has_missing) else 'calendar-x' }}"></i></span>
   <div class="attention-copy">
-    <div class="fw-semibold" id="missing-heading">{{ p.missing_days|length }} {{ 'entry needs' if p.missing_days|length == 1 else 'entries need' }} attention</div>
+    {% if has_missing %}
+    <div class="fw-semibold" id="missing-heading">{{ p.missing_days|length if p.missing_days else 1 }} {{ 'entry needs' if (p.missing_days|length if p.missing_days else 1) == 1 else 'entries need' }} attention</div>
     <div class="small text-secondary">
+      {% if p.missing_days %}
       Oldest: <a href="/entries/new?work_date={{ p.missing_days[0].isoformat() }}">{{ p.missing_days[0]|date }}</a>
       <span aria-hidden="true"> · </span>
       <details class="d-inline-block">
@@ -31,9 +35,26 @@
           {% for day in p.missing_days %}<a href="/entries/new?work_date={{ day.isoformat() }}">{{ day|date }}</a>{% if not loop.last %}, {% endif %}{% endfor %}
         </span>
       </details>
+      {% endif %}
+      {% if entry_reminder and entry_reminder.today_due %}
+      <span class="d-block">Today's entry is still missing after {{ entry_reminder.end_of_day_time }}.</span>
+      {% endif %}
     </div>
+    {% endif %}
+    {% if has_draft_due %}
+    <div class="{% if has_missing %}mt-1 small{% else %}fw-semibold{% endif %}"{% if not has_missing %} id="missing-heading"{% endif %}>
+      Today's entry is still a draft (past {{ entry_reminder.end_of_day_time }}).
+      <a href="/entries/{{ entry_reminder.today_draft_id }}/edit">Continue draft</a>.
+    </div>
+    {% endif %}
   </div>
+  {% if has_draft_due and not has_missing %}
+  <a class="btn btn-sm btn-primary attention-action" href="/entries/{{ entry_reminder.today_draft_id }}/edit">Continue draft</a>
+  {% elif p.missing_days %}
   <a class="btn btn-sm btn-primary attention-action" href="/entries/new?work_date={{ p.missing_days[0].isoformat() }}">Log missing entry</a>
+  {% else %}
+  <a class="btn btn-sm btn-primary attention-action" href="/entries/new?work_date={{ entry_reminder.today.isoformat() }}">Log today's entry</a>
+  {% endif %}
 </section>
 {% endif %}
 {% if team %}
@@ -110,15 +131,16 @@
         </div>
         <div class="col-6 col-md-3"><label class="form-label small" for="p-start">From</label><input class="form-control form-control-sm" type="date" id="p-start" name="personal_start_date" value="{{ personal_start }}"></div>
         <div class="col-6 col-md-3"><label class="form-label small" for="p-end">To</label><input class="form-control form-control-sm" type="date" id="p-end" name="personal_end_date" value="{{ personal_end }}"></div>
-        <div class="col-6 col-md-3"><button class="btn btn-sm btn-primary w-100" type="submit">Update my dashboard</button></div>
+        <div class="col-6 col-md-3 col-xl-auto"><button class="btn btn-sm btn-outline-primary px-3" type="submit">Update my dashboard</button></div>
       </div>
       <p class="form-text mb-0 mt-2">Charts and historical totals include submitted, reviewed and locked entries. Your current draft appears in "My day".</p>
     </form>
     {% if p.checklist and not p.checklist.complete %}
-    <section class="card shadow-sm mb-3" aria-labelledby="checklist-heading" id="first-steps">
-      <div class="card-header bg-white d-flex flex-wrap justify-content-between align-items-center gap-2">
-        <h2 class="h6 mb-0" id="checklist-heading" style="font-size:1rem">Getting started ({{ p.checklist.remaining }} left)</h2>
-      </div>
+    <details class="card shadow-sm mb-3" id="first-steps">
+      <summary class="card-header d-flex flex-wrap justify-content-between align-items-center gap-2">
+        <span class="h6 mb-0" id="checklist-heading">Getting started ({{ p.checklist.remaining }} left)</span>
+        <span class="small text-secondary">Toggle checklist</span>
+      </summary>
       <ul class="list-group list-group-flush">
         {% for item in p.checklist['items'] %}
         <li class="list-group-item d-flex flex-wrap justify-content-between align-items-center gap-2">
@@ -127,7 +149,7 @@
         </li>
         {% endfor %}
       </ul>
-    </section>
+    </details>
     {% endif %}
     {% if p.history.recorded_min == 0 %}
     <div class="dashboard-note mb-3" role="status">
@@ -148,7 +170,7 @@
         ('Overtime', p.history.overtime_min|hours ~ ' h', 'Recorded hours above available capacity.', 'kpi-amber'),
         ('Unaccounted capacity', p.history.unaccounted_min|hours ~ ' h', 'Available capacity not covered by recorded work.', '')
       ] %}
-      <div class="col-6 col-xl-2"><div class="card kpi-card {{ tone }} kpi-value-nowrap h-100"><div class="card-body">
+      <div class="col-6 col-md-4"><div class="card kpi-card {{ tone }} kpi-value-nowrap h-100"><div class="card-body">
         <div class="kpi-label">{{ title }} {{ metric_help(title, help) }}</div><div class="kpi-value kpi-value-unit">{{ value }}</div>
       </div></div></div>
       {% endfor %}
@@ -160,7 +182,7 @@
         ('Pass rate', p.history.test_pass_rate|pct('—'), 'kpi-green', 'Passed tests divided by executed tests in the selected period.'),
         ('Failure rate', p.history.test_failure_rate|pct('—'), 'kpi-red', 'Failed tests divided by executed tests in the selected period.')
       ] %}
-      <div class="col-6 col-xl-2"><div class="card kpi-card {{ tone }} kpi-value-nowrap h-100"><div class="card-body"><div class="kpi-label">{{ title }} {{ metric_help(title, help) }}</div><div class="kpi-value">{{ value }}</div></div></div></div>
+      <div class="col-6 col-md-4"><div class="card kpi-card {{ tone }} kpi-value-nowrap h-100"><div class="card-body"><div class="kpi-label">{{ title }} {{ metric_help(title, help) }}</div><div class="kpi-value">{{ value }}</div></div></div></div>
       {% endfor %}
     </div>
     {% endif %}

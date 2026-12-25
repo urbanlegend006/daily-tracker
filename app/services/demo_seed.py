@@ -41,6 +41,7 @@ from app.permissions.catalog import ROLE_NAMES
 from app.schemas.entries import parse_entry
 from app.schemas.projects import AssignmentInput, ProjectInput
 from app.schemas.raid import ActionInput, BlockerInput, DependencyInput, FollowUpInput, RiskInput
+from app.services import health as health_service
 from app.services import projects as project_service
 from app.services.daily_entries import save_entry
 from app.services.followups import save_followup
@@ -799,6 +800,11 @@ def _seed_snapshots_health_and_raid(
                     ),
                 ),
             )
+        # Flush snapshots/RAID so health-v2 evaluates against the seeded state.
+        session.flush()
+        health_service.assess_health(
+            session, None, lead, project, as_of=today, trigger_source="manual"
+        )
 
     # Sample Failed-Test Follow-up linked to a failed metric on the demo projects
     demo_project_ids = [p.id for p in projects]

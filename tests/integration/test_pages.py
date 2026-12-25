@@ -243,7 +243,7 @@ def test_static_design_assets_and_head_links(env: Env) -> None:
         'src="/static/js/theme-init.js?v=',
         'href="/static/css/app.css?v=',
         'id="theme-toggle"',
-        'href="/static/vendor/fonts/inter-latin.woff2?v=',
+        'href="/static/vendor/fonts/inter-latin.woff2"',
         'href="/static/vendor/bootstrap/bootstrap.min.css?v=',
         'src="/static/vendor/htmx/htmx.min.js?v=',
     ):
@@ -265,7 +265,7 @@ def test_static_design_assets_and_head_links(env: Env) -> None:
 def test_grouped_sidebar_navigation_sections(env: Env) -> None:
     env.login("john")
     home = env.client.get("/", headers={"accept": "text/html"}).text
-    for group in ("Daily work", "Projects", "Risks and actions", "Reports and administration"):
+    for group in ("Daily work", "Projects", "Risks and actions", "Planning &amp; Reports"):
         assert group in home
     projects_page = env.client.get("/projects", headers={"accept": "text/html"}).text
     assert 'href="/projects" aria-current="page"' in projects_page
@@ -274,6 +274,16 @@ def test_grouped_sidebar_navigation_sections(env: Env) -> None:
     admin_home = env.client.get("/", headers={"accept": "text/html"}).text
     assert "Administration" in admin_home
     assert "Audit History" in admin_home
+
+    # Double-active sidebar bug check: /admin/project-requests highlights only itself.
+    requests_page = env.client.get("/admin/project-requests", headers={"accept": "text/html"}).text
+    assert 'href="/admin/project-requests" aria-current="page"' in requests_page
+    assert 'href="/admin" aria-current="page"' not in requests_page
+
+    # Notifications inbox uses underline tabs and unread dot indicator.
+    notif_page = env.client.get("/notifications", headers={"accept": "text/html"}).text
+    assert "nav nav-tabs mb-3" in notif_page
+    assert "nav nav-pills" not in notif_page
 
 
 def test_error_page_renders_with_back_action_and_reference(env: Env) -> None:

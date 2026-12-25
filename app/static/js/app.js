@@ -184,9 +184,31 @@
         return;
       }
     }
-    if (trigger.dataset.confirm && !window.confirm(trigger.dataset.confirm)) {
+    if (trigger.dataset.confirm && trigger.dataset.confirmed !== "1") {
       event.preventDefault();
       event.stopImmediatePropagation();
+      const modalEl = document.getElementById("dt-confirm-modal");
+      if (modalEl && window.bootstrap && window.bootstrap.Modal) {
+        const msgEl = document.getElementById("dt-confirm-message");
+        const acceptBtn = document.getElementById("dt-confirm-accept");
+        const isDanger = /discard|delete|remove|reject|unlock|return/i.test(trigger.dataset.confirm);
+        if (msgEl) msgEl.textContent = trigger.dataset.confirm;
+        if (acceptBtn) {
+          acceptBtn.className = isDanger ? "btn btn-sm btn-danger" : "btn btn-sm btn-primary";
+          acceptBtn.textContent = isDanger ? "Yes, continue" : "Confirm";
+          acceptBtn.onclick = () => {
+            trigger.dataset.confirmed = "1";
+            window.bootstrap.Modal.getOrCreateInstance(modalEl).hide();
+            trigger.click();
+            delete trigger.dataset.confirmed;
+          };
+        }
+        window.bootstrap.Modal.getOrCreateInstance(modalEl).show();
+      } else {
+        trigger.dataset.confirmed = "1";
+        trigger.click();
+        delete trigger.dataset.confirmed;
+      }
     }
   }, true);
 
@@ -411,7 +433,15 @@
         ? `(${checked} of ${items.length} selected)`
         : `(${items.length} submitted ${noun})`;
     }
+    const submitBtn = scope.querySelector("[data-select-all-submit]");
+    if (submitBtn) {
+      submitBtn.disabled = checked === 0;
+    }
   };
+  document.querySelectorAll("[data-select-all-scope]").forEach((scope) => {
+    const master = scope.querySelector("[data-select-all]");
+    if (master && master.dataset.selectAll) syncSelectAllCount(scope, master.dataset.selectAll);
+  });
   document.addEventListener("change", (event) => {
     const target = event.target;
     if (!(target instanceof HTMLInputElement) || target.type !== "checkbox") return;

@@ -60,10 +60,6 @@ def test_glass_chrome_and_solid_data_surfaces(
     page: Page, live_server: str, console_errors: list[str]
 ) -> None:
     page.goto(f"{live_server}/login", wait_until="load")
-    supports_glass = page.evaluate(
-        "() => CSS.supports('backdrop-filter', 'blur(1px)') ||"
-        " CSS.supports('-webkit-backdrop-filter', 'blur(1px)')"
-    )
     auth = page.evaluate(
         """() => {
           const read = (selector) => {
@@ -83,12 +79,9 @@ def test_glass_chrome_and_solid_data_surfaces(
         }"""
     )
     assert auth["panel"] is not None and auth["hero"] is not None and auth["card"] is not None
-    if supports_glass:
-        assert "blur(" in auth["panel"]["backdrop"], auth
-        assert "blur(" in auth["hero"]["backdrop"], auth
-        assert _alpha(auth["panel"]["backgroundColor"]) < 1, auth
-    else:
-        assert _alpha(auth["panel"]["backgroundColor"]) == 1, auth
+    assert auth["panel"]["backdrop"] == "none", auth
+    assert auth["hero"]["backdrop"] == "none", auth
+    assert _alpha(auth["panel"]["backgroundColor"]) == 1, auth
 
     rules = page.evaluate(
         """() => {
@@ -122,7 +115,7 @@ def test_glass_chrome_and_solid_data_surfaces(
     assert "--dt-bg-header" in (rules["header"] or ""), rules
     assert "--dt-bg-sidebar" in (rules["sidebar"] or ""), rules
     assert "--dt-bg-card" in (rules["panel"] or ""), rules
-    assert rules["supports"] is not None and "backdrop-filter" in rules["supports"]
+    assert rules["supports"] is None
 
     login(page, live_server, "manager")
     page.goto(f"{live_server}/", wait_until="load")
@@ -147,14 +140,9 @@ def test_glass_chrome_and_solid_data_surfaces(
     )
     assert shell["header"] is not None and shell["sidebar"] is not None
     assert shell["kpi"] is not None and shell["toolbar"] is not None
-    for name in ("header", "sidebar", "kpi"):
-        if supports_glass:
-            assert "blur(" in shell[name]["backdrop"], (name, shell[name])
-            assert _alpha(shell[name]["backgroundColor"]) < 1, (name, shell[name])
-        else:
-            assert _alpha(shell[name]["backgroundColor"]) == 1, (name, shell[name])
-    assert shell["toolbar"]["backdrop"] == "none", shell["toolbar"]
-    assert _alpha(shell["toolbar"]["backgroundColor"]) == 1, shell["toolbar"]
+    for name in ("header", "sidebar", "kpi", "toolbar"):
+        assert shell[name]["backdrop"] == "none", (name, shell[name])
+        assert _alpha(shell[name]["backgroundColor"]) == 1, (name, shell[name])
 
     page.goto(f"{live_server}/entries/new?work_date=2026-11-30", wait_until="load")
     solid = page.evaluate(

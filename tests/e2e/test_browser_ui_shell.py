@@ -24,6 +24,7 @@ from tests.e2e.browser_support import (
     _record_coverage,
     _record_fields,
     _write_coverage_ledger,
+    confirm_modal,
     console_errors,
     expect,
     live_database,
@@ -46,10 +47,11 @@ def test_search_role_visibility_and_mobile_navigation(
     expect(nav).not_to_contain_text("Project Onboarding")
     expect(nav).not_to_contain_text("Administration")
     page.goto(f"{live_server}/search/activity")
+    page.locator("summary:has-text('Advanced filters')").click()
     page.fill("#s-work_date", "2026-11-16")
     page.click("button:has-text('Search')")
     expect(page.locator("[data-entry-id]")).to_have_count(1)
-    page.locator("details summary").first.click()
+    page.locator("#results details summary").first.click()
     expect(page.locator('[data-total="tests"]').first).to_have_text("29 / 13 / 16 / 0 / 0")
     page.fill("#s-work_date", "2020-01-01")
     page.click("button:has-text('Search')")
@@ -214,8 +216,8 @@ def test_ux_page_patterns(page: Page, live_server: str, console_errors: list[str
     problems = page.locator("#totals-panel .summary-problems")
     expect(problems).to_have_count(1)
     expect(problems).to_be_hidden()
-    page.once("dialog", lambda dialog: dialog.accept())
     page.click("button[value='submit']")
+    confirm_modal(page)
     expect(problems).to_be_visible()
 
     page.goto(f"{live_server}/raid?tab=risks")
@@ -268,9 +270,9 @@ def test_design_system_surfaces_and_controls(
         }"""
     )
     assert styles["headerShadow"] != "none"
-    assert styles["primaryRadius"] == "9999px"
-    assert styles["primaryBorder"] == "2px"
-    assert styles["cardRadius"] == "16px"
+    assert styles["primaryRadius"] == "8px"
+    assert styles["primaryBorder"] == "1px"
+    assert styles["cardRadius"] == "12px"
     sign_out(page)
     assert console_errors == []
 
@@ -790,8 +792,8 @@ def test_leave_tracker_personal_and_team_calendar_ui(
     page.click("button:has-text('Save leave plan')")
     expect(page.locator(".alert-success")).to_contain_text("Leave plan saved.")
     expect(page.locator("table")).to_contain_text("Browser leave plan")
-    page.once("dialog", lambda d: d.accept())
     page.click("button:has-text('Remove')")
+    confirm_modal(page)
     expect(page.locator(".alert-success")).to_contain_text("Leave plan removed.")
     sign_out(page)
 
@@ -802,7 +804,7 @@ def test_leave_tracker_personal_and_team_calendar_ui(
     page.select_option("#lt-user", "")
     page.select_option("#lt-type", "pto")
     page.click("button:has-text('Apply')")
-    page.click("a:has-text('Month view')")
+    page.click("a:has-text('Month')")
     expect(page.locator("main")).to_contain_text("December 2026")
     sign_out(page)
     assert console_errors == []
@@ -912,7 +914,12 @@ def test_section10_dashboard_charts_precede_collapsed_details_and_toggle(
     details = page.locator("details.dashboard-disclosure")
     expect(details).to_have_count(12)
     assert page.evaluate(
-        "Array.from(document.querySelectorAll('details.dashboard-disclosure')).every(d => !d.open)"
+        "Array.from(document.querySelectorAll('#personal-details details.dashboard-disclosure'))"
+        ".every(d => !d.open)"
+    )
+    assert page.evaluate(
+        "['team-at-risk', 'team-blockers', 'team-overdue']"
+        ".every(id => document.getElementById(id).open)"
     )
     assert page.evaluate(
         "() => {"
@@ -953,7 +960,7 @@ def test_section10_team_exact_date_and_over_capacity_units(
     expect(page.locator("#d-period")).to_have_value("exact")
     expect(page.locator("#d-work_date")).to_have_value("2026-11-16")
     kpi = page.locator("#team-dashboard .kpi-card", has_text="Over capacity")
-    expect(kpi).to_contain_text("entries /")
+    expect(kpi).to_contain_text("affected")
     expect(kpi).to_contain_text("engineers")
     sign_out(page)
     assert console_errors == []
@@ -1077,14 +1084,18 @@ def test_section10_kpi_help_tooltip_is_not_clipped(
     middle_card = middle.locator("xpath=ancestor::div[contains(@class,'kpi-card')]").first
     expect(middle_card).to_have_css("z-index", "1090")
     last.hover()
-    expect(last).to_have_class(re.compile(r"tooltip-align-end"))
-    style = last.evaluate(
-        "el => { const s = getComputedStyle(el, '::after');"
-        " return {display: s.display, content: s.content, right: s.right, left: s.left}; }"
-    )
-    assert style["display"] == "block"
-    assert style["content"] not in {"none", "normal", '""'}
-    assert style["right"] == "0px"
+    main_rect = page.locator("#main-content").bounding_box()
+    last_rect = last.bounding_box()
+    assert main_rect is not None and last_rect is not None
+    if last_rect["x"] + 160 > main_rect["x"] + main_rect["width"]:
+        expect(last).to_have_class(re.compile(r"tooltip-align-end"))
+    else:
+        style = last.evaluate(
+            "el => { const s = getComputedStyle(el, '::after');"
+            " return {display: s.display, content: s.content}; }"
+        )
+        assert style["display"] == "block"
+        assert style["content"] not in {"none", "normal", '""'}
     for title in ("Tests executed", "Pass rate", "Failure rate"):
         card = page.locator("section[aria-labelledby='personal-heading'] .kpi-card", has_text=title)
         expect(card.locator(".metric-help")).to_have_count(1)
@@ -1441,7 +1452,7 @@ def test_section11_entry_controls_align_and_have_visible_borders(
         }"""
     )
     assert borders["input"] == "rgb(138, 138, 138)", borders
-    assert borders["button"] == "rgb(0, 0, 201)", borders
+    assert borders["button"] == "rgb(201, 201, 201)", borders
     sign_out(page)
     assert console_errors == []
 
@@ -1722,6 +1733,7 @@ def test_activity_search_review_filter_aligns_with_neighbouring_controls(
     for width in (1249, 1024):
         page.set_viewport_size({"width": width, "height": 760})
         page.goto(f"{live_server}/search/activity")
+        page.locator("summary:has-text('Advanced filters')").click()
         expect(page.locator("label[for='s-review']")).to_have_text("Follow-up status")
         positions = page.evaluate(
             """() => ['s-review', 's-has_risk', 's-has_blocker'].map((id) => {

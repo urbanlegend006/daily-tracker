@@ -236,39 +236,29 @@
             <h3 class="h6 mb-0 text-uppercase text-secondary">All-projects totals</h3>
             <span class="small text-secondary">{{ grand_totals.project_count }} project{{ '' if grand_totals.project_count == 1 else 's' }} · {{ grand_totals.task_count }} task{{ '' if grand_totals.task_count == 1 else 's' }} · <strong>{{ grand_totals.hours_min|hours }} h</strong></span>
           </div>
-          <div class="table-responsive" tabindex="0" role="region" aria-label="All-projects totals">
-            <table class="table table-sm mb-0 align-middle">
-              <thead><tr class="small text-secondary">
-                <th scope="col" class="num">Hours</th>
-                <th scope="col" class="num">Planned</th>
-                <th scope="col" class="num">Designed</th>
-                <th scope="col" class="num">Reviewed</th>
-                <th scope="col" class="num">Automated</th>
-                <th scope="col" class="num">Executed</th>
-                <th scope="col" class="num">Passed</th>
-                <th scope="col" class="num">Failed</th>
-                <th scope="col" class="num">Blocked</th>
-                <th scope="col" class="num">Skipped</th>
-                <th scope="col" class="num text-nowrap">Defects (R/C)</th>
-                <th scope="col" class="num text-nowrap">Pass %</th>
-                <th scope="col" class="num text-nowrap">Fail %</th>
-              </tr></thead>
-              <tbody><tr class="fw-semibold">
-                <td class="num" data-total="all-hours">{{ grand_totals.hours_min|hours }}</td>
-                <td class="num">{{ grand_totals.counts.planned }}</td>
-                <td class="num">{{ grand_totals.counts.designed }}</td>
-                <td class="num">{{ grand_totals.counts.reviewed }}</td>
-                <td class="num">{{ grand_totals.counts.automated }}</td>
-                <td class="num" data-total="all-executed">{{ grand_totals.counts.executed }}</td>
-                <td class="num">{{ grand_totals.counts.passed }}</td>
-                <td class="num">{{ grand_totals.counts.failed }}</td>
-                <td class="num">{{ grand_totals.counts.blocked }}</td>
-                <td class="num">{{ grand_totals.counts.skipped }}</td>
-                <td class="num text-nowrap">{{ grand_totals.counts.defects_raised }} / {{ grand_totals.counts.defects_closed }}</td>
-                <td class="num" data-total="all-pass-rate">{{ grand_totals.rates.pass_rate|pct('—') }}</td>
-                <td class="num" data-total="all-failure-rate">{{ grand_totals.rates.failure_rate|pct('—') }}</td>
-              </tr></tbody>
-            </table>
+          <div class="row g-2">
+            {% for lbl, val, tid in [
+              ('Hours', grand_totals.hours_min|hours ~ ' h', 'all-hours'),
+              ('Planned', grand_totals.counts.planned, ''),
+              ('Designed', grand_totals.counts.designed, ''),
+              ('Reviewed', grand_totals.counts.reviewed, ''),
+              ('Automated', grand_totals.counts.automated, ''),
+              ('Executed', grand_totals.counts.executed, 'all-executed'),
+              ('Passed', grand_totals.counts.passed, ''),
+              ('Failed', grand_totals.counts.failed, ''),
+              ('Blocked', grand_totals.counts.blocked, ''),
+              ('Skipped', grand_totals.counts.skipped, ''),
+              ('Defects (R/C)', grand_totals.counts.defects_raised ~ ' / ' ~ grand_totals.counts.defects_closed, ''),
+              ('Pass %', grand_totals.rates.pass_rate|pct('—'), 'all-pass-rate'),
+              ('Fail %', grand_totals.rates.failure_rate|pct('—'), 'all-failure-rate'),
+            ] %}
+            <div class="col-6 col-sm-4 col-md-3 col-lg-2">
+              <div class="rounded border bg-body px-2 py-1 h-100">
+                <div class="small text-secondary">{{ lbl }}</div>
+                <div class="fw-semibold num"{% if tid %} data-total="{{ tid }}"{% endif %}>{{ val }}</div>
+              </div>
+            </div>
+            {% endfor %}
           </div>
         </div>
         {% endif %}
@@ -333,6 +323,7 @@
     </section>
   </div>
   <aside class="col-12 col-xl-4">
+    <div class="position-sticky" style="top: 4.75rem;">
     {% if actions %}
     <section class="card shadow-sm mb-3" aria-labelledby="review-heading">
       <div class="card-header bg-white"><h2 class="h5 mb-0" id="review-heading">Review</h2></div>
@@ -361,7 +352,7 @@
     {% endif %}
     <section class="card shadow-sm mb-3" aria-labelledby="totals-heading">
       <div class="card-header bg-white"><h2 class="h5 mb-0" id="totals-heading">Hours and utilization</h2></div>
-      <dl class="card-body summary-list mb-0">
+      <dl class="card-body summary-list mb-0 pe-3">
         <div><dt>Standard capacity</dt><dd>{{ entry.standard_capacity_min|hours }} h</dd></div>
         <div><dt>Leave / holiday</dt><dd>{{ entry.leave_min|hours }} / {{ entry.holiday_min|hours }} h</dd></div>
         <div><dt>Meetings / training</dt><dd>{{ entry.meeting_min|hours }} / {{ entry.training_min|hours }} h</dd></div>
@@ -371,9 +362,9 @@
         <div><dt>Total recorded</dt><dd data-total="recorded">{{ entry.calc_total_recorded_min|hours }} h</dd></div>
         <div><dt>Available capacity</dt><dd data-total="available">{{ entry.calc_available_min|hours }} h</dd></div>
         <div><dt>Productive hours</dt><dd>{{ entry.calc_productive_min|hours }} h</dd></div>
-        <div><dt>Capacity utilization</dt><dd data-total="utilization">{{ utilization|pct }}</dd></div>
+        <div><dt>Capacity utilization</dt><dd data-total="utilization" class="{% if utilization is not none and utilization > 100 %}text-warning fw-semibold{% endif %}">{{ utilization|pct }}</dd></div>
         <div><dt>Project allocation utilization</dt><dd data-total="allocation">{{ allocation|pct }}</dd></div>
-        <div><dt>Overtime</dt><dd>{{ entry.calc_overtime_min|hours }} h</dd></div>
+        <div><dt>Overtime</dt><dd class="{% if entry.calc_overtime_min > 0 %}text-warning fw-semibold{% endif %}">{{ entry.calc_overtime_min|hours }} h</dd></div>
         <div><dt>Unaccounted time</dt><dd>{{ entry.calc_unaccounted_min|hours }} h</dd></div>
       </dl>
     </section>
@@ -386,6 +377,7 @@
     </div></section>
     {% if entry.general_notes %}<section class="card shadow-sm mb-3"><div class="card-header bg-white"><h2 class="h6 mb-0">General notes</h2></div><div class="card-body">{{ entry.general_notes }}</div></section>{% endif %}
     {% if entry.overtime_explanation %}<section class="card shadow-sm"><div class="card-header bg-white"><h2 class="h6 mb-0">Overtime explanation</h2></div><div class="card-body">{{ entry.overtime_explanation }}</div></section>{% endif %}
+    </div>
   </aside>
 </div>
 {{ comments_section('daily_entry', entry.id, entry_comments, '/entries/' ~ entry.id, csrf_token, can_comment, heading='Daily entry comments') }}

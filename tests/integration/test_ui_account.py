@@ -82,7 +82,7 @@ def test_admin_account_card_avoids_repeated_admin_labels(env: Env) -> None:
     assert page.status_code == 200
     sidebar_block = page.text.split('id="sidebar-account"', 1)[1].split("</nav>", 1)[0]
     assert sidebar_block.count("Admin") == 1
-    assert "@admin" not in sidebar_block
+    assert "@admin" in sidebar_block
     assert "account-role-chip" not in sidebar_block
     assert "account-action-signout" in sidebar_block
 

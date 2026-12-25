@@ -53,7 +53,7 @@ runs database migrations, and seeds default roles, lookups, settings, and the de
 | Goal | PowerShell / Cmd | Sign-in credentials |
 |---|---|---|
 | **Start with your current data** | `.\scripts\run.ps1` (`scripts\run.bat`) | Your existing users (or `admin` / `admin` on a fresh DB, prompting a password change on first login) |
-| **Explore with realistic demo data** *(5 users, 12 projects, ~60 days of history)* | `.\scripts\seed.ps1` then `.\scripts\run.ps1` | Password **`Demo-Pass-123`** (no password change prompt) for `demo.eng1@pfizer.com`, `demo.eng2@pfizer.com`, `demo.lead@pfizer.com`, `demo.manager@pfizer.com`, `admin` |
+| **Explore with realistic demo data** *(5 users, 12 projects, ~60 days of history)* | `.\scripts\seed.ps1` then `.\scripts\run.ps1` | Password **`Demo-Pass-123`** (no password change prompt) for `demo.eng1@pfizer.com`, `demo.eng2@pfizer.com`, `demo.lead@pfizer.com`, `demo.manager@pfizer.com`; **`admin`** / **`admin`** for the dev Admin account |
 | **Wipe & start clean (Admin only)** *(backs up `data.db` first)* | `.\scripts\clean-start.ps1` | `admin` / `admin` (prompts you to choose a new password on first login) |
 
 Open **http://127.0.0.1:8000** in your browser. Press `Ctrl+C` in the terminal to stop the server.

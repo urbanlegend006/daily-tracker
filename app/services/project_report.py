@@ -35,6 +35,7 @@ from app.models import (
 )
 from app.schemas.entries import COUNT_FIELDS
 from app.services import app_settings
+from app.services import health as health_service
 from app.services.progress import latest_snapshot
 from app.utils.timeutil import local_today
 
@@ -606,6 +607,9 @@ def project_report(
         "snapshots": snapshots,
         "current": current,
         "health_history": health_history,
+        "latest_health_rules": (
+            health_service.rules_of(health_history[-1]) if health_history else []
+        ),
         "team": team,
         "risks": active_risks,
         "blockers": active_blockers,

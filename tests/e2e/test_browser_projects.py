@@ -24,6 +24,7 @@ from tests.e2e.browser_support import (
     _record_coverage,
     _record_fields,
     _write_coverage_ledger,
+    confirm_modal,
     console_errors,
     expect,
     live_database,
@@ -116,16 +117,16 @@ def test_project_onboarding_full_tabs_progress_health_and_archive_ui(
     page.goto(f"{project_url}?tab=health")
     page.select_option("#f-health", "amber")
     page.fill("#f-reason", "Manual override during E2E browser verification")
-    page.once("dialog", lambda d: d.accept())
     page.click("button:has-text('Record override')")
+    confirm_modal(page)
     expect(page.locator(".alert-success")).to_be_visible()
     expect(page.locator("h1 + div")).to_contain_text("Amber")
 
-    page.once("dialog", lambda d: d.accept())
     page.click("button:has-text('Archive')")
+    confirm_modal(page)
     expect(page.locator("h1 + div")).to_contain_text("Archived")
-    page.once("dialog", lambda d: d.accept())
     page.click("button:has-text('Restore')")
+    confirm_modal(page)
     expect(page.locator("h1 + div")).not_to_contain_text("Archived")
     assert console_errors == []
 
@@ -186,13 +187,13 @@ def test_raid_create_edit_and_archive_all_kinds_ui(
     expect(page.locator(".alert-success")).to_be_visible()
     risk_url = page.url
 
-    page.once("dialog", lambda d: d.accept())
     page.click("button:has-text('Archive')")
+    confirm_modal(page)
     expect(page.locator(".alert-success")).to_be_visible()
     page.goto(risk_url)
     expect(page.locator(".alert-secondary")).to_contain_text("archived")
-    page.once("dialog", lambda d: d.accept())
     page.click("button:has-text('Restore')")
+    confirm_modal(page)
     expect(page.locator(".alert-success")).to_be_visible()
 
     page.goto(f"{live_server}/raid/new?kind=actions")
@@ -337,8 +338,8 @@ def test_project_assignment_edit_and_progress_override_ui(
     page.goto(f"{project_url}?tab=progress")
     page.fill("#f-value", "50")
     page.fill("#f-reason", "Coverage test override reason")
-    page.once("dialog", lambda dialog: dialog.accept())
     page.click("button:has-text('Record override')")
+    confirm_modal(page)
     expect(page.locator(".alert-success")).to_be_visible()
     sign_out(page)
     assert console_errors == []
@@ -358,8 +359,8 @@ def test_followup_phase_archive_and_project_context_ui(
     page.locator("form[action$='/phase'] button:not([disabled])").first.click()
     expect(page.locator(".alert-success")).to_be_visible()
 
-    page.once("dialog", lambda dialog: dialog.accept())
     page.locator("form[action$='/archive'] button").first.click()
+    confirm_modal(page)
     expect(page.locator(".alert-success")).to_be_visible()
     sign_out(page)
     assert console_errors == []
@@ -426,6 +427,7 @@ def test_search_projects_raid_dashboard_audit_filters_ui(
     use_actor(page, live_server, "manager")
 
     page.goto(f"{live_server}/search/activity")
+    page.locator("summary:has-text('Advanced filters')").click()
     page.locator("#s-project").select_option(index=1)
     page.locator("#s-phase").select_option(index=1)
     page.locator("#s-activity").select_option(index=1)
@@ -524,6 +526,7 @@ def test_activity_search_phase_cascade_and_date_clearing(
 ) -> None:
     use_actor(page, live_server, "manager")
     page.goto(f"{live_server}/search/activity")
+    page.locator("summary:has-text('Advanced filters')").click()
     page.select_option("#s-project", index=1)
     selected = page.locator("#s-project").input_value()
     options = page.evaluate(

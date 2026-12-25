@@ -123,8 +123,8 @@ daily-tracker/
 │  ├─ models/           # identity, id_allocation, leave, lookups, projects, daily, metrics, governance, system
 │  ├─ utils/            # timeutil.py, formatting.py
 │  ├─ templates/        # base, _macros, _project_forms, top-level page templates, partials/, admin/
-│  └─ static/           # css/app.css, js/{app,activity-search,charts,dashboard,entry-form,project-form,
-│                       # project-progress,reports,theme-init}.js, vendor/
+│  └─ static/           # css/{app,account,responsive}.css, js/{app,activity-search,charts,dashboard,entry-form,
+│                       # project-form,project-progress,reports,theme-init}.js, vendor/
 ├─ alembic/             # env.py, versions/
 ├─ tests/               # unit/, integration/, e2e/ (acceptance + Playwright)
 ├─ tools/check_no_ai.py

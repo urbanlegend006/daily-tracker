@@ -374,3 +374,14 @@ def run_axe_sweep(
         "404 (Not Found)" in error or "422 (Unprocessable Content)" in error
         for error in console_errors
     )
+
+
+def confirm_modal(page: Page, *, accept: bool = True) -> None:
+    """Confirm or cancel the in-app Bootstrap confirmation modal (#dt-confirm-modal)."""
+    modal = page.locator("#dt-confirm-modal")
+    expect(modal).to_be_visible()
+    if accept:
+        modal.locator("#dt-confirm-accept").click()
+    else:
+        modal.locator("button[data-bs-dismiss='modal']").last.click()
+        expect(modal).to_be_hidden()

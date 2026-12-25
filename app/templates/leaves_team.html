@@ -9,9 +9,11 @@
     <p class="text-secondary mb-0">Consolidated employee leaves and organization holidays by week or month.</p>
   </div>
   <div class="d-flex flex-wrap gap-2">
-    <a class="btn btn-outline-secondary" href="/leaves"><i class="bi bi-person" aria-hidden="true"></i> My leaves</a>
-    <a class="btn btn-sm {{ 'btn-primary' if matrix.view == 'week' else 'btn-outline-primary' }}" href="/leaves/team?view=week&anchor={{ query.anchor }}&team_id={{ query.team_id }}&user_id={{ query.user_id }}&leave_type={{ query.leave_type }}">Week view</a>
-    <a class="btn btn-sm {{ 'btn-primary' if matrix.view == 'month' else 'btn-outline-primary' }}" href="/leaves/team?view=month&anchor={{ query.anchor }}&team_id={{ query.team_id }}&user_id={{ query.user_id }}&leave_type={{ query.leave_type }}">Month view</a>
+    <a class="btn btn-sm btn-outline-secondary" href="/leaves"><i class="bi bi-person" aria-hidden="true"></i> My leaves</a>
+    <div class="btn-group btn-group-sm" role="group" aria-label="Calendar view">
+      <a class="btn {{ 'btn-primary' if matrix.view == 'week' else 'btn-outline-secondary' }}" href="/leaves/team?view=week&anchor={{ query.anchor }}&team_id={{ query.team_id }}&user_id={{ query.user_id }}&leave_type={{ query.leave_type }}">Week</a>
+      <a class="btn {{ 'btn-primary' if matrix.view == 'month' else 'btn-outline-secondary' }}" href="/leaves/team?view=month&anchor={{ query.anchor }}&team_id={{ query.team_id }}&user_id={{ query.user_id }}&leave_type={{ query.leave_type }}">Month</a>
+    </div>
   </div>
 </div>
 
@@ -47,7 +49,7 @@
       </select>
     </div>
     <div class="col-md-3 d-flex gap-2">
-      <button class="btn btn-sm btn-primary" type="submit">Apply</button>
+      <button class="btn btn-sm btn-outline-primary" type="submit">Apply</button>
       <a class="btn btn-sm btn-outline-secondary" href="/leaves/team?view={{ matrix.view }}">Clear</a>
     </div>
   </div>
@@ -62,9 +64,11 @@
 
 <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
   <div class="d-flex align-items-center gap-2">
-    <a class="btn btn-sm btn-outline-secondary" href="/leaves/team?view={{ matrix.view }}&anchor={{ matrix.prev_anchor.isoformat() }}&team_id={{ query.team_id }}&user_id={{ query.user_id }}&leave_type={{ query.leave_type }}"><i class="bi bi-chevron-left" aria-hidden="true"></i> Prev</a>
-    <a class="btn btn-sm btn-outline-secondary" href="/leaves/team?view={{ matrix.view }}&anchor={{ today.isoformat() }}&team_id={{ query.team_id }}&user_id={{ query.user_id }}&leave_type={{ query.leave_type }}">Today</a>
-    <a class="btn btn-sm btn-outline-secondary" href="/leaves/team?view={{ matrix.view }}&anchor={{ matrix.next_anchor.isoformat() }}&team_id={{ query.team_id }}&user_id={{ query.user_id }}&leave_type={{ query.leave_type }}">Next <i class="bi bi-chevron-right" aria-hidden="true"></i></a>
+    <div class="btn-group btn-group-sm" role="group" aria-label="Period navigation">
+      <a class="btn btn-outline-secondary" href="/leaves/team?view={{ matrix.view }}&anchor={{ matrix.prev_anchor.isoformat() }}&team_id={{ query.team_id }}&user_id={{ query.user_id }}&leave_type={{ query.leave_type }}"><i class="bi bi-chevron-left" aria-hidden="true"></i> Prev</a>
+      <a class="btn btn-outline-secondary" href="/leaves/team?view={{ matrix.view }}&anchor={{ today.isoformat() }}&team_id={{ query.team_id }}&user_id={{ query.user_id }}&leave_type={{ query.leave_type }}">Today</a>
+      <a class="btn btn-outline-secondary" href="/leaves/team?view={{ matrix.view }}&anchor={{ matrix.next_anchor.isoformat() }}&team_id={{ query.team_id }}&user_id={{ query.user_id }}&leave_type={{ query.leave_type }}">Next <i class="bi bi-chevron-right" aria-hidden="true"></i></a>
+    </div>
     <span class="fw-semibold ms-2">{{ matrix.period_label }}</span>
   </div>
   <div class="small text-secondary">

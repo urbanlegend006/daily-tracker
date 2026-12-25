@@ -89,7 +89,7 @@ def _team_over_capacity_metrics(page: Page) -> dict[str, object]:
             (rect) => rect.width > 0 && rect.height > 0
           );
           return {
-            text: value.textContent.trim(),
+            text: card.textContent.trim(),
             whiteSpace: style.whiteSpace,
             fontSize: parseFloat(style.fontSize),
             lineHeight: parseFloat(style.lineHeight) || parseFloat(style.fontSize) * 1.2,
@@ -140,7 +140,7 @@ def test_kpi_values_stay_intact_and_team_over_capacity_wraps_readably(
         page.goto(f"{live_server}/?team_period=7&work_date=2026-11-16", wait_until="load")
         _no_document_overflow(page, f"team dashboard {label}")
         metrics = _team_over_capacity_metrics(page)
-        assert "entries /" in str(metrics["text"]), metrics
+        assert "affected" in str(metrics["text"]), metrics
         assert "engineers" in str(metrics["text"]), metrics
         assert metrics["whiteSpace"] == "normal", metrics
         assert 1 <= int(metrics["lines"]) <= 4, metrics

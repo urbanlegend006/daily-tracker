@@ -9,7 +9,7 @@
   <title>{% block title %}Daily Tracker{% endblock %} · Daily Tracker</title>
   <link rel="icon" type="image/svg+xml" href="/static/favicon.svg">
   <link rel="manifest" href="/static/manifest.json">
-  <link rel="preload" href="/static/vendor/fonts/inter-latin.woff2?v={{ asset_version }}" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="/static/vendor/fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin>
   <script src="/static/js/theme-init.js?v={{ asset_version }}"></script>
   <link rel="stylesheet" href="/static/vendor/bootstrap/bootstrap.min.css?v={{ asset_version }}">
   <link rel="stylesheet" href="/static/vendor/bootstrap-icons/bootstrap-icons.min.css?v={{ asset_version }}">
@@ -24,7 +24,7 @@
     {% set account_display_name = actor.display_name or actor.username %}
     {% set account_name_parts = account_display_name.split() %}
     {% set account_initials = ((account_name_parts[0][0] if account_name_parts else '') ~ (account_name_parts[1][0] if account_name_parts|length > 1 else ''))|upper %}
-    {% set account_secondary = actor.email or (('@' ~ actor.username) if actor.username|lower != account_display_name|lower else '') %}
+    {% set account_secondary = actor.email or ('@' ~ actor.username) %}
   {% endif %}
   <a class="skip-link" href="#main-content">Skip to content</a>
   <header class="navbar app-header px-3">
@@ -109,6 +109,7 @@
         ('Risks and actions', ['/raid', '/followups']),
         ('Reports and administration', ['/reports', '/capacity', '/capacity/forecast', '/roles/request', '/admin', '/audit'])
       ] %}
+      {% set entry_alert_count = ((entry_reminder.missing|length) + (1 if entry_reminder.today_due or entry_reminder.today_draft else 0)) if entry_reminder and not (access and access.is_admin) else 0 %}
       <div class="sidebar-nav">
         {% for group_title, hrefs in groups %}
           {% set group_items = nav|selectattr('href', 'in', hrefs)|list %}
@@ -118,14 +119,17 @@
             {% set group_items = group_items|rejectattr('href', 'equalto', '/admin/project-requests')|list %}
           {% endif %}
           {% if group_items %}
-          <div class="sidebar-section-label">{{ group_title }}</div>
+          <div class="sidebar-section-label">{% if group_title == 'Reports and administration' %}{{ 'Reports & Admin' if (access and access.is_admin) else 'Planning & Reports' }}{% else %}{{ group_title }}{% endif %}</div>
           <ul class="nav flex-column mb-1">
             {% for item in group_items %}
-            {% set active = current_path == item.href or (item.href != '/' and current_path.startswith(item.href ~ '/') and item.href not in ['/entries', '/projects', '/leaves', '/capacity']) or (item.href == '/entries' and current_path.startswith('/entries/') and current_path != '/entries/new') or (item.href == '/projects' and current_path.startswith('/projects/') and current_path not in ['/projects/onboard', '/projects/progress']) %}
+            {% set active = current_path == item.href or (item.href != '/' and current_path.startswith(item.href ~ '/') and item.href not in ['/entries', '/projects', '/leaves', '/capacity'] and not (item.href == '/admin' and current_path.startswith('/admin/project-requests'))) or (item.href == '/entries' and current_path.startswith('/entries/') and current_path != '/entries/new') or (item.href == '/projects' and current_path.startswith('/projects/') and current_path not in ['/projects/onboard', '/projects/progress']) %}
             <li class="nav-item">
               <a class="nav-link{% if active %} active{% endif %}" href="{{ item.href }}" {% if active %}aria-current="page"{% endif %}>
                 <i class="bi bi-{{ item.icon }}" aria-hidden="true"></i>
                 <span>{{ item.title }}</span>
+                {% if item.href == '/entries' and entry_alert_count > 0 %}
+                <span class="badge rounded-pill text-bg-warning ms-auto" title="{{ entry_alert_count }} day{{ '' if entry_alert_count == 1 else 's' }} need attention">{{ entry_alert_count }}</span>
+                {% endif %}
               </a>
             </li>
             {% endfor %}
@@ -157,24 +161,29 @@
         </div>
       {% endfor %}
       </div>
-      {% if entry_reminder and request.url.path != '/entries/new' and not (access and access.is_admin) %}
-      <div class="reminder-banner border rounded p-2 px-3 mb-3 d-flex flex-wrap align-items-center gap-2" role="status">
-        <i class="bi bi-journal-plus" aria-hidden="true"></i>
-        <span>
-          {% if entry_reminder.missing %}Missing daily entr{{ 'y' if entry_reminder.missing|length == 1 else 'ies' }}:
-            {% for day in entry_reminder.missing %}<a href="/entries/new?work_date={{ day.isoformat() }}">{{ day|date }}</a>{% if not loop.last %}, {% endif %}{% endfor %}.
-          {% endif %}
-          {% if entry_reminder.today_due %}Today's entry is still missing after {{ entry_reminder.end_of_day_time }}. <a href="/entries/new?work_date={{ entry_reminder.today.isoformat() }}">Log today's entry</a>.{% endif %}
-          {% if entry_reminder.today_draft %}Today's entry is still a draft (past {{ entry_reminder.end_of_day_time }}). <a href="/entries/{{ entry_reminder.today_draft_id }}/edit">Continue draft</a>.{% endif %}
-        </span>
-      </div>
-      {% endif %}
       {% block content %}{% endblock %}
     </main>
   </div>
   <div class="htmx-indicator loading-indicator" id="loading" role="status" aria-live="polite">
     <span class="spinner-border spinner-border-sm text-primary" aria-hidden="true"></span>
     <span>Loading…</span>
+  </div>
+  <div class="modal fade" id="dt-confirm-modal" tabindex="-1" aria-labelledby="dt-confirm-title" aria-describedby="dt-confirm-message" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-sm">
+      <div class="modal-content">
+        <div class="modal-header border-0 pb-1">
+          <h2 class="modal-title h6 mb-0" id="dt-confirm-title">Confirm action</h2>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cancel"></button>
+        </div>
+        <div class="modal-body py-2">
+          <p class="small text-secondary mb-0" id="dt-confirm-message"></p>
+        </div>
+        <div class="modal-footer border-0 pt-2">
+          <button type="button" class="btn btn-sm btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+          <button type="button" class="btn btn-sm btn-primary" id="dt-confirm-accept">Confirm</button>
+        </div>
+      </div>
+    </div>
   </div>
   <script src="/static/vendor/bootstrap/bootstrap.bundle.min.js?v={{ asset_version }}"></script>
   <script src="/static/js/app.js?v={{ asset_version }}"></script>

@@ -109,8 +109,8 @@
 <button type="button" class="metric-help" aria-label="{{ title }}: {{ text }}" aria-expanded="false" data-help="{{ text }}"><i class="bi bi-info-circle" aria-hidden="true"></i></button>
 {%- endmacro %}
 
-{% macro collapsible_card(id, title, count=None, preview='', flush=false, class_name='') -%}
-<details class="card dashboard-disclosure {{ class_name }}" id="{{ id }}">
+{% macro collapsible_card(id, title, count=None, preview='', flush=false, class_name='', open=false) -%}
+<details class="card dashboard-disclosure {{ class_name }}" id="{{ id }}"{% if open %} open{% endif %}>
   <summary class="card-header bg-white">
     <span class="d-flex justify-content-between align-items-center gap-2 w-100">
       <span class="h6 mb-0">{{ title }}</span>

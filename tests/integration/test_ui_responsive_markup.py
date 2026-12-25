@@ -24,10 +24,8 @@ def test_team_dashboard_keeps_over_capacity_readable_with_wrap_hook(env: Env) ->
     env.login("admin1")
     html = env.client.get("/?team_period=7&work_date=2026-11-16").text
     assert "team-kpi-grid" in html
-    assert "kpi-value kpi-value-wrap" in html
     assert "Over capacity" in html
-    assert "entries /" in html
-    assert "engineers" in html
+    assert "affected" in html
     assert 'id="team-dashboard"' in html
     assert 'id="tab-team-portfolio"' in html
     assert 'id="tab-my-overview"' in html
@@ -113,3 +111,39 @@ def test_entry_form_copy_panel_uses_scoped_compact_class(env: Env) -> None:
     assert "entry-copy-form" in detail
     assert "entry-form-copy" not in detail
     assert 'id="copy-to"' in detail
+
+
+def test_dashboard_and_entry_layouts_prevent_overflow_and_clipping(env: Env) -> None:
+    responsive_css = env.client.get("/static/css/responsive.css").text
+    assert ".app-main .dashboard-disclosure" in responsive_css
+    assert "overflow-x: hidden;" in responsive_css
+
+    env.login("john")
+    dash = env.client.get("/").text
+    assert "col-6 col-md-4" in dash
+    assert "btn-sm btn-outline-primary px-3" in dash
+
+    week = env.client.get("/entries?week=today").text
+    assert 'aria-label="Week navigation"' in week
+
+    new_entry = env.client.get("/entries/new?work_date=2026-11-30").text
+    assert "max-height: calc(100vh - 5rem);" in new_entry
+    assert 'id="totals-panel" class="overflow-auto flex-grow-1"' in new_entry
+
+    entry_id = env.session().scalar(
+        select(DailyEntry.id)
+        .join(User, DailyEntry.user_id == User.id)
+        .where(User.username == "john")
+        .order_by(DailyEntry.id)
+        .limit(1)
+    )
+    assert entry_id is not None
+    detail = env.client.get(f"/entries/{entry_id}").text
+    assert 'class="position-sticky" style="top: 4.75rem;"' in detail
+    assert "summary-list mb-0 pe-3" in detail
+
+    env.login("admin1")
+    team_html = env.client.get("/?team_period=7&work_date=2026-11-16").text
+    assert "max-height: 24rem;" in team_html
+    assert 'class="num pe-3">Missed workdays' in team_html
+    assert "data-select-all-submit" in team_html

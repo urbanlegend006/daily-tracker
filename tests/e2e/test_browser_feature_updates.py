@@ -7,6 +7,7 @@ import json
 import re
 import sqlite3
 from datetime import date, timedelta
+from pathlib import Path
 
 from tests.e2e.browser_support import (
     Page,
@@ -406,4 +407,201 @@ def test_browser_pending_review_tabs_and_select_all(
                 conn.execute("DELETE FROM daily_entries WHERE id = ?", (inserted_id,))
             conn.commit()
     sign_out(page)
+    assert console_errors == []
+
+
+def test_browser_project_health_trigger_summary_and_effort_tooltip(
+    page: Page, live_server: str, live_database: Path, console_errors: list[str]
+) -> None:
+    rules_json = json.dumps(
+        [
+            {
+                "code": "H-A2",
+                "level": "amber",
+                "message": "A high or critical risk is active.",
+                "observed": 1,
+                "threshold": 0,
+            }
+        ]
+    )
+    with sqlite3.connect(live_database) as conn:
+        row = conn.execute(
+            "SELECT id, current_health FROM projects WHERE status = 'active' ORDER BY id LIMIT 1"
+        ).fetchone()
+        assert row is not None
+        project_id, original_health = int(row[0]), str(row[1])
+        admin_id = int(conn.execute("SELECT id FROM users WHERE username = 'admin1'").fetchone()[0])
+        conn.execute("UPDATE projects SET current_health = 'amber' WHERE id = ?", (project_id,))
+        cur = conn.execute(
+            """
+            INSERT INTO project_health_history
+              (project_id, as_of_date, calculated_health, effective_health, triggered_rules,
+               thresholds_used, rule_version, trigger_source, is_override, created_by_id,
+               created_at, updated_at)
+            VALUES (?, '2026-12-25', 'amber', 'amber', ?, '{}', 2, 'manual', 0, ?,
+                    '2026-12-25 00:00:00', '2026-12-25 00:00:00')
+            """,
+            (project_id, rules_json, admin_id),
+        )
+        inserted_id = int(cur.lastrowid or 0)
+        conn.commit()
+    try:
+        use_actor(page, live_server, "admin1")
+        page.goto(
+            f"{live_server}/projects/progress?project_id={project_id}&end_date=2026-12-25",
+            wait_until="load",
+        )
+        health_link = page.locator(f"a[href='/projects/{project_id}?tab=health']").first
+        expect(health_link).to_be_visible()
+        expect(page.locator(".health-reason-amber")).to_contain_text("Why Amber:")
+        expect(page.locator("main")).to_contain_text("A high or critical risk is active.")
+        chart = page.locator("#c-effort")
+        expect(chart).to_be_visible()
+        box = chart.bounding_box()
+        assert box is not None
+        page.mouse.move(box["x"] + box["width"] * 0.75, box["y"] + box["height"] * 0.45)
+        page.wait_for_timeout(250)
+        page.mouse.move(box["x"] + box["width"] * 0.7, box["y"] + box["height"] * 0.45)
+        tooltip = page.locator("#c-effort .dt-chart-tip")
+        if tooltip.count() and tooltip.first.is_visible():
+            expect(tooltip.first).to_contain_text("Effort variance")
+            expect(tooltip.first).not_to_contain_text(">Green<")
+        sign_out(page)
+    finally:
+        with sqlite3.connect(live_database) as conn:
+            conn.execute("DELETE FROM project_health_history WHERE id = ?", (inserted_id,))
+            conn.execute(
+                "UPDATE projects SET current_health = ? WHERE id = ?",
+                (original_health, project_id),
+            )
+            conn.commit()
+    assert console_errors == []
+
+
+def test_browser_health_reason_label_matches_status_color_in_light_and_dark_themes(
+    page: Page, live_server: str, live_database: Path, console_errors: list[str]
+) -> None:
+    cases = [
+        (
+            "red",
+            "Why Red:",
+            "--dt-red-text",
+            [
+                {
+                    "code": "H-R1",
+                    "level": "red",
+                    "message": "Schedule variance breached red threshold.",
+                    "observed": -20,
+                    "threshold": -15,
+                }
+            ],
+        ),
+        (
+            "amber",
+            "Why Amber:",
+            "--dt-amber-text",
+            [
+                {
+                    "code": "H-A2",
+                    "level": "amber",
+                    "message": "A high or critical risk is active.",
+                    "observed": 1,
+                    "threshold": 0,
+                }
+            ],
+        ),
+        ("green", "Green:", "--dt-green-text", []),
+    ]
+    inserted_ids: list[int] = []
+    with sqlite3.connect(live_database) as conn:
+        row = conn.execute(
+            "SELECT id, current_health FROM projects WHERE status = 'active' ORDER BY id LIMIT 1"
+        ).fetchone()
+        assert row is not None
+        project_id, original_health = int(row[0]), str(row[1])
+        admin_id = int(conn.execute("SELECT id FROM users WHERE username = 'admin1'").fetchone()[0])
+
+    use_actor(page, live_server, "admin1")
+    url = f"{live_server}/projects/progress?project_id={project_id}&end_date=2026-12-25"
+    try:
+        for theme in ("light", "dark"):
+            observed_colors: dict[str, str] = {}
+            for status, label_text, token_name, rules in cases:
+                with sqlite3.connect(live_database) as conn:
+                    conn.execute(
+                        "UPDATE projects SET current_health = ? WHERE id = ?",
+                        (status, project_id),
+                    )
+                    cur = conn.execute(
+                        """
+                        INSERT INTO project_health_history
+                          (project_id, as_of_date, calculated_health, effective_health,
+                           triggered_rules, thresholds_used, rule_version, trigger_source,
+                           is_override, created_by_id, created_at, updated_at)
+                        VALUES (?, '2026-12-25', ?, ?, ?, '{}', 'health-v2', 'manual', 0, ?,
+                                '2026-12-25 00:00:00', '2026-12-25 00:00:00')
+                        """,
+                        (project_id, status, status, json.dumps(rules), admin_id),
+                    )
+                    inserted_ids.append(int(cur.lastrowid or 0))
+                    conn.commit()
+
+                page.goto(url, wait_until="load")
+                page.evaluate("(value) => localStorage.setItem('dt-theme', value)", theme)
+                page.reload(wait_until="load")
+                assert page.evaluate("() => document.documentElement.dataset.theme") == theme
+
+                label = page.locator(f".health-reason-{status}")
+                expect(label).to_be_visible()
+                expect(label).to_contain_text(label_text)
+
+                colors = page.evaluate(
+                    """([cls, token]) => {
+                      const el = document.querySelector('.' + cls);
+                      const icon = el.querySelector('i.bi-info-circle');
+                      const parent = el.closest('p');
+                      const probe = document.createElement('span');
+                      probe.style.color = `var(${token})`;
+                      document.body.appendChild(probe);
+                      const expected = getComputedStyle(probe).color;
+                      probe.remove();
+                      return {
+                        label: getComputedStyle(el).color,
+                        icon: getComputedStyle(icon).color,
+                        expected,
+                        muted: getComputedStyle(parent).color,
+                      };
+                    }""",
+                    [f"health-reason-{status}", token_name],
+                )
+                assert colors["label"] == colors["expected"], (theme, status, colors)
+                assert colors["icon"] == colors["expected"], (theme, status, colors)
+                assert colors["label"] != colors["muted"], (theme, status, colors)
+                observed_colors[status] = colors["label"]
+
+            assert len(set(observed_colors.values())) == 3, (theme, observed_colors)
+
+        with sqlite3.connect(live_database) as conn:
+            conn.execute(
+                "UPDATE projects SET current_health = 'not_assessed' WHERE id = ?",
+                (project_id,),
+            )
+            conn.commit()
+        page.goto(url, wait_until="load")
+        expect(page.locator("[class*='health-reason-']")).to_have_count(0)
+        page.evaluate("() => localStorage.removeItem('dt-theme')")
+        sign_out(page)
+    finally:
+        with sqlite3.connect(live_database) as conn:
+            if inserted_ids:
+                placeholders = ",".join("?" for _ in inserted_ids)
+                conn.execute(
+                    f"DELETE FROM project_health_history WHERE id IN ({placeholders})",
+                    inserted_ids,
+                )
+            conn.execute(
+                "UPDATE projects SET current_health = ? WHERE id = ?",
+                (original_health, project_id),
+            )
+            conn.commit()
     assert console_errors == []

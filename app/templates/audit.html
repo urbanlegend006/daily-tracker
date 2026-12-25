@@ -52,7 +52,7 @@
       <td class="small">{{ log.occurred_at|datetime }}</td>
       <td class="small">{{ log.actor_name or 'Not identified' }}{% if log.actor_role %}<div class="text-secondary">{{ log.actor_role }}</div>{% endif %}{% if log.windows_principal %}<div class="text-secondary">🛡 {{ log.windows_principal }}</div>{% endif %}</td>
       <td class="small"><code>{{ log.method }} {{ log.path }}{% if log.query_string %}?{{ log.query_string }}{% endif %}</code></td>
-      <td class="small">{{ log.status_code }}</td>
+      <td class="small"><span class="status-badge tone-{{ 'red' if log.status_code >= 500 else ('amber' if log.status_code >= 400 else ('blue' if log.status_code >= 300 else 'green')) }}">{{ log.status_code }}</span></td>
       <td class="small">{{ log.duration_ms }} ms</td>
       <td class="small">{{ log.client_ip|text }}<div class="text-secondary">req {{ log.request_id[:8] }}</div></td>
     </tr>{% endfor %}</tbody>

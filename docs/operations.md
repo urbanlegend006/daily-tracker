@@ -55,7 +55,7 @@ restore keeps audit events recorded after the backup (merged by UID). The app in
 .\.venv\Scripts\python.exe -m app.cli create-user --email someone@pfizer.com --name "Full Name" --role lead
 ```
 
-Development bootstrap (`seed-dev-admin`) creates `admin` / `admin` only under `APP_ENV=development` and forces a password change at first sign-in; `seed-demo` loads 5 demo users (`Demo-Pass-123`) ready to use without forcing a change. Production uses `create-admin`; temporary passwords are printed once and normal features stay blocked until the first password change. See [admin-guide.md](./admin-guide.md).
+Development bootstrap (`seed-dev-admin`) creates `admin` / `admin` only under `APP_ENV=development` and forces a password change at first sign-in; `seed-demo` keeps `admin` / `admin` and loads the four `demo.*@pfizer.com` accounts (`Demo-Pass-123`) ready to use without forcing a change. Production uses `create-admin`; temporary passwords are printed once and normal features stay blocked until the first password change. See [admin-guide.md](./admin-guide.md).
 
 ## Verification
 

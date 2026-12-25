@@ -82,6 +82,14 @@
 }
 
 @media (max-width: 767.98px) {
+  .app-main,
+  .app-main .dashboard-disclosure,
+  .app-main details.card {
+    min-width: 0;
+    max-width: 100%;
+    overflow-x: hidden;
+  }
+
   .responsive-table-scroll {
     overflow-x: auto;
     overflow-y: hidden;

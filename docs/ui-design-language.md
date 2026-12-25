@@ -25,11 +25,12 @@ system and the intended structure of the main page archetypes.
 | Type | Keep locally bundled **Inter** for UI/body and **JetBrains Mono** for metrics. No licensed Pfizer fonts are bundled. |
 | Scale | Large editorial headings only on auth/hero surfaces. Data pages use a compact `clamp()` heading scale. |
 | Brand | Brand mark `#0000C9` (light) / `#2E29FF` (dark) with white text. |
-| Primary CTA | `#2E29FF` fill, `#00009D` hover, white text, pill radius, 2px border. |
-| Secondary CTA | Black 2px border, blue text, blue fill + white text on hover. Reserved for auth/header flows. |
-| Table actions | Light pill outline buttons; no heavy black borders inside dense tables. |
+| Primary CTA | `#2E29FF` fill, `#00009D` hover, white text, `8px` radius (`--dt-radius-md`), `1px` border. |
+| Secondary CTA | `1px` control border (`--dt-border-control`), neutral or accent-subtle fill, `8px` radius. |
+| Table actions | Quiet outline controls with `1px` borders and clear hover states; avoid stacked loud primary buttons inside rows. |
+| Surfaces | Solid opaque surfaces (`--dt-bg-header`, `--dt-bg-sidebar`, `--dt-bg-card`); glassmorphism (`backdrop-filter`) is intentionally avoided for crisp legibility across desktop and mobile overlays. |
 | Cyan | `#006EB2` for cyan text; `#0095FF` only for graphics and fills. |
-| Dark mode | Deep navy surfaces; `#6397FF`/`#9CC0FF` for links and icons; white on primary fills. |
+| Dark mode | Deep navy surfaces; `#9CC0FF` text/border on dark outline-primary buttons for contrast; white on primary fills; distinct muted fill on disabled inputs/selects. |
 
 ## Tokens
 
@@ -53,6 +54,9 @@ system and the intended structure of the main page archetypes.
 | `--dt-on-primary` | `#FFFFFF` |
 | `--dt-brand` | `#0000C9` |
 | `--dt-text-link` | `#0000C9` |
+| `--dt-green-text` | `#146b4e` |
+| `--dt-amber-text` | `#8a5207` |
+| `--dt-red-text` | `#a62d3d` |
 
 ### Dark
 
@@ -76,20 +80,22 @@ system and the intended structure of the main page archetypes.
 | `--dt-on-primary` | `#FFFFFF` |
 | `--dt-brand` | `#2E29FF` |
 | `--dt-text-link` | `#9CC0FF` |
+| `--dt-green-text` | `#7fe0b6` |
+| `--dt-amber-text` | `#f0c878` |
+| `--dt-red-text` | `#f5a0ab` |
 
 ## Components
 
-- **Header:** white/navy, soft elevation, brand mark, environment pill, theme toggle,
-  notification bell. Theme toggle keeps its id, labels and `aria-pressed` contract.
-- **Sidebar:** four labelled groups; active item is a full pill using accent-subtle
-  with blue text and a primary icon tile.
-- **Page header:** `.text-eyebrow` + page title + one-sentence description; primary
-  action on the right.
-- **Cards:** 16px radius, `--dt-border-strong` borders (`#C9C9C9` light / `#3E4663` dark), soft 32px elevation, and overflow clipping on table cards (`.card:has(> .table-responsive)`) so table corners stay inside card borders.
-- **Buttons:** pill primary/secondary with `inline-flex` alignment and `0.45rem` icon-to-text gap; outline action pills use semantic subtle fills in Light mode (`--dt-accent-subtle`, `--dt-amber-bg`, `--dt-red-bg`, `--dt-green-bg`, `--dt-gray-bg`) for contrast. Focus rings use the high-contrast `--dt-focus` outline across `.btn` and form controls.
-- **Pagination:** `Previous` and `Next` controls include `bi-chevron-left` / `bi-chevron-right` icons across all webtables.
+- **Header:** solid white/navy (`60px`), soft elevation, brand mark, environment pill, 2-way Light/Dark theme toggle, notification bell with header-color knockout badge ring. Theme toggle keeps its id, labels and `aria-pressed` contract.
+- **Sidebar:** four labelled groups with role-aware final heading (`Planning & Reports` for non-Admin, `Reports & Admin` for Admin); active item avoids `/admin` vs `/admin/project-requests` prefix collisions; mobile offcanvas drawer capped at `min(300px, 85vw)`. Entry reminders show as a compact badge on **My Daily Activity**.
+- **Main container:** capped at `max-width: 1440px` so forms and controls do not over-stretch on `1920×1080` displays.
+- **Page header:** `.text-eyebrow` + page title + one-sentence description; single primary action on the right.
+- **Cards:** `12px` radius (`--dt-radius-lg`), `1px` `--dt-border-default` borders, whisper-quiet elevation (`--dt-shadow-sm`), flat KPI cards without curved side-stripes, and overflow guards on mobile disclosure cards (`.dashboard-disclosure`).
+- **Buttons:** unified `8px` radius (`--dt-radius-md`), `1px` borders, `inline-flex` alignment, and `0.45rem` icon-to-text gap. Consequential `data-confirm` actions use the styled Bootstrap `#dt-confirm-modal` (never native `window.confirm`).
+- **Tabs & Pagination:** underline `nav-tabs` across views (including `/notifications`, `/roles/request`, and `/admin/users`); `Previous` and `Next` controls include `bi-chevron-left` / `bi-chevron-right` icons.
+- **Links & Typography:** table and list links use crisp primary ink with hover underline; **JetBrains Mono** is reserved for immutable IDs (`DE-000001`, `WT-000001`), codes, and aligned numeric values. Inter preload URL matches `@font-face` without query mismatch.
 - **Tags:** `.tag-primary` for informational labels (project codes, categories,
-  permission names); status badges remain semantic green/amber/red/blue.
+  permission names); status badges remain semantic green/amber/red/blue. Inline health-reason labels on `/projects/progress` use `.health-reason-red`, `.health-reason-amber`, and `.health-reason-green` bound to `--dt-{red,amber,green}-text` so the `(i) Why <Status>:` / `<Status>:` icon and label match the badge color in both themes.
 - **Forms:** white/navy inputs, 1.5px borders, blue focus ring, helper text below the
   control, inline errors adjacent to the field. Blocking summaries appear after
   interaction or an attempted submit.

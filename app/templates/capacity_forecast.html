@@ -20,22 +20,34 @@
           <th scope="col">Start</th>
           <th scope="col">Planned end</th>
           <th scope="col" class="num">Planned capacity (h)</th>
-          <th scope="col" class="num">Planned effort (h)</th>
+          <th scope="col" class="num pe-3">Planned effort (h)</th>
+          <th scope="col">Utilization</th>
           <th scope="col">Health</th>
         </tr>
       </thead>
       <tbody>
         {% for p in projects %}
+        {% set util_pct = ((p.planned_effort_min * 100.0 / p.planned_capacity_min) if p.planned_capacity_min else None) %}
         <tr>
           <td><a class="fw-semibold" href="/projects/{{ p.id }}">{{ p.code }}</a> — {{ p.name }}</td>
           <td class="text-nowrap">{{ p.start_date|date }}</td>
           <td class="text-nowrap">{{ p.planned_end_date|date }}</td>
           <td class="num">{{ p.planned_capacity_min|hours }}</td>
-          <td class="num">{{ p.planned_effort_min|hours }}</td>
+          <td class="num pe-3">{{ p.planned_effort_min|hours }}</td>
+          <td class="text-nowrap" style="min-width: 8rem;">
+            {% if util_pct is not none %}
+            <div class="d-flex align-items-center gap-2">
+              <progress class="capacity-progress {% if util_pct > 100 %}bg-danger{% elif util_pct >= 85 %}bg-success{% else %}bg-primary{% endif %} flex-grow-1" value="{{ [util_pct, 100]|min|round(1) }}" max="100" aria-label="Planned utilization {{ util_pct|round(0)|int }}%"></progress>
+              <span class="small num">{{ util_pct|round(0)|int }}%</span>
+            </div>
+            {% else %}
+            <span class="small text-secondary">—</span>
+            {% endif %}
+          </td>
           <td class="text-nowrap">{{ badge('health', p.current_health) }}</td>
         </tr>
         {% else %}
-        <tr><td colspan="6" class="text-secondary text-center py-3">No active projects found.</td></tr>
+        <tr><td colspan="7" class="text-secondary text-center py-3">No active projects found.</td></tr>
         {% endfor %}
       </tbody>
     </table>

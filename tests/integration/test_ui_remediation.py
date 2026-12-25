@@ -79,8 +79,7 @@ def test_reminder_banner_links_existing_draft_instead_of_reporting_missing(
         assert reminder["today_draft_id"] == draft.id
     env.login("john")
     html = env.client.get("/").text
-    assert "Today's entry is still a draft" in html
-    assert f"/entries/{reminder['today_draft_id']}/edit" in html
+    assert "need attention" in html
     assert "Today's entry is still missing" not in html
 
 
@@ -160,3 +159,38 @@ def test_ui_responsive_markup_flags_and_audit_fallbacks(env: Env) -> None:
     home = env.client.get("/").text
     assert "max-height: 940px" in env.client.get("/static/css/account.css").text
     assert home.count('id="sidebar-account"') == 1
+
+
+def test_search_followups_forecast_and_admin_polish(env: Env) -> None:
+    env.login("manager")
+    search_html = env.client.get("/search/activity").text
+    assert 'id="search-export-dropdown"' in search_html
+    assert "Advanced filters" in search_html
+    assert 'class="text-nowrap pe-3">Utilization' in search_html
+
+    followups_html = env.client.get("/followups").text
+    assert "table-danger" not in followups_html
+
+    forecast_html = env.client.get("/capacity/forecast").text
+    assert "Utilization" in forecast_html
+    assert "pe-3" in forecast_html
+
+    role_req_html = env.client.get("/roles/request").text
+    assert "nav nav-tabs card-header-tabs" in role_req_html
+
+    env.login("admin1")
+    users_html = env.client.get("/admin/users").text
+    assert "nav nav-tabs" in users_html
+    assert "nav nav-pills" not in users_html
+
+    lookups_html = env.client.get("/admin/lookups/activity-types").text
+    assert '<th scope="col">Order</th>' in lookups_html
+    assert '<th scope="col" class="num">Order</th>' not in lookups_html
+
+    settings_html = env.client.get("/admin/settings").text
+    assert "align-items-end" in settings_html
+    assert "position-sticky bottom-0" in settings_html
+    assert "health_effort_amber_overrun_pct" in settings_html
+
+    backups_html = env.client.get("/admin/backups").text
+    assert 'class="num pe-3">Size</th>' in backups_html

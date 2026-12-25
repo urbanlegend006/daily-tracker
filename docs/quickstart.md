@@ -105,17 +105,19 @@ Available flags:
 - `.\scripts\seed.ps1 -Reset` — Back up, wipe/recreate `data.db`, then seed fresh demo data.
 - `.\scripts\seed.ps1 -CleanOnly` — Reset to system defaults and `admin` only (no demo users/projects).
 
-Demo accounts sign in immediately with password **`Demo-Pass-123`** (no password-change prompt):
+Demo accounts sign in immediately with password **`Demo-Pass-123`** (no password-change prompt); the seeded dev `admin` account uses **`admin` / `admin`**:
 
 | Username / Email | Role |
 |---|---|
-| `admin` | Admin *(0 daily entries)* |
+| `admin` | Admin *(0 daily entries; password `admin`)* |
 | `demo.manager@pfizer.com` | Automation Manager |
 | `demo.lead@pfizer.com` | Automation Lead |
 | `demo.eng1@pfizer.com` | Automation Engineer |
 | `demo.eng2@pfizer.com` | Automation Engineer |
 
-> Demo activity spans roughly the 60 days preceding today. Re-running `seed.ps1` skips existing `(user, date)` entries.
+> Demo activity spans roughly the 60 days preceding today. After flushing snapshots and RAID items, `demo_seed` evaluates
+> each demo project's health with `health-v2` (`assess_health`) so header badges match the seeded data. Re-running
+> `seed.ps1` skips existing `(user, date)` entries.
 
 ### C. Clean start with only `admin` (`clean-start.ps1`)
 

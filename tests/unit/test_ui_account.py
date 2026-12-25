@@ -51,8 +51,7 @@ def test_shared_actions_have_expected_order_and_signout_form() -> None:
 
 def test_account_display_fields_are_derived_from_actor() -> None:
     assert "actor.display_name or actor.username" in BASE
-    assert "actor.email or" in BASE
-    assert "actor.username|lower != account_display_name|lower" in BASE
+    assert "actor.email or ('@' ~ actor.username)" in BASE
     assert "account_initials" in BASE
     assert "account_initials" in PARTIAL
 

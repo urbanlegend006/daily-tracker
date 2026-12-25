@@ -13,11 +13,11 @@
   <section class="card shadow-sm mb-3">
     <div class="card-header bg-white"><h2 class="h5 mb-0">{{ title }}</h2></div>
     <div class="card-body">
-      <div class="row g-3">
+      <div class="row g-3 align-items-end">
         {% for key, spec in items %}
         {% set raw = form.get(key) if key in form else (values[key]|join(',') if spec.kind in ['list', 'status_list'] else values[key]) %}
         {% set invalid = key in field_errors %}
-        <div class="col-md-6 col-xl-4">
+        <div class="{{ 'col-md-8 col-xl-6' if key == 'working_weekdays' else 'col-md-6 col-xl-4' }}">
           {% if spec.kind == 'boolean' %}
           {% set checked = (key in form) if editing else values[key] %}
           <div class="form-check mt-4"><input class="form-check-input" type="checkbox" id="s-{{ key }}" name="{{ key }}" {% if checked %}checked{% endif %}><label class="form-check-label" for="s-{{ key }}">{{ spec.description }}</label></div>
@@ -49,7 +49,7 @@
           {% for message in field_errors.get(key, []) %}<div class="invalid-feedback d-block">{{ message }}</div>{% endfor %}
           {% else %}
           <label class="form-label small" for="s-{{ key }}">{{ spec.description }}</label>
-          {% set is_pct = key in ['health_amber_lag_pp', 'health_red_lag_pp', 'health_failure_rate_pct', 'health_effort_variance_pct'] %}
+          {% set is_pct = key in ['health_amber_lag_pp', 'health_red_lag_pp', 'health_failure_rate_pct', 'health_effort_variance_pct', 'health_effort_amber_overrun_pct', 'health_effort_red_overrun_pct'] %}
           {% if is_pct %}<div class="input-group input-group-sm">{% endif %}
           <input class="form-control form-control-sm{% if invalid %} is-invalid{% endif %}" id="s-{{ key }}" name="{{ key }}" value="{{ raw }}" {% if spec.kind in ['number', 'integer'] %}type="number" step="{{ '1' if spec.kind == 'integer' else 'any' }}"{% if spec.minimum is not none %} min="{{ spec.minimum }}"{% endif %}{% if spec.maximum is not none %} max="{{ spec.maximum }}"{% endif %}{% elif spec.kind == 'time' %}type="time"{% endif %}>
           {% if is_pct %}<span class="input-group-text">%</span></div>{% endif %}
@@ -62,6 +62,6 @@
     </div>
   </section>
   {% endfor %}
-  <div class="mt-3"><button class="btn btn-primary" type="submit" data-confirm="Save setting changes?">Save settings</button></div>
+  <div class="position-sticky bottom-0 py-3 bg-body border-top mt-3 d-flex justify-content-end"><button class="btn btn-primary" type="submit" data-confirm="Save setting changes?">Save settings</button></div>
 </form>
 {% endblock %}

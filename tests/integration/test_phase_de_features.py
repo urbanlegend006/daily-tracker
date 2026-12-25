@@ -210,8 +210,8 @@ def test_entry_reminder_and_banner(env: Env, monkeypatch: pytest.MonkeyPatch) ->
         assert reminder is not None and reminder["today_due"] is True
     env.login("john")
     page = env.client.get("/")
-    assert "Missing daily entr" in page.text
-    assert "Today's entry is still missing" in page.text
+    assert "need attention" in page.text
+    assert 'href="/entries"' in page.text
 
     with env.sessions() as session:
         john = session.scalar(select(User).where(User.username == "john"))

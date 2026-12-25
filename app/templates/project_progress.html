@@ -54,11 +54,27 @@
 {% endif %}
 {% elif report %}
 {% set r = report %}{% set s = r.current %}
-<div class="d-flex flex-wrap gap-2 align-items-center mb-3">
+<div class="d-flex flex-wrap gap-2 align-items-center mb-1">
   <h2 class="h4 mb-0"><a href="/projects/{{ project.id }}">{{ project.code }} — {{ project.name }}</a></h2>
-  {{ badge('project_status', project.status) }} {{ badge('health', project.current_health) }}
+  {{ badge('project_status', project.status) }}
+  <a href="/projects/{{ project.id }}?tab=health" class="text-decoration-none" title="View project health rules and history">{{ badge('health', project.current_health) }}</a>
   <span class="small text-secondary">Period {{ r.start|date }} – {{ r.end|date }}</span>
 </div>
+{% set active_health_rules = r.latest_health_rules|selectattr('level', 'in', ['red', 'amber'])|list %}
+{% set health_tone = 'health-reason-' ~ project.current_health if project.current_health in ['red', 'amber', 'green'] else '' %}
+{% if active_health_rules %}
+<p class="small text-secondary mb-3">
+  <span class="{{ health_tone }}"><i class="bi bi-info-circle me-1" aria-hidden="true"></i><strong>Why {{ label('health', project.current_health) }}:</strong></span>
+  {% for rule in active_health_rules %}{{ rule.message }}{% if not loop.last %} · {% endif %}{% endfor %}
+  <a href="/projects/{{ project.id }}?tab=health" class="ms-1">View health details</a>
+</p>
+{% elif project.current_health != 'not_assessed' %}
+<p class="small text-secondary mb-3">
+  <span class="{{ health_tone }}"><i class="bi bi-info-circle me-1" aria-hidden="true"></i><strong>{{ label('health', project.current_health) }}:</strong></span>
+  Overall health reflects schedule, effort, risks, blockers, overdue actions, test failure rate, and forecast.
+  <a href="/projects/{{ project.id }}?tab=health" class="ms-1">View health details</a>
+</p>
+{% endif %}
 <div class="row g-3 mb-3">
   {% set metrics = [
     ('Planned progress', s.planned_bp|bp_pct if s else 'No snapshot', 'Expected progress to date from the project baseline schedule.'),

@@ -14,21 +14,10 @@
   gap: 0.5rem;
   padding: 0.65rem 0.65rem 0.6rem;
   border: 1px solid var(--dt-border-default);
-  border-color: var(--dt-glass-border, var(--dt-border-default));
   border-radius: var(--dt-radius-md);
   background: var(--dt-bg-card);
-  background: var(--dt-glass-surface, var(--dt-bg-card));
   color: var(--dt-text-primary);
   box-shadow: var(--dt-shadow-sm);
-  box-shadow: var(--dt-glass-shadow, var(--dt-shadow-sm));
-}
-
-@supports (backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px)) {
-  .sidebar-account .account-card,
-  .header-account-menu .account-card {
-    -webkit-backdrop-filter: blur(var(--dt-glass-blur, 10px)) saturate(var(--dt-glass-saturate, 1.25));
-    backdrop-filter: blur(var(--dt-glass-blur, 10px)) saturate(var(--dt-glass-saturate, 1.25));
-  }
 }
 
 .account-identity {

@@ -93,12 +93,8 @@ def test_light_and_dark_theme_tokens_are_defined() -> None:
 
 def test_glass_uses_supports_with_opaque_fallback_and_limited_scope() -> None:
     css = _css()
-    assert SUPPORTS_MARKER in css
-    supports_start = css.index(SUPPORTS_MARKER)
-    base = css[:supports_start]
-    supports = _block_at(css, supports_start)
+    assert SUPPORTS_MARKER not in css
 
-    # Solid opaque base rules before @supports act as the fallback.
     for selector, token in (
         (".app-header", "--dt-bg-header"),
         (".app-sidebar", "--dt-bg-sidebar"),
@@ -109,33 +105,10 @@ def test_glass_uses_supports_with_opaque_fallback_and_limited_scope() -> None:
         (".dropdown-menu", "--dt-bg-card"),
         (".sidebar-user-menu", "--dt-bg-card"),
     ):
-        body = _rule_body(base, selector)
+        body = _rule_body(css, selector)
         assert token in body, selector
 
-    for selector in (
-        ".app-header",
-        ".app-sidebar",
-        ".kpi-card",
-        ".auth-card",
-        ".auth-panel",
-        ".auth-hero",
-        ".dropdown-menu",
-        ".notification-dropdown",
-        ".sidebar-user-menu",
-        ".loading-indicator",
-        ".flash-area .alert",
-    ):
-        assert selector in supports, selector
-
-    assert "backdrop-filter: blur(var(--dt-glass-blur))" in supports
-    assert "-webkit-backdrop-filter: blur(var(--dt-glass-blur))" in supports
-    assert "saturate(var(--dt-glass-saturate))" in supports
-    assert "var(--dt-glass-fallback)" in base
-
-    # Dense data surfaces and large scroll containers stay solid.
-    for solid in (".table", ".form-control", ".form-select", ".table-responsive", "pre", "code"):
-        assert solid not in supports, solid
-    assert ".sidebar-nav" not in supports
+    assert "backdrop-filter: blur(" not in css
 
 
 def test_motion_tokens_and_reduced_motion_disable_new_motion() -> None:
@@ -238,9 +211,9 @@ def test_forced_colors_and_print_disable_glass_and_backdrop() -> None:
 def test_existing_tested_geometry_rules_are_preserved() -> None:
     css = _css()
     primary = _rule_body(css, ".btn-primary")
-    assert "border-radius: var(--dt-radius-full);" in primary
-    assert "border-width: 2px;" in primary
-    assert "border-radius: 16px;" in _rule_body(css, ".card")
+    assert "border-radius: var(--dt-radius-md);" in primary
+    assert "border-width: 1px;" in primary
+    assert "border-radius: var(--dt-radius-lg);" in _rule_body(css, ".card")
 
     entry_actions = css.split(".entry-actions .btn,", 1)[1].split("}", 1)[0]
     assert "min-height: 2.5rem;" in entry_actions
@@ -249,3 +222,38 @@ def test_existing_tested_geometry_rules_are_preserved() -> None:
     project_tabs = _rule_body(css, ".project-tabs")
     assert "flex-wrap: nowrap;" in project_tabs
     assert "overflow-x: auto;" in project_tabs
+
+
+def test_health_reason_classes_use_semantic_status_tokens() -> None:
+    css = _css()
+    light = _rule_body(css, ':root,\n[data-theme="light"]')
+    dark = _rule_body(css, '[data-theme="dark"]')
+
+    for theme_name, block in (("light", light), ("dark", dark)):
+        resolved: dict[str, str] = {}
+        for status in ("red", "amber", "green"):
+            match = re.search(rf"--dt-{status}-text:\s*([^;]+);", block)
+            assert match is not None, f"Missing --dt-{status}-text in {theme_name} theme"
+            resolved[status] = match.group(1).strip().lower()
+        assert len(set(resolved.values())) == 3, (theme_name, resolved)
+
+    for status in ("red", "amber", "green"):
+        rule = _rule_body(css, f".health-reason-{status}")
+        assert f"color: var(--dt-{status}-text);" in rule
+
+    template = (ROOT / "app" / "templates" / "project_progress.html").read_text(encoding="utf-8")
+    assert (
+        "health_tone = 'health-reason-' ~ project.current_health "
+        "if project.current_health in ['red', 'amber', 'green'] else ''"
+    ) in template
+    assert (
+        '<span class="{{ health_tone }}">'
+        '<i class="bi bi-info-circle me-1" aria-hidden="true"></i>'
+        "<strong>Why {{ label('health', project.current_health) }}:</strong></span>"
+    ) in template
+    assert (
+        '<span class="{{ health_tone }}">'
+        '<i class="bi bi-info-circle me-1" aria-hidden="true"></i>'
+        "<strong>{{ label('health', project.current_health) }}:</strong></span>"
+    ) in template
+    assert "style=" not in template.split("active_health_rules", 1)[1].split("{% endif %}", 1)[0]
