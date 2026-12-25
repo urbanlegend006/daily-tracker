@@ -192,9 +192,9 @@ def test_week_table_and_month_calendar_rules() -> None:
     assert "background: var(--dt-leave-holiday-bg);" in _rule_body(
         css, ".lv-week-table tbody td.lv-week-cell.is-holiday"
     )
-    assert "background: var(--lv-fill);" in _rule_body(
-        css, ".lv-week-table tbody td.lv-week-cell.lv-week-leave"
-    )
+    leave_cell = _rule_body(css, ".lv-week-table tbody td.lv-week-cell.lv-week-leave")
+    assert "background: var(--lv-fill);" in leave_cell
+    assert "border-color: var(--lv-text);" not in leave_cell
     today_cells = _rule_body(
         css,
         ".lv-week-table thead th.is-today,\n.lv-week-table tbody td.lv-week-cell.is-today,\n"

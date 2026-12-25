@@ -133,6 +133,10 @@ def test_personal_horizon_ledger_overlap_and_holiday_sections(env: Env) -> None:
     assert f'aria-label="{fmt_date(upcoming_start)} to {fmt_date(upcoming_end)}' in html
 
     assert '<ul class="lv-legend mb-2" role="list" aria-label="Calendar legend">' in html
+    assert (
+        '<span class="lv-legend-chip lv-legend-half lv-half-am" aria-hidden="true">'
+        "½</span>Half day" in html
+    )
     for legend_text in (
         "Planned Leave",
         "PTO",
@@ -339,7 +343,8 @@ def test_team_week_codes_holiday_today_stacking_and_out_footer(env: Env) -> None
     assert "is-weekend" in html
     assert "lv-weekend-mark" in html
     assert '<span class="visually-hidden">Weekend</span>' in html
-    assert ">Totals</th>" in html
+    assert '<th scope="row" class="lv-week-name">Totals</th>' in html
+    assert re.search(r'<td class="text-center lv-out-cell is-today">', html) is not None
     assert html.count("lv-out-cell is-heavy") == 2
     assert html.count(" high absence</span>") == 2
     assert '3<span class="visually-hidden"> high absence</span>' in html

@@ -117,6 +117,16 @@ def test_leave_personal_horizon_ledger_disclosures_and_mobile(
         notes="Family trip",
     )
     past_id = _add_plan(live_database, john_id, past_start, past_end, "sick", notes="Old sick day")
+    half_start = horizon_start + timedelta(days=7)
+    _add_plan(
+        live_database,
+        john_id,
+        half_start,
+        half_start,
+        "planned_leave",
+        day_portion="half_pm",
+        notes="Afternoon off",
+    )
     _add_holiday(live_database, upcoming_start, "Holiday A")
     _add_holiday(live_database, today, "Today Holiday")
 
@@ -128,15 +138,39 @@ def test_leave_personal_horizon_ledger_disclosures_and_mobile(
     expect(page.locator(".lv-horizon")).to_be_visible()
     expect(page.locator(".lv-horizon-day")).to_have_count(42)
     spans = page.locator(".lv-horizon-span")
-    expect(spans).to_have_count(1)
+    expect(spans).to_have_count(2)
     expect(spans.first).to_have_text("PL")
     expect(spans.first).to_have_attribute("href", f"#plan-{upcoming_id}")
+    compact_half = page.locator(".lv-horizon-span.is-compact-half")
+    expect(compact_half).to_have_count(1)
+    expect(compact_half).to_have_text("PL½")
+    # A single-day half-day label stays inside its own date cell.
+    half_geometry = compact_half.evaluate(
+        """el => {
+          const cells = [...document.querySelectorAll('.lv-horizon-day')];
+          const start = Number(el.style.gridColumnStart) - 1;
+          const cell = cells[start].getBoundingClientRect();
+          const box = el.getBoundingClientRect();
+          return {
+            cellLeft: cell.left,
+            cellRight: cell.right,
+            boxLeft: box.left,
+            boxRight: box.right,
+            clipped: el.scrollWidth - el.clientWidth,
+          };
+        }"""
+    )
+    assert half_geometry["boxLeft"] >= half_geometry["cellLeft"] - 1, half_geometry
+    assert half_geometry["boxRight"] <= half_geometry["cellRight"] + 1, half_geometry
+    assert half_geometry["clipped"] <= 1, half_geometry
     today_cell = page.locator(".lv-horizon-day.is-today")
     expect(today_cell).to_have_count(1)
     expect(today_cell).to_have_class(re.compile(r"\bis-holiday\b"))
 
     legend = page.locator("ul.lv-legend")
     expect(legend).to_be_visible()
+    expect(legend.locator(".lv-legend-half")).to_have_count(1)
+    expect(legend.locator(".lv-legend-weekend")).to_have_count(1)
     for text in (
         "Planned Leave",
         "PTO",
@@ -396,6 +430,58 @@ def test_team_week_codes_holiday_today_out_footer_and_mobile_hint(
     expect(total_footer).to_have_count(1)
     for cell in (total_header, total_cells.last, total_footer):
         assert cell.evaluate("el => getComputedStyle(el).textAlign") == "right"
+
+    # Today is one continuous, calm column marker: vertical sides on every cell,
+    # a top cap on the header and a bottom cap on the Totals row.
+    today_marker = page.evaluate(
+        """() => {
+          const probe = document.createElement('div');
+          document.body.appendChild(probe);
+          probe.style.color = 'var(--dt-blue-text)';
+          const blueText = getComputedStyle(probe).color;
+          probe.style.color = 'var(--dt-accent)';
+          const accent = getComputedStyle(probe).color;
+          probe.remove();
+          const cells = [...document.querySelectorAll('.lv-week-table .is-today')];
+          return {
+            blueText,
+            accent,
+            cells: cells.map(el => {
+              const s = getComputedStyle(el);
+              return {
+                tag: el.tagName,
+                left: s.borderLeftWidth,
+                right: s.borderRightWidth,
+                top: s.borderTopWidth,
+                bottom: s.borderBottomWidth,
+                leftColor: s.borderLeftColor,
+                rightColor: s.borderRightColor,
+                topColor: s.borderTopColor,
+                shadow: s.boxShadow,
+              };
+            }),
+            totalsTop: getComputedStyle(
+              document.querySelector('.lv-week-table tfoot td')
+            ).borderTopColor,
+            totalsWidth: getComputedStyle(
+              document.querySelector('.lv-week-table tfoot td')
+            ).borderTopWidth,
+          };
+        }"""
+    )
+    marker_cells = today_marker["cells"]
+    assert len(marker_cells) == len(users) + 2, marker_cells
+    assert marker_cells[0]["tag"] == "TH" and marker_cells[-1]["tag"] == "TD"
+    for marker in marker_cells:
+        assert marker["left"] == "2px" and marker["right"] == "2px", marker
+        assert marker["shadow"] == "none", marker
+        assert marker["leftColor"] == marker["rightColor"], marker
+        assert marker["leftColor"] == today_marker["blueText"], marker
+        assert marker["leftColor"] != today_marker["accent"], marker
+    assert marker_cells[0]["top"] == "2px", marker_cells[0]
+    assert marker_cells[-1]["bottom"] == "2px", marker_cells[-1]
+    assert today_marker["totalsWidth"] == "2px", today_marker
+    assert today_marker["totalsTop"] == today_marker["blueText"], today_marker
 
     scroll = page.locator(".lv-week-scroll")
     assert scroll.evaluate("el => getComputedStyle(el).overflowX") == "auto"
