@@ -21,57 +21,77 @@
 </div>
 <p class="text-secondary small mb-3">{{ start|date }} – {{ end|date }} · Read-only overview. Open a day to edit it{% if submittable_count %}; submit several drafts together with the button above{% endif %}.</p>
 
-<section class="card shadow-sm" aria-labelledby="week-heading">
+<section class="card shadow-sm week-ledger" aria-labelledby="week-heading">
   <h2 class="visually-hidden" id="week-heading">Week of {{ start|date }}</h2>
-  <div class="table-responsive">
-    <table class="table table-hover align-middle mb-0">
-      <thead>
-        <tr>
-          <th scope="col">Day</th>
-          <th scope="col">Status</th>
-          <th scope="col" class="num">Project (h)</th>
-          <th scope="col" class="num">Recorded (h)</th>
-          <th scope="col" class="num">Available (h)</th>
-          <th scope="col"><span class="visually-hidden">Actions</span></th>
-        </tr>
-      </thead>
-      <tbody>
-        {% for day in days %}
-        <tr class="{% if day.is_today %}week-row-today{% endif %}{% if not day.is_weekday %} text-secondary{% endif %}">
-          <th scope="row" class="fw-normal">
-            {{ day.date.strftime('%a') }} <span class="text-secondary">{{ day.date|date }}</span>
-            {% if day.is_today %}<span class="status-badge tone-purple ms-1">Today</span>{% endif %}
-          </th>
-          <td>
+  <p class="responsive-scroll-hint d-md-none small text-secondary px-3 pt-2 mb-0" data-responsive-scroll-hint><i class="bi bi-arrow-left-right" aria-hidden="true"></i> Swipe horizontally to see the week</p>
+  <div class="week-ledger-scroll responsive-table-scroll" role="region" aria-label="Daily ledger for week of {{ start|date }}" tabindex="0">
+    <ol class="week-ledger-days" role="list">
+      {% for day in days %}
+      {% set recorded_min = day.entry.calc_total_recorded_min if day.entry else 0 %}
+      {% set available_min = day.entry.calc_available_min if day.entry else 0 %}
+      {% set project_min = day.entry.calc_project_min if day.entry else 0 %}
+      {% set over_capacity = day.entry and recorded_min > available_min %}
+      {% if day.entry and available_min > 0 %}
+        {% set fill_pct = [100, (recorded_min / available_min * 100)]|min %}
+      {% elif day.entry and recorded_min > 0 %}
+        {% set fill_pct = 100 %}
+      {% else %}
+        {% set fill_pct = 0 %}
+      {% endif %}
+      {% set has_action = day.entry or day.missing %}
+      {% if day.entry %}{% set day_href = '/entries/' ~ day.entry.id %}{% elif day.missing %}{% set day_href = '/entries/new?work_date=' ~ day.date.isoformat() %}{% else %}{% set day_href = '' %}{% endif %}
+      <li class="week-day{% if day.is_today %} is-today{% endif %}{% if not day.is_weekday %} is-weekend{% endif %}{% if day.missing %} is-missing{% endif %}">
+        {% if has_action %}<a class="week-day-link" href="{{ day_href }}">{% else %}<div class="week-day-link week-day-static">{% endif %}
+          <span class="week-day-head">
+            <span class="week-day-name">{{ day.date.strftime('%a') }}{% if day.is_today %}<span class="visually-hidden"> Today</span>{% endif %}</span>
+            <span class="week-day-date">{{ day.date|date }}</span>
+          </span>
+          <span class="week-day-status">
             {% if day.entry %}{{ badge('entry_status', day.entry.status) }}
             {% elif day.missing %}<span class="status-badge tone-amber"><i class="bi bi-exclamation-circle" aria-hidden="true"></i> Missing</span>
-            {% else %}<span class="text-secondary">—</span>{% endif %}
-          </td>
-          <td class="num">{{ day.entry.calc_project_min|hours if day.entry else '—' }}</td>
-          <td class="num">{{ day.entry.calc_total_recorded_min|hours if day.entry else '—' }}</td>
-          <td class="num">{{ day.entry.calc_available_min|hours if day.entry else '—' }}</td>
-          <td class="text-end">
-            {% if day.entry %}
-            <a class="btn btn-sm btn-outline-primary" href="/entries/{{ day.entry.id }}">Open</a>
-            {% elif day.missing %}
-            <a class="btn btn-sm btn-outline-primary" href="/entries/new?work_date={{ day.date.isoformat() }}">Add entry</a>
+            {% else %}<span class="week-day-none"><span class="visually-hidden">No entry</span><span aria-hidden="true">—</span></span>
             {% endif %}
-          </td>
-        </tr>
-        {% endfor %}
-      </tbody>
-      <tfoot>
-        <tr class="fw-semibold">
-          <th scope="row">Week total</th>
-          <td class="small text-secondary">{{ totals.logged_days }} logged · {{ totals.missing_days }} missing</td>
-          <td class="num">{{ totals.project_min|hours }}</td>
-          <td class="num">{{ totals.recorded_min|hours }}</td>
-          <td class="num">{{ totals.available_min|hours }}</td>
-          <td></td>
-        </tr>
-      </tfoot>
-    </table>
+          </span>
+          <span class="week-day-meter{% if over_capacity %} is-over{% endif %}" aria-hidden="true">
+            <span class="week-day-meter-track">
+              {% if fill_pct > 0 %}<span class="week-day-meter-fill" style="width: {{ fill_pct|round(2) }}%"></span>{% endif %}
+            </span>
+          </span>
+          <span class="week-day-hours">
+            {% if day.entry %}
+            <span class="week-day-recorded">{{ day.entry.calc_total_recorded_min|hours }} h</span>
+            <span class="week-day-sub">
+              <span class="week-day-available">of {{ day.entry.calc_available_min|hours }} h available</span>
+              <span class="week-day-project">{{ day.entry.calc_project_min|hours }} h project</span>
+            </span>
+            {% else %}
+            <span class="week-day-recorded week-day-recorded-empty">—</span>
+            <span class="week-day-sub">
+              <span class="week-day-available">no entry recorded</span>
+            </span>
+            {% endif %}
+          </span>
+          {% if day.entry %}<span class="week-day-action">Open</span>
+          {% elif day.missing %}<span class="week-day-action">Add entry</span>
+          {% else %}<span class="week-day-action week-day-action-empty" aria-hidden="true">&nbsp;</span>
+          {% endif %}
+        {% if has_action %}</a>{% else %}</div>{% endif %}
+      </li>
+      {% endfor %}
+    </ol>
   </div>
+  <footer class="week-ledger-total">
+    <h3 class="visually-hidden">Week total</h3>
+    <div class="week-total-days">
+      <span class="week-total-logged">{{ totals.logged_days }} logged</span>
+      <span class="week-total-sep" aria-hidden="true">·</span>
+      <span class="week-total-missing{% if totals.missing_days %} is-missing{% endif %}">{{ totals.missing_days }} missing</span>
+    </div>
+    <dl class="week-total-metrics">
+      <div><dt>Project</dt><dd>{{ totals.project_min|hours }} h</dd></div>
+      <div><dt>Recorded</dt><dd>{{ totals.recorded_min|hours }} h</dd></div>
+      <div><dt>Available</dt><dd>{{ totals.available_min|hours }} h</dd></div>
+    </dl>
+  </footer>
 </section>
 {% endblock %}
-

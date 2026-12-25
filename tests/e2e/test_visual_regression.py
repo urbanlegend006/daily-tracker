@@ -149,6 +149,8 @@ def test_visual_regression_key_pages(
         ("entry-new", "/entries/new?work_date=2026-11-30"),
         ("projects", "/projects"),
         ("project-capacity", "/projects/1?tab=capacity"),
+        ("leaves-personal", "/leaves"),
+        ("leaves-team-month", "/leaves/team?view=month&anchor=2026-12-14"),
         ("raid-risks", "/raid?tab=risks"),
     ):
         page.goto(f"{visual_server}{path}", wait_until="networkidle")

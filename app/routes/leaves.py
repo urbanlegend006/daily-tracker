@@ -1,5 +1,6 @@
 """Leave Tracker routes: personal leave plans + Admin/Manager consolidated view."""
 
+from datetime import timedelta
 from typing import Any
 
 from fastapi import APIRouter, Depends
@@ -48,6 +49,8 @@ def _personal_page(
         ).all()
     )
     holiday_set = {h.work_date for h in holidays}
+    horizon_start = today - timedelta(days=today.weekday())
+    horizon_days = [horizon_start + timedelta(days=offset) for offset in range(42)]
     plan_rows = [
         {
             "plan": p,
@@ -62,6 +65,7 @@ def _personal_page(
         "leaves.html",
         {
             "plan_rows": plan_rows,
+            "horizon_days": horizon_days,
             "holidays": holidays,
             "today": today,
             "leave_types": leave_service.LEAVE_TYPES,
@@ -151,11 +155,24 @@ def leaves_team(ctx: PageContext = Depends(page_context)) -> Response:
         user_id=user_id,
         leave_type=leave_type,
     )
+    month_leading_dates = []
+    month_trailing_dates = []
+    if view == "month":
+        leading = data["start"].weekday()
+        month_leading_dates = [
+            data["start"] - timedelta(days=offset) for offset in range(leading, 0, -1)
+        ]
+        trailing = (7 - ((leading + len(data["days"])) % 7)) % 7
+        month_trailing_dates = [
+            data["end"] + timedelta(days=offset) for offset in range(1, trailing + 1)
+        ]
     return render(
         ctx,
         "leaves_team.html",
         {
             "matrix": data,
+            "month_leading_dates": month_leading_dates,
+            "month_trailing_dates": month_trailing_dates,
             "today": local_today(),
             "leave_types": leave_service.LEAVE_TYPES,
             "query": {
