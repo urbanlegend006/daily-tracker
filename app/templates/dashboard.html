@@ -58,7 +58,9 @@
 </section>
 {% endif %}
 {% if team %}
-{% set team_tab_active = (is_admin and not p.entry) or query.get('team_period') or query.get('work_date') or query.get('start_date') or query.get('end_date') or query.get('user_id') or query.get('project_id') or query.get('health') %}
+{% set has_team_query = query.get('team_period') or query.get('work_date') or query.get('start_date') or query.get('end_date') or query.get('user_id') or query.get('project_id') or query.get('health') %}
+{% set has_personal_query = query.get('personal_period') or query.get('personal_start_date') or query.get('personal_end_date') %}
+{% set team_tab_active = has_team_query or ((is_admin and not p.entry) and not has_personal_query) %}
 <ul class="nav nav-tabs mb-3" id="dashboard-tabs" role="tablist">
   <li class="nav-item" role="presentation">
     <button class="nav-link{% if not team_tab_active %} active{% endif %}" id="tab-my-overview-btn" data-bs-toggle="tab" data-bs-target="#tab-my-overview" type="button" role="tab" aria-controls="tab-my-overview" aria-selected="{{ 'false' if team_tab_active else 'true' }}">My Overview</button>
@@ -82,44 +84,50 @@
     <button class="btn btn-sm btn-outline-primary text-nowrap" type="button" data-bs-tab-target="#tab-team-portfolio">View team data</button>
   </div>
   {% endif %}
-  <div class="row g-3">
-    <div class="col-6 col-xl-3"><div class="card kpi-card kpi-value-nowrap h-100"><div class="card-body kpi-inline-body d-flex align-items-center gap-3">
-      <div class="kpi-icon"><i class="bi bi-journal-check" aria-hidden="true"></i></div>
-      <div>
-        <div class="kpi-label">Today's entry</div>
-        <div class="mt-1">{% if p.entry %}{{ badge('entry_status', p.entry.status) }}{% else %}<span class="status-badge tone-gray"><i class="bi bi-dash-circle" aria-hidden="true"></i> Not started</span>{% endif %}</div>
+  <div class="day-instrument">
+    <div class="day-instrument-head">
+      <div class="day-instrument-status">
+        {% if p.entry %}{{ badge('entry_status', p.entry.status) }}{% else %}<span class="status-badge tone-gray"><i class="bi bi-dash-circle" aria-hidden="true"></i> Not started</span>{% endif %}
       </div>
-    </div></div></div>
-    <div class="col-6 col-xl-3"><div class="card kpi-card kpi-green kpi-value-nowrap h-100"><div class="card-body kpi-inline-body d-flex align-items-center gap-3">
-      <div class="kpi-icon"><i class="bi bi-clock" aria-hidden="true"></i></div>
-      <div>
-        <div class="kpi-label">Recorded hours</div>
-        <div class="kpi-value kpi-value-unit">{{ (p.entry.calc_total_recorded_min if p.entry else 0)|hours }} h</div>
+      {% if access.can('entry.create') %}
+      <a class="btn-link day-instrument-action" href="{% if p.entry %}/entries/{{ p.entry.id }}{% else %}/entries/new{% endif %}">{% if p.entry %}Open entry{% else %}Add entry{% endif %}</a>
+      {% endif %}
+    </div>
+    <div class="day-instrument-figures">
+      <div class="day-figure">
+        <div class="kpi-value">{% if p.entry %}{{ p.entry.calc_total_recorded_min|hours }}{% else %}0{% endif %} h</div>
+        <div class="day-figure-label">{% if p.entry %}recorded of {{ p.entry.calc_available_min|hours }} h available{% else %}recorded · available —{% endif %}</div>
       </div>
-    </div></div></div>
-    <div class="col-6 col-xl-3"><div class="card kpi-card kpi-cyan kpi-value-nowrap h-100"><div class="card-body kpi-inline-body d-flex align-items-center gap-3">
-      <div class="kpi-icon"><i class="bi bi-battery-charging" aria-hidden="true"></i></div>
-      <div>
-        <div class="kpi-label">Available capacity</div>
-        <div class="kpi-value">{{ (p.entry.calc_available_min|hours ~ ' h') if p.entry else '—' }}</div>
+      <div class="day-figure day-figure-utilization">
+        <div class="day-figure-value">{{ p.utilization|pct('—') }}{% if p.entry and p.entry.calc_overtime_min > 0 %}<span class="day-overtime">Overtime {{ p.entry.calc_overtime_min|hours }} h</span>{% endif %}</div>
+        <div class="day-figure-label">capacity utilization</div>
       </div>
-    </div></div></div>
-    <div class="col-6 col-xl-3"><div class="card kpi-card kpi-value-nowrap h-100"><div class="card-body kpi-inline-body d-flex align-items-center gap-3">
-      <div class="kpi-icon"><i class="bi bi-speedometer2" aria-hidden="true"></i></div>
-      <div>
-        <div class="kpi-label">Capacity utilization</div>
-        <div class="kpi-value">{{ p.utilization|pct('—') }}</div>
-      </div>
-    </div></div></div>
+    </div>
+    {% if p.entry %}
+    {% set meter_base = [p.entry.calc_total_recorded_min, p.entry.calc_available_min, 1]|max %}
+    {% set project_pct = (p.entry.calc_project_min / meter_base * 100)|round(2) %}
+    {% set nonproject_pct = (p.entry.calc_non_project_min / meter_base * 100)|round(2) %}
+    {% set unaccounted_pct = (p.entry.calc_unaccounted_min / meter_base * 100)|round(2) %}
+    <div class="day-meter" role="img" aria-label="Time allocation: {{ p.entry.calc_project_min|hours }} h project, {{ p.entry.calc_non_project_min|hours }} h non-project, {{ p.entry.calc_unaccounted_min|hours }} h unaccounted.">
+      {% if p.entry.calc_project_min > 0 %}<span class="day-meter-segment day-meter-project" style="width: {{ project_pct }}%"></span>{% endif %}
+      {% if p.entry.calc_non_project_min > 0 %}<span class="day-meter-segment day-meter-nonproject" style="width: {{ nonproject_pct }}%"></span>{% endif %}
+      {% if p.entry.calc_unaccounted_min > 0 %}<span class="day-meter-segment day-meter-unaccounted" style="width: {{ unaccounted_pct }}%"></span>{% endif %}
+    </div>
+    <ul class="day-meter-legend" role="list">
+      <li><span class="day-meter-swatch day-meter-project" aria-hidden="true"></span>Project {{ p.entry.calc_project_min|hours }} h</li>
+      <li><span class="day-meter-swatch day-meter-nonproject" aria-hidden="true"></span>Non-project {{ p.entry.calc_non_project_min|hours }} h</li>
+      <li><span class="day-meter-swatch day-meter-unaccounted" aria-hidden="true"></span>Unaccounted {{ p.entry.calc_unaccounted_min|hours }} h</li>
+    </ul>
+    {% endif %}
+    {% if p.summary %}<p class="day-instrument-summary" data-testid="personal-summary">{{ p.summary }}</p>{% endif %}
   </div>
-  {% if p.summary %}<p class="mt-3 mb-0 text-secondary" data-testid="personal-summary">{{ p.summary }}</p>{% endif %}
   <section class="mt-4" aria-labelledby="personal-analytics-heading">
     <div class="d-flex flex-wrap justify-content-between align-items-baseline gap-2 mb-3">
       <h2 class="h5 mb-0" id="personal-analytics-heading">My work and project overview</h2>
       <span class="small text-secondary" id="personal-range">{{ p.filters.start|date }} – {{ p.filters.end|date }}</span>
     </div>
     <form class="card card-body dashboard-toolbar mb-3" method="get" action="/" data-dashboard-filters data-today="{{ p.today.isoformat() }}">
-      {% for key, value in query.items() if key not in ['personal_period', 'personal_start_date', 'personal_end_date'] %}<input type="hidden" name="{{ key }}" value="{{ value }}">{% endfor %}
+      {% for key, value in query.items() if key not in ['personal_period', 'personal_start_date', 'personal_end_date', 'team_period', 'work_date', 'start_date', 'end_date', 'user_id', 'project_id', 'health'] %}<input type="hidden" name="{{ key }}" value="{{ value }}">{% endfor %}
       {% set personal_period = query.get('personal_period', p.filters.period) if personal_filter_error else p.filters.period %}
       {% set personal_start = query.get('personal_start_date', '') if personal_filter_error else (p.filters.start.isoformat() if p.filters.period == 'custom' else '') %}
       {% set personal_end = query.get('personal_end_date', '') if personal_filter_error else (p.filters.end.isoformat() if p.filters.period == 'custom' else '') %}
@@ -161,7 +169,7 @@
       {% if access.can('entry.create') %}<a class="btn btn-sm btn-outline-primary text-nowrap" href="/entries/new">New daily entry</a>{% endif %}
     </div>
     {% endif %}
-    <div class="row g-3 mb-3">
+    <div class="metric-rail mb-3">
       {% for title, value, help, tone in [
         ('Recorded hours', p.history.recorded_min|hours ~ ' h', 'Project and non-project hours from submitted, reviewed and locked entries.', ''),
         ('Productive hours', p.history.productive_min|hours ~ ' h', 'Project work plus configured productive non-project activities.', 'kpi-green'),
@@ -170,9 +178,12 @@
         ('Overtime', p.history.overtime_min|hours ~ ' h', 'Recorded hours above available capacity.', 'kpi-amber'),
         ('Unaccounted capacity', p.history.unaccounted_min|hours ~ ' h', 'Available capacity not covered by recorded work.', '')
       ] %}
-      <div class="col-6 col-md-4"><div class="card kpi-card {{ tone }} kpi-value-nowrap h-100"><div class="card-body">
-        <div class="kpi-label">{{ title }} {{ metric_help(title, help) }}</div><div class="kpi-value kpi-value-unit">{{ value }}</div>
-      </div></div></div>
+      <div class="kpi-card col-6 col-md-4 {{ tone }} kpi-value-nowrap" role="group" aria-label="{{ title }}">
+        <div class="kpi-inline-body">
+          <div class="kpi-label">{{ title }} {{ metric_help(title, help) }}</div>
+          <div class="kpi-value kpi-value-unit">{{ value }}</div>
+        </div>
+      </div>
       {% endfor %}
     </div>
     {% if p.history.tests.executed %}

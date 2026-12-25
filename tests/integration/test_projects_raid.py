@@ -314,7 +314,8 @@ def test_risks_actions_and_overdue(env: Env) -> None:
         item = session.scalar(select(ActionItem))
         assert item is not None and item.risk_id == risk.id
     matrix = env.client.get("/raid?tab=risks")
-    assert "C · 1" in matrix.text
+    assert 'class="tone-critical is-count-1" data-count="1" data-severity="critical"' in matrix.text
+    assert "Critical, score 16, 1 active risk" in matrix.text
     env.post(f"/projects/{p1.id}/health/recalculate", {})
     assert _project(env, "P1").current_health in {"red", "not_assessed"}
 

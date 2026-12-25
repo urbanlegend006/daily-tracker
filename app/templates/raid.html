@@ -23,15 +23,23 @@
 {% if kind == 'risks' %}
 <section class="card shadow-sm mb-3"><div class="card-header bg-white"><h2 class="h6 mb-0">Risk matrix (probability × impact) — open risks in scope</h2></div>
   <div class="card-body d-flex flex-wrap gap-4 align-items-start">
-    <div class="table-responsive">
-    <table class="table table-bordered risk-matrix w-auto mb-0">
-      <caption class="small">Cells show the severity band and the number of active risks. Bands: Low ≤ {{ bands.low_max }}, Medium ≤ {{ bands.medium_max }}, High ≤ {{ bands.high_max }}, Critical above.</caption>
-      <thead><tr><th scope="col">P \ I</th>{% for i in range(1, 6) %}<th scope="col">{{ i }}</th>{% endfor %}</tr></thead>
-      <tbody>{% for row in matrix %}{% set p = 5 - loop.index0 %}<tr><th scope="row">{{ p }}</th>
-        {% for severity in row %}{% set i = loop.index %}{% set n = matrix_counts.get((p, i), 0) %}
-        <td class="text-nowrap tone-{{ {'low': 'gray', 'medium': 'amber', 'high': 'red', 'critical': 'critical'}[severity] }}" title="{{ label('severity', severity) }}: score {{ p * i }}"><span class="visually-hidden">{{ label('severity', severity) }}, score {{ p * i }}, </span>{{ severity[0]|upper }}{% if n %} · {{ n }}{% endif %}</td>
-        {% endfor %}</tr>{% endfor %}</tbody>
-    </table>
+    <div class="risk-matrix-field">
+      <div class="table-responsive risk-matrix-scroll" role="region" aria-label="Risk matrix" tabindex="0">
+      <table class="table table-bordered risk-matrix w-auto mb-0">
+        <caption class="small">Cell colour shows the severity band and printed counts show active risks in scope. Scores are readable by screen readers. Bands: Low ≤ {{ bands.low_max }}, Medium ≤ {{ bands.medium_max }}, High ≤ {{ bands.high_max }}, Critical above.</caption>
+        <thead><tr><th scope="col" class="risk-matrix-corner">Probability ↓ / Impact →</th>{% for i in range(1, 6) %}<th scope="col" class="risk-matrix-axis">{{ i }}</th>{% endfor %}</tr></thead>
+        <tbody>{% for row in matrix %}{% set p = 5 - loop.index0 %}<tr><th scope="row" class="risk-matrix-axis">{{ p }}</th>
+          {% for severity in row %}{% set i = loop.index %}{% set n = matrix_counts.get((p, i), 0) %}{% set tone = {'low': 'gray', 'medium': 'amber', 'high': 'red', 'critical': 'critical'}[severity] %}
+          <td{% if n %} class="tone-{{ tone }} is-count-{{ 4 if n >= 4 else n }}"{% endif %} data-count="{{ n }}" data-severity="{{ severity }}" title="{{ label('severity', severity) }}: score {{ p * i }}"><span class="visually-hidden">{{ label('severity', severity) }}, score {{ p * i }}, {{ n }} active risk{{ 's' if n != 1 else '' }}</span>{% if n %}{{ n }}{% endif %}</td>
+          {% endfor %}</tr>{% endfor %}</tbody>
+      </table>
+      </div>
+      <ul class="risk-matrix-legend" role="list">
+        <li><span class="risk-matrix-swatch tone-gray" aria-hidden="true"></span>Low</li>
+        <li><span class="risk-matrix-swatch tone-amber" aria-hidden="true"></span>Medium</li>
+        <li><span class="risk-matrix-swatch tone-red" aria-hidden="true"></span>High</li>
+        <li><span class="risk-matrix-swatch tone-critical" aria-hidden="true"></span>Critical</li>
+      </ul>
     </div>
     <div class="matrix-summary">
       <div class="matrix-total">{{ matrix_counts.values()|sum }}</div>
