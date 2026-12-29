@@ -233,13 +233,19 @@ def _password_page(
     ctx: PageContext, error: DomainError | None = None, status_code: int = 200
 ) -> Response:
     credential = ctx.actor.credential
+    required = bool(credential and credential.must_change_password)
+    crumbs: list[tuple[str, str | None]] = (
+        [("Change password", None)]
+        if required
+        else [("My Profile", "/account/profile"), ("Change password", None)]
+    )
     return render(
         ctx,
         "change_password.html",
         {
-            "required": bool(credential and credential.must_change_password),
+            "required": required,
             "password_min": accounts.PASSWORD_MIN,
-            "breadcrumbs": [("Change password", None)],
+            "breadcrumbs": crumbs,
             **_context(error),
         },
         status_code=status_code,
@@ -292,6 +298,7 @@ def _profile_page(
     ctx: PageContext,
     error: DomainError | None = None,
     status_code: int = 200,
+    form: dict[str, str] | None = None,
 ) -> Response:
     roles = [ROLE_NAMES.get(role.code, role.name) for role in ctx.actor.roles]
     team = next(
@@ -308,6 +315,7 @@ def _profile_page(
         {
             "roles": roles,
             "team_name": team,
+            "form": form if form is not None else {"mobile": ctx.actor.mobile or ""},
             "breadcrumbs": [("My Profile", None)],
             **(
                 {"errors": [error], "field_errors": {error.field: [error.message]}} if error else {}
@@ -329,7 +337,7 @@ def profile_save(
     ctx: PageContext = Depends(page_context),
 ) -> Response:
     if not _csrf_ok(ctx.request, csrf_token_value):
-        return _profile_page(ctx, PAGE_EXPIRED, 403)
+        return _profile_page(ctx, PAGE_EXPIRED, 403, form={"mobile": mobile})
     clean = mobile.strip()
     if clean and (len(clean) > 32 or not re.fullmatch(r"[0-9+() .-]+", clean)):
         return _profile_page(
@@ -340,6 +348,7 @@ def profile_save(
                 field="mobile",
             ),
             422,
+            form={"mobile": mobile},
         )
     previous = ctx.actor.mobile
     new_value = clean or None
@@ -356,8 +365,10 @@ def profile_save(
             previous_values={"mobile": previous},
             new_values={"mobile": new_value},
         )
-    ctx.session.commit()
-    flash(ctx.request, "Profile updated.")
+        ctx.session.commit()
+        flash(ctx.request, "Profile updated.")
+    else:
+        flash(ctx.request, "No changes to save.", "info")
     return redirect("/account/profile")
 
 

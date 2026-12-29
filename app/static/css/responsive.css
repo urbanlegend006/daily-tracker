@@ -262,21 +262,41 @@
 /* --------------------------------------------------------------------------
    4. Remaining high-density tables and inline controls (mobile)
    -------------------------------------------------------------------------- */
+.admin-tabs {
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: thin;
+}
+
+.admin-tabs .nav-link {
+  white-space: nowrap;
+}
+
 @media (max-width: 767.98px) {
   .table-responsive > table {
     min-width: max-content;
   }
 
-  .lookup-table {
-    min-width: 44rem;
+  .table-responsive.responsive-table-lookups > table.lookup-table {
+    width: 100%;
+    min-width: 52rem;
+    table-layout: auto;
   }
 
-  .lookup-table .form-control {
-    min-width: 9rem;
+  .lookup-table .lookup-label-cell {
+    min-width: 15rem;
+    width: 34%;
+  }
+
+  .lookup-table .lookup-label-cell .form-control {
+    min-width: 0;
+    width: 100%;
   }
 
   .lookup-table .lookup-order {
-    min-width: 5rem;
+    min-width: 4.5rem;
+    width: 4.5rem;
   }
 
   .admin-teams-table {

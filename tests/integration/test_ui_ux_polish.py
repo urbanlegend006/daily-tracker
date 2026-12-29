@@ -180,3 +180,74 @@ def test_audit_filter_actions_are_left_aligned_toolbar(env: Env) -> None:
     html = env.client.get("/audit").text
     assert "audit-actions" in html
     assert "ms-xl-auto" not in html.split('id="main-content"', 1)[1].split("</form>", 1)[0]
+
+
+def test_save_lookup_preserves_existing_description(env: Env) -> None:
+    from app.models import ActivityType, User
+    from app.services import admin as admin_service
+
+    with env.sessions() as session:
+        actor = session.scalar(select(User).where(User.username == "admin1"))
+        item = session.scalar(select(ActivityType).where(ActivityType.code == "ui_automation"))
+        assert actor is not None and item is not None
+        item.description = "Automated browser tests"
+        session.commit()
+
+        admin_service.save_lookup(
+            session,
+            None,
+            actor,
+            ActivityType,
+            admin_service.LookupInput(
+                code=item.code,
+                label=item.label,
+                sort_order=item.sort_order,
+                is_active=item.is_active,
+                is_testing=item.is_testing,
+                version=item.version,
+            ),
+            item,
+        )
+        session.commit()
+        session.refresh(item)
+        assert item.description == "Automated browser tests"
+
+        admin_service.save_lookup(
+            session,
+            None,
+            actor,
+            ActivityType,
+            admin_service.LookupInput(
+                code=item.code,
+                label=item.label,
+                description="Updated note",
+                sort_order=item.sort_order,
+                is_active=item.is_active,
+                is_testing=item.is_testing,
+                version=item.version,
+            ),
+            item,
+        )
+        session.commit()
+        session.refresh(item)
+        assert item.description == "Updated note"
+
+
+def test_lookup_usage_counts_filters_and_admin_ux_routes(env: Env) -> None:
+    env.login("admin1")
+    act_html = env.client.get("/admin/lookups/activity-types").text
+    assert "Test metrics panel" in act_html
+    assert "Used in" in act_html
+
+    cat_html = env.client.get("/admin/lookups/testing-categories").text
+    assert "Testing categories" in cat_html
+
+    jf_html = env.client.get("/admin/lookups/job-functions?show=bogus&q=automation").text
+    assert "independent from a user" in jf_html
+    assert "Automation Engineer" in jf_html
+
+    assert env.client.get("/admin/lookups/activity-types?show=inactive").status_code == 200
+    assert env.client.get("/admin/users?q=john").status_code == 200
+    assert env.client.get("/admin/project-requests?tab=resolved").status_code == 200
+    assert env.client.get("/admin/roles").status_code == 200
+    assert env.client.get("/admin/teams").status_code == 200

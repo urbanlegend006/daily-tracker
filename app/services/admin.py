@@ -308,6 +308,10 @@ def save_lookup(
             raise DomainError("code_immutable", "Codes cannot change once created.", field="code")
         item.version += 1
     for name in fields:
+        if name == "description":
+            if "description" in data.model_fields_set:
+                item.description = (data.description or "").strip() or None
+            continue
         setattr(item, name, getattr(data, name))
     session.flush()
     lookups.invalidate_cache(session)

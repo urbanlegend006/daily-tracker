@@ -188,10 +188,10 @@ def test_admin_configuration_reports_and_audit_ui(
     expect(page.locator("h1")).to_contain_text("Database backups")
     expect(page.locator("button:has-text('Create backup now')")).to_be_visible()
 
-    # Audit history (Changes + Activity log tabs)
+    # Audit history (Changes + Server request log tabs)
     page.goto(f"{live_server}/audit")
     expect(page.locator("main")).to_contain_text("Calendar day created")
-    page.click(".nav-tabs a:has-text('Activity log')")
+    page.click(".nav-tabs a:has-text('Server request log')")
     expect(page.locator("table tbody tr").first).to_be_visible()
 
     # Reports CSV download
@@ -741,5 +741,45 @@ def test_backups_restore_command_is_a_code_block_with_copy_button(
     assert (
         page.evaluate("navigator.clipboard.readText()") == "python -m app.cli restore <file> --yes"
     )
+    sign_out(page)
+    assert console_errors == []
+
+
+def test_admin_lookup_mobile_layout_and_dirty_row_highlight(
+    page: Page, live_server: str, console_errors: list[str]
+) -> None:
+    use_actor(page, live_server, "admin1")
+    page.set_viewport_size({"width": 390, "height": 844})
+    page.goto(f"{live_server}/admin/lookups/activity-types")
+    expect(page.locator(".lookup-table")).to_be_visible()
+    width = page.evaluate("() => document.querySelector('.lookup-table').scrollWidth")
+    assert width < 1200, f"Lookup table exploded horizontally on mobile: {width}px"
+
+    page.set_viewport_size({"width": 1280, "height": 800})
+    row = page.locator("tr[data-lookup-item]").first
+    label_input = row.locator("input[name='label']")
+    original = label_input.input_value()
+    label_input.fill(f"{original} updated")
+    expect(row).to_have_class(re.compile(r"lookup-row-dirty"))
+    expect(row.locator("button[type='submit']")).to_have_text("Save*")
+    label_input.fill(original)
+    expect(row.locator("button[type='submit']")).to_have_text("Save")
+    sign_out(page)
+    assert console_errors == []
+
+
+def test_admin_settings_dirty_counter_and_discard(
+    page: Page, live_server: str, console_errors: list[str]
+) -> None:
+    use_actor(page, live_server, "admin1")
+    page.goto(f"{live_server}/admin/settings")
+    expect(page.locator("#settings-dirty-count")).to_have_text("No unsaved changes")
+    expect(page.locator("#settings-discard-btn")).to_be_disabled()
+    page.fill("#s-max_future_days", "5")
+    expect(page.locator("#settings-dirty-count")).to_have_text("1 unsaved change")
+    expect(page.locator("#settings-discard-btn")).to_be_enabled()
+    page.click("#settings-discard-btn")
+    expect(page.locator("#settings-dirty-count")).to_have_text("No unsaved changes")
+    expect(page.locator("#settings-discard-btn")).to_be_disabled()
     sign_out(page)
     assert console_errors == []

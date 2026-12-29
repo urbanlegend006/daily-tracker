@@ -25,7 +25,7 @@ from tests.e2e import coverage_tracker
 ALLOWLIST = Path(__file__).resolve().parent / "coverage_allowlist.json"
 TEMPLATES_DIR = Path(__file__).resolve().parents[2] / "app" / "templates"
 SCRIPTS_DIR = Path(__file__).resolve().parents[2] / "app" / "static" / "js"
-EXCLUDED = {"/health"}
+EXCLUDED = {"/health", "/favicon.ico"}
 ACTOR_LEVELS = {"anon", "engineer", "lead", "manager", "admin"}
 
 

@@ -28,8 +28,13 @@
   function bind(form, period, startInput, endInput, exact, rangeOutput) {
     if (!form || !period || !startInput || !endInput) return;
     const today = form.dataset.today;
-    const updateRange = () => {
-      if (rangeOutput) rangeOutput.textContent = formatRange(startInput.value, endInput.value);
+    const submitBtn = form.querySelector('button[type="submit"]');
+    const markPending = (pending) => {
+      if (rangeOutput) rangeOutput.dataset.pending = pending ? "true" : "false";
+      if (submitBtn && rangeOutput) {
+        submitBtn.classList.toggle("btn-primary", pending);
+        submitBtn.classList.toggle("btn-outline-primary", !pending);
+      }
     };
     const applyPeriod = (clearExact) => {
       if (!["7", "30", "90"].includes(period.value)) return;
@@ -40,7 +45,7 @@
     };
     period.addEventListener("change", () => {
       applyPeriod(true);
-      updateRange();
+      markPending(true);
     });
     if (exact) {
       exact.addEventListener("change", () => {
@@ -48,7 +53,7 @@
           startInput.value = "";
           endInput.value = "";
         }
-        updateRange();
+        markPending(true);
       });
     }
     [startInput, endInput].forEach((input) => {
@@ -57,11 +62,11 @@
         if (period && (startInput.value || endInput.value) && period.value !== "custom") {
           period.value = "custom";
         }
-        updateRange();
+        markPending(true);
       });
     });
     applyPeriod(false);
-    updateRange();
+    markPending(false);
   }
 
   document.querySelectorAll("form[data-dashboard-filters]").forEach((form) => {

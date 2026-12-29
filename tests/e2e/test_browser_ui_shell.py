@@ -326,7 +326,7 @@ def test_ui_manifest_covers_every_ui_route() -> None:
     routes = manifest["routes"]
     assert routes
     manifest_keys = {(item["method"], item["path"]) for item in routes}
-    excluded = {"/health"}
+    excluded = {"/health", "/favicon.ico"}
     app_keys = {
         (method, route.path)
         for route in app.routes
@@ -991,29 +991,35 @@ def test_section10_chart_legend_has_no_pager(
 def test_section10_personal_range_updates_live(
     page: Page, live_server: str, console_errors: list[str]
 ) -> None:
+    from app.utils.timeutil import local_today
+
     use_actor(page, live_server, "admin1")
     page.goto(f"{live_server}/")
     page.click("#tab-my-overview-btn")
     range_label = page.locator("#personal-range")
     before = range_label.inner_text()
-    today = date.today()
+    today = local_today()
     page.select_option("#p-period", "30")
-    expect(range_label).not_to_have_text(before)
+    expect(range_label).to_have_text(before)
+    expect(range_label).to_have_attribute("data-pending", "true")
     expect(page.locator("#p-start")).to_have_value((today - timedelta(days=29)).isoformat())
     expect(page.locator("#p-end")).to_have_value(today.isoformat())
     page.click("button:has-text('Update my dashboard')")
     assert "personal_period=30" in page.url
     page.click("#tab-my-overview-btn")
+    expect(range_label).to_contain_text((today - timedelta(days=29)).strftime("%d %b %Y"))
     page.select_option("#p-period", "7")
     expect(page.locator("#p-start")).to_have_value((today - timedelta(days=6)).isoformat())
-    expect(range_label).to_contain_text((today - timedelta(days=6)).strftime("%d %b %Y"))
+    expect(range_label).to_have_attribute("data-pending", "true")
     sign_out(page)
     assert console_errors == []
 
 
 def _clone_entry_for_recent_day(live_database: Path, username: str) -> None:
     """Copy a seeded entry (with its work and metrics) to the latest weekday so it is reportable."""
-    new_day = date.today() - timedelta(days=1)
+    from app.utils.timeutil import local_today
+
+    new_day = local_today() - timedelta(days=1)
     while new_day.weekday() >= 5:
         new_day -= timedelta(days=1)
     with sqlite3.connect(live_database) as connection:
@@ -1765,7 +1771,7 @@ def test_change_password_page_aligns_with_page_heading(
     offsets = page.evaluate(
         """() => {
           const heading = document.querySelector('.text-eyebrow').getBoundingClientRect();
-          const card = document.querySelector('main form.card').getBoundingClientRect();
+          const card = document.querySelector('main section.card').getBoundingClientRect();
           return {headingLeft: heading.left, cardLeft: card.left, cardWidth: card.width};
         }"""
     )

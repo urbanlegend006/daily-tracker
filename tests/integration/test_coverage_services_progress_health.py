@@ -213,3 +213,30 @@ def test_project_report_command_helpers(env: Env) -> None:
     assert module._describe({"critical": 1}, "severity", "none") == "Critical: 1."
     assert module._rate(1, 0) is None
     assert module._rate(1, 3) == 33.3
+
+
+def test_active_progress_override_expired_returns_none(env: Env) -> None:
+    from app.models import ProjectProgressSnapshot
+    from app.services import progress as progress_service
+
+    with env.sessions() as session:
+        project = session.scalar(select(Project).order_by(Project.id))
+        admin = session.scalar(select(User).order_by(User.id))
+        assert project is not None and admin is not None
+        session.add(
+            ProjectProgressSnapshot(
+                project_id=project.id,
+                snapshot_date=date(2026, 11, 1),
+                planned_bp=5000,
+                calculated_bp=5000,
+                approved_bp=6000,
+                is_override=True,
+                override_value_bp=6000,
+                override_by_id=admin.id,
+                override_reason="Temporary adjustment",
+                override_review_date=date(2026, 11, 10),
+            )
+        )
+        session.flush()
+        assert progress_service.active_override(session, project.id, date(2026, 11, 15)) is None
+        session.rollback()

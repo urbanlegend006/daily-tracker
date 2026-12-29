@@ -99,7 +99,9 @@ def test_leave_personal_horizon_ledger_disclosures_and_mobile(
     page: Page, live_server: str, live_database: Path, console_errors: list[str]
 ) -> None:
     _clear_calendar(live_database)
-    today = date.today()
+    from app.utils.timeutil import local_today
+
+    today = local_today()
     horizon_start = today - timedelta(days=today.weekday())
     upcoming_start = horizon_start + timedelta(days=14)
     upcoming_end = upcoming_start + timedelta(days=2)
@@ -235,7 +237,9 @@ def test_team_month_calendar_full_names_holiday_stack_and_mobile(
     page: Page, live_server: str, live_database: Path, console_errors: list[str]
 ) -> None:
     _clear_calendar(live_database)
-    today = date.today()
+    from app.utils.timeutil import local_today
+
+    today = local_today()
     anchor = today.replace(day=1)
     workdays = _workdays_in_month(today, exclude={today})
     assert len(workdays) >= 2
@@ -361,7 +365,9 @@ def test_team_week_codes_holiday_today_out_footer_and_mobile_hint(
     page: Page, live_server: str, live_database: Path, console_errors: list[str]
 ) -> None:
     _clear_calendar(live_database)
-    today = date.today()
+    from app.utils.timeutil import local_today
+
+    today = local_today()
     monday = today - timedelta(days=today.weekday())
     users = _user_rows(live_database)
     assert len(users) >= 4

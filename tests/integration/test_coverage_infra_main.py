@@ -6,7 +6,7 @@ import asyncio
 import json
 from collections.abc import Iterator
 from contextlib import contextmanager
-from datetime import UTC, date, datetime
+from datetime import UTC, datetime
 from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
@@ -514,7 +514,7 @@ def test_prune_activity_log_runs_once_per_day(monkeypatch: pytest.MonkeyPatch) -
     main._prune_activity_log()
     main._prune_activity_log()
     assert len(calls) == 1
-    assert main._last_prune == date.today()
+    assert main._last_prune == main.local_today()
 
 
 def test_prune_activity_log_failure_is_swallowed(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -529,7 +529,13 @@ def test_prune_activity_log_failure_is_swallowed(monkeypatch: pytest.MonkeyPatch
     monkeypatch.setattr(main, "_last_prune", None)
     monkeypatch.setattr(main, "prune_activity", fail)
     main._prune_activity_log()
-    assert main._last_prune == date.today()
+    assert main._last_prune == main.local_today()
+
+
+def test_favicon_redirects_to_svg(env: Env) -> None:
+    response = env.client.get("/favicon.ico", follow_redirects=False)
+    assert response.status_code == 302
+    assert response.headers["location"] == "/static/favicon.svg"
 
 
 def test_log_request_success_and_failure(env: Env, monkeypatch: pytest.MonkeyPatch) -> None:

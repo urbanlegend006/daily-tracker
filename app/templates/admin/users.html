@@ -2,7 +2,15 @@
 {% from "_macros.html" import empty %}
 {% block title %}Users{% endblock %}
 {% block content %}
-<div class="d-flex justify-content-between align-items-center mb-3"><div><span class="text-eyebrow">Administration</span><h1 class="h2 mb-0">Users</h1></div><a class="btn btn-primary" href="/admin/users/new"><i class="bi bi-person-plus" aria-hidden="true"></i> New user</a></div>
+<div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-3">
+  <div>
+    <span class="text-eyebrow">Administration</span>
+    <h1 class="h2 mb-1">Users</h1>
+    <p class="small text-secondary mb-0">Manage accounts, roles, and password resets. Sign-in times are shown in {{ settings.display_timezone }}.</p>
+  </div>
+  <a class="btn btn-primary" href="/admin/users/new"><i class="bi bi-person-plus" aria-hidden="true"></i> New user</a>
+</div>
+
 {% if pending_resets %}
 <section class="card border-warning shadow-sm mb-3">
   <div class="card-header bg-warning-subtle d-flex justify-content-between align-items-center">
@@ -10,15 +18,15 @@
   </div>
   <div class="table-responsive">
     <table class="table table-sm align-middle mb-0">
-      <thead><tr><th scope="col">User</th><th scope="col">Email / Sign-in</th><th scope="col">Requested</th><th scope="col">Actions</th></tr></thead>
+      <thead><tr><th scope="col">User</th><th scope="col">Email / Username</th><th scope="col">Requested</th><th scope="col">Actions</th></tr></thead>
       <tbody>
       {% for r in pending_resets %}
         <tr>
-          <td><a href="/admin/users/{{ r.user_id }}">{{ r.user.display_name }}</a></td>
+          <td><a class="fw-semibold text-decoration-underline" href="/admin/users/{{ r.user_id }}">{{ r.user.display_name }}</a></td>
           <td>{{ r.user.email or r.user.username }}</td>
-          <td class="small">{{ r.requested_at|datetime }}</td>
+          <td class="small text-nowrap">{{ r.requested_at|datetime }}</td>
           <td>
-            <div class="d-flex gap-1">
+            <div class="d-flex flex-wrap gap-1">
               <form method="post" action="/admin/password-resets/{{ r.id }}/approve" class="d-inline">
                 <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
                 <button class="btn btn-sm btn-primary" type="submit">Approve &amp; generate password</button>
@@ -36,25 +44,70 @@
   </div>
 </section>
 {% endif %}
-<nav aria-label="Filter users by status" class="mb-3"><ul class="nav nav-tabs">
-  <li class="nav-item"><a class="nav-link{% if not status %} active{% endif %}" {% if not status %}aria-current="page"{% endif %} href="/admin/users">All <span class="badge text-bg-light border">{{ counts.values()|sum }}</span></a></li>
-  {% for s in statuses %}<li class="nav-item"><a class="nav-link{% if status == s %} active{% endif %}" {% if status == s %}aria-current="page"{% endif %} href="/admin/users?status={{ s }}">{{ s|capitalize }} <span class="badge {% if s == 'pending' and counts.get(s) %}text-bg-warning{% else %}text-bg-light border{% endif %}">{{ counts.get(s, 0) }}</span></a></li>{% endfor %}
-</ul></nav>
-<section class="card shadow-sm"><div class="table-responsive"><table class="table table-hover align-middle mb-0">
-  <thead><tr><th scope="col">Name</th><th scope="col" class="text-nowrap">Sign-in</th><th scope="col" class="text-nowrap">Role</th><th scope="col" class="text-nowrap">Requested role</th><th scope="col" class="text-nowrap">Status</th><th scope="col" class="text-nowrap">Last sign-in</th></tr></thead>
-  <tbody>{% for u in users %}<tr>
-    <td><a href="/admin/users/{{ u.id }}">{{ u.display_name }}</a></td>
-    <td>{{ u.email or u.username }}</td>
-    <td>{{ u.roles|map(attribute='name')|join(', ') or '—' }}</td>
-    <td>{{ role_names.get(u.requested_role, '—') if u.requested_role else '—' }}</td>
-    <td>
-      {% set tone = {'active': 'green', 'pending': 'amber', 'rejected': 'red', 'deactivated': 'gray'}.get(u.account_status, 'gray') %}
-      {% set icon = {'active': 'check-circle', 'pending': 'exclamation-circle', 'rejected': 'x-octagon', 'deactivated': 'dash-circle'}.get(u.account_status, 'dash-circle') %}
-      <span class="status-badge tone-{{ tone }}"><i class="bi bi-{{ icon }}" aria-hidden="true"></i> {{ u.account_status|capitalize }}</span>
-      {% if is_locked(u) %}<span class="status-badge tone-red"><i class="bi bi-lock" aria-hidden="true"></i> Locked</span>{% endif %}
-      {% if u.credential and u.credential.must_change_password %}<span class="status-badge tone-amber">Temporary password</span>{% endif %}
-    </td>
-    <td class="small">{{ u.credential.last_sign_in_at|datetime if u.credential else '—' }}</td>
-  </tr>{% else %}<tr><td colspan="6">{{ empty('No users match.') }}</td></tr>{% endfor %}</tbody>
-</table></div></section>
+
+<div class="d-flex flex-wrap justify-content-between align-items-end gap-2 mb-3">
+  <nav aria-label="Filter users by status" class="flex-grow-1 min-w-0">
+    <ul class="nav nav-tabs admin-tabs">
+      <li class="nav-item"><a class="nav-link{% if not status %} active{% endif %}" {% if not status %}aria-current="page"{% endif %} href="/admin/users{% if q %}?q={{ q|urlencode }}{% endif %}">All <span class="badge text-bg-light border">{{ counts.values()|sum }}</span></a></li>
+      {% for s in statuses %}
+      <li class="nav-item"><a class="nav-link{% if status == s %} active{% endif %}" {% if status == s %}aria-current="page"{% endif %} href="/admin/users?status={{ s }}{% if q %}&amp;q={{ q|urlencode }}{% endif %}">{{ s|capitalize }} <span class="badge {% if s == 'pending' and counts.get(s) %}text-bg-warning{% else %}text-bg-light border{% endif %}">{{ counts.get(s, 0) }}</span></a></li>
+      {% endfor %}
+    </ul>
+  </nav>
+  <form method="get" action="/admin/users" class="input-group input-group-sm lookup-search-group">
+    {% if status %}<input type="hidden" name="status" value="{{ status }}">{% endif %}
+    <input class="form-control" type="search" name="q" value="{{ q }}" placeholder="Name, email, username…" aria-label="Search users">
+    <button class="btn btn-outline-secondary" type="submit">Search</button>
+    {% if q %}<a class="btn btn-outline-secondary" href="/admin/users{% if status %}?status={{ status }}{% endif %}">Clear</a>{% endif %}
+  </form>
+</div>
+
+{% set show_requested = status == 'pending' or (not status and (users|selectattr('requested_role')|list|length > 0)) %}
+<section class="card shadow-sm">
+  <div class="table-responsive">
+    <table class="table table-hover align-middle mb-0">
+      <thead>
+        <tr>
+          <th scope="col">Name</th>
+          <th scope="col" class="text-nowrap">Email / Username</th>
+          <th scope="col" class="text-nowrap">Role</th>
+          <th scope="col" class="text-nowrap">Team</th>
+          {% if show_requested %}<th scope="col" class="text-nowrap">Requested role</th>{% endif %}
+          <th scope="col" class="text-nowrap">Status</th>
+          <th scope="col" class="text-nowrap">Last sign-in</th>
+          <th scope="col" class="text-end"><span class="visually-hidden">Actions</span></th>
+        </tr>
+      </thead>
+      <tbody>
+      {% for u in users %}
+        {% set u_teams = team_names.get(u.id, []) %}
+        <tr>
+          <td><a class="fw-semibold text-decoration-underline" href="/admin/users/{{ u.id }}">{{ u.display_name }}</a></td>
+          <td>{{ u.email or u.username }}</td>
+          <td>{{ u.roles|map(attribute='name')|join(', ') or '—' }}</td>
+          <td class="small">{{ u_teams|join(', ') if u_teams else '—' }}</td>
+          {% if show_requested %}<td>{{ role_names.get(u.requested_role, '—') if u.requested_role else '—' }}</td>{% endif %}
+          <td>
+            {% set tone = {'active': 'green', 'pending': 'amber', 'rejected': 'red', 'deactivated': 'gray'}.get(u.account_status, 'gray') %}
+            {% set icon = {'active': 'check-circle', 'pending': 'exclamation-circle', 'rejected': 'x-octagon', 'deactivated': 'dash-circle'}.get(u.account_status, 'dash-circle') %}
+            <span class="status-badge tone-{{ tone }}"><i class="bi bi-{{ icon }}" aria-hidden="true"></i> {{ u.account_status|capitalize }}</span>
+            {% if is_locked(u) %}<span class="status-badge tone-red"><i class="bi bi-lock" aria-hidden="true"></i> Locked</span>{% endif %}
+            {% if u.credential and u.credential.must_change_password %}<span class="status-badge tone-amber">Temporary password</span>{% endif %}
+          </td>
+          <td class="small text-nowrap">{{ u.credential.last_sign_in_at|datetime if u.credential else '—' }}</td>
+          <td class="text-end"><a class="btn btn-sm btn-outline-secondary" href="/admin/users/{{ u.id }}">Manage</a></td>
+        </tr>
+      {% else %}
+        {% set empty_msg = 'No users match your search.' if q else {
+          'pending': 'No pending registrations.',
+          'active': 'No active users.',
+          'deactivated': 'No deactivated users.',
+          'rejected': 'No rejected registrations.',
+        }.get(status, 'No users found.') %}
+        <tr><td colspan="{{ 8 if show_requested else 7 }}">{{ empty(empty_msg, 'people') }}</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
 {% endblock %}

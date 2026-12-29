@@ -77,17 +77,20 @@
   const alignHelpTooltip = (button) => {
     const main = document.getElementById("main-content");
     if (!main) return;
+    button.style.removeProperty("--dt-tooltip-shift");
     const buttonRect = button.getBoundingClientRect();
     const mainRect = main.getBoundingClientRect();
-    const halfTooltip = 160;
-    button.classList.toggle(
-      "tooltip-align-start",
-      buttonRect.left - halfTooltip < mainRect.left
-    );
-    button.classList.toggle(
-      "tooltip-align-end",
-      buttonRect.left + halfTooltip > mainRect.right
-    );
+    const margin = 12;
+    const maxWidth = Math.min(288, window.innerWidth * 0.8);
+    const halfTooltip = maxWidth / 2;
+    const center = buttonRect.left + buttonRect.width / 2;
+    const minCenter = Math.max(margin, mainRect.left + margin) + halfTooltip;
+    const maxCenter = Math.min(window.innerWidth - margin, mainRect.right - margin) - halfTooltip;
+    const clamped = Math.min(Math.max(center, minCenter), maxCenter);
+    const shift = Math.round(clamped - center);
+    button.classList.toggle("tooltip-align-start", buttonRect.left - 160 < mainRect.left);
+    button.classList.toggle("tooltip-align-end", buttonRect.left + 160 > mainRect.right);
+    button.style.setProperty("--dt-tooltip-shift", `${shift}px`);
   };
   const closeHelpTooltips = (except = null) => {
     document.querySelectorAll(".metric-help.tooltip-open").forEach((button) => {
@@ -504,4 +507,137 @@
       }
     });
   });
+
+  // Password show/hide toggles (login, register, change password).
+  document.addEventListener("click", (event) => {
+    const btn = event.target.closest("[data-password-toggle]");
+    if (!btn) return;
+    const input = document.querySelector(btn.getAttribute("data-password-toggle"));
+    if (!input) return;
+    const reveal = input.type === "password";
+    input.type = reveal ? "text" : "password";
+    btn.setAttribute("aria-pressed", reveal ? "true" : "false");
+    btn.setAttribute("aria-label", reveal ? "Hide password" : "Show password");
+    btn.setAttribute("title", reveal ? "Hide password" : "Show password");
+    const icon = btn.querySelector("i");
+    if (icon) icon.className = reveal ? "bi bi-eye-slash" : "bi bi-eye";
+  });
+
+  // Deterministic live password requirements checklist.
+  document.querySelectorAll("[data-password-checklist]").forEach((list) => {
+    const pwInput = document.querySelector(list.dataset.passwordInput || "");
+    const confirmInput = document.querySelector(list.dataset.confirmInput || "");
+    if (!pwInput) return;
+    const minLen = Number(list.dataset.min || 12);
+    const email = (list.dataset.email || "").trim().toLowerCase();
+    const setRule = (name, ok) => {
+      const item = list.querySelector(`[data-rule="${name}"]`);
+      if (!item) return;
+      item.classList.toggle("text-success", ok);
+      item.classList.toggle("text-secondary", !ok);
+      const icon = item.querySelector("i");
+      if (icon) icon.className = ok ? "bi bi-check-circle-fill me-1" : "bi bi-circle me-1";
+    };
+    const update = () => {
+      const val = pwInput.value || "";
+      setRule("length", val.length >= minLen);
+      if (email) setRule("not-email", val.length > 0 && val.trim().toLowerCase() !== email);
+      if (confirmInput) setRule("match", val.length > 0 && val === (confirmInput.value || ""));
+    };
+    pwInput.addEventListener("input", update);
+    if (confirmInput) confirmInput.addEventListener("input", update);
+    update();
+  });
+
+  // Per-row copy buttons (e.g. backup restore commands with real filenames).
+  document.querySelectorAll("[data-copy-text]").forEach((button) => {
+    button.addEventListener("click", async () => {
+      const text = button.getAttribute("data-copy-text") || "";
+      if (!text) return;
+      const label = button.querySelector("[data-copy-label]");
+      const original = label ? label.textContent : "";
+      const showResult = (ok) => {
+        if (!label) return;
+        label.textContent = ok ? "Copied" : "Copy failed";
+        window.setTimeout(() => { label.textContent = original; }, 1800);
+      };
+      try {
+        if (navigator.clipboard && window.isSecureContext) {
+          await navigator.clipboard.writeText(text);
+        } else {
+          const area = document.createElement("textarea");
+          area.value = text;
+          area.setAttribute("readonly", "");
+          area.style.position = "fixed";
+          area.style.opacity = "0";
+          document.body.appendChild(area);
+          area.select();
+          const copied = document.execCommand("copy");
+          area.remove();
+          if (!copied) throw new Error("copy failed");
+        }
+        showResult(true);
+      } catch (_) {
+        showResult(false);
+      }
+    });
+  });
+
+  // Dirty-row highlight for lookup value rows.
+  document.querySelectorAll("tr[data-lookup-item]").forEach((row) => {
+    const itemId = row.getAttribute("data-lookup-item");
+    const fields = [...row.querySelectorAll("[data-initial]")];
+    const saveBtn = row.querySelector(`[data-lookup-save="${itemId}"]`);
+    const updateRow = () => {
+      const changed = fields.some((field) => {
+        const initial = field.getAttribute("data-initial") ?? "";
+        if (field instanceof HTMLInputElement && field.type === "checkbox") {
+          return (field.checked ? "1" : "0") !== initial;
+        }
+        return field.value !== initial;
+      });
+      row.classList.toggle("lookup-row-dirty", changed);
+      if (saveBtn) {
+        saveBtn.classList.toggle("btn-primary", changed);
+        saveBtn.classList.toggle("btn-outline-primary", !changed);
+        saveBtn.textContent = changed ? "Save*" : "Save";
+      }
+    };
+    fields.forEach((field) => {
+      field.addEventListener("input", updateRow);
+      field.addEventListener("change", updateRow);
+    });
+  });
+
+  // Unsaved-change counter & discard reset for Application settings.
+  const settingsForm = document.querySelector("form[data-settings-form]");
+  if (settingsForm) {
+    const fields = [...settingsForm.querySelectorAll("[data-initial]")];
+    const counter = document.getElementById("settings-dirty-count");
+    const discardBtn = document.getElementById("settings-discard-btn");
+    const updateSettingsDirty = () => {
+      const count = fields.filter((field) => {
+        const initial = field.getAttribute("data-initial") ?? "";
+        if (field instanceof HTMLInputElement && field.type === "checkbox") {
+          return (field.checked ? "1" : "0") !== initial;
+        }
+        return field.value !== initial;
+      }).length;
+      if (counter) {
+        counter.textContent = count === 0
+          ? "No unsaved changes"
+          : `${count} unsaved change${count === 1 ? "" : "s"}`;
+        counter.classList.toggle("text-warning-emphasis", count > 0);
+        counter.classList.toggle("fw-semibold", count > 0);
+        counter.classList.toggle("text-secondary", count === 0);
+      }
+      if (discardBtn) discardBtn.disabled = count === 0;
+    };
+    settingsForm.addEventListener("input", updateSettingsDirty);
+    settingsForm.addEventListener("change", updateSettingsDirty);
+    settingsForm.addEventListener("reset", () => {
+      window.setTimeout(updateSettingsDirty, 0);
+    });
+    updateSettingsDirty();
+  }
 })();

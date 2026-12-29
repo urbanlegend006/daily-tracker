@@ -1,58 +1,147 @@
 {% extends "base.html" %}
-{% from "_macros.html" import input, checkbox, error_summary %}
-{% block title %}Lookup values{% endblock %}
+{% from "_macros.html" import input, checkbox, error_summary, metric_help, empty %}
+{% block title %}Lookup values — {{ meta.title }}{% endblock %}
 {% block content %}
-<span class="text-eyebrow">Administration</span>
-<h1 class="h2 mb-1">Lookup values</h1>
-<ul class="nav nav-tabs my-3">{% for key in tables %}<li class="nav-item"><a class="nav-link {% if key == table %}active{% endif %}" href="/admin/lookups/{{ key }}" {% if key == table %}aria-current="page"{% endif %}>{{ key|replace('-', ' ')|capitalize }}</a></li>{% endfor %}</ul>
-<p class="text-secondary small">Codes are permanent identifiers. Deactivate values instead of deleting them; existing records keep their values.</p>
+<div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-2">
+  <div>
+    <span class="text-eyebrow">Administration</span>
+    <h1 class="h2 mb-1">Lookup values</h1>
+    <p class="text-secondary mb-0">Dropdown lists used across Daily Entries, Test Metrics, and Activity Search.</p>
+  </div>
+  <a class="btn btn-sm btn-outline-secondary" href="/admin">Back to administration</a>
+</div>
+
+<nav aria-label="Lookup value lists" class="my-3">
+  <ul class="nav nav-tabs admin-tabs">
+    {% for key in tables %}
+    <li class="nav-item">
+      <a class="nav-link{% if key == table %} active{% endif %}" href="/admin/lookups/{{ key }}" {% if key == table %}aria-current="page"{% endif %}>{{ lookup_meta[key].title }}</a>
+    </li>
+    {% endfor %}
+  </ul>
+</nav>
+
+<div class="dashboard-note mb-3">
+  <div class="small">
+    <strong>{{ meta.title }}:</strong> {{ meta.where_used }}
+    {% if meta.tip %}
+    <div class="mt-1"><i class="bi bi-lightbulb me-1" aria-hidden="true"></i>{{ meta.tip }}</div>
+    {% endif %}
+    <div class="mt-2 pt-2 border-top d-flex flex-wrap gap-3 text-secondary">
+      <span><strong>Code:</strong> Permanent internal ID used by exports &amp; API.</span>
+      <span><strong>Order:</strong> Lower numbers appear first in dropdowns; ties sort alphabetically.</span>
+      {% if has_testing %}<span><strong>Testing:</strong> Auto-opens Test metrics on Daily Entry.</span>{% endif %}
+      <span><strong>Active:</strong> Unchecking hides from new entries while keeping past records intact.</span>
+    </div>
+  </div>
+</div>
+
 {% if child.get('errors') %}{{ error_summary(child.errors) }}{% endif %}
+
+{% set add_mine = child.get('form') and not child.get('item_id') %}
+{% set af = child.form if add_mine else {'is_active': True, 'sort_order': total_items} %}
+{% set afe = child.field_errors if add_mine else {} %}
+<section class="card shadow-sm mb-3">
+  <div class="card-header bg-white"><h2 class="h6 mb-0">Add value to {{ meta.title }}</h2></div>
+  <form class="card-body row g-2 align-items-end" method="post" action="/admin/lookups/{{ table }}" novalidate>
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    {{ input('code', 'Code (permanent)', af, afe, required=true, col='col-12 col-md-3 col-lg-3', attrs='pattern="[a-z0-9_]+" maxlength="48" placeholder="e.g. api_smoke"') }}
+    {{ input('label', 'Label', af, afe, required=true, col='col-12 col-md-4 col-lg-3', attrs='maxlength="120" placeholder="Shown in dropdown"') }}
+    {{ input('description', 'Description (optional)', af, afe, col='col-12 col-md-5 col-lg-4', attrs='maxlength="500" placeholder="When should people choose this?"') }}
+    {{ input('sort_order', 'Order', af, afe, type='number', col='col-6 col-md-2 col-lg-2', attrs='min="0"') }}
+    <div class="col-12 d-flex flex-wrap align-items-center justify-content-between gap-2 pt-1">
+      <div class="d-flex flex-wrap align-items-center gap-3">
+        {% if has_testing %}
+        <div class="form-check mb-0">
+          <input class="form-check-input" type="checkbox" id="f-is_testing" name="is_testing" value="on" {% if af.get('is_testing') in [True, 'on'] %}checked{% endif %}>
+          <label class="form-check-label small" for="f-is_testing">Testing <span class="text-secondary">(opens Test metrics panel)</span></label>
+        </div>
+        {% endif %}
+        <div class="form-check mb-0">
+          <input class="form-check-input" type="checkbox" id="f-is_active" name="is_active" value="on" {% if af.get('is_active') in [True, 'on'] %}checked{% endif %}>
+          <label class="form-check-label small" for="f-is_active">Active</label>
+        </div>
+      </div>
+      <button class="btn btn-sm btn-primary px-3" type="submit"><i class="bi bi-plus-lg me-1" aria-hidden="true"></i>Add</button>
+    </div>
+  </form>
+</section>
+
+<form class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-2" method="get" action="/admin/lookups/{{ table }}">
+  <div class="d-flex flex-wrap align-items-center gap-2">
+    <div class="btn-group btn-group-sm" role="group" aria-label="Filter by status">
+      <a class="btn {% if show == 'all' %}btn-primary{% else %}btn-outline-secondary{% endif %}" href="/admin/lookups/{{ table }}{% if q %}?q={{ q|urlencode }}{% endif %}">All ({{ total_items }})</a>
+      <a class="btn {% if show == 'active' %}btn-primary{% else %}btn-outline-secondary{% endif %}" href="/admin/lookups/{{ table }}?show=active{% if q %}&amp;q={{ q|urlencode }}{% endif %}">Active ({{ active_count }})</a>
+      <a class="btn {% if show == 'inactive' %}btn-primary{% else %}btn-outline-secondary{% endif %}" href="/admin/lookups/{{ table }}?show=inactive{% if q %}&amp;q={{ q|urlencode }}{% endif %}">Inactive ({{ inactive_count }})</a>
+    </div>
+    <div class="input-group input-group-sm lookup-search-group">
+      {% if show != 'all' %}<input type="hidden" name="show" value="{{ show }}">{% endif %}
+      <input class="form-control" type="search" name="q" value="{{ q }}" placeholder="Filter code, label, description…" aria-label="Search lookup values">
+      <button class="btn btn-outline-secondary" type="submit">Filter</button>
+      {% if q %}<a class="btn btn-outline-secondary" href="/admin/lookups/{{ table }}{% if show != 'all' %}?show={{ show }}{% endif %}">Clear</a>{% endif %}
+    </div>
+  </div>
+  <span class="small text-secondary">{{ items|length }} shown</span>
+</form>
+
 <section class="card shadow-sm mb-3">
   <div class="table-responsive responsive-table-scroll responsive-table-lookups" role="region" aria-label="Lookup values" tabindex="0">
     <table class="table table-sm align-middle mb-0 lookup-table">
       <thead>
         <tr>
-          <th scope="col">Code</th>
-          <th scope="col">Label</th>
-          <th scope="col">Order</th>
-          {% if has_testing %}<th scope="col">Testing</th>{% endif %}
-          <th scope="col">Active</th>
+          <th scope="col">Code {{ metric_help('Code', 'Permanent identifier used in exports and the API. Cannot be edited after creation.') }}</th>
+          <th scope="col">Label {{ metric_help('Label & Description', 'Shown in dropdowns across the app. Use the optional description below each label to guide users.') }}</th>
+          <th scope="col">Order {{ metric_help('Order', 'Lower numbers appear first in dropdowns. Ties are sorted alphabetically.') }}</th>
+          {% if has_testing %}<th scope="col">Testing {{ metric_help('Testing', 'When checked, selecting this activity automatically opens the Test metrics panel on the Daily Entry form.') }}</th>{% endif %}
+          <th scope="col">Active {{ metric_help('Active', 'Uncheck to hide from new entries without deleting historical records.') }}</th>
+          <th scope="col" class="text-nowrap">Used in {{ metric_help('Used in', meta.usage_help) }}</th>
           <th scope="col"><span class="visually-hidden">Actions</span></th>
         </tr>
       </thead>
       <tbody>
       {% for item in items %}
         {% set mine = child.get('item_id') == item.id %}
-        {% set f = child.form if mine else {'label': item.label, 'sort_order': item.sort_order, 'is_active': item.is_active, 'is_testing': item.is_testing|default(false)} %}
+        {% set f = child.form if mine else {'label': item.label, 'description': item.description or '', 'sort_order': item.sort_order, 'is_active': item.is_active, 'is_testing': item.is_testing|default(false)} %}
         {% set fe = child.field_errors if mine else {} %}
-        <tr data-lookup-item="{{ item.id }}">
-          <td><code>{{ item.code }}</code></td>
-          <td>
+        {% set used = usage_counts.get(item.id, 0) %}
+        <tr data-lookup-item="{{ item.id }}"{% if not item.is_active %} class="table-light text-secondary"{% endif %}>
+          <td class="lookup-code-cell"><code>{{ item.code }}</code></td>
+          <td class="lookup-label-cell">
             <label class="visually-hidden" for="l-{{ item.id }}">Label for {{ item.code }}</label>
-            <input form="lookup-form-{{ item.id }}" class="form-control form-control-sm{% if 'label' in fe %} is-invalid{% endif %}" id="l-{{ item.id }}" name="label" value="{{ f.label }}" required maxlength="120">
+            <input form="lookup-form-{{ item.id }}" class="form-control form-control-sm{% if 'label' in fe %} is-invalid{% endif %}" id="l-{{ item.id }}" name="label" value="{{ f.label }}" required maxlength="120" data-initial="{{ f.label }}">
             {% for message in fe.get('label', []) %}<div class="invalid-feedback d-block">{{ message }}</div>{% endfor %}
+            <label class="visually-hidden" for="d-{{ item.id }}">Description for {{ item.code }}</label>
+            <input form="lookup-form-{{ item.id }}" class="form-control form-control-sm lookup-description-input mt-1{% if 'description' in fe %} is-invalid{% endif %}" id="d-{{ item.id }}" name="description" value="{{ f.get('description', '') }}" maxlength="500" placeholder="Add optional description…" data-initial="{{ f.get('description', '') }}">
+            {% for message in fe.get('description', []) %}<div class="invalid-feedback d-block">{{ message }}</div>{% endfor %}
           </td>
-          <td>
+          <td class="lookup-order-cell">
             <label class="visually-hidden" for="o-{{ item.id }}">Order for {{ item.code }}</label>
-            <input form="lookup-form-{{ item.id }}" class="form-control form-control-sm lookup-order{% if 'sort_order' in fe %} is-invalid{% endif %}" type="number" id="o-{{ item.id }}" name="sort_order" value="{{ f.sort_order }}" min="0">
+            <input form="lookup-form-{{ item.id }}" class="form-control form-control-sm lookup-order{% if 'sort_order' in fe %} is-invalid{% endif %}" type="number" id="o-{{ item.id }}" name="sort_order" value="{{ f.sort_order }}" min="0" data-initial="{{ f.sort_order }}">
             {% for message in fe.get('sort_order', []) %}<div class="invalid-feedback d-block">{{ message }}</div>{% endfor %}
           </td>
           {% if has_testing %}
           <td>
             <div class="form-check mb-0">
-              <input form="lookup-form-{{ item.id }}" class="form-check-input" type="checkbox" name="is_testing" id="t-{{ item.id }}" {% if f.is_testing in [True, 'on'] %}checked{% endif %}>
+              <input form="lookup-form-{{ item.id }}" class="form-check-input" type="checkbox" name="is_testing" id="t-{{ item.id }}" {% if f.is_testing in [True, 'on'] %}checked{% endif %} data-initial="{{ '1' if f.is_testing in [True, 'on'] else '0' }}">
               <label class="form-check-label small" for="t-{{ item.id }}">Testing</label>
             </div>
           </td>
           {% endif %}
           <td>
             <div class="form-check mb-0">
-              <input form="lookup-form-{{ item.id }}" class="form-check-input" type="checkbox" name="is_active" id="a-{{ item.id }}" {% if f.is_active in [True, 'on'] %}checked{% endif %}>
+              <input form="lookup-form-{{ item.id }}" class="form-check-input" type="checkbox" name="is_active" id="a-{{ item.id }}" {% if f.is_active in [True, 'on'] %}checked{% endif %} data-initial="{{ '1' if f.is_active in [True, 'on'] else '0' }}">
               <label class="form-check-label small" for="a-{{ item.id }}">Active</label>
             </div>
           </td>
-          <td class="text-end"><button form="lookup-form-{{ item.id }}" class="btn btn-sm btn-outline-primary" type="submit">Save</button></td>
+          <td class="text-nowrap">
+            <span class="badge {% if used %}text-bg-light border{% else %}bg-body-secondary text-secondary{% endif %} mono-num">{{ used }} {{ 'row' if used == 1 else 'rows' }}</span>
+          </td>
+          <td class="text-end">
+            <button form="lookup-form-{{ item.id }}" class="btn btn-sm btn-outline-primary lookup-save-btn" type="submit" data-lookup-save="{{ item.id }}">Save</button>
+          </td>
         </tr>
+      {% else %}
+        <tr><td colspan="{{ 7 if has_testing else 6 }}">{{ empty('No lookup values match your filter.', 'list-ul') }}</td></tr>
       {% endfor %}
       </tbody>
     </table>
@@ -64,17 +153,5 @@
     <input type="hidden" name="code" value="{{ item.code }}">
   </form>
   {% endfor %}
-</section>
-{% set mine = child.get('form') and not child.get('item_id') %}
-{% set f = child.form if mine else {'is_active': True, 'sort_order': items|length} %}{% set fe = child.field_errors if mine else {} %}
-<section class="card shadow-sm"><div class="card-header bg-white"><h2 class="h6 mb-0">Add value</h2></div>
-  <form class="card-body row g-2" method="post" action="/admin/lookups/{{ table }}" novalidate><input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-    {{ input('code', 'Code (lowercase, underscores)', f, fe, required=true, col='col-md-3', attrs='pattern="[a-z0-9_]+" maxlength="48"') }}
-    {{ input('label', 'Label', f, fe, required=true, col='col-md-4', attrs='maxlength="120"') }}
-    {{ input('sort_order', 'Order', f, fe, type='number', col='col-md-1', attrs='min="0"') }}
-    {% if has_testing %}{{ checkbox('is_testing', 'Testing activity', f.get('is_testing') in [True, 'on'], col='col-md-2') }}{% endif %}
-    {{ checkbox('is_active', 'Active', f.get('is_active') in [True, 'on'], col='col-md-1') }}
-    <div class="col-md-1 d-flex align-items-end"><button class="btn btn-sm btn-primary" type="submit">Add</button></div>
-  </form>
 </section>
 {% endblock %}

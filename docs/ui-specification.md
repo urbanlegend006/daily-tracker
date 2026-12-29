@@ -110,7 +110,7 @@ summary and a keyboard-accessible data table (hidden when empty).
 **Personal**: *Getting started* onboarding checklist (until profile mobile, first entry, first submission, and leave
 plan are complete), today's entry status, recorded hours, available capacity, capacity utilization, summary sentence,
 projects worked on today, pending follow-ups, overdue actions, recent entries and a missing-entry attention panel
-(*Log missing entry*). The analytics section defaults to the last 30 days and supports 7-day, 30-day, 90-day and custom
+(*Log missing entry*). The analytics section defaults to the last 7 days and supports 7-day, 30-day, 90-day and custom
 ranges. It shows reportable effort, productive hours, utilization, entry completeness, overtime, unaccounted capacity,
 test outcomes where available, effort and utilization trends, project allocation and visible project health/progress.
 Every chart has a text summary and a keyboard-accessible data table; project rows link to project detail and Project

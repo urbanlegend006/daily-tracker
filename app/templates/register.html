@@ -26,18 +26,18 @@
           <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
           <div class="mb-2">
             <label for="f-display_name" class="form-label">Full name</label>
-            <input id="f-display_name" name="display_name" class="form-control{% if 'display_name' in field_errors %} is-invalid{% endif %}" maxlength="120" autocomplete="name" value="{{ form.get('display_name', '') }}" required autofocus {% if 'display_name' in field_errors %}aria-invalid="true" aria-describedby="display_name-error"{% endif %}>
+            <input id="f-display_name" name="display_name" class="form-control{% if 'display_name' in field_errors %} is-invalid{% endif %}" maxlength="120" autocomplete="name" value="{{ form.get('display_name', '') }}" required {% if not errors %}autofocus {% endif %}{% if 'display_name' in field_errors %}aria-invalid="true" aria-describedby="display_name-error"{% endif %}>
             {{ errors_for(field_errors, 'display_name') }}
           </div>
           <div class="mb-2">
             <label for="f-email" class="form-label">Email</label>
-            <input id="f-email" name="email" type="email" class="form-control{% if 'email' in field_errors %} is-invalid{% endif %}" maxlength="254" autocomplete="email" value="{{ form.get('email', '') }}" required aria-describedby="{{ 'email-error' if 'email' in field_errors else 'email-help' }}" {% if 'email' in field_errors %}aria-invalid="true"{% endif %}>
+            <input id="f-email" name="email" type="email" class="form-control{% if 'email' in field_errors %} is-invalid{% endif %}" maxlength="254" autocomplete="email" value="{{ form.get('email', '') }}" required aria-describedby="{{ 'email-error email-help' if 'email' in field_errors else 'email-help' }}" {% if 'email' in field_errors %}aria-invalid="true"{% endif %}>
             <div id="email-help" class="form-text">Use your @{{ settings.allowed_email_domain }} address. You sign in with it.</div>
             {{ errors_for(field_errors, 'email') }}
           </div>
           <div class="mb-2">
             <label for="f-requested_role" class="form-label">Role</label>
-            <select id="f-requested_role" name="requested_role" class="form-select{% if 'requested_role' in field_errors %} is-invalid{% endif %}" aria-describedby="{{ 'requested_role-error' if 'requested_role' in field_errors else 'role-help' }}" {% if 'requested_role' in field_errors %}aria-invalid="true"{% endif %}>
+            <select id="f-requested_role" name="requested_role" class="form-select{% if 'requested_role' in field_errors %} is-invalid{% endif %}" aria-describedby="{{ 'requested_role-error role-help' if 'requested_role' in field_errors else 'role-help' }}" {% if 'requested_role' in field_errors %}aria-invalid="true"{% endif %}>
               {% for code, name in role_options %}<option value="{{ code }}" {% if form.get('requested_role', 'engineer') == code %}selected{% endif %}>{{ name }}</option>{% endfor %}
               <option value="admin" disabled>Admin (reserved)</option>
             </select>
@@ -47,13 +47,19 @@
           <div class="row g-2 mb-2">
             <div class="col-md-6">
               <label for="f-password" class="form-label">Password</label>
-              <input id="f-password" name="password" type="password" class="form-control{% if 'password' in field_errors %} is-invalid{% endif %}" maxlength="128" autocomplete="new-password" required aria-describedby="{{ 'password-error' if 'password' in field_errors else 'password-help' }}" {% if 'password' in field_errors %}aria-invalid="true"{% endif %}>
+              <div class="input-group">
+                <input id="f-password" name="password" type="password" class="form-control{% if 'password' in field_errors %} is-invalid{% endif %}" maxlength="128" autocomplete="new-password" required aria-describedby="{{ 'password-error password-help' if 'password' in field_errors else 'password-help' }}" {% if 'password' in field_errors %}aria-invalid="true"{% endif %}>
+                <button type="button" class="btn btn-outline-secondary password-toggle-btn" data-password-toggle="#f-password" aria-label="Show password" aria-pressed="false" title="Show password"><i class="bi bi-eye" aria-hidden="true"></i></button>
+              </div>
               <div id="password-help" class="form-text">At least {{ password_min }} characters, and not your email address.</div>
               {{ errors_for(field_errors, 'password') }}
             </div>
             <div class="col-md-6">
               <label for="f-confirm_password" class="form-label">Confirm password</label>
-              <input id="f-confirm_password" name="confirm_password" type="password" class="form-control{% if 'confirm_password' in field_errors %} is-invalid{% endif %}" maxlength="128" autocomplete="new-password" required {% if 'confirm_password' in field_errors %}aria-invalid="true" aria-describedby="confirm_password-error"{% endif %}>
+              <div class="input-group">
+                <input id="f-confirm_password" name="confirm_password" type="password" class="form-control{% if 'confirm_password' in field_errors %} is-invalid{% endif %}" maxlength="128" autocomplete="new-password" required {% if 'confirm_password' in field_errors %}aria-invalid="true" aria-describedby="confirm_password-error"{% endif %}>
+                <button type="button" class="btn btn-outline-secondary password-toggle-btn" data-password-toggle="#f-confirm_password" aria-label="Show password" aria-pressed="false" title="Show password"><i class="bi bi-eye" aria-hidden="true"></i></button>
+              </div>
               {{ errors_for(field_errors, 'confirm_password') }}
             </div>
           </div>

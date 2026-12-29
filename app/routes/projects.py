@@ -810,11 +810,23 @@ async def project_request_create(ctx: PageContext = Depends(form_context)) -> Re
 @router.get("/admin/project-requests", name="admin_requests")
 def admin_requests(ctx: PageContext = Depends(page_context)) -> Response:
     ctx.access.require("project.approve_request")
+    tab = "resolved" if ctx.request.query_params.get("tab") == "resolved" else "pending"
+    pending_list = request_service.list_requests(ctx.session, ctx.access, mine=False)
+    resolved_list = list(
+        ctx.session.scalars(
+            select(ProjectRequest)
+            .where(ProjectRequest.status != "pending")
+            .order_by(ProjectRequest.id.desc())
+        ).all()
+    )
     return render(
         ctx,
         "admin_requests.html",
         {
-            "requests": request_service.list_requests(ctx.session, ctx.access, mine=False),
+            "tab": tab,
+            "requests": resolved_list if tab == "resolved" else pending_list,
+            "pending_count": len(pending_list),
+            "resolved_count": len(resolved_list),
             "user_names": {u.id: u.display_name for u in _users(ctx)},
             "breadcrumbs": [("Administration", "/admin"), ("Project requests", None)],
         },

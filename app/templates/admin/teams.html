@@ -5,9 +5,9 @@
   <div>
     <span class="text-eyebrow">Administration</span>
     <h1 class="h2 mb-1">Teams</h1>
-    <p class="text-secondary small mb-0">Manage engineering teams, leads, and managers.</p>
+    <p class="text-secondary small mb-0">Manage engineering teams, leads, and managers. A team's Lead and Manager receive submission reviews and comment notifications.</p>
   </div>
-  <a class="btn btn-sm btn-outline-secondary" href="/admin">Back to Admin</a>
+  <a class="btn btn-sm btn-outline-secondary" href="/admin">Back to administration</a>
 </div>
 
 {% if missing_supervisor %}
@@ -20,36 +20,42 @@
 
 <section class="card card-body shadow-sm mb-3">
   <h2 class="h6 mb-2">Create Team</h2>
-  <form class="row g-2 align-items-end" method="post" action="/admin/teams">
+  <form class="row g-2 align-items-start" method="post" action="/admin/teams">
     <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-    <div class="col-md-3">
-      <label class="form-label" for="t-name">Name <span class="text-danger" aria-hidden="true">*</span></label>
-      <input class="form-control form-control-sm" id="t-name" name="name" maxlength="120" required>
+    <div class="col-6 col-md-2">
+      <label class="form-label small" for="t-code">Code <span class="text-danger" aria-hidden="true">*</span></label>
+      <input class="form-control form-control-sm" id="t-code" name="code" maxlength="40" placeholder="e.g. QA_CORE" required>
+      <div class="form-text small">Permanent ID.</div>
     </div>
-    <div class="col-md-2">
-      <label class="form-label" for="t-code">Code <span class="text-danger" aria-hidden="true">*</span></label>
-      <input class="form-control form-control-sm" id="t-code" name="code" maxlength="40" required>
+    <div class="col-6 col-md-3">
+      <label class="form-label small" for="t-name">Name <span class="text-danger" aria-hidden="true">*</span></label>
+      <input class="form-control form-control-sm" id="t-name" name="name" maxlength="120" placeholder="Team display name" required>
+      <div class="form-text small">Shown across reports &amp; filters.</div>
     </div>
-    <div class="col-md-3">
-      <label class="form-label" for="t-lead">Lead</label>
+    <div class="col-12 col-md-3">
+      <label class="form-label small" for="t-lead">Lead</label>
       <select class="form-select form-select-sm" id="t-lead" name="lead_user_id">
         <option value="">Not set</option>
         {% for u in users %}<option value="{{ u.id }}">{{ u.display_name }}</option>{% endfor %}
       </select>
+      <div class="form-text small">Reviews entries &amp; gets alerts.</div>
     </div>
-    <div class="col-md-3">
-      <label class="form-label" for="t-mgr">Manager</label>
+    <div class="col-12 col-md-3">
+      <label class="form-label small" for="t-mgr">Manager</label>
       <select class="form-select form-select-sm" id="t-mgr" name="manager_user_id">
         <option value="">Not set</option>
         {% for u in users %}<option value="{{ u.id }}">{{ u.display_name }}</option>{% endfor %}
       </select>
+      <div class="form-text small">Receives escalations &amp; summaries.</div>
     </div>
-    <div class="col-md-1">
+    <div class="col-12 col-md-1">
+      <span class="form-label small d-none d-md-block invisible" aria-hidden="true">Add</span>
       <button class="btn btn-sm btn-primary w-100" type="submit">Add</button>
     </div>
   </form>
 </section>
 
+<p class="small text-secondary mb-2">Unchecking <strong>Active</strong> hides the team from new selections while preserving historical records.</p>
 <section class="card shadow-sm">
   <div class="table-responsive responsive-table-scroll responsive-table-admin-teams" role="region" aria-label="Teams" tabindex="0">
     <table class="table table-sm align-middle mb-0 admin-teams-table">
@@ -59,14 +65,16 @@
           <th scope="col">Name</th>
           <th scope="col">Lead</th>
           <th scope="col">Manager</th>
+          <th scope="col" class="text-center">Members</th>
           <th scope="col" class="text-center">Active</th>
-          <th scope="col" class="text-end">Save</th>
+          <th scope="col" class="text-end"><span class="visually-hidden">Actions</span></th>
         </tr>
       </thead>
       <tbody>
         {% for team in teams %}
+        {% set members = member_counts.get(team.id, 0) %}
         <tr>
-          <td class="fw-semibold">{{ team.code }}</td>
+          <td><code>{{ team.code }}</code></td>
           <td><input class="form-control form-control-sm" form="team-edit-{{ team.id }}" name="name" value="{{ team.name }}" aria-label="Team name for {{ team.code }}" maxlength="120" required></td>
           <td>
             <select class="form-select form-select-sm" form="team-edit-{{ team.id }}" name="lead_user_id" aria-label="Team lead for {{ team.code }}">
@@ -80,6 +88,7 @@
               {% for u in users %}<option value="{{ u.id }}" {% if team.manager_user_id == u.id %}selected{% endif %}>{{ u.display_name }}</option>{% endfor %}
             </select>
           </td>
+          <td class="text-center"><span class="badge text-bg-light border mono-num">{{ members }}</span></td>
           <td class="text-center">
             <input class="form-check-input" form="team-edit-{{ team.id }}" type="checkbox" name="is_active" value="1" aria-label="Active status for {{ team.code }}" {% if team.is_active %}checked{% endif %}>
           </td>
@@ -88,7 +97,7 @@
           </td>
         </tr>
         {% else %}
-        <tr><td colspan="6" class="text-secondary text-center py-3">No teams configured.</td></tr>
+        <tr><td colspan="7" class="text-secondary text-center py-3">No teams configured.</td></tr>
         {% endfor %}
       </tbody>
     </table>

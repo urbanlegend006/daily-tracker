@@ -130,7 +130,22 @@ def test_forced_password_change_page_hides_account_shell(env: Env) -> None:
     assert page.status_code == 200
     assert 'id="sidebar-account"' not in page.text
     assert 'id="header-account-toggle"' not in page.text
-    assert "Sign out" not in page.text
+    assert 'action="/logout"' in page.text
+    assert "Sign out" in page.text
     with env.sessions() as session:
         admin = session.scalar(select(User).where(User.username == "admin"))
         assert admin is not None
+
+
+def test_profile_save_unchanged_flashes_info(env: Env) -> None:
+    env.login("john")
+    page = env.client.get("/account/profile")
+    token = re.search(r'name="csrf_token" value="([^"]+)"', page.text)
+    assert token is not None
+    response = env.client.post(
+        "/account/profile",
+        data={"csrf_token": token.group(1), "mobile": ""},
+        follow_redirects=True,
+    )
+    assert response.status_code == 200
+    assert "No changes to save." in response.text

@@ -7,10 +7,13 @@
     <h1 class="h2 mb-1">Team capacity</h1>
     <p class="text-secondary mb-0">Set each person's standard daily hours. Blank uses the default of {{ standard }} hours. New entries capture the value in force on the day.</p>
   </div>
-  <a class="btn btn-sm btn-outline-secondary" href="/capacity/forecast">Capacity forecast</a>
+  <div class="d-flex gap-2">
+    {% if access.can('admin.users') %}<a class="btn btn-sm btn-outline-secondary" href="/admin">Back to administration</a>{% endif %}
+    <a class="btn btn-sm btn-outline-secondary" href="/capacity/forecast">Capacity forecast</a>
+  </div>
 </div>
 <section class="card shadow-sm"><div class="table-responsive"><table class="table align-middle mb-0">
-  <thead><tr><th scope="col">Engineer</th><th scope="col">Job title</th><th scope="col">Standard daily hours</th></tr></thead>
+  <thead><tr><th scope="col">Person</th><th scope="col">Role / Job title</th><th scope="col">Standard daily hours</th></tr></thead>
   <tbody>{% for u in users %}<tr><td>{{ u.display_name }}</td><td>{{ u.job_title|text }}</td>
     <td><form class="d-flex gap-2" method="post" action="/capacity/{{ u.id }}"><input type="hidden" name="csrf_token" value="{{ csrf_token }}">
       <label class="visually-hidden" for="cap-{{ u.id }}">Standard hours for {{ u.display_name }}</label>

@@ -196,3 +196,57 @@ def test_admin_account_card_has_single_identity_label(
     assert labels == ["Profile", "Sign out"], labels
     sign_out(page)
     assert console_errors == []
+
+
+def test_password_toggle_checklist_and_profile_error_ux(
+    page: Page, live_server: str, console_errors: list[str]
+) -> None:
+    page.set_viewport_size({"width": 1280, "height": 800})
+    page.goto(f"{live_server}/login")
+    pw_toggle = page.locator('[data-password-toggle="#f-password"]')
+    expect(pw_toggle).to_have_attribute("aria-pressed", "false")
+    expect(page.locator("#f-password")).to_have_attribute("type", "password")
+    pw_toggle.click()
+    expect(pw_toggle).to_have_attribute("aria-pressed", "true")
+    expect(page.locator("#f-password")).to_have_attribute("type", "text")
+    pw_toggle.click()
+    expect(page.locator("#f-password")).to_have_attribute("type", "password")
+
+    login(page, live_server, "john")
+    page.goto(f"{live_server}/account/profile")
+    # Invalid mobile preserves submitted value and wires ARIA attributes.
+    page.fill("#f-mobile", "abc-invalid-!!!")
+    page.click("button:has-text('Save profile')")
+    expect(page.locator("#f-mobile")).to_have_value("abc-invalid-!!!")
+    expect(page.locator("#f-mobile")).to_have_attribute("aria-invalid", "true")
+    expect(page.locator("#error-summary a[href='#f-mobile']")).to_be_visible()
+
+    # Change password page shows live checklist, Cancel link, and My Profile breadcrumb.
+    page.locator("#profile-change-password").click()
+    expect(page).to_have_url(f"{live_server}/account/password")
+    expect(page.locator("nav[aria-label='Breadcrumb']")).to_contain_text("My Profile")
+    expect(page.locator("a:has-text('Cancel')")).to_have_attribute("href", "/account/profile")
+
+    checklist = page.locator("[data-password-checklist]")
+    expect(checklist).to_be_visible()
+    expect(checklist.locator('[data-rule="length"]')).to_have_class(re.compile("text-secondary"))
+    page.fill("#f-password", "Valid-Long-Passphrase-99")
+    expect(checklist.locator('[data-rule="length"]')).to_have_class(re.compile("text-success"))
+    expect(checklist.locator('[data-rule="match"]')).to_have_class(re.compile("text-secondary"))
+    page.fill("#f-confirm_password", "Valid-Long-Passphrase-99")
+    expect(checklist.locator('[data-rule="match"]')).to_have_class(re.compile("text-success"))
+
+    # Trigger short-password server error and verify combined aria-describedby.
+    from tests.conftest import TEST_PASSWORD
+
+    page.fill("#f-current_password", TEST_PASSWORD)
+    page.fill("#f-password", "short")
+    page.fill("#f-confirm_password", "different")
+    page.click("button:has-text('Change password')")
+    expect(page.locator("#error-summary")).to_be_visible()
+    expect(page.locator("#f-password")).to_have_attribute(
+        "aria-describedby", "password-error password-help"
+    )
+    sign_out(page)
+    unexpected = [err for err in console_errors if "422 (Unprocessable Entity)" not in err]
+    assert unexpected == [], unexpected

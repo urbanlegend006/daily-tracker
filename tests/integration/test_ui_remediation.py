@@ -153,7 +153,7 @@ def test_ui_responsive_markup_flags_and_audit_fallbacks(env: Env) -> None:
     css = env.client.get("/static/css/responsive.css").text
     assert ".table-responsive > table" in css
     assert "min-width: max-content" in css
-    assert ".lookup-table .form-control" in css
+    assert ".lookup-table .lookup-label-cell .form-control" in css
     assert ".admin-teams-table" in css
     assert ".role-request-permissions" in css
     home = env.client.get("/").text
@@ -184,14 +184,14 @@ def test_search_followups_forecast_and_admin_polish(env: Env) -> None:
     assert "nav nav-pills" not in users_html
 
     lookups_html = env.client.get("/admin/lookups/activity-types").text
-    assert '<th scope="col">Order</th>' in lookups_html
+    assert '<th scope="col">Order ' in lookups_html
     assert '<th scope="col" class="num">Order</th>' not in lookups_html
 
     settings_html = env.client.get("/admin/settings").text
-    assert "align-items-end" in settings_html
+    assert "align-items-start" in settings_html
     assert "position-sticky bottom-0" in settings_html
     assert "health_effort_amber_overrun_pct" in settings_html
 
     env.post("/admin/backups", {})
     backups_html = env.client.get("/admin/backups").text
-    assert 'class="num pe-3">Size</th>' in backups_html
+    assert 'class="num pe-4">Size</th>' in backups_html

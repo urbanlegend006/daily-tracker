@@ -1,28 +1,54 @@
 {% extends "base.html" %}
 {% block title %}Administration{% endblock %}
 {% block content %}
-<span class="text-eyebrow">Administration</span>
 <h1 class="h2 mb-1">Administration</h1>
-<p class="text-secondary">Administrative actions are available to the Admin role only.</p>
-<div class="row g-3">
-  {% for title, href, icon, perm, text in [
-    ('Users', '/admin/users', 'people', 'admin.users', 'Activate registrations, assign roles, reset passwords and unlock accounts.'),
-    ('Teams', '/admin/teams', 'diagram-3', 'admin.users', 'Manage engineering teams, leads, and managers.'),
-    ('Project requests', '/admin/project-requests', 'inbox', 'project.approve_request', 'Approve or reject project creation requests.'),
-    ('Roles and permissions', '/admin/roles', 'shield-check', 'admin.roles', 'Permission grants and scopes per role.'),
-    ('Activity types', '/admin/lookups/activity-types', 'list-ul', 'admin.lookups', 'Configurable activity types.'),
-    ('Testing categories', '/admin/lookups/testing-categories', 'tags', 'admin.lookups', 'Configurable testing categories.'),
-    ('Job functions', '/admin/lookups/job-functions', 'person-badge', 'admin.lookups', 'Configurable job functions for daily entries.'),
-    ('Application settings', '/admin/settings', 'sliders', 'admin.settings', 'Thresholds for capacity, health and risk.'),
-    ('Team capacity', '/capacity', 'person-workspace', 'capacity.manage', 'Set per-user standard daily capacity overrides.'),
-    ('Work calendar', '/admin/calendar', 'calendar3', 'admin.settings', 'Shared holidays excluded from expected daily entries.'),
-    ('Backups', '/admin/backups', 'database-down', 'admin.backup', 'Create and list database backups.'),
-    ('Audit history', '/audit', 'clock-history', 'audit.view', 'Read-only history of important changes.'),
-  ] %}
-  {% if access.can(perm) %}
-  <div class="col-12 col-md-6 col-xl-3"><a class="card h-100 text-decoration-none" href="{{ href }}"><div class="card-body">
-    <h2 class="h6"><i class="bi bi-{{ icon }}" aria-hidden="true"></i> {{ title }}</h2><p class="small text-secondary mb-0">{{ text }}</p></div></a></div>
-  {% endif %}
+<p class="text-secondary mb-4">Manage people, dropdown lists, application rules, and operations.</p>
+
+{% set sections = [
+  ('People & Access', [
+    ('Users', '/admin/users', 'people', 'admin.users', 'Activate registrations, assign roles, reset passwords and unlock accounts.', pending_users + pending_resets, (pending_users ~ ' pending, ' ~ pending_resets ~ ' resets') if (pending_users and pending_resets) else (pending_users ~ ' pending' if pending_users else (pending_resets ~ ' reset' if pending_resets == 1 else (pending_resets ~ ' resets' if pending_resets else '')))),
+    ('Teams', '/admin/teams', 'diagram-3', 'admin.users', 'Manage engineering teams, leads, managers and active status.', 0, ''),
+    ('Roles and permissions', '/admin/roles', 'shield-check', 'admin.roles', 'Compare and edit permission grants and scopes per role.', pending_role_requests, (pending_role_requests ~ ' request' if pending_role_requests == 1 else (pending_role_requests ~ ' requests' if pending_role_requests else ''))),
+    ('Project requests', '/admin/project-requests', 'inbox', 'project.approve_request', 'Approve or reject project creation requests.', pending_project_requests, (pending_project_requests ~ ' pending' if pending_project_requests else '')),
+  ]),
+  ('Lists & Configuration', [
+    ('Lookup values', '/admin/lookups/activity-types', 'list-ul', 'admin.lookups', 'Dropdown lists for Activity types, Testing categories, and Job functions.', 0, ''),
+    ('Application settings', '/admin/settings', 'sliders', 'admin.settings', 'Thresholds and flags for capacity, reminders, health, risk and reporting.', 0, ''),
+    ('Work calendar', '/admin/calendar', 'calendar3', 'admin.settings', 'Shared holidays excluded from missing-entry reminders.', 0, ''),
+  ]),
+  ('Operations & Governance', [
+    ('Team capacity', '/capacity', 'person-workspace', 'capacity.manage', 'Set per-user standard daily capacity overrides.', 0, ''),
+    ('Backups', '/admin/backups', 'database-down', 'admin.backup', 'Create and inspect SQLite database backups.', 0, ''),
+    ('Audit history', '/audit', 'clock-history', 'audit.view', 'Read-only record of data changes and server request logs.', 0, ''),
+  ]),
+] %}
+
+{% for section_title, cards in sections %}
+  {% set ns = namespace(visible=false) %}
+  {% for _t, _h, _i, perm, _x, _c, _l in cards %}
+    {% if access.can(perm) %}{% set ns.visible = true %}{% endif %}
   {% endfor %}
-</div>
+  {% if ns.visible %}
+  <section class="mb-4" aria-labelledby="admin-section-{{ loop.index }}">
+    <h2 class="h6 text-uppercase text-secondary fw-semibold mb-2" id="admin-section-{{ loop.index }}">{{ section_title }}</h2>
+    <div class="row g-3">
+      {% for title, href, icon, perm, text, badge_count, badge_label in cards %}
+      {% if access.can(perm) %}
+      <div class="col-12 col-md-6 col-xl-3">
+        <a class="card h-100 text-decoration-none" href="{{ href }}">
+          <div class="card-body">
+            <div class="d-flex justify-content-between align-items-start gap-2 mb-1">
+              <h3 class="h6 mb-0"><i class="bi bi-{{ icon }} me-1" aria-hidden="true"></i>{{ title }}</h3>
+              {% if badge_count %}<span class="badge text-bg-warning flex-shrink-0">{{ badge_label }}</span>{% endif %}
+            </div>
+            <p class="small text-secondary mb-0">{{ text }}</p>
+          </div>
+        </a>
+      </div>
+      {% endif %}
+      {% endfor %}
+    </div>
+  </section>
+  {% endif %}
+{% endfor %}
 {% endblock %}

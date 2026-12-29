@@ -2,58 +2,76 @@
 {% from "_macros.html" import error_summary %}
 {% block title %}Application settings{% endblock %}
 {% block content %}
-<span class="text-eyebrow">Administration</span>
-<h1 class="h2 mb-1">Application settings</h1>
-<p class="text-secondary">Thresholds used by capacity, health, risk and reporting rules. Every change is audited.</p>
+<div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-3">
+  <div>
+    <span class="text-eyebrow">Administration</span>
+    <h1 class="h2 mb-1">Application settings</h1>
+    <p class="text-secondary mb-0">Thresholds and flags used by capacity, reminders, health, risk, and reporting rules. Every change is audited.</p>
+  </div>
+  <a class="btn btn-sm btn-outline-secondary" href="/admin">Back to administration</a>
+</div>
 {{ error_summary(errors) }}
-<form method="post" action="/admin/settings">
+<form method="post" action="/admin/settings" id="admin-settings-form" data-settings-form>
   <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
   {% set editing = form|length > 0 %}
   {% for title, items in spec_groups %}
   <section class="card shadow-sm mb-3">
-    <div class="card-header bg-white"><h2 class="h5 mb-0">{{ title }}</h2></div>
+    <div class="card-header bg-white">
+      <h2 class="h5 mb-0">{{ title }}</h2>
+      {% if group_descriptions.get(title) %}
+      <p class="small text-secondary mb-0 mt-1">{{ group_descriptions[title] }}</p>
+      {% endif %}
+    </div>
     <div class="card-body">
-      <div class="row g-3 align-items-end">
+      <div class="row g-3 align-items-start">
         {% for key, spec in items %}
         {% set raw = form.get(key) if key in form else (values[key]|join(',') if spec.kind in ['list', 'status_list'] else values[key]) %}
         {% set invalid = key in field_errors %}
-        <div class="{{ 'col-md-8 col-xl-6' if key == 'working_weekdays' else 'col-md-6 col-xl-4' }}">
+        {% set field_label = spec.label or spec.description %}
+        <div class="{{ 'col-12 col-md-8 col-xl-6' if key in ['working_weekdays', 'reportable_entry_statuses'] else 'col-12 col-md-6 col-xl-4' }}">
           {% if spec.kind == 'boolean' %}
           {% set checked = (key in form) if editing else values[key] %}
-          <div class="form-check mt-4"><input class="form-check-input" type="checkbox" id="s-{{ key }}" name="{{ key }}" {% if checked %}checked{% endif %}><label class="form-check-label" for="s-{{ key }}">{{ spec.description }}</label></div>
+          <label class="setting-toggle-card" for="s-{{ key }}">
+            <input class="form-check-input" type="checkbox" id="s-{{ key }}" name="{{ key }}" data-initial="{{ '1' if checked else '0' }}" {% if checked %}checked{% endif %}>
+            <span>
+              <span class="d-block fw-medium small">{{ field_label }}</span>
+              <span class="d-block text-secondary small">{{ spec.description }}</span>
+            </span>
+          </label>
           {% elif key == 'working_weekdays' %}
           {% set selected_days = form.get(key, []) if editing else (values[key] | map('string') | list) %}
           <input type="hidden" name="_has_{{ key }}" value="1">
-          <label class="form-label small d-block">{{ spec.description }}</label>
-          <div class="d-flex flex-wrap gap-2 pt-1">
+          <span class="form-label fw-medium small d-block mb-1">{{ field_label }}</span>
+          <div class="d-flex flex-wrap gap-3 pt-1">
             {% for day_val, day_label in [('0', 'Mon'), ('1', 'Tue'), ('2', 'Wed'), ('3', 'Thu'), ('4', 'Fri'), ('5', 'Sat'), ('6', 'Sun')] %}
             <div class="form-check form-check-inline m-0">
-              <input class="form-check-input{% if invalid %} is-invalid{% endif %}" type="checkbox" id="s-{{ key }}-{{ day_val }}" name="{{ key }}" value="{{ day_val }}" {% if day_val in selected_days %}checked{% endif %}>
+              <input class="form-check-input{% if invalid %} is-invalid{% endif %}" type="checkbox" id="s-{{ key }}-{{ day_val }}" name="{{ key }}" value="{{ day_val }}" data-initial="{{ '1' if day_val in selected_days else '0' }}" {% if day_val in selected_days %}checked{% endif %}>
               <label class="form-check-label small" for="s-{{ key }}-{{ day_val }}">{{ day_label }}</label>
             </div>
             {% endfor %}
           </div>
+          <div class="form-text small">{{ spec.description }}</div>
           {% for message in field_errors.get(key, []) %}<div class="invalid-feedback d-block">{{ message }}</div>{% endfor %}
           {% elif spec.kind == 'status_list' %}
           {% set selected_statuses = form.get(key, []) if editing else values[key] %}
           <input type="hidden" name="_has_{{ key }}" value="1">
-          <label class="form-label small d-block">{{ spec.description }}</label>
-          <div class="d-flex flex-wrap gap-2 pt-1">
+          <span class="form-label fw-medium small d-block mb-1">{{ field_label }}</span>
+          <div class="d-flex flex-wrap gap-3 pt-1">
             {% for status_val, status_label in [('submitted', 'Submitted'), ('reviewed', 'Reviewed'), ('locked', 'Locked')] %}
             <div class="form-check form-check-inline m-0">
-              <input class="form-check-input{% if invalid %} is-invalid{% endif %}" type="checkbox" id="s-{{ key }}-{{ status_val }}" name="{{ key }}" value="{{ status_val }}" {% if status_val in selected_statuses %}checked{% endif %}>
+              <input class="form-check-input{% if invalid %} is-invalid{% endif %}" type="checkbox" id="s-{{ key }}-{{ status_val }}" name="{{ key }}" value="{{ status_val }}" data-initial="{{ '1' if status_val in selected_statuses else '0' }}" {% if status_val in selected_statuses %}checked{% endif %}>
               <label class="form-check-label small" for="s-{{ key }}-{{ status_val }}">{{ status_label }}</label>
             </div>
             {% endfor %}
           </div>
+          <div class="form-text small">{{ spec.description }}</div>
           {% for message in field_errors.get(key, []) %}<div class="invalid-feedback d-block">{{ message }}</div>{% endfor %}
           {% else %}
-          <label class="form-label small" for="s-{{ key }}">{{ spec.description }}</label>
-          {% set is_pct = key in ['health_amber_lag_pp', 'health_red_lag_pp', 'health_failure_rate_pct', 'health_effort_variance_pct', 'health_effort_amber_overrun_pct', 'health_effort_red_overrun_pct'] %}
-          {% if is_pct %}<div class="input-group input-group-sm">{% endif %}
-          <input class="form-control form-control-sm{% if invalid %} is-invalid{% endif %}" id="s-{{ key }}" name="{{ key }}" value="{{ raw }}" {% if spec.kind in ['number', 'integer'] %}type="number" step="{{ '1' if spec.kind == 'integer' else 'any' }}"{% if spec.minimum is not none %} min="{{ spec.minimum }}"{% endif %}{% if spec.maximum is not none %} max="{{ spec.maximum }}"{% endif %}{% elif spec.kind == 'time' %}type="time"{% endif %}>
-          {% if is_pct %}<span class="input-group-text">%</span></div>{% endif %}
-          {% if spec.kind == 'list' %}<div class="form-text text-secondary small">Comma-separated weekdays, 0 = Monday</div>{% endif %}
+          <label class="form-label fw-medium small mb-1" for="s-{{ key }}">{{ field_label }}</label>
+          {% if spec.unit %}<div class="input-group input-group-sm">{% endif %}
+          <input class="form-control form-control-sm{% if invalid %} is-invalid{% endif %}" id="s-{{ key }}" name="{{ key }}" value="{{ raw }}" data-initial="{{ raw }}" {% if spec.kind in ['number', 'integer'] %}type="number" step="{{ '1' if spec.kind == 'integer' else 'any' }}"{% if spec.minimum is not none %} min="{{ spec.minimum }}"{% endif %}{% if spec.maximum is not none %} max="{{ spec.maximum }}"{% endif %}{% elif spec.kind == 'time' %}type="time"{% endif %}>
+          {% if spec.unit %}<span class="input-group-text">{{ spec.unit }}</span></div>{% endif %}
+          <div class="form-text small">{{ spec.description }}</div>
           {% for message in field_errors.get(key, []) %}<div class="invalid-feedback d-block">{{ message }}</div>{% endfor %}
           {% endif %}
         </div>
@@ -62,6 +80,12 @@
     </div>
   </section>
   {% endfor %}
-  <div class="position-sticky bottom-0 py-3 bg-body border-top mt-3 d-flex justify-content-end"><button class="btn btn-primary" type="submit" data-confirm="Save setting changes?">Save settings</button></div>
+  <div class="position-sticky bottom-0 py-3 px-3 admin-sticky-bar mt-3 d-flex flex-wrap justify-content-between align-items-center gap-2 rounded-bottom">
+    <span class="small text-secondary" id="settings-dirty-count" aria-live="polite">No unsaved changes</span>
+    <div class="d-flex align-items-center gap-2">
+      <button class="btn btn-sm btn-outline-secondary" type="reset" id="settings-discard-btn" disabled>Discard changes</button>
+      <button class="btn btn-primary btn-sm px-3" type="submit" data-confirm="Save setting changes?">Save settings</button>
+    </div>
+  </div>
 </form>
 {% endblock %}

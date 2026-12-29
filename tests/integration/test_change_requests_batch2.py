@@ -175,7 +175,7 @@ def test_forced_password_change_uses_htmx_redirect_and_hides_shell(env: Env) -> 
     page = env.client.get("/account/password")
     assert 'id="notification-bell-btn"' not in page.text
     assert 'id="sidebar"' not in page.text
-    assert "Sign out" not in page.text
+    assert "Sign out" in page.text
 
 
 def test_nested_work_and_metric_edits_are_audited(env: Env) -> None:

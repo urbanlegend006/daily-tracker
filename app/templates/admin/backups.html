@@ -6,17 +6,25 @@
   <div>
     <span class="text-eyebrow">Administration</span>
     <h1 class="h2 mb-1">Database backups</h1>
-    <p class="text-secondary mb-0">Backups are written to <code>{{ directory }}</code> using SQLite's online backup API. Restore with the command below while the application is stopped (see the admin guide).</p>
+    <p class="text-secondary mb-0">Backups are written to <code>{{ directory }}</code> using SQLite's online backup API. Stop the application before running a restore command.</p>
   </div>
-  <form method="post" action="/admin/backups" class="flex-shrink-0"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><button class="btn btn-primary" type="submit"><i class="bi bi-database-down" aria-hidden="true"></i> Create backup now</button></form>
+  <div class="d-flex gap-2 flex-shrink-0">
+    <a class="btn btn-outline-secondary" href="/admin">Back to administration</a>
+    <form method="post" action="/admin/backups"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><button class="btn btn-primary" type="submit"><i class="bi bi-database-down" aria-hidden="true"></i> Create backup now</button></form>
+  </div>
 </div>
 <div class="backup-command mb-3">
   <pre class="mb-0"><code id="backup-restore-command">python -m app.cli restore &lt;file&gt; --yes</code></pre>
-  <button type="button" class="btn btn-sm btn-outline-secondary" data-copy-target="#backup-restore-command"><i class="bi bi-clipboard" aria-hidden="true"></i> <span data-copy-label>Copy</span></button>
+  <button type="button" class="btn btn-sm btn-outline-secondary" data-copy-target="#backup-restore-command"><i class="bi bi-clipboard" aria-hidden="true"></i> <span data-copy-label>Copy template</span></button>
 </div>
 <section class="card shadow-sm">
-  {% if backups %}<div class="table-responsive"><table class="table mb-0"><thead><tr><th scope="col">File</th><th scope="col" class="num pe-3">Size</th><th scope="col">Created</th></tr></thead>
-    <tbody>{% for b in backups %}{% set kb = (b.size / 1024) %}<tr><td><code>{{ b.name }}</code></td><td class="num pe-3">{% if kb >= 1024 %}{{ (kb / 1024)|round(2) }} MB{% else %}{{ kb|round(0)|int }} KB{% endif %}</td><td class="text-nowrap">{{ b.modified.strftime('%d %b %Y %H:%M') }}</td></tr>{% endfor %}</tbody></table></div>
+  {% if backups %}<div class="table-responsive"><table class="table align-middle mb-0"><thead><tr><th scope="col">File</th><th scope="col" class="num pe-4">Size</th><th scope="col" class="pe-3">Created ({{ settings.display_timezone }})</th><th scope="col" class="text-end"><span class="visually-hidden">Actions</span></th></tr></thead>
+    <tbody>{% for b in backups %}{% set kb = (b.size / 1024) %}<tr>
+      <td><code>{{ b.name }}</code></td>
+      <td class="num pe-4">{% if kb >= 1024 %}{{ (kb / 1024)|round(2) }} MB{% else %}{{ kb|round(0)|int }} KB{% endif %}</td>
+      <td class="text-nowrap pe-3">{{ b.modified.strftime('%d %b %Y %H:%M') }}</td>
+      <td class="text-end"><button type="button" class="btn btn-sm btn-outline-secondary" data-copy-text="python -m app.cli restore {{ directory }}/{{ b.name }} --yes"><i class="bi bi-clipboard me-1" aria-hidden="true"></i><span data-copy-label>Copy restore command</span></button></td>
+    </tr>{% endfor %}</tbody></table></div>
   {% else %}<div class="card-body">{{ empty('No backups found.', 'database') }}</div>{% endif %}
 </section>
 {% endblock %}

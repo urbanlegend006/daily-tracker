@@ -27,7 +27,9 @@ from tests.e2e.browser_support import (
 
 def _clone_entry_for_today(live_database: Path, username: str) -> int:
     """Copy a seeded entry with its work/metrics to today, or return today's entry id."""
-    today = date.today().isoformat()
+    from app.utils.timeutil import local_today
+
+    today = local_today().isoformat()
     with sqlite3.connect(live_database) as connection:
         connection.row_factory = sqlite3.Row
         user_id = connection.execute(

@@ -13,18 +13,23 @@ from app.config import get_settings
 from app.domain.errors import DomainError, check_version
 from app.models import (
     AuditEvent,
+    DailyEntry,
     NonWorkingDay,
     PasswordResetRequest,
     Permission,
     Project,
     ProjectHealthHistory,
     ProjectProgressSnapshot,
+    ProjectRequest,
+    ProjectWorkEntry,
     RequestLog,
     Role,
     RolePermission,
     RoleRequest,
     Team,
+    TestMetricEntry,
     User,
+    UserTeamAssignment,
 )
 from app.permissions.catalog import (
     PERMISSIONS,
@@ -51,7 +56,7 @@ from app.services import app_settings
 from app.services.audit import record
 from app.services.lookups import LOOKUP_MODELS
 from app.services.search import Page
-from app.utils.timeutil import display_zone, utc_now
+from app.utils.timeutil import display_zone, local_today, utc_now
 
 router = APIRouter()
 
@@ -71,12 +76,53 @@ def admin_index(ctx: PageContext = Depends(page_context)) -> Response:
     )
     if not any(ctx.access.can(code) for code in codes):
         ctx.access.require("admin.users")
-    return render(ctx, "admin/index.html", {"breadcrumbs": [("Administration", None)]})
+    pending_users = (
+        ctx.session.scalar(
+            select(func.count()).where(User.is_system.is_(False), User.account_status == "pending")
+        )
+        or 0
+    )
+    pending_resets = (
+        ctx.session.scalar(select(func.count()).where(PasswordResetRequest.status == "pending"))
+        or 0
+    )
+    pending_project_requests = (
+        ctx.session.scalar(select(func.count()).where(ProjectRequest.status == "pending")) or 0
+    )
+    pending_role_requests = (
+        ctx.session.scalar(select(func.count()).where(RoleRequest.status == "pending")) or 0
+    )
+    return render(
+        ctx,
+        "admin/index.html",
+        {
+            "pending_users": int(pending_users),
+            "pending_resets": int(pending_resets),
+            "pending_project_requests": int(pending_project_requests),
+            "pending_role_requests": int(pending_role_requests),
+            "breadcrumbs": [("Administration", None)],
+        },
+    )
 
 
 # --- users ----------------------------------------------------------------------------------
 
 USER_STATUS_FILTERS = ("pending", "active", "deactivated", "rejected")
+
+
+def _active_team_names(ctx: PageContext, user_ids: list[int] | None = None) -> dict[int, list[str]]:
+    stmt = (
+        select(UserTeamAssignment.user_id, Team.name)
+        .join(Team, Team.id == UserTeamAssignment.team_id)
+        .where(UserTeamAssignment.end_date.is_(None))
+        .order_by(UserTeamAssignment.is_primary.desc(), Team.name)
+    )
+    if user_ids is not None:
+        stmt = stmt.where(UserTeamAssignment.user_id.in_(user_ids))
+    mapping: dict[int, list[str]] = {}
+    for uid, team_name in ctx.session.execute(stmt).all():
+        mapping.setdefault(uid, []).append(team_name)
+    return mapping
 
 
 def _user_page(
@@ -86,12 +132,14 @@ def _user_page(
     errors: dict[str, Any] | None = None,
     status_code: int = 200,
 ) -> Response:
+    user_teams = _active_team_names(ctx, [user.id]).get(user.id, []) if user else []
     return render(
         ctx,
         "admin/user_form.html",
         {
             "form": form,
             "user": user,
+            "user_teams": user_teams,
             "role_options": admin_service.assignable_role_options(ctx.session),
             "is_admin_account": user is not None
             and any(role.code == PRIVILEGED_ROLE for role in user.roles),
@@ -132,6 +180,7 @@ def _load_user(ctx: PageContext, user_id: int) -> User:
 def admin_users(ctx: PageContext = Depends(page_context)) -> Response:
     ctx.access.require("admin.users")
     status = ctx.request.query_params.get("status", "")
+    q = ctx.request.query_params.get("q", "").strip()
     statement = (
         select(User)
         .options(selectinload(User.roles), selectinload(User.credential))
@@ -139,9 +188,19 @@ def admin_users(ctx: PageContext = Depends(page_context)) -> Response:
     )
     if status in USER_STATUS_FILTERS:
         statement = statement.where(User.account_status == status)
+    if q:
+        pattern = f"%{q}%"
+        statement = statement.where(
+            or_(
+                User.display_name.ilike(pattern),
+                User.email.ilike(pattern),
+                User.username.ilike(pattern),
+            )
+        )
     users = ctx.session.scalars(
         statement.order_by((User.account_status != "pending"), User.display_name)
     ).all()
+    team_names = _active_team_names(ctx)
     pending_resets = ctx.session.scalars(
         select(PasswordResetRequest)
         .options(selectinload(PasswordResetRequest.user))
@@ -149,8 +208,8 @@ def admin_users(ctx: PageContext = Depends(page_context)) -> Response:
         .order_by(PasswordResetRequest.requested_at.asc())
     ).all()
     counts: dict[str, int] = {
-        status: count
-        for status, count in ctx.session.execute(
+        status_key: count
+        for status_key, count in ctx.session.execute(
             select(User.account_status, func.count())
             .where(User.is_system.is_(False))
             .group_by(User.account_status)
@@ -161,8 +220,10 @@ def admin_users(ctx: PageContext = Depends(page_context)) -> Response:
         "admin/users.html",
         {
             "users": users,
+            "team_names": team_names,
             "pending_resets": pending_resets,
             "status": status,
+            "q": q,
             "statuses": USER_STATUS_FILTERS,
             "counts": counts,
             "role_names": ROLE_NAMES,
@@ -359,14 +420,26 @@ def admin_roles(ctx: PageContext = Depends(page_context)) -> Response:
         .options(selectinload(RoleRequest.requested_by), selectinload(RoleRequest.reviewed_by))
         .order_by((RoleRequest.status != "pending"), RoleRequest.created_at.desc())
     ).all()
+    default_role_id = next(
+        (role.id for role in roles if role.code == "engineer"),
+        roles[0].id if roles else 0,
+    )
+    scope_descriptions = {
+        "own": "Only records created by or assigned to the user.",
+        "project": "Records inside projects the user is assigned to.",
+        "team": "Records belonging to teams the user leads or manages.",
+        "all": "All records across the entire organization.",
+    }
     return render(
         ctx,
         "admin/roles.html",
         {
             "roles": roles,
+            "default_role_id": default_role_id,
             "permissions": PERMISSIONS,
             "grants": grants,
             "scopes": list(SCOPE_RANK),
+            "scope_descriptions": scope_descriptions,
             "privileged": PRIVILEGED_ROLE,
             "role_requests": role_requests,
             "breadcrumbs": _crumbs(("Roles and permissions", None)),
@@ -505,21 +578,117 @@ async def admin_role_update(role_id: int, ctx: PageContext = Depends(form_contex
 # --- lookups --------------------------------------------------------------------------------
 
 
+LOOKUP_META: dict[str, dict[str, str]] = {
+    "activity-types": {
+        "title": "Activity types",
+        "where_used": (
+            "Shown in the Activity type dropdown on New/Edit Daily Entry work rows "
+            "and in Activity Search filters."
+        ),
+        "tip": (
+            "When 'Testing' is checked, choosing that activity automatically opens "
+            "the Test metrics panel on the Daily Entry form."
+        ),
+        "usage_help": "Number of project work rows currently referencing this activity type.",
+    },
+    "testing-categories": {
+        "title": "Testing categories",
+        "where_used": (
+            "Shown inside the Test metrics panel (UI, API, Integration, etc.), "
+            "Activity Search, and dashboard/project test charts."
+        ),
+        "tip": ("Keep labels short so they fit cleanly in charts and mobile test-metrics tables."),
+        "usage_help": "Number of test-metric rows currently referencing this category.",
+    },
+    "job-functions": {
+        "title": "Job functions",
+        "where_used": ("Shown in the Role / Job function dropdown on each Daily Entry."),
+        "tip": (
+            "Job functions record the capacity role performed that day — they are "
+            "independent from a user's login permission Role in Users / Roles."
+        ),
+        "usage_help": "Number of daily entries currently saved with this job function label.",
+    },
+}
+
+
+def _lookup_usage_counts(ctx: PageContext, table: str, items: list[Any]) -> dict[int, int]:
+    if table == "activity-types":
+        return {
+            int(item_id): int(count)
+            for item_id, count in ctx.session.execute(
+                select(ProjectWorkEntry.activity_type_id, func.count()).group_by(
+                    ProjectWorkEntry.activity_type_id
+                )
+            ).all()
+        }
+    if table == "testing-categories":
+        return {
+            int(item_id): int(count)
+            for item_id, count in ctx.session.execute(
+                select(TestMetricEntry.testing_category_id, func.count()).group_by(
+                    TestMetricEntry.testing_category_id
+                )
+            ).all()
+        }
+    by_label = {
+        str(label): int(count)
+        for label, count in ctx.session.execute(
+            select(DailyEntry.job_function, func.count()).group_by(DailyEntry.job_function)
+        ).all()
+    }
+    return {int(item.id): by_label.get(str(item.label), 0) for item in items}
+
+
 def _lookup_page(
     ctx: PageContext, table: str, child: dict[str, Any] | None = None, status_code: int = 200
 ) -> Response:
     model = LOOKUP_MODELS[table]
-    items = ctx.session.scalars(select(model).order_by(model.sort_order, model.label)).all()
+    all_items = list(
+        ctx.session.scalars(select(model).order_by(model.sort_order, model.label)).all()
+    )
+    show = ctx.request.query_params.get("show", "all")
+    if show not in {"active", "inactive", "all"}:
+        show = "all"
+    q = ctx.request.query_params.get("q", "").strip()
+    needle = q.lower()
+    items = [
+        item
+        for item in all_items
+        if (
+            show == "all"
+            or (show == "active" and item.is_active)
+            or (show == "inactive" and not item.is_active)
+        )
+        and (
+            not needle
+            or needle in str(item.code).lower()
+            or needle in str(item.label).lower()
+            or needle in str(item.description or "").lower()
+        )
+    ]
+    active_count = sum(1 for item in all_items if item.is_active)
+    meta = LOOKUP_META[table]
     return render(
         ctx,
         "admin/lookups.html",
         {
             "table": table,
+            "meta": meta,
+            "lookup_meta": LOOKUP_META,
             "items": items,
+            "total_items": len(all_items),
+            "active_count": active_count,
+            "inactive_count": len(all_items) - active_count,
+            "show": show,
+            "q": q,
+            "usage_counts": _lookup_usage_counts(ctx, table, all_items),
             "tables": LOOKUP_MODELS,
             "child": child or {},
             "has_testing": table == "activity-types",
-            "breadcrumbs": _crumbs(("Lookup values", None)),
+            "breadcrumbs": _crumbs(
+                ("Lookup values", "/admin/lookups/activity-types"), (meta["title"], None)
+            ),
         },
         status_code=status_code,
     )
@@ -590,6 +759,7 @@ def _settings_page(
         {
             "specs": app_settings.SPECS,
             "spec_groups": app_settings.grouped_specs(),
+            "group_descriptions": app_settings.GROUP_DESCRIPTIONS,
             "values": values,
             "form": form or {},
             "breadcrumbs": _crumbs(("Application settings", None)),
@@ -669,6 +839,7 @@ def _calendar_page(
         "admin/calendar.html",
         {
             "days": days,
+            "today": local_today(),
             "form": form or {},
             "breadcrumbs": _crumbs(("Work calendar", None)),
             **(errors or {}),
@@ -984,12 +1155,21 @@ async def admin_teams(ctx: PageContext = Depends(page_context)) -> Response:
         for team in teams
         if team.is_active and (team.lead_user_id is None or team.manager_user_id is None)
     ]
+    member_counts = {
+        int(team_id): int(count)
+        for team_id, count in ctx.session.execute(
+            select(UserTeamAssignment.team_id, func.count())
+            .where(UserTeamAssignment.end_date.is_(None))
+            .group_by(UserTeamAssignment.team_id)
+        ).all()
+    }
     return render(
         ctx,
         "admin/teams.html",
         {
             "teams": teams,
             "users": users,
+            "member_counts": member_counts,
             "missing_supervisor": missing_supervisor,
             "breadcrumbs": [("Administration", "/admin"), ("Teams", None)],
         },

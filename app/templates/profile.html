@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "_macros.html" import error_summary %}
+{% from "_macros.html" import error_summary, errors_for %}
 {% block title %}My Profile{% endblock %}
 {% block content %}
 <span class="text-eyebrow">Account</span>
@@ -8,9 +8,9 @@
 {{ error_summary(errors) }}
 <div class="row g-4">
   <div class="col-12 col-xl-7">
-    <section class="card shadow-sm">
+    <section class="card shadow-sm h-100">
       <div class="card-header bg-white"><h2 class="h5 mb-0">Account details</h2></div>
-      <dl class="card-body summary-list mb-0">
+      <dl class="card-body summary-list summary-list-prose mb-0">
         <div><dt>Full name</dt><dd>{{ actor.display_name }}</dd></div>
         <div><dt>Username</dt><dd>{{ actor.username }}</dd></div>
         <div><dt>Email</dt><dd>{{ actor.email or 'Not set' }}</dd></div>
@@ -18,23 +18,24 @@
         <div><dt>Role</dt><dd>{{ roles|join(', ') or 'No role' }}</dd></div>
         <div><dt>Job title</dt><dd>{{ actor.job_title or 'Not set' }}</dd></div>
         <div><dt>Team</dt><dd>{{ team_name or 'Not assigned' }}</dd></div>
-        <div><dt>Standard daily hours</dt><dd>{{ actor.standard_daily_hours_min|hours if actor.standard_daily_hours_min is not none else 'Default' }}</dd></div>
+        <div><dt>Standard daily hours</dt><dd class="mono-num">{{ actor.standard_daily_hours_min|hours if actor.standard_daily_hours_min is not none else 'Default' }}</dd></div>
       </dl>
+      <div class="card-footer small text-secondary">Identity, role, team, and default daily hours are managed by an Admin.</div>
     </section>
   </div>
-  <div class="col-12 col-xl-5">
+  <div class="col-12 col-xl-5 d-flex flex-column gap-4">
     <section class="card shadow-sm">
       <div class="card-header bg-white"><h2 class="h5 mb-0">Contact information</h2></div>
-      <form class="card-body" method="post" action="/account/profile">
+      <form class="card-body" method="post" action="/account/profile" novalidate data-dirty-warning>
         <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
         <label class="form-label" for="f-mobile">Mobile number</label>
-        <input class="form-control{% if field_errors and 'mobile' in field_errors %} is-invalid{% endif %}" id="f-mobile" name="mobile" value="{{ actor.mobile or '' }}" maxlength="32" autocomplete="tel" placeholder="+1 555 010 1234">
-        {% if field_errors and field_errors.get('mobile') %}<div class="invalid-feedback d-block">{{ field_errors.mobile[0] }}</div>{% endif %}
-        <p class="form-text">Optional. Used only for your profile; it is not shown on the team calendar.</p>
+        <input class="form-control{% if field_errors and 'mobile' in field_errors %} is-invalid{% endif %}" id="f-mobile" name="mobile" value="{{ form.get('mobile', actor.mobile or '') }}" maxlength="32" autocomplete="tel" placeholder="+1 555 010 1234" {% if field_errors and 'mobile' in field_errors %}aria-invalid="true" aria-describedby="mobile-error mobile-help"{% else %}aria-describedby="mobile-help"{% endif %}>
+        {{ errors_for(field_errors, 'mobile') }}
+        <p id="mobile-help" class="form-text">Optional. Used only for your profile; it is not shown on the team calendar.</p>
         <button class="btn btn-primary" type="submit">Save profile</button>
       </form>
     </section>
-    <section class="card shadow-sm mt-4">
+    <section class="card shadow-sm">
       <div class="card-header bg-white"><h2 class="h5 mb-0">Security</h2></div>
       <div class="card-body">
         <p class="small text-secondary mb-3">Update the password used to sign in to your account.</p>

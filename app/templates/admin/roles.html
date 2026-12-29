@@ -1,9 +1,24 @@
 {% extends "base.html" %}
 {% block title %}Roles and permissions{% endblock %}
 {% block content %}
-<span class="text-eyebrow">Administration</span>
-<h1 class="h2 mb-1">Roles and permissions</h1>
-<p class="text-secondary">Choose a scope per permission: own &lt; project &lt; team &lt; all. <i class="bi bi-shield-lock" aria-hidden="true"></i> Admin-only permissions are reserved for the Admin role. The Admin role is fixed.</p>
+<div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-2">
+  <div>
+    <span class="text-eyebrow">Administration</span>
+    <h1 class="h2 mb-1">Roles and permissions</h1>
+    <p class="text-secondary mb-0">Compare access levels across roles, or select a role tab below to edit its permission scopes. The Admin role is fixed.</p>
+  </div>
+  <a class="btn btn-sm btn-outline-secondary" href="/admin">Back to administration</a>
+</div>
+
+<div class="dashboard-note mb-3 small">
+  <strong class="d-block mb-1">What each scope means (from narrowest to broadest):</strong>
+  <div class="d-flex flex-wrap gap-3 text-secondary">
+    {% for s in scopes %}
+    <span><code class="fw-semibold">{{ s }}</code> — {{ scope_descriptions[s] }}</span>
+    {% endfor %}
+  </div>
+</div>
+
 {% if role_requests %}
 <section class="card shadow-sm mb-4">
   <div class="card-header bg-white"><h2 class="h5 mb-0">Role Creation Requests</h2></div>
@@ -42,27 +57,114 @@
 </section>
 {% else %}
 <section class="card shadow-sm mb-4">
-  <div class="card-header bg-white"><h2 class="h5 mb-0">Role Creation Requests</h2></div>
-  <div class="card-body text-secondary small">No pending role creation requests.</div>
+  <div class="card-header bg-white"><h2 class="h6 mb-0">Role Creation Requests</h2></div>
+  <div class="card-body text-secondary small py-2">No pending role creation requests. Managers can propose custom roles from <strong>Request New Role</strong>.</div>
 </section>
 {% endif %}
-<div class="row g-3">
+
+<details class="card shadow-sm mb-3">
+  <summary class="card-header bg-white fw-semibold"><i class="bi bi-table me-1" aria-hidden="true"></i> Quick comparison across all roles</summary>
+  <div class="table-responsive">
+    <table class="table table-sm table-hover align-middle mb-0">
+      <thead>
+        <tr>
+          <th scope="col">Permission</th>
+          {% for role in roles %}<th scope="col" class="text-center text-nowrap">{{ role.name }}</th>{% endfor %}
+        </tr>
+      </thead>
+      <tbody>
+        {% for code, (description, admin_only) in permissions.items() %}
+        <tr>
+          <td class="small">{{ description }}{% if admin_only %} <span class="badge text-bg-light border ms-1">Admin only</span>{% endif %}</td>
+          {% for role in roles %}
+            {% set g = grants.get((role.id, code)) %}
+            <td class="text-center small">{% if g %}<span class="badge text-bg-light border">{{ g }}</span>{% else %}<span class="text-secondary">—</span>{% endif %}</td>
+          {% endfor %}
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</details>
+
+<ul class="nav nav-tabs admin-tabs mb-3" id="role-tabs" role="tablist">
+  {% for role in roles %}
+  {% set is_default = role.id == default_role_id %}
+  <li class="nav-item" role="presentation">
+    <button class="nav-link{% if is_default %} active{% endif %}" id="role-tab-{{ role.id }}" data-bs-toggle="tab" data-bs-target="#role-pane-{{ role.id }}" type="button" role="tab" aria-controls="role-pane-{{ role.id }}" aria-selected="{{ 'true' if is_default else 'false' }}">
+      {{ role.name }}{% if role.code == privileged %} <i class="bi bi-shield-lock ms-1" aria-hidden="true"></i>{% endif %}
+    </button>
+  </li>
+  {% endfor %}
+</ul>
+
+<div class="tab-content" id="role-tab-content">
 {% for role in roles %}
-<div class="col-12 col-xl-6">
-<section class="card shadow-sm h-100"><div class="card-header bg-white"><h2 class="h5 mb-0">{{ role.name }}</h2></div>
-  <form method="post" action="/admin/roles/{{ role.id }}"><input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-  <div class="table-responsive"><table class="table table-sm mb-0">
-    <thead><tr><th scope="col">Permission</th><th scope="col">Scope</th></tr></thead>
-    <tbody>{% for code, (description, admin_only) in permissions.items() %}{% set current = grants.get((role.id, code)) %}
-      <tr><td>{% if role.code == privileged or admin_only %}<span id="g-{{ role.id }}-{{ code }}"><span class="d-block">{{ description }}</span><span class="small text-secondary">{{ code }}{% if admin_only %} · Admin only{% endif %}</span></span>{% else %}<label for="g-{{ role.id }}-{{ code }}"><span class="d-block">{{ description }}</span><span class="small text-secondary">{{ code }}{% if admin_only %} · Admin only{% endif %}</span></label>{% endif %}</td>
-        <td>{% if role.code == privileged or admin_only %}<span class="small">{{ current or '—' }}</span>
-          {% else %}<select class="form-select form-select-sm role-scope-select" id="g-{{ role.id }}-{{ code }}" name="scope_{{ code }}"><option value="">Not granted</option>{% for s in scopes %}<option value="{{ s }}" {% if current == s %}selected{% endif %}>{{ s }}</option>{% endfor %}</select>{% endif %}</td></tr>
-    {% endfor %}</tbody>
-  </table></div>
-  {% if role.code != privileged %}<div class="card-body"><button class="btn btn-sm btn-primary" type="submit" data-confirm="Save permissions for {{ role.name }}?">Save {{ role.name }} permissions</button></div>{% endif %}
-  </form>
-</section>
-</div>
+  {% set is_default = role.id == default_role_id %}
+  <div class="tab-pane fade{% if is_default %} show active{% endif %}" id="role-pane-{{ role.id }}" role="tabpanel" aria-labelledby="role-tab-{{ role.id }}" tabindex="0">
+    <section class="card shadow-sm">
+      <div class="card-header bg-white d-flex justify-content-between align-items-center">
+        <h2 class="h5 mb-0">{{ role.name }}</h2>
+        {% if role.code == privileged %}<span class="badge text-bg-light border">Read-only · All permissions granted</span>{% endif %}
+      </div>
+      {% if role.code == privileged %}
+      <div class="card-body pb-2 text-secondary small">The Admin role always holds <code>all</code> scope on every permission and cannot be restricted.</div>
+      <div class="table-responsive">
+        <table class="table table-sm mb-0">
+          <thead><tr><th scope="col">Permission</th><th scope="col">Scope</th></tr></thead>
+          <tbody>
+            {% for code, (description, admin_only) in permissions.items() %}
+            {% set current = grants.get((role.id, code)) %}
+            <tr>
+              <td><span id="g-{{ role.id }}-{{ code }}"><span class="d-block">{{ description }}</span><span class="small text-secondary">{{ code }}{% if admin_only %} · Admin only{% endif %}</span></span></td>
+              <td><span class="badge text-bg-light border">{{ current or '—' }}</span></td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% else %}
+      <form method="post" action="/admin/roles/{{ role.id }}" data-dirty-warning>
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <div class="table-responsive">
+          <table class="table table-sm align-middle mb-0">
+            <thead><tr><th scope="col">Permission</th><th scope="col" class="w-auto">Scope</th></tr></thead>
+            <tbody>
+              {% for code, (description, admin_only) in permissions.items() if not admin_only %}
+              {% set current = grants.get((role.id, code)) %}
+              <tr>
+                <td>
+                  <label for="g-{{ role.id }}-{{ code }}" class="mb-0">
+                    <span class="d-block">{{ description }}</span>
+                    <span class="small text-secondary">{{ code }}</span>
+                  </label>
+                </td>
+                <td>
+                  <select class="form-select form-select-sm role-scope-select" id="g-{{ role.id }}-{{ code }}" name="scope_{{ code }}">
+                    <option value="">Not granted</option>
+                    {% for s in scopes %}<option value="{{ s }}" {% if current == s %}selected{% endif %}>{{ s }}</option>{% endfor %}
+                  </select>
+                </td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+        <details class="border-top px-3 py-2">
+          <summary class="small text-secondary">Admin-only permissions (reserved for Admin role — not editable)</summary>
+          <ul class="list-unstyled small text-secondary mb-0 mt-2">
+            {% for code, (description, admin_only) in permissions.items() if admin_only %}
+            <li class="py-1" id="g-{{ role.id }}-{{ code }}"><i class="bi bi-shield-lock me-1" aria-hidden="true"></i>{{ description }} <code class="ms-1">{{ code }}</code></li>
+            {% endfor %}
+          </ul>
+        </details>
+        <div class="card-footer bg-white d-flex justify-content-end">
+          <button class="btn btn-sm btn-primary" type="submit" data-confirm="Save permissions for {{ role.name }}?">Save {{ role.name }} permissions</button>
+        </div>
+      </form>
+      {% endif %}
+    </section>
+  </div>
 {% endfor %}
 </div>
 {% endblock %}

@@ -102,13 +102,13 @@
     if (key === "critical") {
       return dark ? "#FF5C72" : "#8F1D2C";
     }
-    if (key === "high" || key === "red") {
+    if (key === "high" || key === "red" || key === "failed") {
       return dark ? "#F07888" : "#C3384A";
     }
-    if (key === "medium" || key === "amber" || key === "in progress") {
+    if (key === "medium" || key === "amber" || key === "in progress" || key === "blocked") {
       return dark ? "#E7B45A" : "#A96508";
     }
-    if (key === "low" || key === "green" || key === "closed") {
+    if (key === "low" || key === "green" || key === "closed" || key === "passed") {
       return dark ? "#58C99A" : "#187D5A";
     }
     if (key === "open" || key === "blue") return dark ? "#72A8F5" : "#0000C9";

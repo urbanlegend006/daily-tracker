@@ -2,33 +2,39 @@
 {% from "_macros.html" import error_summary, errors_for, empty %}
 {% block title %}Work calendar{% endblock %}
 {% block content %}
-<span class="text-eyebrow">Administration</span>
-<h1 class="h2 mb-1">Shared work calendar</h1>
-<p class="text-secondary">Holidays are excluded from missing-entry reminders and submission completeness for every team. Daily entries can still be recorded on these dates.</p>
+<div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-2">
+  <div>
+    <span class="text-eyebrow">Administration</span>
+    <h1 class="h2 mb-1">Work calendar</h1>
+    <p class="text-secondary mb-0">Holidays are excluded from missing-entry reminders and submission completeness for every team. Daily entries can still be recorded on these dates.</p>
+  </div>
+  <a class="btn btn-sm btn-outline-secondary" href="/admin">Back to administration</a>
+</div>
 {{ error_summary(errors) }}
 <form class="card card-body shadow-sm mb-3" method="post" action="/admin/calendar">
   <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
   <div class="row g-3 align-items-end">
     <div class="col-12 col-md-4">
-      <label class="form-label" for="f-work_date">Holiday date</label>
+      <label class="form-label" for="f-work_date">Holiday date <span class="text-danger" aria-hidden="true">*</span></label>
       <input id="f-work_date" name="work_date" type="date" class="form-control{% if 'work_date' in field_errors %} is-invalid{% endif %}" value="{{ form.get('work_date', '') }}" required {% if 'work_date' in field_errors %}aria-invalid="true" aria-describedby="work_date-error"{% endif %}>
       {{ errors_for(field_errors, 'work_date') }}
     </div>
     <div class="col-12 col-md-6">
-      <label class="form-label" for="f-label">Holiday name</label>
+      <label class="form-label" for="f-label">Holiday name <span class="text-danger" aria-hidden="true">*</span></label>
       <input id="f-label" name="label" maxlength="120" class="form-control{% if 'label' in field_errors %} is-invalid{% endif %}" value="{{ form.get('label', '') }}" required {% if 'label' in field_errors %}aria-invalid="true" aria-describedby="label-error"{% endif %}>
       {{ errors_for(field_errors, 'label') }}
     </div>
     <div class="col-12 col-md-2"><button class="btn btn-primary w-100" type="submit">Add holiday</button></div>
   </div>
 </form>
-<section class="card">
+<section class="card shadow-sm">
   <div class="card-header bg-white"><h2 class="h6 mb-0">Configured holidays</h2></div>
   {% if days %}
-  <div class="table-responsive"><table class="table table-hover mb-0">
+  <div class="table-responsive"><table class="table table-hover align-middle mb-0">
     <thead><tr><th scope="col">Date</th><th scope="col">Holiday</th><th scope="col"><span class="visually-hidden">Actions</span></th></tr></thead>
-    <tbody>{% for day in days %}<tr>
-      <td>{{ day.work_date|date }}</td><td>{{ day.label }}</td>
+    <tbody>{% for day in days %}{% set is_past = today and day.work_date < today %}<tr{% if is_past %} class="admin-calendar-past"{% endif %}>
+      <td class="text-nowrap">{{ day.work_date|date }}{% if is_past %} <span class="badge text-bg-light border ms-1">Past</span>{% endif %}</td>
+      <td>{{ day.label }}</td>
       <td class="text-end"><form method="post" action="/admin/calendar/{{ day.id }}/delete" class="d-inline">
         <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
         <button class="btn btn-sm btn-outline-danger" type="submit" data-confirm="Remove {{ day.label }} from the shared calendar?">Remove</button>

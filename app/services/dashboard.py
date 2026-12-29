@@ -260,7 +260,7 @@ def personal(
 ) -> dict[str, Any]:
     actor = access.actor
     today = local_today()
-    filters = filters or PersonalFilters(today - timedelta(days=29), today)
+    filters = filters or PersonalFilters(today - timedelta(days=6), today)
     settings = app_settings.load(session)
     rep_statuses = reportable_statuses(settings)
     entry = session.scalar(
@@ -920,7 +920,9 @@ def team(session: Session, access: Access, filters: TeamFilters) -> dict[str, An
     )
     project_names = {project.id: project.code for project in projects}
     utilization = ratio_pct(productive, available)
-    expected_entries = len(members) * len(days)
+    expected_entries = sum(
+        1 for member in members for day in days if (member.id, day) not in team_leave_pairs
+    )
     submitted_entries = sum(
         1
         for entry in submission_entries
@@ -929,7 +931,11 @@ def team(session: Session, access: Access, filters: TeamFilters) -> dict[str, An
     summary = team_summary(
         TeamSummaryInput(
             work_date=filters.end,
-            expected=len(members) if filters.end in days else 0,
+            expected=sum(
+                1
+                for member in members
+                if filters.end in days and (member.id, filters.end) not in team_leave_pairs
+            ),
             submitted=sum(
                 1
                 for member in members
@@ -940,6 +946,7 @@ def team(session: Session, access: Access, filters: TeamFilters) -> dict[str, An
                 1
                 for member in members
                 if filters.end in days
+                and (member.id, filters.end) not in team_leave_pairs
                 and (
                     (entry := by_user_date.get((member.id, filters.end))) is None
                     or entry.status not in rep_statuses
@@ -1010,8 +1017,9 @@ def team(session: Session, access: Access, filters: TeamFilters) -> dict[str, An
                 f"Red > +{settings.health_effort_red_overrun_pct:g}% vs. estimated effort to date."
             ),
             "data": [
-                {"name": label("health", key), "value": value, "key": key}
-                for key, value in sorted(health_counts.items())
+                {"name": label("health", key), "value": health_counts[key], "key": key}
+                for key in ("green", "amber", "red", "on_hold", "completed", "not_assessed")
+                if key in health_counts
             ],
         },
         "tests": {

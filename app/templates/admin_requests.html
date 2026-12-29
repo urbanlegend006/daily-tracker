@@ -8,20 +8,29 @@
     <h1 class="h2 mb-1">Project requests</h1>
     <p class="text-secondary mb-0">Approve or reject project creation requests. Approved requests create Active projects.</p>
   </div>
-  <a class="btn btn-outline-secondary" href="/admin">Back to administration</a>
+  <a class="btn btn-sm btn-outline-secondary" href="/admin">Back to administration</a>
 </div>
 
+<ul class="nav nav-tabs admin-tabs mb-3">
+  <li class="nav-item"><a class="nav-link{% if tab == 'pending' %} active{% endif %}" {% if tab == 'pending' %}aria-current="page"{% endif %} href="/admin/project-requests">Pending <span class="badge {% if pending_count %}text-bg-warning{% else %}text-bg-light border{% endif %}">{{ pending_count }}</span></a></li>
+  <li class="nav-item"><a class="nav-link{% if tab == 'resolved' %} active{% endif %}" {% if tab == 'resolved' %}aria-current="page"{% endif %} href="/admin/project-requests?tab=resolved">Resolved <span class="badge text-bg-light border">{{ resolved_count }}</span></a></li>
+</ul>
+
 <section class="card shadow-sm" aria-labelledby="queue-heading">
-  <div class="card-header bg-white"><h2 class="h5 mb-0" id="queue-heading">Pending requests</h2></div>
+  <div class="card-header bg-white"><h2 class="h5 mb-0" id="queue-heading">{{ 'Resolved requests' if tab == 'resolved' else 'Pending requests' }}</h2></div>
   {% if requests %}
   <div class="table-responsive"><table class="table align-middle mb-0">
-    <thead><tr><th scope="col">Project</th><th scope="col">Type</th><th scope="col">Requester</th><th scope="col">Reason</th><th scope="col" class="text-end">Decision</th></tr></thead>
+    <thead><tr><th scope="col">Project</th><th scope="col">Type</th><th scope="col">Requester</th><th scope="col">Reason</th><th scope="col" class="text-end">{{ 'Status' if tab == 'resolved' else 'Decision' }}</th></tr></thead>
     <tbody>{% for r in requests %}<tr>
       <td>{% if r.request_type == 'create' and r.payload %}{{ r.payload.code }} — {{ r.payload.name }}{% elif r.project_id %}Project #{{ r.project_id }}{% else %}—{% endif %}</td>
       <td>{{ r.request_type|capitalize }}</td>
       <td>{{ user_names.get(r.requester_id, '—') }}</td>
       <td class="small text-secondary">{{ r.reason or '—' }}</td>
       <td class="text-end">
+        {% if tab == 'resolved' %}
+          <span class="status-badge tone-{{ 'green' if r.status == 'approved' else 'red' }}">{{ r.status|capitalize }}</span>
+          {% if r.decision_reason %}<div class="small text-secondary mt-1">{{ r.decision_reason }}</div>{% endif %}
+        {% else %}
         <form class="d-inline" method="post" action="/admin/project-requests/{{ r.id }}/approve">
           <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
           <button class="btn btn-sm btn-primary" type="submit">Approve</button>
@@ -31,11 +40,12 @@
           <input class="form-control form-control-sm" name="reason" placeholder="Reason (required)" aria-label="Rejection reason" minlength="10" required>
           <button class="btn btn-sm btn-outline-danger" type="submit">Reject</button>
         </form>
+        {% endif %}
       </td>
     </tr>{% endfor %}</tbody>
   </table></div>
   {% else %}
-  <div class="card-body">{{ empty('No pending project requests.', 'inbox') }}</div>
+  <div class="card-body">{{ empty('No resolved project requests yet.' if tab == 'resolved' else 'No pending project requests.', 'inbox') }}</div>
   {% endif %}
 </section>
 {% endblock %}

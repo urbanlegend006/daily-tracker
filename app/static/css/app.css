@@ -1076,6 +1076,20 @@ a.card:hover {
   color: var(--dt-text-primary);
 }
 
+.summary-list-prose dd {
+  font-family: var(--bs-body-font-family);
+  font-weight: 500;
+}
+
+.summary-list-prose dd.mono-num {
+  font-family: "JetBrains Mono", "Cascadia Code", "Fira Code", monospace;
+  font-weight: 600;
+}
+
+.code-id {
+  font-feature-settings: "zero" 0;
+}
+
 .summary-card {
   position: sticky;
   top: 4.75rem;
@@ -2654,7 +2668,7 @@ details[open] > summary .entry-disclosure-chevron {
   bottom: calc(100% + 0.4rem);
   z-index: 1080;
   display: none;
-  width: min(18rem, 70vw);
+  width: min(18rem, 80vw);
   padding: 0.45rem 0.6rem;
   border: 1px solid var(--dt-border-default);
   border-radius: var(--dt-radius-md);
@@ -2665,7 +2679,7 @@ details[open] > summary .entry-disclosure-chevron {
   font-weight: 400;
   line-height: 1.35;
   text-align: left;
-  transform: translateX(-50%);
+  transform: translateX(calc(-50% + var(--dt-tooltip-shift, 0px)));
   white-space: normal;
   overflow-wrap: anywhere;
 }
@@ -2965,8 +2979,22 @@ input[type="time"].is-invalid {
   vertical-align: middle;
 }
 
+.lookup-table .lookup-code-cell {
+  width: 1%;
+  white-space: nowrap;
+}
+
 .lookup-table td:first-child code {
   white-space: nowrap;
+}
+
+.lookup-table .lookup-label-cell {
+  min-width: 15rem;
+}
+
+.lookup-table .lookup-description-input {
+  font-size: 0.78rem;
+  color: var(--dt-text-secondary);
 }
 
 .lookup-table .lookup-order {
@@ -2976,6 +3004,46 @@ input[type="time"].is-invalid {
 .lookup-table td:last-child {
   width: 1%;
   white-space: nowrap;
+}
+
+.lookup-table tr.lookup-row-dirty {
+  background-color: var(--dt-warning-bg, rgba(217, 119, 6, 0.08));
+}
+
+.lookup-search-group {
+  width: auto;
+  max-width: 22rem;
+}
+
+.admin-sticky-bar {
+  background-color: var(--dt-bg-card);
+  border: 1px solid var(--dt-border-default);
+  border-radius: var(--dt-radius-sm);
+  box-shadow: 0 -4px 12px rgba(0, 0, 0, 0.08);
+  z-index: 20;
+}
+
+[data-theme="dark"] .admin-sticky-bar {
+  box-shadow: 0 -6px 18px rgba(0, 0, 0, 0.45);
+}
+
+.setting-toggle-card {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.5rem;
+  padding: 0.65rem 0.75rem;
+  border: 1px solid var(--dt-border-subtle, var(--dt-border-default));
+  border-radius: var(--dt-radius-sm);
+  height: 100%;
+}
+
+.setting-toggle-card .form-check-input {
+  margin-top: 0.2rem;
+  flex-shrink: 0;
+}
+
+.admin-calendar-past {
+  opacity: 0.65;
 }
 
 .backup-command {
