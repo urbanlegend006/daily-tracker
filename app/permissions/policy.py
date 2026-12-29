@@ -65,7 +65,8 @@ def current_actor(request: Request, session: Session) -> User:
     ):
         request.session.clear()
         raise HTTPException(status_code=401, detail={"code": "session_expired"})
-    request.session["session_last_activity_at"] = now.isoformat()
+    if request.url.path != "/notifications/badge":
+        request.session["session_last_activity_at"] = now.isoformat()
     user = session.get(User, user_id)
     credential = user.credential if user is not None else None
     if (
@@ -206,11 +207,16 @@ class Access:
     def team_member_ids(self) -> set[int]:
         if not self.team_ids:
             return {self.actor.id}
+        today = local_today()
         members = set(
             self.session.scalars(
                 select(UserTeamAssignment.user_id).where(
                     UserTeamAssignment.team_id.in_(self.team_ids),
-                    UserTeamAssignment.end_date.is_(None),
+                    UserTeamAssignment.start_date <= today,
+                    or_(
+                        UserTeamAssignment.end_date.is_(None),
+                        UserTeamAssignment.end_date >= today,
+                    ),
                 )
             ).all()
         )

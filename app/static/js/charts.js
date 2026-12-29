@@ -88,15 +88,21 @@
     if (key === "automated executed") return dark ? "#58C99A" : "#187D5A";
     if (key === "scripts created") return dark ? "#E7B45A" : "#A96508";
     if (key === "scripts updated") return dark ? "#68D1FF" : "#006EB2";
-    if (key === "other work" || key === "other projects") {
+    if (key === "other work") {
       return dark ? "#9698A7" : "#707382";
+    }
+    if (key === "other projects") {
+      return dark ? "#8FA8C8" : "#4E6785";
     }
     return undefined;
   };
 
   const semanticPieColor = (name, dark) => {
     const key = String(name || "").trim().toLowerCase();
-    if (key === "critical" || key === "high" || key === "red") {
+    if (key === "critical") {
+      return dark ? "#FF5C72" : "#8F1D2C";
+    }
+    if (key === "high" || key === "red") {
       return dark ? "#F07888" : "#C3384A";
     }
     if (key === "medium" || key === "amber" || key === "in progress") {
@@ -150,21 +156,40 @@
     + `<table class="dt-chart-tip-table">${bodyHtml}</table></div>`
   );
 
-  const axisTooltipFormatter = (params, spec) => {
+  const formatLongDate = (raw) => {
+    const str = String(raw || "");
+    const m = str.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+    if (!m) return str;
+    const month = MONTH_NAMES[Number(m[2]) - 1];
+    return month ? `${m[3]} ${month} ${m[1]}` : str;
+  };
+  const HEALTH_LEVEL_LABELS = { 1: "Red", 2: "Amber", 3: "Green" };
+
+  const axisTooltipFormatter = (params, spec, chartId) => {
     const rows = Array.isArray(params) ? params : [params];
     if (!rows.length) return "";
-    const title = rows[0].axisValueLabel ?? rows[0].name ?? "";
+    const title = formatLongDate(rows[0].axisValueLabel ?? rows[0].name ?? "");
     const unit = unitForSpec(spec || {});
+    const isHealth = chartId === "c-health";
     const body = rows.map((item) => {
       const value = Array.isArray(item.value) ? item.value.join(" – ") : item.value;
       let displayVal = "—";
       if (value !== null && value !== undefined) {
-        const numeric = typeof value === "number" || (typeof value === "string" && value.trim() !== "" && !Number.isNaN(Number(value)));
-        displayVal = `${escHtml(value)}${numeric && unit ? unit : ""}`;
+        if (isHealth && value in HEALTH_LEVEL_LABELS) {
+          displayVal = escHtml(HEALTH_LEVEL_LABELS[value]);
+        } else {
+          const numeric = typeof value === "number" || (typeof value === "string" && value.trim() !== "" && !Number.isNaN(Number(value)));
+          displayVal = `${escHtml(value)}${numeric && unit ? unit : ""}`;
+        }
       }
       return tooltipRow(item.seriesName, displayVal, { marker: item.marker || "", bold: true });
     }).join("");
-    return tooltipShell(title, body);
+    let footer = "";
+    const idx = rows[0].dataIndex;
+    if (spec && Array.isArray(spec.volume) && idx !== undefined && spec.volume[idx] !== undefined) {
+      footer = `<tr><td colspan="2" class="dt-chart-tip-note">Based on ${escHtml(spec.volume[idx])} executed test(s)</td></tr>`;
+    }
+    return tooltipShell(title, body + footer);
   };
 
   const optionFor = (spec, chartId, chartWidth = 600) => {
@@ -186,14 +211,14 @@
         backgroundColor: t.tooltipBg,
         borderColor: t.tooltipBorder,
         textStyle: { color: t.titleColor },
-        formatter: spec.type === "pie" ? undefined : (params) => axisTooltipFormatter(params, spec),
+        formatter: spec.type === "pie" ? undefined : (params) => axisTooltipFormatter(params, spec, chartId),
       },
       legend: {
         bottom: 0,
         type: "plain",
         textStyle: { color: t.textColor },
       },
-      aria: { enabled: true, decal: { show: true, decals: { color: t.dark ? "rgba(255, 255, 255, 0.14)" : "rgba(0, 0, 0, 0.14)" } } },
+      aria: { enabled: true, decal: { show: false } },
       animation: t.animate,
       animationDuration: 360,
       animationEasing: "cubicOut",
@@ -376,7 +401,7 @@
         if (name === `+${amberPct}% Amber threshold`) return `Amber +${amberPct}%`;
         if (name === `+${redPct}% Red threshold`) return `Red +${redPct}%`;
         if (name === `Actual (≤ +${amberPct}% Green)`) return "Actual (within budget)";
-        if (name === `Actual (+${amberPct}%–${redPct}% Amber)`) return "Actual — Amber";
+        if (name === `Actual (+${amberPct}–${redPct}% Amber)`) return "Actual — Amber";
         if (name === `Actual (> +${redPct}% Red)`) return "Actual — Red";
         return name;
       };
@@ -428,7 +453,7 @@
             const rows = Array.isArray(params) ? params : [params];
             if (!rows.length) return "";
             const idx = rows[0].dataIndex;
-            const dateLabel = categories[idx] || "";
+            const dateLabel = formatLongDate(categories[idx] || "");
             const dailyH = daily[idx] ?? 0;
             let body = tooltipRow("Daily total", `${dailyH} h`, {
               marker: `<span style="display:inline-block;width:8px;height:8px;border-radius:2px;background:${barBorder};margin-right:6px;vertical-align:middle;"></span>`,
@@ -579,7 +604,7 @@
         ...(isHealthLevel ? { min: 1, max: 3, interval: 1, minInterval: 1 } : {}),
         splitLine: { lineStyle: { color: t.splitLineColor } },
       },
-      series: (spec.series || []).map((series) => {
+      series: (spec.series || []).map((series, seriesIndex) => {
         const key = String(series.name || "").trim().toLowerCase();
         const color = semanticSeriesColor(series.name, t.dark);
         if (isHealthLevel && line) {
@@ -600,6 +625,8 @@
             emphasis: { focus: "series" },
           };
         }
+        const isUtilization = chartId === "personal-utilization" || chartId === "chart-utilization-trend";
+        const isPctSeries = String(spec.y_label || "").includes("%") || String(spec.y_label || "").toLowerCase().includes("rate");
         return {
           name: series.name,
           type: line ? "line" : "bar",
@@ -607,7 +634,7 @@
           barMaxWidth: !line ? 44 : undefined,
           data: series.data,
           connectNulls: false,
-          smooth: line ? 0.2 : false,
+          smooth: line && !isPctSeries ? 0.2 : false,
           symbol: line ? (key === "planned" || key.startsWith("planned ") ? "diamond" : "circle") : undefined,
           symbolSize: 7,
           itemStyle: !line
@@ -618,6 +645,15 @@
                 color,
                 width: 2,
                 type: key === "planned" || key.startsWith("planned ") ? "dashed" : "solid",
+              }
+            : undefined,
+          markLine: isUtilization && seriesIndex === 0
+            ? {
+                silent: true,
+                symbol: "none",
+                lineStyle: { type: "dashed", color: t.textColor, opacity: 0.55, width: 1.5 },
+                label: { formatter: "100% target", color: t.textColor, fontSize: 10, position: "insideEndTop" },
+                data: [{ yAxis: 100 }],
               }
             : undefined,
           emphasis: { focus: "series" },
@@ -649,7 +685,7 @@
       if (!spec) return;
       if (isEmpty(spec)) {
         node.classList.add("empty-state", "d-flex", "align-items-center", "justify-content-center", "text-secondary");
-        node.textContent = `${spec.title}: no data for the selected filters.`;
+        node.textContent = "Chart has no data for the selected filters.";
         const detailsEl = node.closest("figure")?.querySelector("details");
         if (detailsEl) detailsEl.hidden = true;
         return;

@@ -34,6 +34,13 @@
       </div>
       {{ input('description', 'Description', form, field_errors, type='textarea', col='col-12') }}
     </div></div></section>
+  <section class="card shadow-sm mb-3" aria-labelledby="s2"><div class="card-header bg-white"><h2 class="h5 mb-0" id="s2">Baselines &amp; test targets <span class="small fw-normal text-secondary">(optional)</span></h2></div>
+    <div class="card-body"><div class="row g-3">
+      {{ input('planned_effort_hours', 'Planned effort (h)', form, field_errors, type='number', col='col-6 col-md-3', attrs='min="0" max="1000000" step="0.25"', help='Used to evaluate effort health and Estimated vs. actual effort charts.') }}
+      {{ input('planned_capacity_hours', 'Planned capacity (h)', form, field_errors, type='number', col='col-6 col-md-3', attrs='min="0" max="1000000" step="0.25"', help='Used for planned utilization on the Roadmap & Capacity Forecast page.') }}
+      {{ input('planned_test_cases', 'Planned test cases', form, field_errors, type='number', col='col-6 col-md-3', attrs='min="0" step="1"', help='Denominator for test design and execution progress snapshots.') }}
+      {{ input('planned_automation_candidates', 'Automation candidates', form, field_errors, type='number', col='col-6 col-md-3', attrs='min="0" step="1"', help='Denominator for Automation coverage KPI and progress snapshots.') }}
+    </div></div></section>
   <div class="d-flex gap-2">
     <button class="btn btn-primary" type="submit">{{ 'Save changes' if project else 'Onboard project' }}</button>
     <a class="btn btn-link text-secondary" href="{{ '/projects/' ~ project.id if project else '/projects' }}">Cancel</a>

@@ -374,7 +374,9 @@ def run_axe_sweep(
     sign_out(page)
     # The sweep deliberately visits a 404 page and submits an empty form (422).
     assert all(
-        "404 (Not Found)" in error or "422 (Unprocessable Content)" in error
+        "404 (Not Found)" in error
+        or "422 (Unprocessable Content)" in error
+        or "422 (Unprocessable Entity)" in error
         for error in console_errors
     )
 

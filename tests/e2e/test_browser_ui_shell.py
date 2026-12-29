@@ -240,7 +240,10 @@ def test_ux_page_patterns(page: Page, live_server: str, console_errors: list[str
     expect(page.locator("#rq-desc")).to_be_visible()
     sign_out(page)
     # Attempting an empty entry deliberately produces a validation response.
-    assert all("422 (Unprocessable Content)" in error for error in console_errors)
+    assert all(
+        "422 (Unprocessable Content)" in error or "422 (Unprocessable Entity)" in error
+        for error in console_errors
+    )
 
 
 def test_design_system_surfaces_and_controls(
@@ -879,7 +882,10 @@ def test_section10_project_code_required_message(
     expect(page.locator("#code-error")).to_contain_text("Project code is required.")
     expect(page.locator("main")).not_to_contain_text("Input should be a valid string")
     sign_out(page)
-    assert all("422 (Unprocessable Content)" in error for error in console_errors)
+    assert all(
+        "422 (Unprocessable Content)" in error or "422 (Unprocessable Entity)" in error
+        for error in console_errors
+    )
 
 
 def test_section10_zero_hours_are_rejected(

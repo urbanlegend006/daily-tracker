@@ -654,7 +654,9 @@ def test_entry_approval_return_lock_and_unlock_workflow(
     sign_out(page)
     # The short-reason 422 and the denied unlock post are expected.
     assert all(
-        "403 (Forbidden)" in error or "422 (Unprocessable Content)" in error
+        "403 (Forbidden)" in error
+        or "422 (Unprocessable Content)" in error
+        or "422 (Unprocessable Entity)" in error
         for error in console_errors
     )
 

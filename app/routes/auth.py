@@ -156,8 +156,15 @@ def login_submit(
     request.state.audit_actor = (user.id, user.display_name, user.job_title)
     target = "/account/password" if credential.must_change_password else _safe_next(next_path)
     response = redirect(target)
+    from app.config import get_settings
+
     response.set_cookie(
-        SIGNED_IN_COOKIE, "1", max_age=60 * 60 * 24 * 30, httponly=True, samesite="lax"
+        SIGNED_IN_COOKIE,
+        "1",
+        max_age=60 * 60 * 24 * 30,
+        httponly=True,
+        samesite="lax",
+        secure=get_settings().app_env == "production",
     )
     return response
 

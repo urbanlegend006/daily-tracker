@@ -55,6 +55,8 @@ def cell(value: Any) -> Any:
         if not value.is_finite():
             return ""
         return f"{value.quantize(Decimal('0.01')).normalize():f}"
+    if isinstance(value, str) and value and value[0] in ("=", "+", "-", "@", "\t", "\r"):
+        return "'" + value
     return value
 
 
@@ -95,7 +97,7 @@ def _range(filters: ActivityFilters, session: Session) -> tuple[date, date]:
     start = filters.start_date or filters.work_date or (end - timedelta(days=30))
     if start > end:
         raise DomainError("reverse_date_range", "The start date must be on or before the end date.")
-    if (end - start).days > int(settings.max_report_range_days):
+    if (end - start).days + 1 > int(settings.max_report_range_days):
         raise DomainError(
             "range_too_large",
             f"Choose a range of at most {settings.max_report_range_days} days.",

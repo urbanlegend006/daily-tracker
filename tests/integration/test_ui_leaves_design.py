@@ -154,11 +154,17 @@ def test_personal_horizon_ledger_overlap_and_holiday_sections(env: Env) -> None:
     details_index = html.index('<details class="lv-earlier">')
     assert details_index > html.index(f'id="plan-{upcoming_id}"')
     assert details_index < html.index(f'id="plan-{past_id}"')
-    assert f'id="plan-{clipped_id}"' in html and html.index(
-        '<details class="lv-earlier">'
-    ) < html.index(f'id="plan-{clipped_id}"')
+    if clipped_end < today:
+        assert f'id="plan-{clipped_id}"' in html and html.index(
+            '<details class="lv-earlier">'
+        ) < html.index(f'id="plan-{clipped_id}"')
+        assert "Earlier plans (2)" in html
+    else:
+        assert f'id="plan-{clipped_id}"' in html and html.index(
+            f'id="plan-{clipped_id}"'
+        ) < html.index('<details class="lv-earlier">')
+        assert "Earlier plans (1)" in html
     assert '<details class="lv-earlier">' in html
-    assert "Earlier plans (2)" in html
     assert "lv-ledger is-past" in html
     assert "PL · Planned leave" in html
     assert "PT · Paid time off" in html

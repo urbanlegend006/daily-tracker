@@ -192,5 +192,6 @@ def test_search_followups_forecast_and_admin_polish(env: Env) -> None:
     assert "position-sticky bottom-0" in settings_html
     assert "health_effort_amber_overrun_pct" in settings_html
 
+    env.post("/admin/backups", {})
     backups_html = env.client.get("/admin/backups").text
     assert 'class="num pe-3">Size</th>' in backups_html

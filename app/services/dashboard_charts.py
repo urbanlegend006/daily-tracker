@@ -60,13 +60,29 @@ def _test_totals(session: Session, conditions: list[Any]) -> dict[str, int]:
     }
 
 
+def automated_runs_for_metric(execution_type: str, executed: int, scripts_executed: int) -> int:
+    """Count automated test runs consistently across dashboards and reports.
+
+    Only automated rows contribute. Uses ``executed`` when logged; otherwise falls back to
+    ``scripts_executed`` on that same row.
+    """
+    if execution_type != "automated":
+        return 0
+    return executed if executed > 0 else scripts_executed
+
+
 def _progress_trend_chart(
     session: Session, project_ids: list[int], start: date, end: date
 ) -> dict[str, Any]:
-    """Build a time-series chart of planned vs actual project progress (%) over snapshot dates."""
+    """Build a time-series chart of planned vs actual project progress (%) over snapshot dates.
+
+    Carries forward each project's latest known snapshot on or before each date so projects
+    that record snapshots on different days do not create artificial average swings.
+    """
     help_text = (
         "Average planned vs. approved actual progress (%) across visible active projects "
-        "on each snapshot date within the selected period."
+        "on each snapshot date within the selected period (carrying forward each project's "
+        "latest snapshot so staggered reporting dates do not skew the average)."
     )
     if not project_ids:
         return {
@@ -82,23 +98,41 @@ def _progress_trend_chart(
         select(ProjectProgressSnapshot)
         .where(
             ProjectProgressSnapshot.project_id.in_(project_ids),
-            ProjectProgressSnapshot.snapshot_date >= start,
             ProjectProgressSnapshot.snapshot_date <= end,
         )
         .order_by(ProjectProgressSnapshot.snapshot_date.asc(), ProjectProgressSnapshot.id.asc())
     ).all()
-    by_date: dict[date, list[ProjectProgressSnapshot]] = defaultdict(list)
+    if not rows or not any(s.snapshot_date >= start for s in rows):
+        return {
+            "type": "line",
+            "title": "Portfolio average progress trend (%)",
+            "help": help_text,
+            "x_label": "Snapshot date",
+            "y_label": "Progress %",
+            "categories": [],
+            "series": [
+                {"name": "Planned %", "data": []},
+                {"name": "Actual %", "data": []},
+            ],
+        }
+    latest_by_project: dict[int, ProjectProgressSnapshot] = {}
+    in_range_by_date: dict[date, list[ProjectProgressSnapshot]] = defaultdict(list)
     for snap in rows:
-        by_date[snap.snapshot_date].append(snap)
-    dates = sorted(by_date)
+        if snap.snapshot_date < start:
+            latest_by_project[snap.project_id] = snap
+        else:
+            in_range_by_date[snap.snapshot_date].append(snap)
+    dates = sorted(in_range_by_date)
     planned_series: list[float | None] = []
     actual_series: list[float | None] = []
     for day in dates:
-        snaps = by_date[day]
-        planned_vals = [s.planned_bp / 100 for s in snaps if s.planned_bp is not None]
+        for snap in in_range_by_date[day]:
+            latest_by_project[snap.project_id] = snap
+        active_snaps = list(latest_by_project.values())
+        planned_vals = [s.planned_bp / 100 for s in active_snaps if s.planned_bp is not None]
         actual_vals = [
             val / 100
-            for s in snaps
+            for s in active_snaps
             if (val := (s.approved_bp if s.approved_bp is not None else s.calculated_bp))
             is not None
         ]
@@ -142,19 +176,24 @@ def _automation_velocity_chart(
             if project_id is not None and work.project_id != project_id:
                 continue
             for metric in work.metrics:
-                if metric.execution_type == "automated":
-                    executed_auto[idx] += metric.scripts_executed or metric.executed
+                executed_auto[idx] += automated_runs_for_metric(
+                    metric.execution_type,
+                    metric.executed,
+                    metric.scripts_executed,
+                )
                 scripts_created[idx] += metric.scripts_created
                 scripts_updated[idx] += metric.scripts_updated
+    granularity = "Daily" if daily else "Weekly"
     return {
         "type": "bar",
         "title": "Automation execution velocity",
         "help": (
-            "Weekly counts of automated tests executed, scripts created and scripts updated in "
-            "submitted, reviewed and locked entries. Automated execution uses scripts executed "
-            "when logged; otherwise it uses the executed test count. Manual test runs are excluded."
+            f"{granularity} counts of automated tests executed, scripts created and scripts "
+            "updated in submitted, reviewed and locked entries. Automated execution uses the "
+            "executed test count when logged, otherwise scripts executed on that same automated "
+            "row. Manual test executions are excluded."
         ),
-        "x_label": "Date",
+        "x_label": "Date" if daily else "Week starting",
         "y_label": "Count",
         "categories": [_bucket_label(day, daily=daily) for day in bucket_dates],
         "series": [

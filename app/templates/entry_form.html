@@ -40,7 +40,7 @@
         <div class="card-header bg-white"><h2 class="h5 mb-0" id="day-heading"><i class="bi bi-calendar-day text-primary me-1" aria-hidden="true"></i> Day</h2></div>
         <div class="card-body"><div class="row g-3">
           {{ input('work_date', 'Work date', form, field_errors, type='date', required=true, col='col-12 col-sm-6') }}
-          {{ input('standard_capacity_hours', 'Available capacity (h)', form, field_errors, type='number', col='col-12 col-sm-6', attrs='min="0" max="24" step="' ~ increment_hours ~ '"', value=form.get('standard_capacity_hours', standard_hours)) }}
+          {{ input('standard_capacity_hours', 'Standard workday capacity (h)', form, field_errors, type='number', col='col-12 col-sm-6', attrs='min="0" max="24" step="' ~ increment_hours ~ '"', value=form.get('standard_capacity_hours', standard_hours)) }}
           {{ select('day_status', 'Day status', choices.DAY_STATUSES, form, field_errors, blank=None, col='col-12 col-sm-6') }}
           {{ select('job_function', 'Role / job function', job_function_options, form, field_errors, required=true, col='col-12 col-sm-6') }}
         </div></div>

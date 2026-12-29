@@ -71,7 +71,7 @@ from app.routes.common import (
 )
 from app.services.notifications import unread_count
 from app.services.retention import prune_activity
-from app.utils.timeutil import local_now
+from app.utils.timeutil import local_now, local_today
 
 settings = get_settings()
 ROOT = Path(__file__).resolve().parent.parent
@@ -147,7 +147,7 @@ def _session_scope() -> Iterator[Session]:
 def _prune_activity_log() -> None:
     """Archive and remove request activity past the retention period (at most daily)."""
     global _last_prune
-    today = date.today()
+    today = local_today()
     if _last_prune == today:
         return
     _last_prune = today
@@ -269,7 +269,7 @@ async def request_controls(request: Request, call_next: RequestResponseEndpoint)
     structlog.contextvars.bind_contextvars(request_id=request_id)
     try:
         set_write_intent(request.method not in SAFE_METHODS)
-        if _last_prune != date.today() and not request.url.path.startswith("/static/"):
+        if _last_prune != local_today() and not request.url.path.startswith("/static/"):
             await run_in_threadpool(_prune_activity_log)
         started = perf_counter()
         response = await _controlled_response(request, call_next, request_id)
@@ -405,6 +405,8 @@ async def _controlled_response(
         "font-src 'self'; object-src 'none'; frame-ancestors 'none'; base-uri 'self'; "
         "form-action 'self'"
     )
+    if settings.app_env == "production":
+        response.headers["Strict-Transport-Security"] = "max-age=31536000; includeSubDomains"
     if not request.url.path.startswith("/static/"):
         response.headers["Cache-Control"] = "no-store"
     return response
@@ -752,3 +754,8 @@ def health() -> JSONResponse:
     except Exception:
         logger.exception("Health check failed")
         return JSONResponse(status_code=503, content={"status": "not_ready"})
+
+
+@app.get("/favicon.ico", include_in_schema=False)
+def favicon() -> RedirectResponse:
+    return RedirectResponse("/static/favicon.svg", status_code=302)

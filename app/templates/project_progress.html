@@ -77,17 +77,17 @@
 {% endif %}
 <div class="row g-3 mb-3">
   {% set metrics = [
-    ('Planned progress', s.planned_bp|bp_pct if s else 'No snapshot', 'Expected progress to date from the project baseline schedule.'),
-    ('Actual progress', (s.approved_bp|bp_pct ~ ' / ' ~ s.calculated_bp|bp_pct) if s else 'No snapshot', 'Approved progress / calculated progress from the latest snapshot. Admin overrides persist until changed.'),
-    ('Progress variance', (s.schedule_variance_bp|bp_plain ~ ' pts') if s and s.schedule_variance_bp is not none else 'Not applicable', 'Approved progress minus planned progress, in percentage points.'),
-    ('Effort consumed', r.total_effort_min|hours ~ ' h', 'Recorded effort in the selected period from submitted, reviewed, and locked work.'),
-    ('Test pass rate', r.total_rates.pass_rate|pct, 'Passed tests divided by executed tests in the selected period.'),
-    ('Automation coverage', r.automation_progress|pct, 'Automated test cases completed divided by planned automation candidates.'),
-    ('Automation savings', r.automation_savings_hours ~ ' h', 'Estimated gross manual-equivalent hours saved by automated test runs (configurable in Admin Settings).'),
-    ('Defect density', (r.defect_density ~ ' / 100') if r.defect_density is not none else 'Not applicable', 'Defects raised per 100 executed tests in the selected period.')
+    ('Planned progress', s.planned_bp|bp_pct if s else '—', 'Expected progress to date from the project baseline schedule.', '' if s else 'No snapshot yet'),
+    ('Actual progress', s.approved_bp|bp_pct if s else '—', 'Latest approved progress. Admin overrides persist until changed.', ('Calculated: ' ~ (s.calculated_bp|bp_pct)) if s else 'No snapshot yet'),
+    ('Progress variance', (s.schedule_variance_bp|bp_plain ~ ' pts') if s and s.schedule_variance_bp is not none else '—', 'Approved progress minus planned progress, in percentage points.', '' if (s and s.schedule_variance_bp is not none) else 'Not applicable'),
+    ('Effort consumed', r.total_effort_min|hours ~ ' h', 'Recorded effort in the selected period from submitted, reviewed, and locked work.', ''),
+    ('Test pass rate', r.total_rates.pass_rate|pct('—'), 'Passed tests divided by executed tests in the selected period.', r.totals.executed|number ~ ' executed'),
+    ('Automation coverage', r.automation_progress|pct('—'), 'Automated test cases logged in this period divided by planned automation candidates for the project.', (r.totals.automated|number ~ ' / ' ~ project.planned_automation_candidates|number ~ ' candidates') if project.planned_automation_candidates else 'No target set'),
+    ('Automation savings', r.automation_savings_hours ~ ' h', 'Estimated gross manual-equivalent hours saved by automated test runs (configurable in Admin Settings → Automation savings).', r.total_auto_runs|number ~ ' auto runs · ' ~ r.automation_net_min_per_run ~ ' min/run'),
+    ('Defect density', (r.defect_density ~ ' / 100') if r.defect_density is not none else '—', 'Defects raised per 100 executed tests in the selected period.', '' if r.defect_density is not none else '0 executed')
   ] %}
-  {% for title, value, help_text in metrics %}
-  <div class="col-6 col-xl-3"><div class="card kpi-card h-100"><div class="card-body"><div class="small text-secondary d-flex align-items-center gap-1 flex-nowrap"><span>{{ title }}</span>{{ metric_help(title, help_text) }}</div><div class="fs-5 fw-semibold">{{ value }}</div></div></div></div>
+  {% for title, value, help_text, subtitle in metrics %}
+  <div class="col-6 col-xl-3"><div class="card kpi-card h-100"><div class="card-body"><div class="small text-secondary d-flex align-items-center gap-1 flex-nowrap"><span>{{ title }}</span>{{ metric_help(title, help_text) }}</div><div class="fs-5 fw-semibold">{{ value }}</div>{% if subtitle %}<div class="small text-secondary">{{ subtitle }}</div>{% endif %}</div></div></div>
   {% endfor %}
 </div>
 <h2 class="h5 mt-4 mb-3">Charts</h2>
@@ -137,10 +137,10 @@
   <div class="col-12">
     {% call collapsible_card('project-test-metrics', 'Test metrics by category', r.categories|length, 'Planned, designed, executed and defect counts by testing category.', flush=true) %}
       <div class="table-responsive"><table class="table table-sm mb-0">
-        <thead><tr><th scope="col">Category</th><th scope="col" class="num">Planned</th><th scope="col" class="num">Designed</th><th scope="col" class="num">Automated</th><th scope="col" class="num">Executed</th><th scope="col" class="num">Passed</th><th scope="col" class="num">Failed</th><th scope="col" class="num">Blocked</th><th scope="col" class="num">Pass rate</th><th scope="col" class="num">Failure rate</th><th scope="col" class="num">Defects raised / closed</th></tr></thead>
-        <tbody>{% for c in r.categories %}<tr data-metric-category="{{ c.label }}"><th scope="row">{{ c.label }}</th><td class="num">{{ c.counts.planned }}</td><td class="num">{{ c.counts.designed }}</td><td class="num">{{ c.counts.automated }}</td><td class="num">{{ c.counts.executed }}</td><td class="num">{{ c.counts.passed }}</td><td class="num">{{ c.counts.failed }}</td><td class="num">{{ c.counts.blocked }}</td><td class="num">{{ c.rates.pass_rate|pct }}</td><td class="num">{{ c.rates.failure_rate|pct }}</td><td class="num">{{ c.counts.defects_raised }} / {{ c.counts.defects_closed }}</td></tr>
-        {% else %}<tr><td colspan="11" class="text-secondary">No test metrics recorded in this period.</td></tr>{% endfor %}</tbody>
-        {% if r.categories %}<tfoot><tr class="fw-semibold"><th scope="row">Total</th><td class="num">{{ r.totals.planned }}</td><td class="num">{{ r.totals.designed }}</td><td class="num">{{ r.totals.automated }}</td><td class="num" data-total="executed">{{ r.totals.executed }}</td><td class="num">{{ r.totals.passed }}</td><td class="num">{{ r.totals.failed }}</td><td class="num">{{ r.totals.blocked }}</td><td class="num">{{ r.total_rates.pass_rate|pct }}</td><td class="num">{{ r.total_rates.failure_rate|pct }}</td><td class="num">{{ r.totals.defects_raised }} / {{ r.totals.defects_closed }}</td></tr></tfoot>{% endif %}
+        <thead><tr><th scope="col">Category</th><th scope="col" class="num">Planned</th><th scope="col" class="num">Designed</th><th scope="col" class="num">Automated</th><th scope="col" class="num">Executed</th><th scope="col" class="num">Passed</th><th scope="col" class="num">Failed</th><th scope="col" class="num">Blocked</th><th scope="col" class="num">Skipped</th><th scope="col" class="num">Pass rate</th><th scope="col" class="num">Failure rate</th><th scope="col" class="num">Defects raised / closed</th></tr></thead>
+        <tbody>{% for c in r.categories %}<tr data-metric-category="{{ c.label }}"><th scope="row">{{ c.label }}</th><td class="num">{{ c.counts.planned }}</td><td class="num">{{ c.counts.designed }}</td><td class="num">{{ c.counts.automated }}</td><td class="num">{{ c.counts.executed }}</td><td class="num">{{ c.counts.passed }}</td><td class="num">{{ c.counts.failed }}</td><td class="num">{{ c.counts.blocked }}</td><td class="num">{{ c.counts.skipped }}</td><td class="num">{{ c.rates.pass_rate|pct('—') }}</td><td class="num">{{ c.rates.failure_rate|pct('—') }}</td><td class="num">{{ c.counts.defects_raised }} / {{ c.counts.defects_closed }}</td></tr>
+        {% else %}<tr><td colspan="12" class="text-secondary">No test metrics recorded in this period.</td></tr>{% endfor %}</tbody>
+        {% if r.categories %}<tfoot><tr class="fw-semibold"><th scope="row">Total</th><td class="num">{{ r.totals.planned }}</td><td class="num">{{ r.totals.designed }}</td><td class="num">{{ r.totals.automated }}</td><td class="num" data-total="executed">{{ r.totals.executed }}</td><td class="num">{{ r.totals.passed }}</td><td class="num">{{ r.totals.failed }}</td><td class="num">{{ r.totals.blocked }}</td><td class="num">{{ r.totals.skipped }}</td><td class="num">{{ r.total_rates.pass_rate|pct('—') }}</td><td class="num">{{ r.total_rates.failure_rate|pct('—') }}</td><td class="num">{{ r.totals.defects_raised }} / {{ r.totals.defects_closed }}</td></tr></tfoot>{% endif %}
       </table></div>
     {% endcall %}
   </div>
@@ -164,7 +164,7 @@
   </div>
   <div class="col-12 col-xl-6">
     {% call collapsible_card('project-historical', 'Historical progress', r.snapshots|length, 'Progress snapshots and forecast completion.', flush=true) %}
-      <table class="table table-sm mb-0"><thead><tr><th scope="col">Date</th><th scope="col" class="num">Planned</th><th scope="col" class="num">Calculated</th><th scope="col" class="num">Actual</th><th scope="col" class="num">Effort (h)</th><th scope="col">Forecast {{ metric_help('Forecast completion', 'Projected completion date from recent progress and effort trends. Insufficient data means no usable trend is available.') }}</th></tr></thead>
+      <table class="table table-sm mb-0"><thead><tr><th scope="col">Date</th><th scope="col" class="num">Planned</th><th scope="col" class="num">Calculated</th><th scope="col" class="num">Actual</th><th scope="col" class="num">Effort (h)</th><th scope="col">Forecast {{ metric_help('Forecast completion', 'Linear projection from cumulative approved progress since project start. Insufficient data means no progress has been recorded yet.') }}</th></tr></thead>
         <tbody>{% for snap in r.snapshots|reverse %}<tr><td>{{ snap.snapshot_date|date }}</td><td class="num">{{ snap.planned_bp|bp_pct }}</td><td class="num">{{ snap.calculated_bp|bp_pct }}</td><td class="num">{{ snap.approved_bp|bp_pct }}</td><td class="num">{{ snap.actual_effort_min|hours }}</td><td>{{ snap.forecast_completion_date|date('Insufficient data') }}</td></tr>{% else %}<tr><td colspan="6" class="text-secondary">No snapshots in this period.</td></tr>{% endfor %}</tbody></table>
     {% endcall %}
   </div>

@@ -2,7 +2,7 @@ from datetime import date
 from decimal import Decimal
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 Priority = Literal["low", "medium", "high", "critical"]
 
@@ -37,6 +37,19 @@ class ProjectInput(BaseModel):
     reporting_frequency: Literal["daily", "weekly", "biweekly", "monthly"] = "weekly"
     baseline_completion_pct: Decimal = Field(default=Decimal(0), ge=0, le=100)
     version: int | None = None
+
+    @field_validator(
+        "planned_effort_hours",
+        "planned_capacity_hours",
+        "planned_test_cases",
+        "planned_automation_candidates",
+        mode="before",
+    )
+    @classmethod
+    def _blank_to_zero(cls, value: object) -> object:
+        if value is None or (isinstance(value, str) and not value.strip()):
+            return 0
+        return value
 
     @model_validator(mode="after")
     def check_dates(self) -> "ProjectInput":

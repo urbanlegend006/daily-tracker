@@ -38,13 +38,17 @@
   const loadBtn = document.getElementById("load-search-preset");
   const PRESET_KEY = "dt-saved-search";
   if (saveBtn) {
+    let saveTimer = 0;
     saveBtn.addEventListener("click", () => {
       try {
         window.localStorage.setItem(PRESET_KEY, window.location.search || "");
-        const prevHtml = saveBtn.innerHTML;
+        if (!saveBtn.dataset.originalHtml) {
+          saveBtn.dataset.originalHtml = saveBtn.innerHTML;
+        }
+        window.clearTimeout(saveTimer);
         saveBtn.textContent = "Filter saved!";
-        window.setTimeout(() => {
-          saveBtn.innerHTML = prevHtml;
+        saveTimer = window.setTimeout(() => {
+          saveBtn.innerHTML = saveBtn.dataset.originalHtml;
         }, 2000);
       } catch (_) {}
     });

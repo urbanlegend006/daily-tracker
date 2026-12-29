@@ -36,6 +36,7 @@ from app.models import (
 from app.schemas.entries import COUNT_FIELDS
 from app.services import app_settings
 from app.services import health as health_service
+from app.services.dashboard_charts import automated_runs_for_metric
 from app.services.progress import latest_snapshot
 from app.utils.timeutil import local_today
 
@@ -118,12 +119,17 @@ def project_effort_combo_chart(
     total_days = max(1, (project.planned_end_date - project.start_date).days)
     planned_total_min = int(project.planned_effort_min or 0)
     has_estimate = planned_total_min > 0
-    estimate_note = (
-        None
-        if has_estimate
-        else "Effort health is not evaluated yet because no effort estimate "
-        "has been set for this project."
-    )
+    estimate_note: str | None = None
+    if not has_estimate:
+        estimate_note = (
+            "Effort health is not evaluated yet because no effort estimate "
+            "has been set for this project."
+        )
+    elif phase_id:
+        estimate_note = (
+            "Filtered to a single phase: daily bars and actual hours reflect the selected phase, "
+            "while the estimated effort line reflects the full project schedule (calendar days)."
+        )
 
     running_actual_min = prior_minutes
     daily_hours: list[float] = []
@@ -294,7 +300,7 @@ def project_report(
         .order_by(DailyEntry.work_date)
     ).all()
     # [designed, reviewed, automated, executed, passed, failed,
-    #  defects_raised, defects_closed, auto_exec, manual_exec, scripts_exec]
+    #  defects_raised, defects_closed, auto_exec, manual_exec, auto_runs]
     weekly_tests: dict[date, list[int]] = defaultdict(lambda: [0] * 11)
     for day, exec_type, *values in trend_rows:
         bucket = weekly_tests[_week(day)]
@@ -306,8 +312,15 @@ def project_report(
             bucket[8] += executed_count
         else:
             bucket[9] += executed_count
-        bucket[10] += scripts_count
-    weeks = sorted(set(weekly_effort) | set(weekly_tests))
+        bucket[10] += automated_runs_for_metric(exec_type, executed_count, scripts_count)
+    raw_weeks = sorted(set(weekly_effort) | set(weekly_tests))
+    weeks: list[date] = []
+    if raw_weeks:
+        cursor = raw_weeks[0]
+        last_week = raw_weeks[-1]
+        while cursor <= last_week:
+            weeks.append(cursor)
+            cursor += timedelta(days=7)
     cfg = app_settings.load(session)
     manual_min = int(cfg.manual_minutes_per_test_case)
     auto_min = int(cfg.automated_minutes_per_test_case)
@@ -433,6 +446,7 @@ def project_report(
             "y_label": "Rate %",
             "y_max": 100,
             "categories": week_labels,
+            "volume": [weekly_tests[w][3] for w in weeks],
             "series": [
                 {
                     "name": "Pass rate",
@@ -476,7 +490,7 @@ def project_report(
                     "data": [
                         float(
                             automation_savings_hours(
-                                weekly_tests[w][8] or weekly_tests[w][10],
+                                weekly_tests[w][10],
                                 manual_minutes_per_case=manual_min,
                                 automated_minutes_per_case=auto_min,
                             )
@@ -522,7 +536,7 @@ def project_report(
             "title": "Defect density by category (per 100 tests)",
             "help": (
                 "Defects raised ÷ executed tests × 100 per testing category in the selected "
-                "period. Categories with zero executed tests show 0."
+                "period. Categories with zero executed tests are shown as not applicable (—)."
             ),
             "x_label": "Testing category",
             "y_label": "Defects / 100",
@@ -538,7 +552,7 @@ def project_report(
                             )
                         )
                         is not None
-                        else 0
+                        else None
                         for c in categories
                     ],
                 }
@@ -561,9 +575,11 @@ def project_report(
             "title": "Project-health history",
             "help": (
                 "Project health on each assessment date: Green (3), Amber (2) or Red (1). "
-                "For effort, Green is up to +10%, Amber is above +10% up to +15%, and Red is "
-                "above +15% versus estimated effort to date. Schedule, blockers, risks and test "
-                "failure rate also affect health."
+                f"For effort, Green is up to +{effort_combo['amber_threshold_pct']:g}%, "
+                f"Amber is above +{effort_combo['amber_threshold_pct']:g}% up to "
+                f"+{effort_combo['red_threshold_pct']:g}%, and Red is above "
+                f"+{effort_combo['red_threshold_pct']:g}% versus estimated effort to date. "
+                "Schedule, blockers, risks and test failure rate also affect health."
             ),
             "notice": effort_combo["notice"],
             "x_label": "Assessment date",
@@ -587,7 +603,7 @@ def project_report(
         },
     }
     automation_progress = ratio_pct(totals["automated"], project.planned_automation_candidates)
-    total_auto_runs = sum(weekly_tests[w][8] or weekly_tests[w][10] for w in weeks)
+    total_auto_runs = sum(weekly_tests[w][10] for w in weeks)
     auto_savings_h = automation_savings_hours(
         total_auto_runs, manual_minutes_per_case=manual_min, automated_minutes_per_case=auto_min
     )
@@ -603,6 +619,8 @@ def project_report(
         "total_rates": total_rates,
         "automation_progress": automation_progress,
         "automation_savings_hours": auto_savings_h,
+        "automation_net_min_per_run": max(0, manual_min - auto_min),
+        "total_auto_runs": total_auto_runs,
         "defect_density": overall_defect_density,
         "snapshots": snapshots,
         "current": current,
@@ -626,6 +644,7 @@ def project_report(
             by_engineer,
             risk_counts,
             action_counts,
+            total_auto_runs=total_auto_runs,
         ),
     }
 
@@ -667,6 +686,8 @@ def _summaries(
     by_engineer: Any,
     risk_counts: dict[str, int],
     action_counts: dict[str, int],
+    *,
+    total_auto_runs: int = 0,
 ) -> dict[str, str]:
     latest = snapshots[-1] if snapshots else None
     progress = (
@@ -714,8 +735,9 @@ def _summaries(
         "risks": _describe(risk_counts, "severity", "No active risks."),
         "actions": _describe(action_counts, "action_status", "No action items."),
         "automation_savings": (
-            "Estimated gross manual-equivalent hours saved by automated test execution."
-            if totals["executed"] or totals["scripts_executed"]
+            f"Estimated gross manual-equivalent hours saved across {total_auto_runs} automated "
+            "run(s)."
+            if total_auto_runs > 0
             else "No automated runs recorded in this period."
         ),
         "test_dev_exec": (

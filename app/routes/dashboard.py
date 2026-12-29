@@ -16,7 +16,6 @@ from app.routes.common import (
     render,
 )
 from app.services import dashboard
-from app.utils.timeutil import utc_now
 
 router = APIRouter()
 
@@ -71,6 +70,8 @@ def dashboard_page(ctx: PageContext = Depends(page_context)) -> Response:
 
 @router.post("/dashboard/team/bulk-review", name="bulk_review_entries")
 async def bulk_review_entries(ctx: PageContext = Depends(form_context)) -> Response:
+    from app.services.entry_transitions import transition_entry
+
     ctx.access.require("entry.review")
     form = await ctx.request.form()
     raw_ids = form.getlist("entry_ids")
@@ -88,18 +89,25 @@ async def bulk_review_entries(ctx: PageContext = Depends(form_context)) -> Respo
         ).all()
     )
     reviewed_count = 0
-    now = utc_now()
+    skipped_count = 0
     for entry in entries:
-        if not ctx.access.can_on_entry("entry.review", entry):
-            continue
-        entry.status = "reviewed"
-        entry.reviewed_at = now
-        entry.reviewed_by_id = ctx.actor.id
-        entry.version += 1
-        reviewed_count += 1
+        try:
+            transition_entry(
+                ctx.session,
+                ctx.request,
+                ctx.access,
+                entry,
+                action="review",
+            )
+            reviewed_count += 1
+        except DomainError:
+            skipped_count += 1
     ctx.session.commit()
     noun = "entry" if reviewed_count == 1 else "entries"
-    flash(ctx.request, f"Marked {reviewed_count} submitted {noun} as reviewed.")
+    message = f"Marked {reviewed_count} submitted {noun} as reviewed."
+    if skipped_count:
+        message += f" Skipped {skipped_count} requiring individual review."
+    flash(ctx.request, message)
     return redirect("/#team-heading")
 
 

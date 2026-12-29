@@ -372,7 +372,7 @@
     const field = event.target;
     if (!field || !field.classList || !field.classList.contains("is-invalid")) return;
     field.classList.remove("is-invalid");
-    const container = field.closest(".col-md-6, .col-md-4, .col-12, .col-md-3, .col-md-2, .col-md-1");
+    const container = field.closest(".col-md-6, .col-md-4, .col-12, .col-md-3, .col-md-2, .col-md-1, .col-6, .col-sm-6, .col-sm-4, .col-xl-3, .col-xl-4, .col-lg-6");
     const feedback = container && container.querySelector(".invalid-feedback");
     if (feedback) feedback.remove();
   });

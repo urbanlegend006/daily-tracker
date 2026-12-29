@@ -61,5 +61,6 @@ Thumbs.db
 
 # Local agent config
 opencode.jsonc
+.agents/
 
 tests/e2e/.coverage_data/

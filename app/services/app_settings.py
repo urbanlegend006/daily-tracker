@@ -186,6 +186,13 @@ SETTING_GROUPS: tuple[tuple[str, tuple[str, ...]], ...] = (
             "max_report_range_days",
         ),
     ),
+    (
+        "Automation savings",
+        (
+            "manual_minutes_per_test_case",
+            "automated_minutes_per_test_case",
+        ),
+    ),
 )
 
 

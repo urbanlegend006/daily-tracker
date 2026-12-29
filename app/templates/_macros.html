@@ -146,7 +146,7 @@
           <thead><tr>
             <th scope="col">{{ spec.x_label or 'Category' }}</th>
             {% if spec.data is defined %}<th scope="col">Value</th>
-            {% else %}{% for series in spec.series|default([]) %}<th scope="col">{{ series.name }}</th>{% endfor %}{% endif %}
+            {% else %}{% for series in spec.series|default([]) %}<th scope="col">{{ series.name }}{% if spec.y_label and ('%' in spec.y_label or 'Rate' in spec.y_label) and 'effort' not in spec.type|default('') %} (%){% elif spec.y_label and 'Hour' in spec.y_label and 'effort' not in spec.type|default('') %} (h){% endif %}</th>{% endfor %}{% endif %}
           </tr></thead>
           <tbody>
             {% if spec.data is defined %}

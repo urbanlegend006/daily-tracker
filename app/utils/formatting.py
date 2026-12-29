@@ -59,23 +59,48 @@ def text(value: object, empty: str = "—") -> str:
     return str(value)
 
 
-def health_rule_value(value: object, empty: str = "—") -> str:
-    """Render a health-rule observed/threshold value that may be numeric or textual.
+_HEALTH_BP_RULES = {"H-R1", "H-A1"}
+_HEALTH_PCT_RULES = {"H-A5", "H-R6", "H-A6"}
+_HEALTH_BOOL_RULES = {"H-R2", "H-R4", "H-A2", "H-A4", "H-A8"}
 
-    Values at or above 100 are progress basis points and shown as a percentage; smaller
-    values are shown as-is. Non-numeric labels (for example "actual_end_date") pass through.
+
+def _try_fmt_iso_date(value: str) -> str | None:
+    try:
+        return fmt_date(date.fromisoformat(value))
+    except ValueError:
+        return None
+
+
+def health_rule_value(value: object, empty: str = "—", rule_code: str | None = None) -> str:
+    """Render a health-rule observed/threshold value with explicit units per rule code.
+
+    When ``rule_code`` is provided, formats percentages without dividing values >= 100,
+    converts schedule-lag basis points to percentage points, renders boolean flags as
+    Yes/None, and formats ISO date strings. When omitted, falls back to legacy formatting.
     """
     if value is None or value == "":
         return empty
     if isinstance(value, bool):
-        return str(value)
+        return ("Yes" if value else "None") if rule_code in _HEALTH_BOOL_RULES else str(value)
+    if rule_code and isinstance(value, str):
+        formatted_date = _try_fmt_iso_date(value)
+        if formatted_date is not None:
+            return formatted_date
     try:
         number = Decimal(str(value))
     except (ArithmeticError, ValueError):
         return str(value)
     if not number.is_finite():
         return str(value)
-    if number >= 100:
+    if rule_code in _HEALTH_PCT_RULES:
+        return format_percent(number, empty)
+    if rule_code in _HEALTH_BP_RULES:
+        return f"{format_percent(number / Decimal(100), empty).rstrip('%')} pts"
+    if rule_code in _HEALTH_BOOL_RULES:
+        return "Yes" if number > 0 else "None"
+    if rule_code == "H-R5" and number >= 100:
+        return format_percent(number / Decimal(100), empty)
+    if rule_code is None and number >= 100:
         return format_percent(number / Decimal(100), empty)
     if number == number.to_integral_value():
         return str(int(number))

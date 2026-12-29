@@ -211,6 +211,10 @@
       input.classList.add("metric-count");
       row.append(field(countLabels[name] || name, input, "col-6 col-sm-4 col-md"));
     });
+    row.append(el("p", {
+      className: "col-12 form-text mb-0 mt-1",
+      text: "Enter today's counts for this entry only (not cumulative project totals). Reports sum counts across the selected date range.",
+    }));
 
     const extraFields = (options.countFields || []).filter((name) => !CORE_COUNTS.includes(name));
     const hasExtended =

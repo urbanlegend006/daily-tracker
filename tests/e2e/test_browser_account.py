@@ -114,7 +114,7 @@ def test_mobile_header_account_popover_opens_closes_and_signs_out(
     toggle.click()
     expect(menu).to_be_visible()
     expect(toggle).to_have_attribute("aria-expanded", "true")
-    page.locator("h1").click()
+    page.locator("h1").click(position={"x": 8, "y": 8})
     expect(menu).to_be_hidden()
     expect(toggle).to_have_attribute("aria-expanded", "false")
 

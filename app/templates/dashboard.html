@@ -144,7 +144,7 @@
       <p class="form-text mb-0 mt-2">Charts and historical totals include submitted, reviewed and locked entries. Your current draft appears in "My day".</p>
     </form>
     {% if p.checklist and not p.checklist.complete %}
-    <details class="card shadow-sm mb-3" id="first-steps">
+    <details class="card shadow-sm mb-3" id="first-steps" open>
       <summary class="card-header d-flex flex-wrap justify-content-between align-items-center gap-2">
         <span class="h6 mb-0" id="checklist-heading">Getting started ({{ p.checklist.remaining }} left)</span>
         <span class="small text-secondary">Toggle checklist</span>
@@ -175,8 +175,8 @@
         ('Productive hours', p.history.productive_min|hours ~ ' h', 'Project work plus configured productive non-project activities.', 'kpi-green'),
         ('Capacity utilization', p.history.utilization|pct('—'), 'Productive hours divided by available capacity.', 'kpi-cyan'),
         ('Entry completeness', p.history.submission_rate|pct('—'), p.history.submission_count ~ ' of ' ~ p.history.expected_count ~ ' expected workdays submitted.', 'kpi-green'),
-        ('Overtime', p.history.overtime_min|hours ~ ' h', 'Recorded hours above available capacity.', 'kpi-amber'),
-        ('Unaccounted capacity', p.history.unaccounted_min|hours ~ ' h', 'Available capacity not covered by recorded work.', '')
+        ('Overtime', p.history.overtime_min|hours ~ ' h', 'Sum of daily recorded hours above each day\'s available capacity.', 'kpi-amber'),
+        ('Unaccounted capacity', p.history.unaccounted_min|hours ~ ' h', 'Sum of daily available capacity not covered by recorded work on each day.', '')
       ] %}
       <div class="kpi-card col-6 col-md-4 {{ tone }} kpi-value-nowrap" role="group" aria-label="{{ title }}">
         <div class="kpi-inline-body">

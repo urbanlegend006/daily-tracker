@@ -1004,7 +1004,10 @@ def team(session: Session, access: Access, filters: TeamFilters) -> dict[str, An
             "title": "Active projects by health",
             "help": (
                 "Count of active projects by current effective health status. Effort rules: "
-                "Green ≤ +10% overrun, Amber +10% to +15%, Red > +15% vs. estimated effort to date."
+                f"Green ≤ +{settings.health_effort_amber_overrun_pct:g}% overrun, "
+                f"Amber +{settings.health_effort_amber_overrun_pct:g}% to "
+                f"+{settings.health_effort_red_overrun_pct:g}%, "
+                f"Red > +{settings.health_effort_red_overrun_pct:g}% vs. estimated effort to date."
             ),
             "data": [
                 {"name": label("health", key), "value": value, "key": key}

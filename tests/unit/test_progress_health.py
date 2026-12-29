@@ -255,3 +255,67 @@ def test_effort_combo_tooltip_distinguishes_effort_variance_from_overall_health(
     assert '"Within estimate"' in js
     assert '"Effort variance"' in js
     assert 'tooltipRow("Variance",' not in js
+
+
+def test_health_rule_value_explicit_rule_codes() -> None:
+    from app.utils.formatting import health_rule_value
+
+    assert health_rule_value(120, rule_code="H-R6") == "120%"
+    assert health_rule_value(100, rule_code="H-A5") == "100%"
+    assert health_rule_value(25, rule_code="H-A5") == "25%"
+    assert health_rule_value(1500, rule_code="H-R1") == "15 pts"
+    assert health_rule_value(550, rule_code="H-A1") == "5.5 pts"
+    assert health_rule_value(1, rule_code="H-R2") == "Yes"
+    assert health_rule_value(0, rule_code="H-R2") == "None"
+    assert health_rule_value(True, rule_code="H-A2") == "Yes"
+    assert health_rule_value(False, rule_code="H-A2") == "None"
+    assert health_rule_value("2027-02-01", rule_code="H-R5") == "01 Feb 2027"
+    assert health_rule_value("not-a-date", rule_code="H-R5") == "not-a-date"
+    assert health_rule_value(10000, rule_code="H-R5") == "100%"
+    assert health_rule_value("No estimate", rule_code="H-E0") == "No estimate"
+
+
+def test_csv_cell_neutralizes_formula_injection() -> None:
+    from app.services.exports import cell
+
+    assert cell("=SUM(A1:A2)") == "'=SUM(A1:A2)"
+    assert cell("+1+1") == "'+1+1"
+    assert cell("-cmd") == "'-cmd"
+    assert cell("@foo") == "'@foo"
+    assert cell("\tcmd") == "'\tcmd"
+    assert cell("\rcmd") == "'\rcmd"
+    assert cell("normal text") == "normal text"
+    assert cell(42) == 42
+
+
+def test_project_input_coerces_blank_baselines_to_zero() -> None:
+    from app.schemas.projects import ProjectInput
+
+    data = ProjectInput.model_validate(
+        {
+            "code": "P-BLANK",
+            "name": "Blank baselines",
+            "start_date": "2026-01-01",
+            "planned_end_date": "2026-06-01",
+            "planned_effort_hours": "",
+            "planned_capacity_hours": None,
+            "planned_test_cases": " ",
+            "planned_automation_candidates": None,
+        }
+    )
+    assert data.planned_effort_hours == 0
+    assert data.planned_capacity_hours == 0
+    assert data.planned_test_cases == 0
+    assert data.planned_automation_candidates == 0
+
+
+def test_hsts_header_in_production_mode(monkeypatch: pytest.MonkeyPatch) -> None:
+    from fastapi.testclient import TestClient
+
+    from app import main
+
+    monkeypatch.setattr(main.settings, "app_env", "production")
+    response = TestClient(main.app).get("/health")
+    assert response.headers.get("Strict-Transport-Security") == (
+        "max-age=31536000; includeSubDomains"
+    )

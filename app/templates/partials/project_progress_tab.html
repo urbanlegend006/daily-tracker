@@ -18,7 +18,7 @@
         <div><dt>Phase progress {{ metric_help('Phase progress', 'Average completion across the seven standard project phases.') }}</dt><dd>{{ preview.phase_progress_bp|bp_pct }}</dd></div>
         <div><dt>Effort to date (actual / planned) {{ metric_help('Effort to date', 'Actual approved effort compared with planned effort due by the snapshot date.') }}</dt><dd>{{ preview.actual_effort_min|hours }} / {{ preview.planned_effort_to_date_min|hours }} h</dd></div>
         <div><dt>Effort remaining {{ metric_help('Effort remaining', 'Planned total effort minus approved actual effort.') }}</dt><dd>{{ preview.effort_remaining_min|hours }} h</dd></div>
-        <div><dt>Forecast completion {{ metric_help('Forecast completion', 'Projected completion date from recent progress and effort trends. Insufficient data means no usable trend is available.') }}</dt><dd>{{ preview.forecast_completion_date|date('Insufficient data') }}</dd></div>
+        <div><dt>Forecast completion {{ metric_help('Forecast completion', 'Linear projection from cumulative approved progress since project start. Insufficient data means no progress has been recorded yet.') }}</dt><dd>{{ preview.forecast_completion_date|date('Insufficient data') }}</dd></div>
       </dl>
       {% else %}<div class="card-body">{{ empty('The project has not started yet.', 'hourglass') }}</div>{% endif %}
       <div class="card-footer bg-white small text-secondary">Only Submitted, Reviewed and Locked entries count.</div>
@@ -56,7 +56,7 @@
 <section class="card shadow-sm"><div class="card-header bg-white"><h2 class="h5 mb-0">Progress history</h2></div>
   {% if snapshots %}
   <div class="table-responsive"><table class="table table-sm align-middle mb-0">
-    <thead><tr><th scope="col">Date</th><th scope="col" class="num">Planned</th><th scope="col" class="num">Calculated</th><th scope="col" class="num">Approved</th><th scope="col" class="num">Variance (pts)</th><th scope="col" class="num">Design</th><th scope="col" class="num">Execution</th><th scope="col" class="num">Automation</th><th scope="col" class="num">Defects</th><th scope="col" class="num">Effort (h)</th><th scope="col">Forecast {{ metric_help('Forecast completion', 'Projected completion date from recent progress and effort trends. Insufficient data means no usable trend is available.') }}</th><th scope="col">Notes</th></tr></thead>
+    <thead><tr><th scope="col">Date</th><th scope="col" class="num">Planned</th><th scope="col" class="num">Calculated</th><th scope="col" class="num">Approved</th><th scope="col" class="num">Variance (pts)</th><th scope="col" class="num">Design</th><th scope="col" class="num">Execution</th><th scope="col" class="num">Automation</th><th scope="col" class="num">Defects</th><th scope="col" class="num">Effort (h)</th><th scope="col">Forecast {{ metric_help('Forecast completion', 'Linear projection from cumulative approved progress since project start. Insufficient data means no progress has been recorded yet.') }}</th><th scope="col">Notes</th></tr></thead>
     <tbody>{% for s in snapshots %}<tr>
       <td>{{ s.snapshot_date|date }}</td><td class="num">{{ s.planned_bp|bp_pct }}</td><td class="num">{{ s.calculated_bp|bp_pct }}</td>
       <td class="num">{{ s.approved_bp|bp_pct }}{% if s.is_override %} <span class="status-badge tone-amber" title="{{ s.override_reason }}">Override</span>{% endif %}</td>
