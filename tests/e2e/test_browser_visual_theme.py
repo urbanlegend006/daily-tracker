@@ -1,5 +1,5 @@
 # ruff: noqa: F401, F811
-"""Browser checks for the visual theme foundation: glass, motion, and login backdrop."""
+"""Browser checks for the visual theme foundation: surfaces, motion, and Focused Access login."""
 
 from __future__ import annotations
 
@@ -28,34 +28,6 @@ def _alpha(color: str) -> float:
     return float(parts[3]) if len(parts) == 4 else 1.0
 
 
-def _backdrop_state(page: Page) -> dict[str, object]:
-    return page.evaluate(
-        """() => {
-          const el = document.querySelector('.auth-backdrop');
-          if (!el) return {exists: false};
-          const style = getComputedStyle(el);
-          const before = getComputedStyle(el, '::before');
-          const after = getComputedStyle(el, '::after');
-          const rect = el.getBoundingClientRect();
-          return {
-            exists: true,
-            display: style.display,
-            visibility: style.visibility,
-            opacity: style.opacity,
-            zIndex: style.zIndex,
-            image: style.backgroundImage,
-            backgroundColor: style.backgroundColor,
-            patternImage: before.backgroundImage,
-            patternSize: before.backgroundSize,
-            animation: after.animationName,
-            rect: {width: rect.width, height: rect.height},
-            viewport: {width: window.innerWidth, height: window.innerHeight},
-            overflow: document.documentElement.scrollWidth - window.innerWidth,
-          };
-        }"""
-    )
-
-
 def test_glass_chrome_and_solid_data_surfaces(
     page: Page, live_server: str, console_errors: list[str]
 ) -> None:
@@ -78,9 +50,9 @@ def test_glass_chrome_and_solid_data_surfaces(
           };
         }"""
     )
-    assert auth["panel"] is not None and auth["hero"] is not None and auth["card"] is not None
+    assert auth["panel"] is not None and auth["card"] is not None
+    assert auth["hero"] is None, auth
     assert auth["panel"]["backdrop"] == "none", auth
-    assert auth["hero"]["backdrop"] == "none", auth
     assert _alpha(auth["panel"]["backgroundColor"]) == 1, auth
 
     rules = page.evaluate(
@@ -162,7 +134,7 @@ def test_glass_chrome_and_solid_data_surfaces(
     assert console_errors == []
 
 
-def test_login_backdrop_is_visible_in_light_dark_and_mobile(
+def test_login_focused_access_panel_light_dark_and_narrow(
     page: Page, live_server: str, console_errors: list[str]
 ) -> None:
     requests: list[str] = []
@@ -172,40 +144,44 @@ def test_login_backdrop_is_visible_in_light_dark_and_mobile(
     page.goto(f"{live_server}/login", wait_until="networkidle")
     page.evaluate("() => localStorage.setItem('dt-theme', 'light')")
     page.reload(wait_until="networkidle")
-    expect(page.locator(".auth-backdrop")).to_be_visible()
-    light = _backdrop_state(page)
-    assert light["exists"] is True
-    assert light["display"] != "none" and light["visibility"] == "visible", light
-    assert light["zIndex"] == "-1", light
-    assert "radial-gradient" in str(light["image"]), light
-    assert "linear-gradient" in str(light["patternImage"]), light
-    assert "radial-gradient" in str(light["patternImage"]), light
-    assert light["animation"] == "dtAuthDrift", light
-    assert light["rect"]["width"] >= light["viewport"]["width"] - 1, light
-    assert light["rect"]["height"] >= light["viewport"]["height"] - 1, light
+    expect(page.locator(".auth-backdrop")).to_have_count(0)
+    expect(page.locator(".auth-hero")).to_have_count(0)
+    expect(page.locator(".auth-card")).to_be_visible()
+    expect(page.locator("h1")).to_have_text("Sign in")
+    expect(page.locator(".text-eyebrow")).to_have_text("Workspace access")
+    expect(page.locator("a[href='/forgot-password']")).to_be_visible()
+    light = page.evaluate(
+        """() => {
+          const card = document.querySelector('.auth-card').getBoundingClientRect();
+          const style = getComputedStyle(document.querySelector('.auth-card'));
+          return {
+            width: card.width,
+            left: card.left,
+            right: card.right,
+            radius: style.borderRadius,
+            overflow: document.documentElement.scrollWidth - window.innerWidth,
+            viewport: window.innerWidth,
+          };
+        }"""
+    )
+    assert 440 <= light["width"] <= 461, light
+    assert abs((light["left"] + light["right"]) / 2 - light["viewport"] / 2) <= 2, light
+    assert light["radius"] == "12px", light
     assert light["overflow"] <= 0, light
 
     page.evaluate("() => localStorage.setItem('dt-theme', 'dark')")
     page.reload(wait_until="networkidle")
     expect(page.locator("html")).to_have_attribute("data-theme", "dark")
-    dark = _backdrop_state(page)
-    assert dark["exists"] is True
-    assert dark["display"] != "none" and dark["visibility"] == "visible", dark
-    assert "radial-gradient" in str(dark["image"]), dark
-    assert "linear-gradient" in str(dark["patternImage"]), dark
-    assert dark["image"] != light["image"], (light, dark)
-    assert dark["patternImage"] != light["patternImage"], (light, dark)
-    assert dark["overflow"] <= 0, dark
+    dark_overflow = page.evaluate("() => document.documentElement.scrollWidth - window.innerWidth")
+    assert dark_overflow <= 0, dark_overflow
+    expect(page.locator(".auth-shell-login .auth-card")).to_be_visible()
 
     page.set_viewport_size({"width": 390, "height": 844})
     page.reload(wait_until="networkidle")
-    expect(page.locator(".auth-hero")).to_be_hidden()
-    expect(page.locator(".auth-backdrop")).to_be_visible()
-    mobile = _backdrop_state(page)
-    assert mobile["display"] != "none" and mobile["visibility"] == "visible", mobile
-    assert mobile["rect"]["width"] >= 390, mobile
-    assert mobile["rect"]["height"] >= 844, mobile
-    assert mobile["overflow"] <= 0, mobile
+    expect(page.locator(".auth-hero")).to_have_count(0)
+    expect(page.locator(".auth-backdrop")).to_have_count(0)
+    overflow = page.evaluate("() => document.documentElement.scrollWidth - window.innerWidth")
+    assert overflow <= 0, overflow
     card = page.locator(".auth-card").bounding_box()
     assert card is not None and card["x"] >= -1 and card["x"] + card["width"] <= 391, card
     assert requests and all(url.startswith(live_server) for url in requests), requests
@@ -222,20 +198,14 @@ def test_reduced_motion_clamps_visual_theme_motion(
         login_state = page.evaluate(
             """() => {
               const button = getComputedStyle(document.querySelector('.btn-primary'));
-              const backdrop = document.querySelector('.auth-backdrop');
-              const after = getComputedStyle(backdrop, '::after');
               const card = getComputedStyle(document.querySelector('.auth-card'));
               return {
                 transition: button.transitionDuration,
-                afterAnimation: after.animationName,
-                afterTransform: after.transform,
                 cardAnimation: card.animationName,
               };
             }"""
         )
         assert login_state["transition"] in {"0.01ms", "1e-05s", "0s"}, login_state
-        assert login_state["afterAnimation"] == "none", login_state
-        assert login_state["afterTransform"] in {"none", "matrix(1, 0, 0, 1, 0, 0)"}, login_state
         assert login_state["cardAnimation"] == "none", login_state
 
         use_actor(page, live_server, "manager")
@@ -268,7 +238,7 @@ def test_visual_theme_shell_geometry_and_motion_defaults(
 ) -> None:
     page.set_viewport_size({"width": 1440, "height": 900})
     page.goto(f"{live_server}/login", wait_until="load")
-    expect(page.locator(".auth-hero")).to_be_visible()
+    expect(page.locator(".auth-shell-login .auth-card")).to_be_visible()
     login_overflow = page.evaluate("() => document.documentElement.scrollWidth - window.innerWidth")
     assert login_overflow <= 0, login_overflow
 

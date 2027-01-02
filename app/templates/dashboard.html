@@ -73,10 +73,6 @@
 <div class="tab-pane fade{% if not team_tab_active %} show active{% endif %}" id="tab-my-overview" role="tabpanel" aria-labelledby="tab-my-overview-btn" tabindex="0">
 {% endif %}
 <section aria-labelledby="personal-heading" class="mb-4">
-  <div class="d-flex flex-wrap justify-content-between align-items-baseline gap-2 mb-3">
-    <h2 class="h5 mb-0" id="personal-heading">My day</h2>
-    <span class="small text-secondary" id="personal-range">{{ p.filters.start|date }} – {{ p.filters.end|date }}</span>
-  </div>
   {% if is_admin and not p.entry %}
   <div class="dashboard-note mb-3" role="status">
     <i class="bi bi-info-circle text-primary" aria-hidden="true"></i>
@@ -87,8 +83,18 @@
     <button class="btn btn-sm btn-outline-primary text-nowrap" type="button" data-bs-tab-target="#tab-team-portfolio">View team data</button>
   </div>
   {% endif %}
-  <div class="row g-3 align-items-stretch mb-4 today-briefing">
-    <div class="col-12 col-xl-8">
+  <div class="dashboard-day-sheet mb-4 today-briefing">
+    <time class="day-sheet-date" datetime="{{ p.today.isoformat() }}">
+      <span class="visually-hidden">{{ p.today.strftime('%A, %d %B %Y') }}</span>
+      <span class="day-sheet-day" aria-hidden="true">{{ p.today.strftime('%d') }}</span>
+      <span class="day-sheet-month" aria-hidden="true">{{ p.today.strftime('%b') }}</span>
+      <span class="day-sheet-weekday" aria-hidden="true">{{ p.today.strftime('%A') }}</span>
+    </time>
+    <div class="day-sheet-main">
+      <div class="d-flex flex-wrap justify-content-between align-items-baseline gap-2 mb-2">
+        <h2 class="h5 mb-0" id="personal-heading">My day</h2>
+        <span class="small text-secondary" id="personal-range">{{ p.filters.start|date }} – {{ p.filters.end|date }}</span>
+      </div>
       <div class="day-instrument h-100">
         <div class="day-instrument-head">
           <div class="day-instrument-status">
@@ -130,33 +136,54 @@
         {% endif %}
       </div>
     </div>
-    <div class="col-12 col-xl-4">
-      <section class="card needs-attention h-100" aria-labelledby="needs-attention-heading">
-        <div class="card-body">
-          <h2 class="h6 mb-2" id="needs-attention-heading">Needs attention</h2>
-          {% if personal_actions %}
-          <ol class="needs-attention-list" role="list">
-            {% for action in personal_actions %}
-            <li class="needs-attention-item" data-action-kind="{{ action.kind }}">
-              <span class="needs-attention-index font-monospace" aria-hidden="true">{{ loop.index }}</span>
-              <div class="min-w-0 flex-grow-1">
-                <a class="needs-attention-link" href="{{ action.href }}">{{ action.title }}</a>
-                <div class="small text-secondary">{{ action.meta }}</div>
-              </div>
-              <span class="status-badge tone-{{ action.tone }}">{{ action.label }}</span>
-            </li>
-            {% endfor %}
-          </ol>
-          <div class="needs-attention-footer small">
-            <a href="/followups">Follow-ups</a><span aria-hidden="true"> · </span><a href="/raid">Actions &amp; risks</a>
-          </div>
-          {% else %}
-          <p class="small text-secondary mb-0">Nothing needs your attention. Your next scheduled work will appear here.</p>
-          {% endif %}
+    <section class="needs-attention day-sheet-attention h-100" aria-labelledby="needs-attention-heading">
+      <div class="card-body">
+        <div class="d-flex justify-content-between align-items-baseline gap-2 mb-2">
+          <h2 class="h6 mb-0" id="needs-attention-heading">Needs attention</h2>
+          {% if personal_actions %}<span class="needs-attention-count font-monospace" aria-label="{{ personal_actions|length }} item{{ '' if personal_actions|length == 1 else 's' }} need attention">{{ personal_actions|length }}</span>{% endif %}
         </div>
-      </section>
-    </div>
+        {% if personal_actions %}
+        <ol class="needs-attention-list" role="list">
+          {% for action in personal_actions %}
+          <li class="needs-attention-item" data-action-kind="{{ action.kind }}">
+            <span class="needs-attention-index font-monospace" aria-hidden="true">{{ loop.index }}</span>
+            <div class="min-w-0 flex-grow-1">
+              <a class="needs-attention-link" href="{{ action.href }}">{{ action.title }}</a>
+              <div class="small text-secondary">{{ action.meta }}</div>
+            </div>
+            <span class="status-badge tone-{{ action.tone }}">{{ action.label }}</span>
+          </li>
+          {% endfor %}
+        </ol>
+        <div class="needs-attention-footer small">
+          <a href="/followups">Follow-ups</a><span aria-hidden="true"> · </span><a href="/raid">Risks and Actions</a>
+        </div>
+        {% else %}
+        <p class="small text-secondary mb-0">Nothing needs your attention. Your next scheduled work will appear here.</p>
+        {% endif %}
+      </div>
+    </section>
   </div>
+  {% if p.checklist and not p.checklist.complete %}
+  <section class="card shadow-sm mb-3 first-steps-card" id="first-steps" aria-labelledby="checklist-heading">
+    <div class="card-body">
+      <div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-2">
+        <div>
+          <h2 class="h6 mb-1" id="checklist-heading">Getting started ({{ p.checklist.remaining }} left)</h2>
+          <p class="small text-secondary mb-0">Daily Tracker is where you record your workday and track team capacity.</p>
+        </div>
+      </div>
+      <ul class="list-group list-group-flush">
+        {% for item in p.checklist['items'] %}
+        <li class="list-group-item d-flex flex-wrap justify-content-between align-items-center gap-2 px-0">
+          <span>{% if item.done %}<i class="bi bi-check-circle-fill text-success" aria-hidden="true"></i>{% else %}<i class="bi bi-circle text-secondary" aria-hidden="true"></i>{% endif %} <span class="{% if item.done %}text-secondary text-decoration-line-through{% endif %}">{{ item.label }}</span></span>
+          {% if not item.done %}<a class="btn btn-sm btn-outline-primary" href="{{ item.href }}">Open</a>{% endif %}
+        </li>
+        {% endfor %}
+      </ul>
+    </div>
+  </section>
+  {% endif %}
   <section aria-labelledby="personal-analytics-heading">
     <h2 class="h5 mb-3" id="personal-analytics-heading">My work and project overview</h2>
     <form class="card card-body dashboard-toolbar mb-3" method="get" action="/" data-dashboard-filters data-today="{{ p.today.isoformat() }}">
@@ -171,8 +198,8 @@
             {% for value, title in [('7', 'Last 7 days'), ('30', 'Last 30 days'), ('90', 'Last 90 days'), ('custom', 'Custom range')] %}<option value="{{ value }}" {% if personal_period == value %}selected{% endif %}>{{ title }}</option>{% endfor %}
           </select>
         </div>
-        <div class="col-6 col-md-3{% if not show_personal_dates %} d-none{% endif %}" data-period-dates="personal"><label class="form-label small" for="p-start">From</label><input class="form-control form-control-sm" type="date" id="p-start" name="personal_start_date" value="{{ personal_start }}"></div>
-        <div class="col-6 col-md-3{% if not show_personal_dates %} d-none{% endif %}" data-period-dates="personal"><label class="form-label small" for="p-end">To</label><input class="form-control form-control-sm" type="date" id="p-end" name="personal_end_date" value="{{ personal_end }}"></div>
+        <div class="col-6 col-md-3{% if not show_personal_dates %} d-none{% endif %}" data-period-dates="personal"><label class="form-label small" for="p-start">From</label><input class="form-control form-control-sm" type="date" id="p-start" name="personal_start_date" value="{{ personal_start }}"{% if not show_personal_dates %} disabled{% endif %}></div>
+        <div class="col-6 col-md-3{% if not show_personal_dates %} d-none{% endif %}" data-period-dates="personal"><label class="form-label small" for="p-end">To</label><input class="form-control form-control-sm" type="date" id="p-end" name="personal_end_date" value="{{ personal_end }}"{% if not show_personal_dates %} disabled{% endif %}></div>
         <div class="col-6 col-md-3 col-xl-auto"><button class="btn btn-sm btn-outline-primary px-3" type="submit">Update my dashboard</button></div>
       </div>
       <p class="form-text mb-0 mt-2">Charts and historical totals include submitted, reviewed and locked entries. Your current draft appears in "My day".</p>
@@ -183,6 +210,7 @@
       <div class="flex-grow-1">
         <div class="fw-semibold">No activity recorded for this period</div>
         <div class="small text-secondary">Add or submit a daily entry to start tracking recorded time and capacity. Your submitted hours and analytics will appear here.</div>
+        {% if access.can('entry.create') %}<a class="btn btn-sm btn-outline-primary mt-2" href="{% if p.entry %}/entries/{{ p.entry.id }}{% else %}/entries/new{% endif %}"><i class="bi bi-{{ 'pencil' if p.entry else 'plus-lg' }}" aria-hidden="true"></i> {{ "Open today's entry" if p.entry else "Start today's entry" }}</a>{% endif %}
       </div>
     </div>
     {% else %}
@@ -229,11 +257,11 @@
     </div>
     {% endif %}
     <div class="row g-3" data-primary-charts>
-      <div class="col-12 col-xl-6"><section class="card h-100"><div class="card-body">
+      <div class="col-12 col-xl-7"><section class="card h-100"><div class="card-body">
         {% set effort_summary %}{{ p.history.recorded_min|hours }} total hours from submitted, reviewed and locked entries, including {{ p.history.project_min|hours }} project hours.{% endset %}
         {{ chart('personal-effort', p.charts.effort, effort_summary) }}
       </div></section></div>
-      <div class="col-12 col-xl-6"><section class="card h-100"><div class="card-body">
+      <div class="col-12 col-xl-5"><section class="card h-100"><div class="card-body">
         {% set utilization_summary %}{{ p.history.utilization|pct('Not applicable') }} capacity utilization for this period, based on productive hours divided by available capacity.{% endset %}
         {{ chart('personal-utilization', p.charts.utilization, utilization_summary) }}
       </div></section></div>
@@ -261,26 +289,8 @@
       </div>
     </details>
     {% endif %}
-    <h2 class="h5 mt-4 mb-3">Details</h2>
+    <h2 class="h6 text-uppercase text-secondary small fw-semibold mt-4 mb-3">Details</h2>
     <div class="row g-3 align-items-start" id="personal-details">
-      {% if p.checklist and not p.checklist.complete %}
-      <div class="col-12">
-        <details class="card shadow-sm" id="first-steps">
-          <summary class="card-header d-flex flex-wrap justify-content-between align-items-center gap-2">
-            <span class="h6 mb-0" id="checklist-heading">Getting started ({{ p.checklist.remaining }} left)</span>
-            <span class="small text-secondary">Toggle checklist</span>
-          </summary>
-          <ul class="list-group list-group-flush">
-            {% for item in p.checklist['items'] %}
-            <li class="list-group-item d-flex flex-wrap justify-content-between align-items-center gap-2">
-              <span>{% if item.done %}<i class="bi bi-check-circle-fill text-success" aria-hidden="true"></i>{% else %}<i class="bi bi-circle text-secondary" aria-hidden="true"></i>{% endif %} <span class="{% if item.done %}text-secondary text-decoration-line-through{% endif %}">{{ item.label }}</span></span>
-              {% if not item.done %}<a class="btn btn-sm btn-outline-primary" href="{{ item.href }}">Open</a>{% endif %}
-            </li>
-            {% endfor %}
-          </ul>
-        </details>
-      </div>
-      {% endif %}
       <div class="col-12">
         {% call collapsible_card('personal-project-health', 'Visible project health and progress', p.visible_projects|length, 'Portfolio health and the latest planned, calculated and approved progress.', flush=true) %}
           {% if p.visible_projects %}<p class="responsive-scroll-hint d-md-none small text-secondary mb-0 px-3 pt-2" data-responsive-scroll-hint><i class="bi bi-arrow-left-right" aria-hidden="true"></i> Swipe horizontally to see all columns</p><div class="table-responsive responsive-table-scroll responsive-table-dashboard-projects" role="region" aria-label="Visible project health and progress table" tabindex="0"><table class="table table-hover mb-0">
@@ -319,17 +329,18 @@
 <section aria-labelledby="team-heading">
   <div class="d-flex justify-content-between align-items-center mb-2"><h2 class="h5 mb-0" id="team-heading">Team and projects</h2>
     {% if access.can('capacity.manage') %}<a class="btn btn-sm btn-outline-secondary" href="/capacity"><i class="bi bi-people" aria-hidden="true"></i> Manage team capacity</a>{% endif %}</div>
-  {% set team_period = 'exact' if query.get('work_date') else (query.get('team_period') or ('custom' if (query.get('start_date') or query.get('end_date')) else '7')) %}
-  {% set show_exact_date = team_period == 'exact' or team_filter_error %}
-  {% set show_team_dates = team_period == 'custom' or team_filter_error %}
+  {% set team_period_raw = query.get('team_period') %}
+  {% set team_period = 'exact' if query.get('work_date') else (team_period_raw if team_period_raw in ['7', '30', '90', 'custom'] else ('custom' if (query.get('start_date') or query.get('end_date')) else '7')) %}
+  {% set show_exact_date = team_period == 'exact' %}
+  {% set show_team_dates = team_period == 'custom' %}
   <form class="card card-body mb-3" method="get" action="/" hx-get="/" hx-target="#team-dashboard" hx-push-url="true" hx-indicator="#loading" data-dashboard-filters data-today="{{ p.today.isoformat() }}">
     <input type="hidden" name="personal_period" value="{{ p.filters.period }}">
     {% if p.filters.period == 'custom' %}<input type="hidden" name="personal_start_date" value="{{ p.filters.start.isoformat() }}"><input type="hidden" name="personal_end_date" value="{{ p.filters.end.isoformat() }}">{% endif %}
     <div class="row g-2 align-items-end">
-      <div class="col-6 col-lg-3"><label class="form-label small" for="d-period">Team period</label><select class="form-select form-select-sm" id="d-period" name="team_period" data-period-select="team">{% if query.get('work_date') %}<option value="exact" selected>Exact date</option>{% endif %}<option value="7" {% if team_period == '7' %}selected{% endif %}>Last 7 days</option><option value="30" {% if team_period == '30' %}selected{% endif %}>Last 30 days</option><option value="90" {% if team_period == '90' %}selected{% endif %}>Last 90 days</option><option value="custom" {% if team_period == 'custom' %}selected{% endif %}>Custom range</option></select></div>
-      <div class="col-6 col-lg-3" data-period-dates="exact"><label class="form-label small" for="d-work_date">Exact date</label><input class="form-control form-control-sm" type="date" id="d-work_date" name="work_date" value="{{ query.get('work_date', '') }}"></div>
-      <div class="col-6 col-lg-3{% if not show_team_dates %} d-none{% endif %}" data-period-dates="team"><label class="form-label small" for="d-start">From</label><input class="form-control form-control-sm" type="date" id="d-start" name="start_date" value="{{ query.get('start_date', '') }}"></div>
-      <div class="col-6 col-lg-3{% if not show_team_dates %} d-none{% endif %}" data-period-dates="team"><label class="form-label small" for="d-end">To</label><input class="form-control form-control-sm" type="date" id="d-end" name="end_date" value="{{ query.get('end_date', '') }}"></div>
+      <div class="col-6 col-lg-3"><label class="form-label small" for="d-period">Team period</label><select class="form-select form-select-sm" id="d-period" name="team_period" data-period-select="team"><option value="exact" {% if team_period == 'exact' %}selected{% endif %}>Exact date</option><option value="7" {% if team_period == '7' %}selected{% endif %}>Last 7 days</option><option value="30" {% if team_period == '30' %}selected{% endif %}>Last 30 days</option><option value="90" {% if team_period == '90' %}selected{% endif %}>Last 90 days</option><option value="custom" {% if team_period == 'custom' %}selected{% endif %}>Custom range</option></select></div>
+      <div class="col-6 col-lg-3{% if not show_exact_date %} d-none{% endif %}" data-period-dates="exact"><label class="form-label small" for="d-work_date">Exact date</label><input class="form-control form-control-sm" type="date" id="d-work_date" name="work_date" value="{{ query.get('work_date', '') }}"{% if not show_exact_date %} disabled{% endif %}></div>
+      <div class="col-6 col-lg-3{% if not show_team_dates %} d-none{% endif %}" data-period-dates="team"><label class="form-label small" for="d-start">From</label><input class="form-control form-control-sm" type="date" id="d-start" name="start_date" value="{{ query.get('start_date', '') }}"{% if not show_team_dates %} disabled{% endif %}></div>
+      <div class="col-6 col-lg-3{% if not show_team_dates %} d-none{% endif %}" data-period-dates="team"><label class="form-label small" for="d-end">To</label><input class="form-control form-control-sm" type="date" id="d-end" name="end_date" value="{{ query.get('end_date', '') }}"{% if not show_team_dates %} disabled{% endif %}></div>
       <div class="col-6 col-lg-3"><label class="form-label small" for="d-user">Engineer</label><select class="form-select form-select-sm" id="d-user" name="user_id"><option value="">All</option>{% for u in users %}<option value="{{ u.id }}" {% if query.get('user_id') == u.id|string %}selected{% endif %}>{{ u.display_name }}</option>{% endfor %}</select></div>
       <div class="col-6 col-lg-4"><label class="form-label small" for="d-project">Project</label><select class="form-select form-select-sm" id="d-project" name="project_id"><option value="">All</option>{% for pr in projects %}<option value="{{ pr.id }}" {% if query.get('project_id') == pr.id|string %}selected{% endif %}>{{ pr.code }} — {{ pr.name }}</option>{% endfor %}</select></div>
       <div class="col-6 col-lg-2"><label class="form-label small" for="d-health">Project health</label><select class="form-select form-select-sm" id="d-health" name="health"><option value="">All</option>{% for code, text in choices.PROJECT_HEALTH %}<option value="{{ code }}" {% if query.get('health') == code %}selected{% endif %}>{{ text }}</option>{% endfor %}</select></div>

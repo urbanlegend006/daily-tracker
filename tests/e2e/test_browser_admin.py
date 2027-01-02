@@ -85,10 +85,13 @@ def test_registration_activation_and_forced_password_change(
     expect(nav).not_to_contain_text("Administration")
 
 
-def test_auth_split_layout_and_login_error_feedback(page: Page, live_server: str) -> None:
+def test_focused_access_login_and_error_feedback(page: Page, live_server: str) -> None:
     page.set_viewport_size({"width": 1280, "height": 800})
     page.goto(f"{live_server}/login")
-    expect(page.locator(".auth-hero")).to_be_visible()
+    expect(page.locator(".auth-hero")).to_have_count(0)
+    expect(page.locator(".auth-backdrop")).to_have_count(0)
+    expect(page.locator(".auth-shell-login .auth-card")).to_be_visible()
+    expect(page.locator(".text-eyebrow")).to_have_text("Workspace access")
     expect(page.locator("label[for='f-email']")).to_have_text("Email or username")
 
     page.fill("#f-email", "unknown.user@pfizer.com")
@@ -101,7 +104,7 @@ def test_auth_split_layout_and_login_error_feedback(page: Page, live_server: str
     expect(page.locator("#f-email")).to_have_attribute("aria-invalid", "true")
 
     page.set_viewport_size({"width": 390, "height": 800})
-    expect(page.locator(".auth-hero")).not_to_be_visible()
+    expect(page.locator(".auth-hero")).to_have_count(0)
     expect(page.locator("#f-email")).to_be_visible()
 
 

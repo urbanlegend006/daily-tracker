@@ -61,12 +61,12 @@
     </div>
     <div class="matrix-summary">
       <div class="matrix-total">{{ matrix_counts.values()|sum }}</div>
-      <h3 class="h6 mb-1">Open risks in scope</h3>
+      <h3 class="h6 mb-1">{{ matrix_scope_label }}</h3>
       <p class="small text-secondary mb-3">The matrix plots probability against impact. Higher scores are closer to the top-right.</p>
-      {% if page.items %}
+      {% if matrix_top_risks %}
       <h4 class="h6">Highest-scoring risks</h4>
       <ol class="small ps-3 mb-0">
-        {% for item in page.items[:5] %}<li class="mb-1"><a href="/raid/risks/{{ item.id }}">{{ item.title|truncate(56) }}</a> <span class="text-secondary">· {{ item.risk_score }}</span></li>{% endfor %}
+        {% for item in matrix_top_risks %}<li class="mb-1"><a href="/raid/risks/{{ item.id }}">{{ item.title|truncate(56) }}</a> <span class="text-secondary">· {{ item.risk_score }}</span></li>{% endfor %}
       </ol>
       {% endif %}
     </div>

@@ -222,7 +222,9 @@ def test_week_ledger_desktop_mobile_and_states(
     page.set_viewport_size({"width": 1280, "height": 800})
     page.goto(f"{live_server}/entries?week=today", wait_until="load")
     expect(page.locator(".week-day.is-today")).to_have_count(1)
-    expect(page.locator(".week-day.is-today .visually-hidden")).to_contain_text("Today")
+    expect(page.locator(".week-day.is-today .week-day-name .visually-hidden")).to_contain_text(
+        "Today"
+    )
     expect(page.locator(".week-day.is-weekend")).to_have_count(2)
     expect(page.locator(".week-day.is-missing").first).to_contain_text("Missing")
 
@@ -362,7 +364,7 @@ def test_dashboard_day_instrument_meter_rail_and_overtime(
     expect(legend).to_have_text(["Project 5.00 h", "Non-project 1.50 h", "Unaccounted 1.50 h"])
     summary = instrument.locator("p[data-testid='personal-summary']")
     expect(summary).to_be_visible()
-    assert summary.evaluate("el => getComputedStyle(el).fontSize") == "16px"
+    assert summary.evaluate("el => getComputedStyle(el).fontSize") == "15px"
     assert summary.evaluate("el => getComputedStyle(el).marginTop") == "13.6px"
 
     personal = page.locator("section[aria-labelledby='personal-heading']")
@@ -380,10 +382,9 @@ def test_dashboard_day_instrument_meter_rail_and_overtime(
     ) not in {"rgba(0, 0, 0, 0)", "transparent"}
     assert len(rail.evaluate("el => getComputedStyle(el).gridTemplateColumns").split()) == 3
     first_card = rail.locator(".kpi-card").first
-    assert first_card.evaluate("el => getComputedStyle(el, '::before').height") == "2px"
-    assert first_card.evaluate("el => getComputedStyle(el, '::before').backgroundColor") not in {
-        "rgba(0, 0, 0, 0)",
-        "transparent",
+    assert first_card.evaluate("el => getComputedStyle(el, '::before').content") in {
+        "none",
+        "normal",
     }
     expect(personal.locator(".kpi-icon")).to_have_count(0)
 
@@ -427,6 +428,60 @@ def test_dashboard_day_instrument_meter_rail_and_overtime(
         "Time allocation: 6.00 h project, 2.00 h non-project, 0.00 h unaccounted.",
     )
 
+    sign_out(page)
+    assert console_errors == []
+
+
+def test_dashboard_shift_docket_layout(
+    page: Page, live_server: str, console_errors: list[str]
+) -> None:
+    use_actor(page, live_server, "john")
+    page.set_viewport_size({"width": 1440, "height": 900})
+    page.goto(f"{live_server}/", wait_until="load")
+    sheet = page.locator(".dashboard-day-sheet")
+    expect(sheet).to_be_visible()
+    layout = page.evaluate(
+        """() => {
+          const sheet = document.querySelector('.dashboard-day-sheet');
+          const date = document.querySelector('.day-sheet-date');
+          const main = document.querySelector('.day-sheet-main');
+          const attention = document.querySelector('.day-sheet-attention');
+          const day = document.querySelector('.day-sheet-day');
+          const d = date.getBoundingClientRect();
+          const m = main.getBoundingClientRect();
+          const a = attention.getBoundingClientRect();
+          return {
+            columns: getComputedStyle(sheet).gridTemplateColumns.split(' ').length,
+            dateLeft: d.left,
+            dateRight: d.right,
+            dateWidth: d.width,
+            mainLeft: m.left,
+            attentionLeft: a.left,
+            attentionRight: a.right,
+            sheetRight: sheet.getBoundingClientRect().right,
+            dayFontSize: getComputedStyle(day).fontSize,
+            dayFontWeight: getComputedStyle(day).fontWeight,
+            dateShadow: getComputedStyle(date).boxShadow,
+            dateBorderRight: getComputedStyle(date).borderRightWidth,
+            attentionBorderLeft: getComputedStyle(attention).borderLeftWidth,
+            overflow: document.documentElement.scrollWidth - window.innerWidth,
+            dateAccessible: date.querySelector('.visually-hidden').textContent.trim(),
+          };
+        }"""
+    )
+    assert layout["columns"] == 3, layout
+    assert layout["dateLeft"] < layout["mainLeft"] < layout["attentionLeft"], layout
+    assert abs(layout["dateWidth"] - 112) <= 2, layout
+    assert layout["dayFontSize"] == "32px", layout
+    assert layout["dayFontWeight"] in {"700", "bold"}, layout
+    assert "inset" in layout["dateShadow"] and "3px" in layout["dateShadow"], layout
+    assert layout["dateBorderRight"] == "1px", layout
+    assert layout["attentionBorderLeft"] == "1px", layout
+    assert layout["attentionRight"] <= layout["sheetRight"] + 1, layout
+    assert layout["overflow"] <= 1, layout
+    assert layout["dateAccessible"] and re.search(r"\d{4}", layout["dateAccessible"])
+    expect(page.locator("#personal-heading")).to_have_text("My day")
+    expect(page.locator("#needs-attention-heading")).to_be_visible()
     sign_out(page)
     assert console_errors == []
 
@@ -475,6 +530,7 @@ def test_dashboard_update_my_dashboard_stays_on_my_overview_for_admin(
     expect(page.locator("#tab-my-overview")).to_be_visible()
     expect(page.locator("#tab-team-portfolio")).to_be_hidden()
     assert "team_period" not in page.url
+    assert "personal_start_date" not in page.url and "personal_end_date" not in page.url
 
     # Starting from a URL carrying team filters, a personal update clears those carried params.
     page.goto(f"{live_server}/?team_period=7&work_date=2026-11-16", wait_until="load")

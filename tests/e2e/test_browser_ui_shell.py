@@ -65,6 +65,8 @@ def test_search_role_visibility_and_mobile_navigation(
     page.select_option("#d-period", "90")
     expect(page.locator("#d-start")).not_to_have_value("")
     expect(page.locator("#d-end")).not_to_have_value("")
+    page.select_option("#d-period", "exact")
+    expect(page.locator("#d-work_date")).to_be_visible()
     page.fill("#d-work_date", "2026-11-16")
     expect(page.locator("#d-start")).to_have_value("")
     expect(page.locator("#d-end")).to_have_value("")
@@ -253,8 +255,12 @@ def test_design_system_surfaces_and_controls(
     page: Page, live_server: str, console_errors: list[str]
 ) -> None:
     page.goto(f"{live_server}/login")
-    hero = page.locator(".auth-hero")
-    expect(hero).to_be_visible()
+    expect(page.locator(".auth-shell-login .auth-card")).to_be_visible()
+    expect(page.locator(".auth-hero")).to_have_count(0)
+    expect(page.locator(".auth-backdrop")).to_have_count(0)
+
+    page.goto(f"{live_server}/register")
+    expect(page.locator(".auth-hero")).to_be_visible()
     assert "linear-gradient" in page.evaluate(
         "getComputedStyle(document.querySelector('.auth-hero')).backgroundImage"
     )
@@ -945,14 +951,19 @@ def test_section10_dashboard_charts_precede_collapsed_details_and_toggle(
     page.click("#tab-team-portfolio-btn")
     assert page.evaluate(
         "() => {"
-        " const d = document.querySelector('#team-details').getBoundingClientRect().top;"
+        " const d = document.querySelector('#team-details');"
         " return Array.from(document.querySelectorAll('#team-charts [data-chart]'))"
-        "   .every(n => n.getBoundingClientRect().top < d);"
+        "   .every(n => Boolean(n.compareDocumentPosition(d)"
+        "     & Node.DOCUMENT_POSITION_FOLLOWING));"
         "}"
     )
     assert page.evaluate(
-        "() => document.querySelector('#team-capacity').getBoundingClientRect().top >"
-        " document.querySelector('#team-more-analytics').getBoundingClientRect().top"
+        "() => {"
+        " const charts = document.querySelector('#team-charts');"
+        " return ['team-pending', 'team-at-risk', 'team-blockers', 'team-capacity']"
+        "   .every(id => Boolean(document.getElementById(id)"
+        "     .compareDocumentPosition(charts) & Node.DOCUMENT_POSITION_FOLLOWING));"
+        "}"
     )
     page.locator("#team-capacity summary").click()
     expect(page.locator("#team-capacity")).to_have_attribute("open", "")

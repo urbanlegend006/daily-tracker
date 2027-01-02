@@ -174,7 +174,13 @@ def test_dashboard_day_instrument_meter_legend_overtime_and_rail_hooks(env: Env)
     )
 
     html = env.client.get("/").text
+    assert '<div class="dashboard-day-sheet mb-4 today-briefing">' in html
+    assert '<time class="day-sheet-date" datetime="' in html
+    assert 'class="day-sheet-day" aria-hidden="true">' in html
+    assert 'class="day-sheet-main">' in html
+    assert 'class="needs-attention day-sheet-attention h-100"' in html
     assert '<div class="day-instrument h-100">' in html
+    assert 'class="col-12 col-xl-7"' in html and 'class="col-12 col-xl-5"' in html
     assert "day-instrument-action" not in html
     assert f'href="/entries/{entry.id}"' in html
     assert '<div class="kpi-value">6.50 h</div>' in html

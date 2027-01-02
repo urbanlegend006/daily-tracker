@@ -1,8 +1,8 @@
 {% extends "base.html" %}
-{% from "_macros.html" import badge, chart, empty, error_summary, metric_help, overdue_badge, collapsible_card %}
-{% block title %}Project dashboard{% endblock %}
+{% from "_macros.html" import badge, chart, empty, error_summary, metric_help, overdue_badge, pagination, collapsible_card %}
+{% block title %}Project progress{% endblock %}
 {% block content %}
-<h1 class="h2 mb-1">Project dashboard</h1>
+<h1 class="h2 mb-1">Project progress</h1>
 <p class="text-secondary">Select a tagged project to view delivery progress, automation savings, test velocity, and defect density.</p>
 {{ error_summary(errors) }}
 {% if project %}
@@ -16,7 +16,7 @@
 <form class="search-ribbon mb-3" method="get" action="/projects/progress">
   <div class="row g-2 align-items-end">
     {% if not project %}<div class="col-12 col-md-3"><label class="form-label small" for="pp-q">Search projects</label><input class="form-control form-control-sm" type="search" id="pp-q" name="q" value="{{ q.get('q', '') }}" placeholder="Code or name" maxlength="100"></div>{% endif %}
-    <div class="col-md-3"><label class="form-label small" for="pp-project">Project</label><select class="form-select form-select-sm" id="pp-project" name="project_id" required data-phase-map="{{ phase_map|tojson|forceescape }}"><option value="">Select a project</option>{% for p in projects %}<option value="{{ p.id }}" {% if q.get('project_id') == p.id|string %}selected{% endif %}>{{ p.code }} — {{ p.name }}</option>{% endfor %}</select></div>
+    <div class="col-md-3"><label class="form-label small" for="pp-project">Project</label><select class="form-select form-select-sm" id="pp-project" name="project_id" data-phase-map="{{ phase_map|tojson|forceescape }}"><option value="">Select a project</option>{% for p in projects %}<option value="{{ p.id }}" {% if q.get('project_id') == p.id|string %}selected{% endif %}>{{ p.code }} — {{ p.name }}</option>{% endfor %}</select></div>
     <div class="col-6 col-md-2"><label class="form-label small" for="pp-start">Start date (optional)</label><input class="form-control form-control-sm" type="date" id="pp-start" name="start_date" value="{{ q.get('start_date', '') }}"></div>
     <div class="col-6 col-md-2"><label class="form-label small" for="pp-end">End date (optional)</label><input class="form-control form-control-sm" type="date" id="pp-end" name="end_date" value="{{ q.get('end_date', '') }}"></div>
     <div class="col-6 col-md-2"><label class="form-label small" for="pp-phase">Phase</label><select class="form-select form-select-sm" id="pp-phase" name="phase_id"><option value="">All phases</option>{% for ph in phases %}<option value="{{ ph.id }}" {% if q.get('phase_id') == ph.id|string %}selected{% endif %}>{{ ph.name }}</option>{% endfor %}</select></div>
@@ -40,7 +40,7 @@
         <th scope="col">Project</th><th scope="col">Health</th><th scope="col">Status</th><th scope="col">Phase</th><th scope="col" class="num">Progress</th><th scope="col">Lead</th><th scope="col">Planned end</th><th scope="col"><span class="visually-hidden">Open</span></th>
       </tr></thead>
       <tbody>
-        {% for p in projects %}{% set summary = project_summaries.get(p.id, {}) %}
+        {% for p in picker_projects %}{% set summary = project_summaries.get(p.id, {}) %}
         <tr data-picker-project="{{ p.id }}">
           <th scope="row"><a href="/projects/progress?project_id={{ p.id }}">{{ p.code }} — {{ p.name }}</a></th>
           <td>{{ badge('health', p.current_health) }}</td>
@@ -55,9 +55,10 @@
       </tbody>
     </table>
   </div>
+  {% if picker_page.pages > 1 %}{{ pagination(picker_page, params, '/projects/progress') }}{% endif %}
 </section>
 {% else %}
-{{ empty('No projects match these filters.', 'graph-up') }}
+{% set has_picker_filters = q.get('q') or q.get('status') or q.get('health') %}{{ empty('No projects match these filters.' if has_picker_filters else 'No projects are in your scope yet. An admin onboards projects.', 'graph-up') }}
 {% endif %}
 {% elif report %}
 {% set r = report %}{% set s = r.current %}
@@ -104,13 +105,13 @@
   <a href="#automation-governance">Automation ROI &amp; Governance</a>
 </nav>
 <div id="project-charts">
-  <h3 class="h6 text-uppercase text-secondary small fw-semibold mb-2 chart-section-heading" id="effort-delivery">Effort &amp; Delivery</h3>
+  <h3 class="h6 text-uppercase text-secondary small fw-semibold mb-2 chart-section-heading" id="effort-delivery" tabindex="-1">Effort &amp; Delivery</h3>
   <div class="row g-3 mb-4">
     <div class="col-12"><section class="card h-100"><div class="card-body">{{ chart('c-effort', r.charts.effort, r.summaries.effort) }}</div></section></div>
     <div class="col-12 col-xl-6"><section class="card h-100"><div class="card-body">{{ chart('c-progress', r.charts.progress, r.summaries.progress) }}</div></section></div>
     <div class="col-12 col-xl-6"><section class="card h-100"><div class="card-body">{{ chart('c-allocation', r.charts.allocation, r.summaries.allocation) }}</div></section></div>
   </div>
-  <h3 class="h6 text-uppercase text-secondary small fw-semibold mb-2 chart-section-heading" id="test-quality">Test Pipeline &amp; Quality</h3>
+  <h3 class="h6 text-uppercase text-secondary small fw-semibold mb-2 chart-section-heading" id="test-quality" tabindex="-1">Test Pipeline &amp; Quality</h3>
   <div class="row g-3 mb-3">
     <div class="col-12"><section class="card h-100"><div class="card-body">{{ chart('c-pass', r.charts.pass_trend, r.summaries.pass_trend) }}</div></section></div>
   </div>
@@ -124,7 +125,7 @@
       <div class="col-12 col-xl-6"><section class="card h-100"><div class="card-body">{{ chart('c-defect-density', r.charts.defect_density, r.summaries.defect_density) }}</div></section></div>
     </div>
   </details>
-  <h3 class="h6 text-uppercase text-secondary small fw-semibold mb-2 chart-section-heading" id="automation-governance">Automation ROI &amp; Governance</h3>
+  <h3 class="h6 text-uppercase text-secondary small fw-semibold mb-2 chart-section-heading" id="automation-governance" tabindex="-1">Automation ROI &amp; Governance</h3>
   <div class="row g-3 mb-3">
     <div class="col-12"><section class="card h-100"><div class="card-body">{{ chart('c-automation-savings', r.charts.automation_savings, r.summaries.automation_savings) }}</div></section></div>
   </div>
@@ -138,7 +139,7 @@
   </details>
 </div>
 
-<h2 class="h5 mt-4 mb-3">Details</h2>
+<h2 class="h6 text-uppercase text-secondary small fw-semibold mt-4 mb-3">Details</h2>
 <div class="row g-3 align-items-start" id="project-details">
   <div class="col-12 col-xl-6">
     {% call collapsible_card('project-onboarding', 'Onboarding and team', r.team|length, 'Project dates and active team assignments.') %}

@@ -69,13 +69,13 @@ system and the intended structure of the main page archetypes.
 | `--dt-bg-subcard` | `#141722` |
 | `--dt-text-primary` | `#FFFFFF` |
 | `--dt-text-secondary` | `#CFDFFF` |
-| `--dt-text-tertiary` | `#9CC0FF` |
+| `--dt-text-tertiary` | `#8F9BB3` |
 | `--dt-border-default` | `#2B3044` |
 | `--dt-border-strong` | `#3E4663` |
 | `--dt-border-control` | `#6876A8` |
 | `--dt-accent` | `#6397FF` |
 | `--dt-accent-hover` | `#9CC0FF` |
-| `--dt-accent-subtle` | `#000067` |
+| `--dt-accent-subtle` | `#1E2847` |
 | `--dt-primary-fill` | `#2E29FF` |
 | `--dt-on-primary` | `#FFFFFF` |
 | `--dt-brand` | `#2E29FF` |
@@ -87,9 +87,9 @@ system and the intended structure of the main page archetypes.
 ## Components
 
 - **Header:** solid white/navy (`60px`), soft elevation, brand mark, environment pill, 2-way Light/Dark theme toggle, notification bell with header-color knockout badge ring. Theme toggle keeps its id, labels and `aria-pressed` contract.
-- **Sidebar:** four labelled groups with role-aware final heading (`Planning & Reports` for non-Admin, `Reports & Admin` for Admin); active item avoids `/admin` vs `/admin/project-requests` prefix collisions; mobile offcanvas drawer capped at `min(300px, 85vw)`. Entry reminders show as a compact badge on **My Daily Activity**.
+- **Sidebar:** four labelled groups (**Daily work**, **Projects**, **Risks and Actions**, and role-aware **Planning & Reports** / **Reports & Admin**); active item avoids `/admin` vs `/admin/project-requests` prefix collisions; mobile offcanvas drawer capped at `min(300px, 85vw)`. Entry reminders show as a compact badge on **Daily entries**.
 - **Main container:** capped at `max-width: 1440px` so forms and controls do not over-stretch on `1920×1080` displays.
-- **Page header:** `.text-eyebrow` + page title + one-sentence description; single primary action on the right.
+- **Page header:** `.text-eyebrow` + page title + one-sentence description; single primary action on the right. Pages with breadcrumbs rely on the breadcrumb + title and omit the eyebrow.
 - **Cards:** `12px` radius (`--dt-radius-lg`), `1px` `--dt-border-default` borders, whisper-quiet elevation (`--dt-shadow-sm`), flat KPI cards without curved side-stripes, and overflow guards on mobile disclosure cards (`.dashboard-disclosure`).
 - **Buttons:** unified `8px` radius (`--dt-radius-md`), `1px` borders, `inline-flex` alignment, and `0.45rem` icon-to-text gap. Consequential `data-confirm` actions use the styled Bootstrap `#dt-confirm-modal` (never native `window.confirm`).
 - **Tabs & Pagination:** underline `nav-tabs` across views (including `/notifications`, `/roles/request`, and `/admin/users`); `Previous` and `Next` controls include `bi-chevron-left` / `bi-chevron-right` icons.
@@ -99,7 +99,7 @@ system and the intended structure of the main page archetypes.
 - **Forms:** white/navy inputs, 1.5px borders, blue focus ring, helper text below the
   control, inline errors adjacent to the field. Blocking summaries appear after
   interaction or an attempted submit.
-- **Charts:** six-colour categorical palette; semantic health colours are separate.
+- **Charts:** twelve-colour categorical palette; semantic health colours are separate.
 
 ### Chart palette
 
@@ -118,21 +118,41 @@ foreground/background pairs as status badges (never white text on solid health f
 [title] Dashboard                              [single primary action]
 [date]
 [compact attention panel when missing/draft entries exist]
-[today briefing: day instrument (projects today tags) | Needs attention queue]
+[day sheet: date stub (day number, month, weekday; 3px accent top inset)
+  | main day area: My day, period range, status badge, recorded/available hours,
+    utilization, allocation meter + legend, summary, projects today
+  | Needs attention column: count, queue rows with hover/focus accent, footer links]
+[Getting started card when checklist incomplete: purpose sentence + steps]
 [section] My work and project overview         [period; date fields only for Custom range]
-  [compact analytics period toolbar]
-  [empty note OR 3 primary metrics + "More period metrics" disclosure]
-  [two primary charts: effort, utilization + "More analytics" disclosure]
-  [Details: Getting started (collapsed), visible project health, recent entries]
+  [compact analytics period toolbar; irrelevant date inputs disabled]
+  [empty note with start-entry action OR 3 primary metrics (no colored top rules) + "More period metrics"]
+  [two primary charts asymmetrical at xl: effort 7/12, utilization 5/12 + "More analytics" disclosure]
+  [Details: visible project health, recent entries]
 [Team & Portfolio tab when allowed]
-  [summary] [Needs attention queue]
+  [summary] [Needs attention queue, always rendered with empty message]
+  [Operational queues: Pending reviews, At-risk projects, Active blockers, Capacity exceptions]
   [Trends and diagnostics: effort/utilization + "More analytics" disclosure]
-  [Details: operational tables, reviews, capacity exceptions]
+  [Details: Team daily entries, overdue actions, recent project-health changes]
 ```
 
 Decorative body glows and hover lift/glow on non-interactive cards are intentionally
 avoided. Disclosure summaries use a count and chevron (with a visually hidden "Toggle
 details" label) rather than repeating "Show/Hide details".
+
+### Sign-in
+
+```
+[standard header: brand, env pill, theme toggle]
+[centered Focused Access card, max-width 460px, no hero/backdrop]
+  [eyebrow] Workspace access
+  [title] Sign in
+  [one-line helper]
+  [notice / error summary]
+  [Email or username]
+  [Password                         Request a reset]
+  [Sign in]
+  [footer border] New to Daily Tracker? Register
+```
 
 ### Entry form
 
@@ -141,13 +161,25 @@ details" label) rather than repeating "Show/Hide details".
 [title] New/Edit daily entry                   [copy previous]
 [Day card: date, status, role, capacity]
 [Project work card]
-  [collapsed summary row] or [active editor]
+  [ledger summary row with project tag, title, status, markers, mono hours] or [active editor]
   [summary/description] [blocker/risk/dependency toggles]
   [optional: detailed breakdown] [optional: test metrics]
 [Non-project time and notes]
-[sticky Calculated totals]
+[sticky Calculated totals + capacity ruler ticks]
   [neutral readiness until interaction]
   [submit] [save draft] [cancel]
+```
+
+Ledger summaries update visually on edit. A separate visually hidden status region announces
+only structural add/remove events so screen readers are not interrupted while typing.
+
+### Activity search
+
+```
+[query ribbon + removable filter chips]
+[results table (sortable, paginated) | sticky evidence inspector for selected_entry]
+  [selected row highlighted; Inspect / Close links]
+  [inspector: summary metrics, project work, test metrics tables, follow-ups]
 ```
 
 ### Project requests
@@ -170,8 +202,11 @@ details" label) rather than repeating "Show/Hide details".
 [title] Risks, blockers, dependencies and actions   [new item]
 [tabs] Risks | Blockers | Dependencies | Action items
 [filters: project, status, assigned, overdue, closed, archived]
+[query ribbon chips: project/status/mine/overdue/closed/archived + matrix cell pair]
 [matrix card]
-  [probability x impact matrix] [open-risk total, band explanation, top risks]
+  [probability x impact matrix cells are filter links]
+  [scope-consistent total, band explanation, unpaginated top risks]
+  [matrix counts share every non-cell filter; cell pair is atomic and removable]
 [item table or empty state]
 ```
 

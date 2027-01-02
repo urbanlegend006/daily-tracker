@@ -39,8 +39,11 @@
     const syncDateFields = () => {
       form.querySelectorAll("[data-period-dates]").forEach((node) => {
         const kind = node.getAttribute("data-period-dates");
-        if (kind === "exact") return;
-        node.classList.toggle("d-none", period.value !== "custom");
+        const visible = kind === "exact" ? period.value === "exact" : period.value === "custom";
+        node.classList.toggle("d-none", !visible);
+        node.querySelectorAll("input, select, textarea").forEach((control) => {
+          control.disabled = !visible;
+        });
       });
     };
     const applyPeriod = (clearExact) => {
@@ -74,8 +77,8 @@
         markPending(true);
       });
     });
-    applyPeriod(false);
-    syncDateFields();
+    // Server markup already reflects the active period, custom-range visibility
+    // and any preserved validation-error values. Do not overwrite it on load.
     markPending(false);
   }
 

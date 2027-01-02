@@ -96,7 +96,7 @@ When you land on **Dashboard** (`/`), a **Getting Started** checklist tracks fou
    - **Live Calculated totals:** The right-hand card asks the server to recompute hours, capacity utilization, overtime, unaccounted time, rates, and submission blockers as you type.
 2. Save as **Draft** anytime (unsaved-change prompts prevent accidental data loss), or **Submit entry** once complete. Each entry and task receives an immutable database ID (`DE-000001` / `WT-000001`) you can copy and search directly.
 3. On the submitted entry page, work items are grouped by project (single project expanded, multiple projects collapsed by default with **Expand all / Collapse all**), displaying clean work & test-metric tables, per-project subtotals, and an all-projects totals bar at the bottom.
-4. Open **My Daily Activity → Week view** (`/entries?week=today`) to scan your whole week in one grid and submit any remaining Draft/Returned entries together with **Submit week**.
+4. Open **Daily entries** → **Week view** (`/entries?week=today`) to scan your whole week in one grid and submit any remaining Draft/Returned entries together with **Submit week**.
 5. If a metric group records test failures, click **Follow-up** on the saved entry to track root cause, owner, and due time.
 
 ### Step 4: Search, review, and monitor
@@ -107,7 +107,7 @@ When you land on **Dashboard** (`/`), a **Getting Started** checklist tracks fou
 - **Review as a Lead or Manager:** Switch to the **Team & Portfolio** tab on `/` to review team submission completeness,
   missing entries, capacity exceptions, at-risk projects, and batch-mark `submitted` entries as `reviewed` using the
   **Pending reviews** checkboxes (`Bulk review`).
-- **Deep-dive a project:** Use **Project Dashboard** (`/projects/progress`) for grouped delivery, quality, and
+- **Deep-dive a project:** Use **Project progress** (`/projects/progress`) for grouped delivery, quality, and
   governance charts — each with an `(i)` info tooltip explaining the formula — including the **Estimated vs. Actual
   Effort & Daily Burn** combo chart (RAG-colored line: Green ≤ +10%, Amber +10% to +15%, Red > +15% vs. estimated
   effort to date; clearly marked *not evaluated* when no estimate is set), plus one-click **Export progress CSV** /

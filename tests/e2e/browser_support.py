@@ -275,6 +275,7 @@ def run_axe_sweep(
         f"/projects/{project_id}?tab=activity",
         f"/projects/{project_id}?tab=history",
         "/projects/progress",
+        f"/projects/progress?project_id={project_id}",
         "/project-requests",
         "/raid?tab=risks",
         "/raid?tab=blockers",
@@ -286,6 +287,7 @@ def run_axe_sweep(
         "/leaves/team",
         "/leaves/team?view=month",
         "/search/activity",
+        f"/search/activity?selected_entry={entry_id}",
         "/reports",
         "/capacity",
         "/notifications",
@@ -306,6 +308,31 @@ def run_axe_sweep(
                 failures.append((path, results.generate_report()))
 
     audit(manager_paths)
+
+    # Open dashboard disclosures and expanded team queues are audited too.
+    page.goto(f"{live_server}/?personal_period=30", wait_until="load")
+    for summary in ("#personal-more-metrics > summary", "#personal-more-analytics > summary"):
+        node = page.locator(summary)
+        details = node.locator("xpath=..")
+        if node.count() and not details.evaluate("el => el.open"):
+            node.click()
+    results = axe.run(page)
+    if results.violations_count:
+        failures.append(("/ (personal disclosures expanded)", results.generate_report()))
+
+    page.goto(f"{live_server}/?team_tab=1&team_period=7", wait_until="load")
+    for summary in (
+        "#team-pending > summary",
+        "#team-capacity > summary",
+        "#team-more-analytics > summary",
+    ):
+        node = page.locator(summary)
+        details = node.locator("xpath=..")
+        if node.count() and not details.evaluate("el => el.open"):
+            node.click()
+    results = axe.run(page)
+    if results.violations_count:
+        failures.append(("/?team_tab=1 (queues expanded)", results.generate_report()))
 
     # Notification dropdown and expanded details are audited too.
     page.goto(f"{live_server}/notifications", wait_until="load")

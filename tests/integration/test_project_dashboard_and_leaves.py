@@ -20,7 +20,7 @@ def test_project_dashboard_kpis_and_rename(env: Env) -> None:
     env.login("john")
     landing = env.client.get("/projects/progress")
     assert landing.status_code == 200
-    assert "Project dashboard" in landing.text
+    assert "Project progress" in landing.text
     assert "Project Search and Progress" not in landing.text
 
     detail = env.client.get("/projects/progress?project_id=1")

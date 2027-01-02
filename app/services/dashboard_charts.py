@@ -154,6 +154,37 @@ def _progress_trend_chart(
     }
 
 
+def _automation_velocity_spec(
+    start: date,
+    end: date,
+    *,
+    daily: bool,
+    executed_auto: list[int],
+    scripts_created: list[int],
+    scripts_updated: list[int],
+) -> dict[str, Any]:
+    bucket_dates = _bucket_dates(start, end, daily=daily)
+    granularity = "Daily" if daily else "Weekly"
+    return {
+        "type": "bar",
+        "title": "Automation execution velocity",
+        "help": (
+            f"{granularity} counts of automated tests executed, scripts created and scripts "
+            "updated in submitted, reviewed and locked entries. Automated execution uses the "
+            "executed test count when logged, otherwise scripts executed on that same automated "
+            "row. Manual test executions are excluded."
+        ),
+        "x_label": "Date" if daily else "Week starting",
+        "y_label": "Count",
+        "categories": [_bucket_label(day, daily=daily) for day in bucket_dates],
+        "series": [
+            {"name": "Automated executed", "data": executed_auto},
+            {"name": "Scripts created", "data": scripts_created},
+            {"name": "Scripts updated", "data": scripts_updated},
+        ],
+    }
+
+
 def _automation_velocity_chart(
     entries: list[DailyEntry],
     start: date,
@@ -183,22 +214,69 @@ def _automation_velocity_chart(
                 )
                 scripts_created[idx] += metric.scripts_created
                 scripts_updated[idx] += metric.scripts_updated
-    granularity = "Daily" if daily else "Weekly"
-    return {
-        "type": "bar",
-        "title": "Automation execution velocity",
-        "help": (
-            f"{granularity} counts of automated tests executed, scripts created and scripts "
-            "updated in submitted, reviewed and locked entries. Automated execution uses the "
-            "executed test count when logged, otherwise scripts executed on that same automated "
-            "row. Manual test executions are excluded."
-        ),
-        "x_label": "Date" if daily else "Week starting",
-        "y_label": "Count",
-        "categories": [_bucket_label(day, daily=daily) for day in bucket_dates],
-        "series": [
-            {"name": "Automated executed", "data": executed_auto},
-            {"name": "Scripts created", "data": scripts_created},
-            {"name": "Scripts updated", "data": scripts_updated},
-        ],
-    }
+    return _automation_velocity_spec(
+        start,
+        end,
+        daily=daily,
+        executed_auto=executed_auto,
+        scripts_created=scripts_created,
+        scripts_updated=scripts_updated,
+    )
+
+
+def _automation_velocity_from_db(
+    session: Session,
+    conditions: list[Any],
+    start: date,
+    end: date,
+    *,
+    project_id: int | None = None,
+) -> dict[str, Any]:
+    """Aggregate automation velocity directly in SQL without loading entry graphs."""
+    daily = (end - start).days < 31
+    bucket_dates = _bucket_dates(start, end, daily=daily)
+    bucket_index = {day: idx for idx, day in enumerate(bucket_dates)}
+    executed_auto = [0] * len(bucket_dates)
+    scripts_created = [0] * len(bucket_dates)
+    scripts_updated = [0] * len(bucket_dates)
+    statement = (
+        select(
+            DailyEntry.work_date,
+            TestMetricEntry.execution_type,
+            func.coalesce(func.sum(TestMetricEntry.executed), 0),
+            func.coalesce(func.sum(TestMetricEntry.scripts_executed), 0),
+            func.coalesce(func.sum(TestMetricEntry.scripts_created), 0),
+            func.coalesce(func.sum(TestMetricEntry.scripts_updated), 0),
+        )
+        .select_from(DailyEntry)
+        .join(ProjectWorkEntry, ProjectWorkEntry.daily_entry_id == DailyEntry.id)
+        .join(TestMetricEntry, TestMetricEntry.work_entry_id == ProjectWorkEntry.id)
+        .where(*conditions)
+    )
+    if project_id is not None:
+        statement = statement.where(ProjectWorkEntry.project_id == project_id)
+    rows = session.execute(
+        statement.group_by(DailyEntry.work_date, TestMetricEntry.execution_type)
+    ).all()
+    for (
+        work_date,
+        execution_type,
+        executed,
+        scripts_executed,
+        created,
+        updated,
+    ) in rows:
+        idx = bucket_index[_bucket_start(work_date, daily=daily)]
+        executed_auto[idx] += automated_runs_for_metric(
+            execution_type, int(executed), int(scripts_executed)
+        )
+        scripts_created[idx] += int(created)
+        scripts_updated[idx] += int(updated)
+    return _automation_velocity_spec(
+        start,
+        end,
+        daily=daily,
+        executed_auto=executed_auto,
+        scripts_created=scripts_created,
+        scripts_updated=scripts_updated,
+    )

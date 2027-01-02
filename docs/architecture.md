@@ -94,6 +94,7 @@ constraints**. Query helpers live in the service that owns the use case (`search
 - Alembic owns operational schema changes; the application does not migrate at web startup.
   SQLite table rebuilds use foreign keys disabled and `PRAGMA foreign_key_check`.
 - `audit_events`, `request_logs`, and `activity_retention` live in the operational SQLite file (`DATABASE_PATH`) with append-only SQLite triggers.
+- Activity Search keyword matching (`q`) uses SQLite FTS5 trigram virtual tables (`daily_entry_fts`, `project_work_fts`) kept in sync by insert/update/delete triggers; queries shorter than three characters fall back to `ILIKE` because the trigram tokenizer requires at least three characters.
 - Daily entry saves update project-work and metric rows **in place** (matched by id) so follow-ups and blockers keep
   their links; removing a row that a follow-up references is refused.
 

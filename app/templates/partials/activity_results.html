@@ -86,7 +86,7 @@
           {% if work.work_completed %}<div>Completed: {{ work.work_completed }}</div>{% endif %}
           {% if work.work_pending %}<div>Pending: {{ work.work_pending }}</div>{% endif %}
           {% if work.metrics %}
-          <div class="table-responsive mt-1"><table class="table table-sm mb-0"><thead><tr><th scope="col">Category</th><th scope="col" class="num">Executed</th><th scope="col" class="num">Passed</th><th scope="col" class="num">Failed</th><th scope="col" class="num">Pass rate</th><th scope="col" class="num">Failure rate</th></tr></thead>
+          <div class="table-responsive responsive-table-scroll mt-1" tabindex="0" role="region" aria-label="Test metrics for {{ work.work_code }}"><table class="table table-sm mb-0"><thead><tr><th scope="col">Category</th><th scope="col" class="num">Executed</th><th scope="col" class="num">Passed</th><th scope="col" class="num">Failed</th><th scope="col" class="num">Pass rate</th><th scope="col" class="num">Failure rate</th></tr></thead>
             <tbody>{% for metric in work.metrics %}<tr data-metric="{{ metric.testing_category.code }}"><td>{{ metric.testing_category.label }} ({{ label('execution_type', metric.execution_type) }})</td><td class="num">{{ metric.executed }}</td><td class="num">{{ metric.passed }}</td><td class="num">{{ metric.failed }}</td><td class="num" data-rate="pass">{{ d.rates[metric.id].pass_rate|pct }}</td><td class="num" data-rate="failure">{{ d.rates[metric.id].failure_rate|pct }}</td></tr>{% endfor %}</tbody></table></div>
           {% endif %}
         </div>

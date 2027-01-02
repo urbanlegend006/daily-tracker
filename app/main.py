@@ -6,6 +6,7 @@ from datetime import date, timedelta
 from functools import lru_cache
 from pathlib import Path
 from time import perf_counter, sleep
+from types import SimpleNamespace
 from typing import Annotated, Any
 from urllib.parse import quote
 from uuid import uuid4
@@ -19,6 +20,7 @@ from slowapi.errors import RateLimitExceeded
 from sqlalchemy import Engine, select, text
 from sqlalchemy.exc import DBAPIError, IntegrityError, OperationalError
 from sqlalchemy.orm import Session
+from starlette.background import BackgroundTask
 from starlette.concurrency import run_in_threadpool
 from starlette.exceptions import HTTPException as StarletteHTTPException
 from starlette.middleware.base import RequestResponseEndpoint
@@ -109,6 +111,7 @@ TITLES = {
     503: "Change not saved",
 }
 SAFE_METHODS = frozenset({"GET", "HEAD", "OPTIONS"})
+READ_ONLY_POST_PATHS = frozenset({"/entries/partials/totals"})
 SLOW_REQUEST_LOG_MS = 1000
 _last_prune: date | None = None
 
@@ -116,6 +119,8 @@ _last_prune: date | None = None
 def should_log_request(method: str, path: str, status_code: int, elapsed_ms: float) -> bool:
     """Activity logging is for changes, errors and slow requests, not every read."""
     if path.startswith("/static/") or path == "/health":
+        return False
+    if path in READ_ONLY_POST_PATHS and status_code < 400 and elapsed_ms < SLOW_REQUEST_LOG_MS:
         return False
     return method not in SAFE_METHODS or status_code >= 400 or elapsed_ms >= SLOW_REQUEST_LOG_MS
 
@@ -260,8 +265,11 @@ app.add_middleware(
 async def request_controls(request: Request, call_next: RequestResponseEndpoint) -> Response:
     if request.url.path.startswith("/static/"):
         response = await call_next(request)
-        if response.status_code == 200 and "v" in request.query_params:
-            response.headers.setdefault("Cache-Control", "public, max-age=86400")
+        if response.status_code == 200:
+            if "v" in request.query_params:
+                response.headers.setdefault("Cache-Control", "public, max-age=31536000, immutable")
+            elif request.url.path.startswith("/static/vendor/fonts/"):
+                response.headers.setdefault("Cache-Control", "public, max-age=2592000")
         return response
     request_id = str(uuid4())
     request.state.request_id = request_id
@@ -282,15 +290,51 @@ async def request_controls(request: Request, call_next: RequestResponseEndpoint)
             duration_ms=round(elapsed_ms, 1),
         )
         if should_log_request(request.method, request.url.path, response.status_code, elapsed_ms):
-            logged = await run_in_threadpool(
-                _log_request, request, response.status_code, elapsed_ms
-            )
-            if not logged:
-                response.headers["X-Activity-Log-Error"] = "1"
-                response.set_cookie("dt_activity_log_error", "1", max_age=60, samesite="lax")
+            if response.status_code < 400 and elapsed_ms < SLOW_REQUEST_LOG_MS:
+                _queue_request_log(
+                    response,
+                    _request_log_snapshot(request),
+                    response.status_code,
+                    elapsed_ms,
+                )
+            else:
+                logged = await run_in_threadpool(
+                    _log_request, request, response.status_code, elapsed_ms
+                )
+                if not logged:
+                    response.headers["X-Activity-Log-Error"] = "1"
+                    response.set_cookie("dt_activity_log_error", "1", max_age=60, samesite="lax")
         return response
     finally:
         structlog.contextvars.clear_contextvars()
+
+
+def _request_log_snapshot(request: Request) -> Any:
+    """Capture the request fields needed for activity logging after the response is sent."""
+    return SimpleNamespace(
+        state=SimpleNamespace(
+            request_id=getattr(request.state, "request_id", None),
+            audit_actor=getattr(request.state, "audit_actor", (None, None, None)),
+        ),
+        method=request.method,
+        url=SimpleNamespace(path=request.url.path, query=request.url.query),
+        client=request.client,
+        headers={"user-agent": request.headers.get("user-agent", "")},
+    )
+
+
+def _queue_request_log(
+    response: Response, log_request: Any, status_code: int, elapsed_ms: float
+) -> None:
+    """Run successful request logging after the response is sent."""
+    existing = response.background
+
+    async def _run() -> None:
+        if existing is not None:
+            await existing()
+        await run_in_threadpool(_log_request, log_request, status_code, elapsed_ms)
+
+    response.background = BackgroundTask(_run)
 
 
 def _log_request(request: Request, status_code: int, elapsed_ms: float) -> bool:

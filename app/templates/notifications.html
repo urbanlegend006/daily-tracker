@@ -46,7 +46,7 @@
         <div class="notification-row-text min-w-0">
           <div class="d-flex align-items-center gap-2 flex-wrap">
             <span class="fw-semibold notification-row-title">{{ n.title }}</span>
-            <span class="small text-secondary">{{ 'Risks & Actions' if n.category == 'raid' else ('Follow-ups' if n.category == 'followup' else n.category|replace('_', ' ')|title) }}</span>
+            <span class="small text-secondary">{{ 'Risks and Actions' if n.category == 'raid' else ('Follow-ups' if n.category == 'followup' else n.category|replace('_', ' ')|title) }}</span>
           </div>
           {% set shown_summary = notification_summary(n.title, n.summary) %}
           {% if shown_summary %}<p class="mb-1 text-secondary small notification-row-summary">{{ shown_summary }}</p>{% endif %}

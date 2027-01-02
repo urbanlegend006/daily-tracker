@@ -33,7 +33,7 @@
       "path": "/account/password",
       "covered_by": [
         "test_registration_activation_and_forced_password_change",
-        "test_auth_split_layout_and_login_error_feedback",
+        "test_focused_access_login_and_error_feedback",
         "test_ui_manifest_pages_load"
       ]
     },
@@ -42,7 +42,7 @@
       "path": "/account/password",
       "covered_by": [
         "test_registration_activation_and_forced_password_change",
-        "test_auth_split_layout_and_login_error_feedback"
+        "test_focused_access_login_and_error_feedback"
       ]
     },
     {
@@ -536,7 +536,7 @@
       "path": "/login",
       "covered_by": [
         "test_registration_activation_and_forced_password_change",
-        "test_auth_split_layout_and_login_error_feedback",
+        "test_focused_access_login_and_error_feedback",
         "test_ui_manifest_pages_load"
       ]
     },
@@ -545,7 +545,7 @@
       "path": "/login",
       "covered_by": [
         "test_registration_activation_and_forced_password_change",
-        "test_auth_split_layout_and_login_error_feedback"
+        "test_focused_access_login_and_error_feedback"
       ]
     },
     {
@@ -553,7 +553,7 @@
       "path": "/logout",
       "covered_by": [
         "test_registration_activation_and_forced_password_change",
-        "test_auth_split_layout_and_login_error_feedback"
+        "test_focused_access_login_and_error_feedback"
       ]
     },
     {
@@ -836,7 +836,7 @@
       "path": "/register",
       "covered_by": [
         "test_registration_activation_and_forced_password_change",
-        "test_auth_split_layout_and_login_error_feedback",
+        "test_focused_access_login_and_error_feedback",
         "test_ui_manifest_pages_load"
       ]
     },
@@ -845,7 +845,7 @@
       "path": "/register",
       "covered_by": [
         "test_registration_activation_and_forced_password_change",
-        "test_auth_split_layout_and_login_error_feedback"
+        "test_focused_access_login_and_error_feedback"
       ]
     },
     {

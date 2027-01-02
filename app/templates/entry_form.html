@@ -56,7 +56,8 @@
             No active projects are available yet. Ask an administrator to add one, or record non-project time below.
           </div>
           {% endif %}
-          <div id="work-list" class="vstack gap-3" aria-live="polite"></div>
+          <div id="work-list" class="vstack gap-3"></div>
+          <div id="work-list-status" class="visually-hidden" role="status" aria-live="polite"></div>
           <p class="text-secondary small mb-0 mt-2" id="work-empty">No project work added. Use “Add project work” for each project or activity.</p>
           {{ errors_for(field_errors, 'works') }}
         </div>

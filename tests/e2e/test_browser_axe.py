@@ -19,3 +19,9 @@ def test_axe_sweep_light(
     page: Page, live_server: str, live_database: Path, console_errors: list[str]
 ) -> None:
     run_axe_sweep(page, live_server, live_database, "light", console_errors)
+
+
+def test_axe_sweep_dark(
+    page: Page, live_server: str, live_database: Path, console_errors: list[str]
+) -> None:
+    run_axe_sweep(page, live_server, live_database, "dark", console_errors)

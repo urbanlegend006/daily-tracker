@@ -1,11 +1,12 @@
 # ruff: noqa: F401, F811
-"""Browser E2E coverage for the UI/UX improvement plan workstreams."""
+"""Browser E2E coverage for UI workflows, accessibility states and responsive layouts."""
 
 from __future__ import annotations
 
 import json
 import re
 import sqlite3
+from datetime import date, timedelta
 from pathlib import Path
 
 from tests.e2e.browser_support import (
@@ -17,6 +18,25 @@ from tests.e2e.browser_support import (
     sign_out,
     use_actor,
 )
+
+
+def _assert_team_queue_order(page: Page) -> None:
+    assert page.evaluate(
+        """() => {
+          const ids = ['team-queues-heading', 'team-pending', 'team-at-risk',
+            'team-blockers', 'team-capacity'];
+          const nodes = ids.map((id) => document.getElementById(id));
+          const charts = document.getElementById('team-charts');
+          if (nodes.some((node) => !node) || !charts) return false;
+          for (let index = 0; index < nodes.length - 1; index += 1) {
+            if (!(nodes[index].compareDocumentPosition(nodes[index + 1])
+              & Node.DOCUMENT_POSITION_FOLLOWING)) return false;
+          }
+          return Boolean(nodes[nodes.length - 1].compareDocumentPosition(charts)
+            & Node.DOCUMENT_POSITION_FOLLOWING);
+        }"""
+    )
+
 
 CONTRAST_JS = """
 ([a, b]) => {
@@ -91,6 +111,8 @@ def test_browser_dashboard_period_toggle_more_analytics_and_htmx_select_all(
     page.fill("#p-end", "2026-11-30")
     page.click("button:has-text('Update my dashboard')")
     page.wait_for_url(re.compile(r"personal_period=custom"))
+    assert "personal_start_date=2026-11-01" in page.url
+    assert "personal_end_date=2026-11-30" in page.url
     page.locator("#personal-more-analytics > summary").click()
     expect(page.locator("#personal-allocation")).to_be_visible()
     expect(
@@ -104,6 +126,7 @@ def test_browser_dashboard_period_toggle_more_analytics_and_htmx_select_all(
         wait_until="load",
     )
     expect(page.locator("#d-start")).to_be_visible()
+    _assert_team_queue_order(page)
     if page.locator("#team-pending").count() and not page.locator("#team-pending").evaluate(
         "el => el.open"
     ):
@@ -115,7 +138,7 @@ def test_browser_dashboard_period_toggle_more_analytics_and_htmx_select_all(
         master.check()
         expect(submit).to_be_enabled()
         expect(page.locator("[data-select-all-count]")).to_contain_text("selected")
-    # HTMX filter refresh re-initialises select-all state from zero.
+    # HTMX filter refresh re-initialises select-all state from zero and keeps queue order.
     page.select_option("#d-user", label="John")
     page.click("button:has-text('Apply filters')")
     page.wait_for_load_state("networkidle")
@@ -124,6 +147,29 @@ def test_browser_dashboard_period_toggle_more_analytics_and_htmx_select_all(
     if refreshed_submit.count():
         expect(refreshed_submit).to_be_disabled()
         expect(page.locator("[data-select-all-count]")).to_contain_text("submitted")
+    _assert_team_queue_order(page)
+    expect(page.locator("#team-at-risk")).to_have_attribute("open", "")
+
+    # Exact date is usable without first supplying work_date and submits correctly.
+    page.goto(f"{live_server}/?team_tab=1&team_period=7", wait_until="load")
+    page.select_option("#d-period", "exact")
+    expect(page.locator("#d-work_date")).to_be_visible()
+    page.fill("#d-work_date", "2026-11-16")
+    page.click("button:has-text('Apply filters')")
+    page.wait_for_load_state("networkidle")
+    assert "work_date=2026-11-16" in page.url and "team_period=exact" in page.url
+    expect(page.locator("#d-work_date")).to_have_value("2026-11-16")
+
+    # Invalid custom-range values remain visible and enabled for correction.
+    page.goto(
+        f"{live_server}/?personal_period=custom&personal_start_date=2026-11-30"
+        "&personal_end_date=2026-11-01",
+        wait_until="load",
+    )
+    expect(page.locator("#p-start")).to_be_visible()
+    expect(page.locator("#p-start")).to_have_value("2026-11-30")
+    expect(page.locator("#p-end")).to_have_value("2026-11-01")
+    expect(page.locator("#p-start")).to_be_enabled()
     sign_out(page)
     assert console_errors == []
 
@@ -302,6 +348,7 @@ def test_browser_project_picker_sections_and_search_workspace_and_raid(
     expect(page.locator("#c-health svg, #c-health.empty-state")).to_have_count(1)
     page.locator(".chart-jump a[href='#test-quality']").click()
     expect(page.locator("#test-quality")).to_be_in_viewport()
+    expect(page.locator("#test-quality")).to_be_focused()
     sign_out(page)
 
     use_actor(page, live_server, "manager")
@@ -314,6 +361,16 @@ def test_browser_project_picker_sections_and_search_workspace_and_raid(
     expect(page.locator("#inspector-heading")).to_be_focused()
     expect(page.locator(".search-results-table tr.is-selected")).to_have_count(1)
     expect(page.locator("a[aria-current='true']")).to_contain_text("Inspect")
+    metric_regions = page.locator(
+        ".search-inspector [role='region'][aria-label^='Test metrics for']"
+    )
+    if metric_regions.count():
+        expect(metric_regions.first).to_have_attribute("tabindex", "0")
+        expect(metric_regions.first).to_have_attribute("role", "region")
+        metric_regions.first.focus()
+        assert page.evaluate("() => document.activeElement.getAttribute('aria-label')").startswith(
+            "Test metrics for"
+        )
     page.locator("a[aria-label='Close entry inspection']").click()
     page.wait_for_load_state("networkidle")
     expect(page.locator(".search-inspector-empty")).to_be_visible()
@@ -347,4 +404,159 @@ def test_browser_project_picker_sections_and_search_workspace_and_raid(
     page.wait_for_load_state("networkidle")
     assert "probability=" not in page.url
     sign_out(page)
+    assert console_errors == []
+
+
+def test_browser_project_picker_search_submits_without_selecting_project(
+    page: Page, live_server: str, live_database: Path, console_errors: list[str]
+) -> None:
+    use_actor(page, live_server, "admin1")
+    with sqlite3.connect(live_database) as conn:
+        code = conn.execute("SELECT code FROM projects ORDER BY id LIMIT 1").fetchone()[0]
+    page.goto(f"{live_server}/projects/progress", wait_until="load")
+    expect(page.locator("#pp-q")).to_be_visible()
+    page.fill("#pp-q", code)
+    page.click("button:has-text('Show')")
+    page.wait_for_url(re.compile(r"q="))
+    assert f"q={code}" in page.url
+    expect(page.locator("[data-picker-project]")).to_have_count(1)
+    expect(page.locator("[data-picker-project]")).to_contain_text(code)
+    expect(page.locator("#pp-project")).to_have_value("")
+    sign_out(page)
+    assert console_errors == []
+
+
+def _free_work_date(live_database: Path, username: str) -> str:
+    with sqlite3.connect(live_database) as conn:
+        user_id = conn.execute("SELECT id FROM users WHERE username = ?", (username,)).fetchone()[0]
+        candidate = date(2026, 12, 1)
+        while conn.execute(
+            "SELECT 1 FROM daily_entries WHERE user_id = ? AND work_date = ?",
+            (user_id, candidate.isoformat()),
+        ).fetchone():
+            candidate += timedelta(days=1)
+    return candidate.isoformat()
+
+
+def test_browser_saved_work_removal_opens_modal_on_incomplete_draft(
+    page: Page, live_server: str, live_database: Path, console_errors: list[str]
+) -> None:
+    work_date = _free_work_date(live_database, "john")
+    use_actor(page, live_server, "john")
+    page.goto(f"{live_server}/entries/new?work_date={work_date}", wait_until="load")
+    page.click("#add-work")
+    row = page.locator(".work-row").first
+    row.locator("select[data-field='project_id']").select_option(index=1)
+    row.locator("select[data-field='activity_type_id']").select_option(index=1)
+    row.locator("[data-field='title']").fill("Incomplete removal draft")
+    row.locator("[data-field='hours']").fill("2")
+    row.locator("[data-field='status']").select_option("completed")
+    page.click("button[name='intent'][value='draft']")
+    page.wait_for_load_state("networkidle")
+    page.wait_for_url(re.compile(r"/entries/\d+$"))
+    page.goto(f"{page.url.split('?')[0]}/edit", wait_until="load")
+
+    saved_row = page.locator(".work-row").first
+    if saved_row.locator(".work-row-toggle").inner_text().strip() == "Edit":
+        saved_row.locator(".work-row-toggle").click()
+    saved_row.locator("[data-field='title']").fill("")
+    saved_row.locator(".remove-work").click()
+    expect(page.locator("#dt-confirm-modal")).to_be_visible()
+    expect(page.locator("#dt-confirm-message")).to_contain_text("Remove this saved project work")
+    page.locator("#dt-confirm-accept").click()
+    expect(page.locator(".work-row")).to_have_count(0)
+    sign_out(page)
+    assert console_errors == []
+
+
+def test_browser_entry_live_region_announces_only_structural_changes(
+    page: Page, live_server: str, live_database: Path, console_errors: list[str]
+) -> None:
+    work_date = _free_work_date(live_database, "john")
+    use_actor(page, live_server, "john")
+    page.goto(f"{live_server}/entries/new?work_date={work_date}", wait_until="load")
+    assert page.locator("#work-list").get_attribute("aria-live") is None
+    status = page.locator("#work-list-status")
+    expect(status).to_have_attribute("aria-live", "polite")
+    expect(status).to_have_text("")
+    row = page.locator(".work-row").first
+    row.locator("select[data-field='project_id']").select_option(index=1)
+    row.locator("select[data-field='activity_type_id']").select_option(index=1)
+    row.locator("[data-field='title']").fill("First row title")
+    expect(status).to_have_text("")
+    page.click("#add-work")
+    expect(status).to_have_text("Project work 2 added")
+    second = page.locator(".work-row").nth(1)
+    second.locator("[data-field='title']").fill("Editing should stay quiet")
+    expect(status).to_have_text("Project work 2 added")
+    second.locator(".remove-work").click()
+    expect(status).to_have_text("Project work 2 removed")
+    expect(page.locator(".work-row")).to_have_count(1)
+    sign_out(page)
+    assert console_errors == []
+
+
+def test_browser_getting_started_empty_state_and_sidebar_labels(
+    page: Page, live_server: str, console_errors: list[str]
+) -> None:
+    use_actor(page, live_server, "john")
+    page.goto(f"{live_server}/", wait_until="load")
+    expect(page.locator("#first-steps")).to_be_visible()
+    expect(page.locator("#first-steps")).to_contain_text(
+        "Daily Tracker is where you record your workday and track team capacity."
+    )
+    assert page.evaluate(
+        "() => {"
+        " const card = document.querySelector('#first-steps');"
+        " const analytics = document.querySelector('#personal-analytics-heading');"
+        " return Boolean(card.compareDocumentPosition(analytics)"
+        "   & Node.DOCUMENT_POSITION_FOLLOWING);"
+        "}"
+    )
+    nav = page.locator("#sidebar")
+    expect(nav).to_contain_text("Daily entries")
+    expect(nav).not_to_contain_text("My Daily Activity")
+    expect(nav).to_contain_text("Risks and Actions")
+    expect(page.locator("#needs-attention-heading")).to_be_visible()
+    expect(page.locator(".needs-attention-footer")).to_contain_text("Risks and Actions")
+
+    page.goto(
+        f"{live_server}/?personal_period=custom&personal_start_date=2020-01-01"
+        "&personal_end_date=2020-01-02",
+        wait_until="load",
+    )
+    empty = page.locator("[data-empty-analytics]")
+    expect(empty).to_be_visible()
+    expect(empty.locator('a:has-text("Start today\'s entry")')).to_be_visible()
+    empty.locator('a:has-text("Start today\'s entry")').click()
+    page.wait_for_load_state("networkidle")
+    assert re.search(r"/entries/(new|\d+)", page.url)
+    sign_out(page)
+    assert console_errors == []
+
+
+def test_browser_login_focused_access_layout(
+    page: Page, live_server: str, console_errors: list[str]
+) -> None:
+    page.set_viewport_size({"width": 1440, "height": 900})
+    page.goto(f"{live_server}/login", wait_until="load")
+    expect(page.locator(".auth-hero")).to_have_count(0)
+    expect(page.locator(".auth-backdrop")).to_have_count(0)
+    card = page.locator(".auth-shell-login .auth-card")
+    expect(card).to_be_visible()
+    box = card.bounding_box()
+    assert box is not None and 440 <= box["width"] <= 461, box
+    assert abs((box["x"] + box["width"] / 2) - 720) <= 2, box
+    expect(page.locator(".auth-shell-login .text-eyebrow")).to_have_text("Workspace access")
+    expect(page.locator("h1")).to_have_text("Sign in")
+    expect(page.locator("a[href='/forgot-password']")).to_be_visible()
+    expect(page.locator(".auth-login-footer")).to_contain_text("New to Daily Tracker?")
+    expect(page.locator(".auth-login-footer a[href='/register']")).to_be_visible()
+    expect(page.locator("#f-email")).to_have_attribute("autocapitalize", "none")
+    expect(page.locator("#f-email")).to_have_attribute("spellcheck", "false")
+    page.fill("#f-password", "secret-value")
+    toggle = page.locator("[data-password-toggle]")
+    toggle.click()
+    expect(page.locator("#f-password")).to_have_attribute("type", "text")
+    expect(page.locator("#f-password")).to_have_value("secret-value")
     assert console_errors == []

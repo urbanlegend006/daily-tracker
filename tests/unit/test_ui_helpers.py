@@ -1,4 +1,4 @@
-"""Unit tests for small helpers introduced by the UI/UX improvement plan."""
+"""Unit tests for small UI and workflow helpers."""
 
 from __future__ import annotations
 

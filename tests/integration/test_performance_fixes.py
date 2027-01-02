@@ -53,11 +53,15 @@ def test_health_and_static_fast_path_and_gzip(env: Env, monkeypatch: pytest.Monk
 
     static = env.client.get("/static/favicon.svg")
     assert static.status_code == 200
-    assert "max-age=86400" not in static.headers.get("cache-control", "")
+    assert "Cache-Control" not in static.headers
 
     versioned = env.client.get("/static/favicon.svg?v=1")
     assert versioned.status_code == 200
-    assert versioned.headers.get("cache-control") == "public, max-age=86400"
+    assert versioned.headers.get("cache-control") == ("public, max-age=31536000, immutable")
+
+    font = env.client.get("/static/vendor/fonts/inter-latin.woff2")
+    assert font.status_code == 200
+    assert font.headers.get("cache-control") == "public, max-age=2592000"
 
     env.login("admin1")
     compressed = env.client.get("/admin/roles", headers={"Accept-Encoding": "gzip"})
@@ -135,6 +139,199 @@ def test_search_keyword_filter_coverage(env: Env) -> None:
     assert resp.status_code == 200
 
 
+def test_automation_velocity_entry_helper_filters_project() -> None:
+    from app.services.dashboard_charts import _automation_velocity_chart
+
+    entry = SimpleNamespace(
+        work_date=date(2026, 1, 2),
+        works=[
+            SimpleNamespace(
+                project_id=2,
+                metrics=[
+                    SimpleNamespace(
+                        execution_type="automated",
+                        executed=9,
+                        scripts_executed=0,
+                        scripts_created=6,
+                        scripts_updated=5,
+                    )
+                ],
+            ),
+            SimpleNamespace(
+                project_id=1,
+                metrics=[
+                    SimpleNamespace(
+                        execution_type="automated",
+                        executed=4,
+                        scripts_executed=0,
+                        scripts_created=2,
+                        scripts_updated=1,
+                    )
+                ],
+            ),
+        ],
+    )
+    chart = _automation_velocity_chart([entry], date(2026, 1, 1), date(2026, 1, 2), project_id=1)
+    assert chart["series"] == [
+        {"name": "Automated executed", "data": [0, 4]},
+        {"name": "Scripts created", "data": [0, 2]},
+        {"name": "Scripts updated", "data": [0, 1]},
+    ]
+
+
+def test_successful_request_logging_runs_in_background_task(
+    env: Env, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import asyncio
+
+    from starlette.background import BackgroundTask
+    from starlette.responses import Response
+
+    from app import main as app_main
+
+    calls: list[tuple[int, float]] = []
+
+    def fake_log(request: Any, status_code: int, elapsed_ms: float) -> bool:
+        calls.append((status_code, elapsed_ms))
+        return True
+
+    monkeypatch.setattr(app_main, "_log_request", fake_log)
+    snapshot = SimpleNamespace(
+        state=SimpleNamespace(request_id="req-bg", audit_actor=(None, None, None)),
+        method="POST",
+        url=SimpleNamespace(path="/entries", query=""),
+        client=SimpleNamespace(host="127.0.0.1"),
+        headers={"user-agent": "pytest"},
+    )
+    response = Response()
+    app_main._queue_request_log(response, snapshot, 303, 12.5)
+    assert response.background is not None
+    asyncio.run(response.background())
+    assert calls == [(303, 12.5)]
+
+    order: list[str] = []
+    response2 = Response()
+    response2.background = BackgroundTask(lambda: order.append("existing"))
+    monkeypatch.setattr(app_main, "_log_request", lambda *_args: order.append("log") or True)
+    app_main._queue_request_log(response2, snapshot, 200, 1.0)
+    asyncio.run(response2.background())
+    assert order == ["existing", "log"]
+
+
+def test_project_picker_pagination_preserves_filters(
+    env: Env, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from app.routes import projects as projects_routes
+
+    env.login("admin1")
+    monkeypatch.setattr(projects_routes, "PICKER_PAGE_SIZE", 1)
+    first = env.client.get("/projects/progress?q=P").text
+    assert first.count("data-picker-project=") == 1
+    assert "Page 1 of 2" in first
+    assert "q=P" in first
+    page_two = env.client.get("/projects/progress?q=P&page=2").text
+    assert page_two.count("data-picker-project=") == 1
+    assert "Page 2 of 2" in page_two
+    assert "q=P" in page_two
+    clamped = env.client.get("/projects/progress?page=99").text
+    assert clamped.count("data-picker-project=") >= 1
+    assert "Page 2 of 2" in clamped
+
+
+def test_session_last_activity_updates_are_throttled(
+    env: Env, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from datetime import UTC, datetime, timedelta
+
+    from starlette.requests import Request
+
+    import app.permissions.policy as policy
+
+    now = datetime(2026, 11, 27, 12, 0, tzinfo=UTC)
+    earlier = (now - timedelta(seconds=10)).isoformat()
+    stale = (now - timedelta(seconds=61)).isoformat()
+    with env.sessions() as session:
+        john = session.scalar(select(User).where(User.username == "john"))
+        assert john is not None and john.credential is not None
+        monkeypatch.setattr(policy, "utc_now", lambda: now)
+        payload = {
+            "user_id": john.id,
+            "session_version": john.credential.session_version,
+            "session_started_at": now.isoformat(),
+            "session_last_activity_at": earlier,
+        }
+
+        def request_for(value: str) -> Request:
+            scope = {
+                "type": "http",
+                "scheme": "http",
+                "server": ("testserver", 80),
+                "method": "GET",
+                "path": "/entries",
+                "headers": [],
+                "query_string": b"",
+                "session": {**payload, "session_last_activity_at": value},
+            }
+            return Request(scope)
+
+        request = request_for(earlier)
+        policy.current_actor(request, session)
+        assert request.session["session_last_activity_at"] == earlier
+
+        stale_request = request_for(stale)
+        policy.current_actor(stale_request, session)
+        assert stale_request.session["session_last_activity_at"] == now.isoformat()
+
+
+def test_entry_totals_preview_post_is_not_request_logged(env: Env) -> None:
+    from app.models import RequestLog
+
+    env.login("john")
+    with env.sessions() as session:
+        before = session.query(RequestLog).count()
+    response = env.post(
+        "/entries/partials/totals",
+        {
+            "work_date": "2026-11-19",
+            "job_function": "Automation Engineer",
+            "standard_capacity_hours": "8",
+            "day_status": "completed_as_planned",
+            "works_json": "[]",
+            "intent": "draft",
+        },
+    )
+    assert response.status_code == 200
+    with env.sessions() as session:
+        after = session.query(RequestLog).count()
+    assert after == before
+
+
+def test_entry_reminder_is_cached_per_session_and_invalidated_on_flush(env: Env) -> None:
+    from app.models import LeavePlan
+    from app.services import dashboard as dashboard_service
+
+    with env.sessions() as session:
+        john = session.scalar(select(User).where(User.username == "john"))
+        assert john is not None
+        first = dashboard_service.entry_reminder(session, john)
+        second = dashboard_service.entry_reminder(session, john)
+        assert first is second
+        assert dashboard_service._REMINDER_CACHE_KEY in session.info
+        session.add(
+            LeavePlan(
+                user_id=john.id,
+                start_date=date(2026, 11, 1),
+                end_date=date(2027, 1, 31),
+                leave_type="planned_leave",
+                day_portion="full",
+            )
+        )
+        session.commit()
+        assert dashboard_service._REMINDER_CACHE_KEY not in session.info
+        refreshed = dashboard_service.entry_reminder(session, john)
+        assert refreshed is None or refreshed["missing"] == []
+
+
 def test_dashboard_and_project_progress_query_count_ceilings(env: Env) -> None:
     env.login("admin1")
     # Warm up once
@@ -162,6 +359,13 @@ def test_dashboard_and_project_progress_query_count_ceilings(env: Env) -> None:
             assert env.client.get("/projects/progress").status_code == 200
             counting = False
             assert count <= 30, f"GET /projects/progress executed {count} SQL queries"
+
+            # Project-filtered team dashboard exercises the SQL automation-velocity branch.
+            count = 0
+            counting = True
+            assert env.client.get("/?team_tab=1&team_period=7&project_id=1").status_code == 200
+            counting = False
+            assert count <= 48, f"GET /?team_tab=1&project_id=1 executed {count} SQL queries"
         finally:
             event.remove(engine, "before_cursor_execute", before_cursor)
 

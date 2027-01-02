@@ -10,6 +10,7 @@ import io
 import os
 import shutil
 import socket
+import sqlite3
 import subprocess
 import sys
 import time
@@ -134,8 +135,14 @@ def _assert_visual(page: Page, name: str, theme: str, size: tuple[int, int]) -> 
 @pytest.mark.parametrize("theme", ["light", "dark"])
 @pytest.mark.parametrize("size", [(1280, 800), (1440, 900)])
 def test_visual_regression_key_pages(
-    page: Page, visual_server: str, theme: str, size: tuple[int, int]
+    page: Page, visual_server: str, visual_database: Path, theme: str, size: tuple[int, int]
 ) -> None:
+    with sqlite3.connect(visual_database) as connection:
+        project_id = connection.execute("SELECT id FROM projects ORDER BY id LIMIT 1").fetchone()[0]
+        entry_id = connection.execute(
+            "SELECT de.id FROM daily_entries de JOIN users u ON u.id = de.user_id"
+            " WHERE u.username = 'john' ORDER BY de.id LIMIT 1"
+        ).fetchone()[0]
     page.set_viewport_size({"width": size[0], "height": size[1]})
 
     page.goto(f"{visual_server}/login", wait_until="networkidle")
@@ -145,9 +152,18 @@ def test_visual_regression_key_pages(
 
     login(page, visual_server, "manager")
     for name, path in (
+        ("dashboard", "/"),
+        (
+            "dashboard-empty",
+            "/?personal_period=custom&personal_start_date=2020-01-01&personal_end_date=2020-01-02",
+        ),
+        ("team-dashboard", "/?team_period=7"),
         ("entries-week", "/entries?week=2026-11-16"),
         ("entry-new", "/entries/new?work_date=2026-11-30"),
         ("projects", "/projects"),
+        ("project-progress", "/projects/progress"),
+        ("project-report", f"/projects/progress?project_id={project_id}"),
+        ("search-inspector", f"/search/activity?selected_entry={entry_id}"),
         ("project-capacity", "/projects/1?tab=capacity"),
         ("leaves-personal", "/leaves"),
         ("leaves-team-month", "/leaves/team?view=month&anchor=2026-12-14"),

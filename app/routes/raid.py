@@ -133,41 +133,42 @@ def raid_page(ctx: PageContext = Depends(page_context)) -> Response:
     meta = _meta(kind)
     model = meta["model"]
     today = local_today()
-    statement = (
-        select(model)
-        .join(Project, Project.id == model.project_id)
-        .where(
-            model.archived_at.is_not(None)
-            if params.get("archived") == "yes"
-            else model.archived_at.is_(None),
-            ctx.access.project_condition(),
-        )
-    )
+    base_conditions = [
+        model.archived_at.is_not(None)
+        if params.get("archived") == "yes"
+        else model.archived_at.is_(None),
+        ctx.access.project_condition(),
+    ]
     mine = params.get("mine") == "yes"
     if mine:
-        statement = statement.where(
+        base_conditions.append(
             or_(model.owner_id == ctx.actor.id, model.created_by_id == ctx.actor.id)
         )
     project_id = params.get("project_id")
     if project_id and project_id.isdigit():
-        statement = statement.where(model.project_id == int(project_id))
+        base_conditions.append(model.project_id == int(project_id))
     status = params.get("status")
     if status:
-        statement = statement.where(model.status == status)
+        base_conditions.append(model.status == status)
     due_column = getattr(model, meta["due"])
     if params.get("overdue") == "yes":
-        statement = statement.where(
-            due_column < today, model.status.not_in(TERMINAL[TERMINAL_KEY[kind]])
+        base_conditions.extend(
+            [due_column < today, model.status.not_in(TERMINAL[TERMINAL_KEY[kind]])]
         )
     if params.get("open") != "no":
-        statement = statement.where(model.status.not_in(TERMINAL[TERMINAL_KEY[kind]]))
+        base_conditions.append(model.status.not_in(TERMINAL[TERMINAL_KEY[kind]]))
+    statement = select(model).join(Project, Project.id == model.project_id).where(*base_conditions)
     probability_filter = _cell_filter(params.get("probability")) if kind == "risks" else None
     impact_filter = _cell_filter(params.get("impact")) if kind == "risks" else None
-    if kind == "risks":
-        if probability_filter is not None:
-            statement = statement.where(Risk.probability == probability_filter)
-        if impact_filter is not None:
-            statement = statement.where(Risk.impact == impact_filter)
+    # Probability and impact form one atomic matrix filter. A partial or invalid
+    # pair is ignored completely so the visible filter state always matches data.
+    if probability_filter is None or impact_filter is None:
+        probability_filter = None
+        impact_filter = None
+    if kind == "risks" and probability_filter is not None and impact_filter is not None:
+        statement = statement.where(
+            Risk.probability == probability_filter, Risk.impact == impact_filter
+        )
     page_number = safe_page_int(params.get("page"))
     total = ctx.session.scalar(select(func.count()).select_from(statement.subquery())) or 0
     order = model.risk_score.desc() if kind == "risks" else due_column.asc()
@@ -200,21 +201,33 @@ def raid_page(ctx: PageContext = Depends(page_context)) -> Response:
             "medium_max": int(settings.risk_band_medium_max),
             "high_max": int(settings.risk_band_high_max),
         }
+        # The matrix and top-risk summary share every non-cell filter with the
+        # table (access, project, owner, status, open/archived, overdue) but
+        # intentionally ignore only the selected probability/impact cell.
         counts = dict(
             ((p, i), n)
             for p, i, n in ctx.session.execute(
                 select(Risk.probability, Risk.impact, func.count(Risk.id))
                 .join(Project, Project.id == Risk.project_id)
-                .where(
-                    Risk.archived_at.is_(None),
-                    Risk.status.not_in(TERMINAL["risk"]),
-                    ctx.access.project_condition(),
-                )
+                .where(*base_conditions)
                 .group_by(Risk.probability, Risk.impact)
             ).all()
         )
+        top_risks = ctx.session.scalars(
+            select(Risk)
+            .join(Project, Project.id == Risk.project_id)
+            .where(*base_conditions)
+            .order_by(Risk.risk_score.desc(), Risk.id)
+            .limit(5)
+        ).all()
         context["matrix"] = risk_matrix(**bands)
         context["matrix_counts"] = counts
+        context["matrix_top_risks"] = list(top_risks)
+        context["matrix_scope_label"] = (
+            "Open risks in scope"
+            if params.get("open") != "no" and params.get("archived") != "yes"
+            else "Risks in scope"
+        )
         context["bands"] = bands
         context["probability_filter"] = probability_filter
         context["impact_filter"] = impact_filter

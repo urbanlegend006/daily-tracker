@@ -20,6 +20,7 @@ Where the design below is broader, the implementation is:
 | `review_comments.action` | `comment`, `return`, `review`, `lock`, `unlock`. |
 | `blockers` | Adds `daily_entry_id`, `work_entry_id` (SET NULL) and `created_by_id`; created automatically from blocked project work. |
 | `action_items` | CHECK allows at most one related item and requires `completion_date` when done. |
+| Full-text search | FTS5 trigram virtual tables `daily_entry_fts` (`entry_code`, `general_notes`) and `project_work_fts` (`work_code`, `title`, `description`) back Activity Search keyword matching. They are created/backfilled by migration `f0a1b2c3d4e5` and maintained by insert/update/delete triggers, so they are not ORM metadata tables. |
 
 ## 1. Conventions
 

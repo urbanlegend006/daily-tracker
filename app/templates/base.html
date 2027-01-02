@@ -121,7 +121,7 @@
       {% set groups = [
         ('Daily work', ['/', '/entries', '/entries/new', '/leaves', '/leaves/team', '/search/activity']),
         ('Projects', ['/projects', '/project-requests', '/admin/project-requests', '/projects/onboard', '/projects/progress']),
-        ('Risks and actions', ['/raid', '/followups']),
+        ('Risks and Actions', ['/raid', '/followups']),
         ('Reports and administration', ['/reports', '/capacity', '/capacity/forecast', '/roles/request', '/admin', '/audit'])
       ] %}
       {% set entry_alert_count = ((entry_reminder.missing|length) + (1 if entry_reminder.today_due or entry_reminder.today_draft else 0)) if entry_reminder and not (access and access.is_admin) else 0 %}

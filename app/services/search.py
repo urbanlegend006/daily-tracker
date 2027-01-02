@@ -4,7 +4,7 @@ from dataclasses import dataclass, fields
 from datetime import date
 from typing import Any
 
-from sqlalchemy import Select, and_, exists, func, or_, select
+from sqlalchemy import Select, and_, exists, func, or_, select, text
 from sqlalchemy.orm import Session, selectinload
 
 from app.domain.choices import TERMINAL
@@ -191,18 +191,34 @@ def entry_conditions(filters: ActivityFilters, access: Access) -> list[Any]:
     if filters.q:
         raw_q = filters.q.strip()
         pattern = f"%{raw_q}%"
-        q_clauses: list[Any] = [
-            DailyEntry.entry_code.ilike(pattern),
-            DailyEntry.general_notes.ilike(pattern),
-            exists().where(
-                ProjectWorkEntry.daily_entry_id == DailyEntry.id,
-                or_(
-                    ProjectWorkEntry.work_code.ilike(pattern),
-                    ProjectWorkEntry.title.ilike(pattern),
-                    ProjectWorkEntry.description.ilike(pattern),
+        if len(raw_q) >= 3:
+            phrase = '"' + raw_q.replace('"', '""') + '"'
+            q_clauses: list[Any] = [
+                text(
+                    "daily_entries.id IN (SELECT rowid FROM daily_entry_fts "
+                    "WHERE daily_entry_fts MATCH :q_entry_fts)"
+                ).bindparams(q_entry_fts=phrase),
+                text(
+                    "daily_entries.id IN ("
+                    "SELECT w.daily_entry_id FROM project_work_fts "
+                    "JOIN project_work_entries w ON w.id = project_work_fts.rowid "
+                    "WHERE project_work_fts MATCH :q_work_fts)"
+                ).bindparams(q_work_fts=phrase),
+            ]
+        else:
+            # Trigram FTS5 cannot match patterns shorter than three characters.
+            q_clauses = [
+                DailyEntry.entry_code.ilike(pattern),
+                DailyEntry.general_notes.ilike(pattern),
+                exists().where(
+                    ProjectWorkEntry.daily_entry_id == DailyEntry.id,
+                    or_(
+                        ProjectWorkEntry.work_code.ilike(pattern),
+                        ProjectWorkEntry.title.ilike(pattern),
+                        ProjectWorkEntry.description.ilike(pattern),
+                    ),
                 ),
-            ),
-        ]
+            ]
         normalized = raw_q.upper().lstrip("#")
         if normalized.startswith("DE-") and normalized[3:].isdigit():
             q_clauses.append(DailyEntry.id == int(normalized[3:]))

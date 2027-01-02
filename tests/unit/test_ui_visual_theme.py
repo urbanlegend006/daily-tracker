@@ -1,4 +1,4 @@
-"""Static checks for the visual theme foundation (tokens, glass, motion, login backdrop)."""
+"""Static checks for the visual theme foundation (tokens, glass, motion, Focused Access)."""
 
 from __future__ import annotations
 
@@ -73,12 +73,18 @@ def test_light_and_dark_theme_tokens_are_defined() -> None:
         "--dt-accent-glow",
         "--dt-auth-hero-gradient",
         "--dt-auth-hero-glass",
-        "--dt-auth-mesh",
-        "--dt-auth-pattern",
-        "--dt-auth-glow",
     ):
         assert token in light, token
         assert token in dark, token
+
+    for removed in (
+        "--dt-auth-mesh",
+        "--dt-auth-pattern",
+        "--dt-auth-pattern-size",
+        "--dt-auth-glow",
+        ".auth-backdrop",
+    ):
+        assert removed not in css, removed
 
     # Existing brand palette stays intact (primary #2E29FF).
     assert "--dt-accent: #2e29ff;" in light
@@ -113,8 +119,9 @@ def test_glass_uses_supports_with_opaque_fallback_and_limited_scope() -> None:
 
 def test_motion_tokens_and_reduced_motion_disable_new_motion() -> None:
     css = _css()
-    for keyframe in ("dtFadeIn", "dtCardFadeUp", "dtPopIn", "dtAuthDrift"):
+    for keyframe in ("dtFadeIn", "dtCardFadeUp", "dtPopIn"):
         assert f"@keyframes {keyframe}" in css
+    assert "@keyframes dtAuthDrift" not in css
 
     reduced = _media_block(css, "@media (prefers-reduced-motion: reduce)")
     assert "animation-duration: 0.01ms !important;" in reduced
@@ -125,7 +132,6 @@ def test_motion_tokens_and_reduced_motion_disable_new_motion() -> None:
     for selector in (
         ".app-main",
         ".kpi-card",
-        ".auth-backdrop::after",
         ".sidebar-user.open .sidebar-user-menu",
         ".btn:hover",
         ".app-sidebar .nav-link:hover",
@@ -134,47 +140,44 @@ def test_motion_tokens_and_reduced_motion_disable_new_motion() -> None:
 
     assert "animation: dtCardFadeUp var(--dt-motion-slow) var(--dt-motion-ease);" in css
     assert "animation: dtPopIn var(--dt-motion-fast) var(--dt-motion-ease);" in css
+    assert ".auth-backdrop::after" not in reduced
 
 
-def test_login_backdrop_is_pure_css_gradient_mesh_and_pattern() -> None:
+def test_login_uses_focused_access_panel_without_backdrop_or_hero() -> None:
     css = _css()
-    backdrop = _rule_body(css, ".auth-backdrop")
-    assert "background-color: var(--dt-bg-app);" in backdrop
-    assert "background-image: var(--dt-auth-mesh);" in backdrop
-    assert "position: fixed;" in backdrop
-    assert "pointer-events: none;" in backdrop
-    assert "z-index: -1;" in backdrop
-    assert "url(" not in backdrop
-
-    pattern = _rule_body(css, ".auth-backdrop::before")
-    assert "background-image: var(--dt-auth-pattern);" in pattern
-    assert "background-size: var(--dt-auth-pattern-size);" in pattern
-    assert "url(" not in pattern
-
-    drift = _rule_body(css, ".auth-backdrop::after")
-    assert "background: var(--dt-auth-glow);" in drift
-    assert "animation: dtAuthDrift 26s ease-in-out infinite alternate;" in drift
-    assert "url(" not in drift
-
-    # Both themes define low-opacity indigo/cyan mesh layers.
-    light = _rule_body(css, ':root,\n[data-theme="light"]')
-    dark = _rule_body(css, '[data-theme="dark"]')
-    for block in (light, dark):
-        mesh = re.search(r"--dt-auth-mesh:\s*([^;]+);", block, re.S)
-        assert mesh is not None
-        assert mesh.group(1).count("radial-gradient") >= 3
-        assert "rgba(" in mesh.group(1)
-    assert "rgba(46, 41, 255" in light or "rgba(46, 41, 255" in css
+    shell = _rule_body(css, ".auth-shell-login")
+    assert "max-width: 460px;" in shell
+    assert "clamp(1.5rem, 6vh, 4.5rem)" in shell
+    card = _rule_body(css, ".auth-shell-login .auth-card")
+    assert "border-radius: var(--dt-radius-lg);" in card
+    assert "box-shadow: var(--dt-shadow-sm);" in card
+    assert "animation: none;" in card
+    panel = _rule_body(css, ".auth-shell-login .auth-panel")
+    assert "padding: 2rem;" in panel
+    footer = _rule_body(css, ".auth-login-footer")
+    assert "border-top: 1px solid var(--dt-border-default);" in footer
+    assert "dtAuthDrift" not in css
+    assert ".auth-backdrop" not in css
 
 
-def test_login_template_exposes_backdrop_hooks_locally() -> None:
+def test_login_template_uses_centered_credential_panel() -> None:
     template = LOGIN_TEMPLATE.read_text(encoding="utf-8")
-    assert 'class="auth-shell auth-shell-login" data-auth-backdrop="mesh"' in template
-    assert '<div class="auth-backdrop" aria-hidden="true"></div>' in template
-    assert template.index("auth-backdrop") < template.index("card auth-card")
+    assert 'class="auth-shell auth-shell-login"' in template
+    assert "auth-backdrop" not in template
+    assert "auth-hero" not in template
+    assert "Workspace access" in template
+    assert "Use your organization account to open your workspace." in template
+    assert ">Daily Tracker<" not in template
+    assert 'href="/forgot-password"' in template
+    assert 'href="/register"' in template
+    assert 'autocapitalize="none"' in template
+    assert 'spellcheck="false"' in template
     assert "http://" not in template
     assert "https://" not in template
     assert 'action="/login"' in template
+    assert 'id="f-email"' in template and 'id="f-password"' in template
+    assert 'name="csrf_token"' in template and 'name="next"' in template
+    assert "data-password-toggle" in template
 
 
 def test_no_external_assets_imports_or_urls() -> None:
@@ -198,14 +201,13 @@ def test_forced_colors_and_print_disable_glass_and_backdrop() -> None:
     forced = _media_block(css, "@media (forced-colors: active)")
     assert "backdrop-filter: none !important;" in forced
     assert "background-image: none !important;" in forced
-    assert "display: none !important;" in forced
-    assert ".auth-backdrop" in forced
     assert "Canvas" in forced
+    assert ".auth-backdrop" not in forced
 
     printed = _media_block(css, "@media print")
-    assert ".auth-backdrop" in printed
     assert "background-image: none !important;" in printed
     assert "backdrop-filter: none !important;" in printed
+    assert ".auth-backdrop" not in printed
 
 
 def test_existing_tested_geometry_rules_are_preserved() -> None:

@@ -85,7 +85,7 @@ to the Admin.
 | Navigation | Required permission |
 |---|---|
 | Dashboard | `dashboard.personal` (team section if `dashboard.team`) |
-| My Daily Activity, New Daily Entry | `entry.create` (hidden for Admin) |
+| Daily entries, New Daily Entry | `entry.create` (hidden for Admin) |
 | Leave Tracker (`/leaves`) | `leave.manage_own` (hidden for Admin) |
 | Team Leave Calendar (`/leaves/team`) | `dashboard.team` |
 | Activity Search, Follow-ups | `entry.view` |
@@ -93,7 +93,7 @@ to the Admin.
 | Project Requests (`/project-requests`) | `project.request_create` (hidden for Admin) |
 | Project Requests (`/admin/project-requests`) | `project.approve_request` (Admin) |
 | Project Onboarding (`/projects/onboard`) | `project.create` (Admin) |
-| Project Dashboard, Reports | `report.view` |
+| Project progress, Reports | `report.view` |
 | Risks and Actions | `raid.create` (or `raid.manage`) |
 | Team Capacity (`/capacity`) | `capacity.manage` |
 | Capacity Forecast (`/capacity/forecast`) | `dashboard.team` |

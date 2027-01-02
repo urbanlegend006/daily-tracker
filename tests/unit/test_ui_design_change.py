@@ -101,7 +101,7 @@ def test_day_instrument_and_metric_rail_css_contracts() -> None:
     summary = _rule_body(css, ".day-instrument-summary")
     assert "margin: 0.85rem 0 0;" in summary
     assert "color: var(--dt-text-secondary);" in summary
-    assert "font-size: 1rem;" in summary
+    assert "font-size: 0.9375rem;" in summary
 
     meter = _rule_body(css, ".day-meter")
     assert "gap: 2px;" in meter
@@ -133,9 +133,7 @@ def test_day_instrument_and_metric_rail_css_contracts() -> None:
     assert "transform: none;" in hover
     assert "box-shadow: none;" in hover
 
-    tone_rule = _rule_body(css, ".metric-rail .kpi-card::before")
-    assert "height: 2px;" in tone_rule
-    assert "background: var(--dt-kpi-accent);" in tone_rule
+    assert ".metric-rail .kpi-card::before" not in css
     assert "font-size: 1.25rem;" in _rule_body(css, ".metric-rail .kpi-value")
     assert "min-width: 25px;" in _rule_body(css, ".metric-rail .metric-help")
     assert "min-height: 25px;" in _rule_body(css, ".metric-rail .metric-help")
@@ -148,6 +146,46 @@ def test_day_instrument_and_metric_rail_css_contracts() -> None:
 
     rail_bodies = re.findall(r"\.metric-rail\s*\{([^}]*)\}", css)
     assert any("grid-template-columns: repeat(2, minmax(0, 1fr));" in body for body in rail_bodies)
+
+
+def test_dashboard_shift_docket_css_contracts() -> None:
+    css = _css()
+    sheet = _rule_body(css, ".dashboard-day-sheet")
+    assert "display: grid;" in sheet
+    assert "border: 1px solid var(--dt-border-default);" in sheet
+    assert "border-radius: var(--dt-radius-lg);" in sheet
+    assert "background: var(--dt-bg-card);" in sheet
+    assert "box-shadow: var(--dt-shadow-sm);" in sheet
+    assert "grid-template-columns: 7rem minmax(0, 1fr) minmax(18rem, 21rem);" in css
+
+    date = _rule_body(css, ".day-sheet-date")
+    assert "box-shadow: inset 0 3px 0 var(--dt-accent);" in date
+    assert "border-bottom: 1px solid var(--dt-border-default);" in date
+    day = _rule_body(css, ".day-sheet-day")
+    assert "font-size: 2rem;" in day
+    assert "font-weight: 700;" in day
+    assert "line-height: 1;" in day
+    assert "font-size: 0.7rem;" in _rule_body(css, ".day-sheet-month,\n.day-sheet-weekday")
+
+    main = _rule_body(css, ".day-sheet-main")
+    assert "padding: 1.1rem 1.25rem;" in main
+    embedded = _rule_body(css, ".dashboard-day-sheet .day-instrument")
+    assert "padding: 0;" in embedded
+    assert "border: 0;" in embedded
+    assert "box-shadow: none;" in embedded
+    attention = _rule_body(css, ".dashboard-day-sheet .needs-attention")
+    assert "background: var(--dt-bg-muted);" in attention
+    assert "box-shadow: none;" in attention
+    row = _rule_body(css, ".dashboard-day-sheet .needs-attention-item")
+    assert "padding: 0.7rem 0.45rem;" in row
+    hover = _rule_body(
+        css,
+        ".dashboard-day-sheet .needs-attention-item:hover,\n"
+        ".dashboard-day-sheet .needs-attention-item:focus-within",
+    )
+    assert "background: var(--dt-bg-card-hover);" in hover
+    assert "box-shadow: inset 3px 0 0 var(--dt-accent);" in hover
+    assert "transform" not in row and "transform" not in hover
 
 
 def test_risk_matrix_css_contracts() -> None:

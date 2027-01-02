@@ -49,7 +49,7 @@ Tips:
   entry, first submission, and leave plan.
 - **Project onboarding templates** (`/projects/onboard`) let you choose *Standard automation*, *Computer system
   validation*, or *Migration / platform cutover* to pre-populate phases and milestones.
-- **Project Dashboard CSV exports** (`/projects/progress`) provide **Export progress CSV** and **Export project work
+- **Project progress CSV exports** (`/projects/progress`) provide **Export progress CSV** and **Export project work
   CSV** for the selected project.
 - **Activity Search** (`/search/activity`) puts **Keyword or ID (`q`)** (matching `DE-000001`, `WT-000001`, numeric ID, titles, descriptions, and notes) on the top bar with remaining structured filters inside **Advanced filters**, **Save** / **Load** presets in your browser, and a single **Export CSV ▾** dropdown.
 - A never-submitted draft can be **discarded**.
@@ -59,7 +59,7 @@ Tips:
   without an entry.
 - Leave and holidays are pre-filled: opening a new entry on a planned leave day fills the leave hours, and opening one
   on a shared holiday fills the holiday hours. Adjust or clear them if your day differs.
-- **Missing-entry reminders** appear as a compact count badge on **My Daily Activity** in the sidebar and inside one unified attention panel on **Dashboard** (`/`) that separates unsubmitted drafts (linking directly to edit) from missing workdays once the end-of-day time (default 22:00, Admin-editable) has passed. Approved leave days and shared holidays are not counted as missing.
+- **Missing-entry reminders** appear as a compact count badge on **Daily entries** in the sidebar and inside one unified attention panel on **Dashboard** (`/`) that separates unsubmitted drafts (linking directly to edit) from missing workdays once the end-of-day time (default 22:00, Admin-editable) has passed. Approved leave days and shared holidays are not counted as missing.
 - **Consequential actions** (submit, discard draft, remove leave, return/unlock) use the styled in-app confirmation modal.
 
 ## Failed tests
@@ -83,7 +83,7 @@ Returned entries come back to the engineer with your comment; locked entries can
   follow-ups. Sort by column, choose page size, expand **Details** for the full day, or export CSV.
 - **Projects** — onboarding details, team, plan (phases, milestones, deliverables), progress history, health with the
   rules that produced it, risks and actions, recent activity.
-- **Project Dashboard** — view tagged projects, choose a project and optional date range for progress, effort,
+- **Project progress** - view tagged projects, choose a project and optional date range for progress, effort,
   automation savings trend, test development & execution trend, test execution velocity, defect density, defects, RAID
   and health charts (including **Estimated vs. actual effort & daily burn** combo chart with **Actual (within budget)**
   legend and **Effort variance** tooltip pills — **Within estimate**, **Over +10%**, **Over +15%** — separate from overall

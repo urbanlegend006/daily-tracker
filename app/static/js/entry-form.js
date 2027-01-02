@@ -19,8 +19,14 @@
   form.addEventListener("submit", markDirty, true);
   if (Object.keys(serverErrors || {}).length) markDirty();
   const list = document.getElementById("work-list");
+  const workStatus = document.getElementById("work-list-status");
   const emptyNote = document.getElementById("work-empty");
   const hidden = document.getElementById("works-json");
+  const announceWork = (message) => {
+    if (!workStatus) return;
+    workStatus.textContent = "";
+    window.setTimeout(() => { workStatus.textContent = message; }, 0);
+  };
   const countLabels = {
     planned: "Planned", designed: "Designed", reviewed: "Reviewed",
     automation_candidates: "Automation candidates", automated: "Automated", executed: "Executed",
@@ -590,6 +596,7 @@
     }
     const row = buildWork({});
     expandRow(row);
+    announceWork(`Project work ${Number(row.dataset.indexLabel || rows.length + 1)} added`);
     row.querySelector('[data-field="project_id"]').focus();
     sync();
   });
@@ -619,9 +626,11 @@
       }
     } else if (removeWork) {
       const row = removeWork.closest(".work-row");
+      const removedIndex = Number(row.dataset.indexLabel || 0);
       row.remove();
       renumber();
       sync();
+      announceWork(`Project work ${removedIndex} removed`);
     } else if (removeMetric) {
       removeMetric.closest(".metric-group").remove();
       renumber();

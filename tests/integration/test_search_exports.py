@@ -4,7 +4,7 @@ from datetime import date
 
 from sqlalchemy import select
 
-from app.models import Project, TestingCategory
+from app.models import DailyEntry, Project, ProjectWorkEntry, TestingCategory
 from tests.conftest import Env
 from tests.integration.test_entry_workflow import entry_form, lookup
 
@@ -137,3 +137,75 @@ def test_search_text_filter_matches_work_titles(env: Env) -> None:
     assert hits.text.count("data-entry-id=") == 1
     miss = env.client.get("/search/activity?q=no-such-needle-xyz")
     assert "No activity matches" in miss.text
+
+
+def test_search_fts_stays_synced_on_updates_and_deletes(env: Env) -> None:
+    ids = lookup(env)
+    env.login("john")
+    created = env.post(
+        "/entries",
+        entry_form(
+            "2026-11-21",
+            [
+                {
+                    "project_id": ids["P1"],
+                    "activity_type_id": ids["ui_automation"],
+                    "title": "Zebraphant calibration",
+                    "description": "Quokka migration notes",
+                    "hours": "2",
+                    "status": "completed",
+                }
+            ],
+            general_notes="Platypus general note",
+        ),
+    )
+    assert created.status_code == 303
+    with env.sessions() as session:
+        entry = session.scalar(
+            select(DailyEntry).where(
+                DailyEntry.user_id == env.user_id("john"),
+                DailyEntry.work_date == date(2026, 11, 21),
+            )
+        )
+        assert entry is not None and entry.works
+        entry_id, work_id = entry.id, entry.works[0].id
+
+    env.login("validation-lead")
+    # Long queries use the trigram FTS index (case-insensitive substring matching),
+    # and newly inserted entries/work are indexed by the migration triggers.
+    for query in (
+        "Zebraphant",
+        "zebraphant",
+        "phant calibr",
+        "Quokka migration",
+        "Platypus",
+    ):
+        response = env.client.get("/search/activity", params={"q": query})
+        assert response.status_code == 200
+        assert f'data-entry-id="{entry_id}"' in response.text, query
+
+    # Short queries fall back to ILIKE because trigram needs at least 3 characters.
+    short = env.client.get("/search/activity", params={"q": "Pl"})
+    assert f'data-entry-id="{entry_id}"' in short.text
+
+    with env.sessions() as session:
+        work = session.get(ProjectWorkEntry, work_id)
+        assert work is not None
+        work.title = "Capybara replacement"
+        work.description = None
+        work.daily_entry.general_notes = "Narwhal replacement note"
+        session.commit()
+
+    old = env.client.get("/search/activity", params={"q": "Zebraphant"})
+    assert f'data-entry-id="{entry_id}"' not in old.text
+    new = env.client.get("/search/activity", params={"q": "Capybara"})
+    assert f'data-entry-id="{entry_id}"' in new.text
+    replaced_note = env.client.get("/search/activity", params={"q": "Narwhal"})
+    assert f'data-entry-id="{entry_id}"' in replaced_note.text
+
+    env.login("john")
+    assert env.post(f"/entries/{entry_id}/discard", {}).status_code == 303
+    env.login("validation-lead")
+    for query in ("Capybara", "Narwhal"):
+        deleted = env.client.get("/search/activity", params={"q": query})
+        assert f'data-entry-id="{entry_id}"' not in deleted.text

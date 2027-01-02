@@ -299,10 +299,14 @@ def test_project_children_progress_snapshots_and_health_branches(env: Env) -> No
         ).status_code
         == 422
     )
+    from datetime import timedelta
+
+    from app.utils.timeutil import local_today
+
     assert (
         env.post(
             f"/projects/{p1.id}/snapshots",
-            {"snapshot_date": "2027-01-01"},
+            {"snapshot_date": (local_today() + timedelta(days=30)).isoformat()},
         ).status_code
         == 422
     )

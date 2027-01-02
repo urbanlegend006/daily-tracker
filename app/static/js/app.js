@@ -184,24 +184,28 @@
   document.addEventListener("click", (event) => {
     const trigger = event.target.closest("[data-confirm], [data-validate-field]");
     if (!trigger) return;
-    // Validate the form first so errors appear inline instead of after confirming.
-    if (trigger.form && !trigger.form.checkValidity()) {
-      trigger.form.reportValidity();
-      event.preventDefault();
-      event.stopImmediatePropagation();
-      return;
-    }
-    if (reasonMissing(trigger)) {
-      event.preventDefault();
-      event.stopImmediatePropagation();
-      return;
-    }
-    if (trigger.form) {
-      const validateEvent = new CustomEvent("dt:validate", { cancelable: true, detail: { trigger } });
-      if (!trigger.form.dispatchEvent(validateEvent)) {
+    // Only submission controls run form validation. Confirmation-only buttons
+    // (for example removing a saved work row from an incomplete draft) must
+    // be able to open the modal without being blocked by unrelated fields.
+    if (trigger.type === "submit") {
+      if (trigger.form && !trigger.form.checkValidity()) {
+        trigger.form.reportValidity();
         event.preventDefault();
         event.stopImmediatePropagation();
         return;
+      }
+      if (reasonMissing(trigger)) {
+        event.preventDefault();
+        event.stopImmediatePropagation();
+        return;
+      }
+      if (trigger.form) {
+        const validateEvent = new CustomEvent("dt:validate", { cancelable: true, detail: { trigger } });
+        if (!trigger.form.dispatchEvent(validateEvent)) {
+          event.preventDefault();
+          event.stopImmediatePropagation();
+          return;
+        }
       }
     }
     if (trigger.dataset.confirm && trigger.dataset.confirmed !== "1") {

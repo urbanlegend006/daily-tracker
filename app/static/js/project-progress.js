@@ -1,4 +1,14 @@
 (function () {
+  // Move keyboard focus to chart section headings when a jump link is used.
+  document.querySelectorAll(".chart-jump a[href^='#']").forEach(function (link) {
+    link.addEventListener("click", function () {
+      var target = document.getElementById(link.getAttribute("href").slice(1));
+      if (target) {
+        target.focus({ preventScroll: true });
+      }
+    });
+  });
+
   const project = document.getElementById("pp-project");
   const phase = document.getElementById("pp-phase");
   if (!project || !phase) return;

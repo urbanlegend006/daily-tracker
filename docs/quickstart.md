@@ -156,10 +156,10 @@ Once signed in at `http://127.0.0.1:8000`:
 4. **Log your day faster:** Open **New Daily Entry** (`/entries/new`). Use **Copy previous entry** or **Repeat same
    weekday last week** to pre-fill project/metric shells with hours and counts reset to `0`. Planned leaves and shared
    holidays pre-fill leave/holiday hours automatically.
-5. **Submit a full week:** Open **My Daily Activity → Week view** (`/entries?week=today`) to review the Monday–Sunday
+5. **Submit a full week:** Open **Daily entries** → **Week view** (`/entries?week=today`) to review the Monday-Sunday
    grid and click **Submit week**.
 
-For full user features (Activity Search `q=` & saved filter presets, Follow-ups, RAID, Project Dashboard, Leave Tracker),
+For full user features (Activity Search `q=` & saved filter presets, Follow-ups, RAID, Project progress, Leave Tracker),
 see [user-guide.md](./user-guide.md).
 
 ---

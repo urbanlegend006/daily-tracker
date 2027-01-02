@@ -577,6 +577,9 @@ def test_should_log_request_policy() -> None:
     assert main.should_log_request("GET", "/entries", 200, 1500) is True
     assert main.should_log_request("GET", "/static/app.css", 404, 10) is False
     assert main.should_log_request("GET", "/health", 200, 10) is False
+    assert main.should_log_request("POST", "/entries/partials/totals", 200, 10) is False
+    assert main.should_log_request("POST", "/entries/partials/totals", 500, 10) is True
+    assert main.should_log_request("POST", "/entries/partials/totals", 200, 1500) is True
 
 
 def test_redact_query_string_keeps_names_only() -> None:

@@ -18,7 +18,7 @@ flowchart TB
   PL --> PR["Project Requests /project-requests · /admin/project-requests"]
   PL --> PO["Project Onboarding /projects/onboard 🛡"]
   PL --> PD["Project detail (tabs) /projects/{id}"]
-  D --> PP["Project Dashboard /projects/progress"]
+  D --> PP["Project progress /projects/progress"]
   D --> RA["Risks and Actions /raid"]
   D --> FU["Follow-ups /followups"]
   D --> RP["Reports /reports"]
@@ -32,8 +32,8 @@ flowchart TB
 ## 2. Application shell
 
 - Header: app name, environment badge, **Light / Dark** theme toggle, and **Notification bell** (HTMX badge polling + dropdown linking to `/notifications`).
-- Sidebar (≥ lg) with four grouped sections (**Daily work**, **Projects**, **Risks and actions**, and role-aware **Planning & Reports** / **Reports & Admin**), each filtered by permission ([permissions.md §3](./permissions.md#3-navigation-visibility)), plus bottom account card (**Profile** `/account/profile`, **Sign out**). Below lg: opaque off-canvas drawer capped at `min(300px, 85vw)` opened by a labeled button.
-- Entry reminders surface as a compact count badge on **My Daily Activity** in the sidebar and inside one unified attention panel on **Dashboard** (`/`) that separates unsubmitted drafts (linking to `/entries/{id}/edit`) from missing workdays. Secondary pages do not repeat a global top reminder banner.
+- Sidebar (≥ lg) with four grouped sections (**Daily work**, **Projects**, **Risks and Actions**, and role-aware **Planning & Reports** / **Reports & Admin**), each filtered by permission ([permissions.md §3](./permissions.md#3-navigation-visibility)), plus bottom account card (**Profile** `/account/profile`, **Sign out**). The navigation uses **Daily entries** for `/entries` and **Project progress** for `/projects/progress`; the admin approval queue is **Requests to approve**. Below lg: opaque off-canvas drawer capped at `min(300px, 85vw)` opened by a labeled button.
+- Entry reminders surface as a compact count badge on **Daily entries** in the sidebar and inside one unified attention panel on **Dashboard** (`/`) that separates unsubmitted drafts (linking to `/entries/{id}/edit`) from missing workdays. Secondary pages do not repeat a global top reminder banner.
 - Consequential actions (`data-confirm`) open the in-app Bootstrap confirmation modal (`#dt-confirm-modal`) instead of native `window.confirm`.
 - Main content area is capped at `max-width: 1440px` for comfortable reading on wide monitors.
 - Breadcrumbs and an `<h1>` on every page; skip link; 3 px focus outline.
@@ -44,7 +44,7 @@ flowchart TB
 
 ## 3. Sign-in pages
 
-- **Sign in** (`/login`): email (or the username `admin`) and password, links to **Register** and **Request a reset** (`/forgot-password`). Notices explain why the page appeared (`?reason=expired` for expired session, signed out, session ended by an account change, or registration received). Each failure has its own message linked to the field (`aria-invalid`, `aria-describedby`): email domain, unknown email, wrong password with attempts left, account locked until a time, pending, rejected or deactivated account, expired page.
+- **Sign in** (`/login`): Focused Access layout — a single centered credential panel (`max-width: 460px`) beneath the standard header, with no hero or animated backdrop. Content order is the **Workspace access** eyebrow, **Sign in** title, one-line helper, notice/error summary, email/username field, password field with **Request a reset** beside its label, **Sign in**, and a bordered footer with **Register**. Email accepts a username such as `admin`; email input disables autocapitalize/spellcheck. Notices explain why the page appeared (`?reason=expired` for expired session, signed out, session ended by an account change, or registration received). Each failure has its own message linked to the field (`aria-invalid`, `aria-describedby`): email domain, unknown email, wrong password with attempts left, account locked until a time, pending, rejected or deactivated account, expired page. Register and forgot-password retain their split editorial layout.
 - **Forgot password** (`/forgot-password`): lets users submit a password-reset request into the Admin queue on `/admin/users`.
 - **Register** (`/register`): full name, `@pfizer.com` email, role (Automation Engineer, Lead or Manager; Admin shown as reserved and disabled), password and confirmation, with one message per problem. Success returns to Sign in with "Registration received. The Admin must activate your account before you can sign in."
 - **Change password** (`/account/password`) & **My Profile** (`/account/profile`): password updates and editable mobile number / profile summary. Users with a temporary password are sent to `/account/password` before any other page.
@@ -86,43 +86,60 @@ phases and deliverables. Leads and Managers request new projects at `/project-re
 
 ## 6. Activity search (`/search/activity`)
 
-GET form (shareable URLs; HTMX updates the results and pushes the URL): top single-row bar with **Keyword or ID (`q`)** (matches `DE-000001`, `WT-000001`, numeric ID, title, or notes), **Start/End date**, *Search*, *Clear*, *Save* / *Load* presets; remaining structured filters (exact date, engineer, role/job function, project, phase, activity type, entry status, project-work status, testing category, execution type, follow-up review status, risk present, blocker present, overdue follow-up, page size) inside a collapsible **Advanced filters** panel (auto-opened when any advanced filter is active). Results: one row per daily entry with sortable headers (`aria-sort`), pagination, and a single **Export CSV ▾** dropdown for daily activity, project work, test metrics, and follow-ups. Empty state and reverse-range error. Results are limited to the viewer's scope.
+GET form (shareable URLs; HTMX updates the results and pushes the URL): top single-row bar with **Keyword or ID (`q`)** (matches `DE-000001`, `WT-000001`, numeric ID, title, or notes), **Start/End date**, *Search*, *Clear*, *Save* / *Load* presets; remaining structured filters (exact date, engineer, role/job function, project, phase, activity type, entry status, project-work status, testing category, execution type, follow-up review status, risk present, blocker present, overdue follow-up, page size) inside a collapsible **Advanced filters** panel (auto-opened when any advanced filter is active). Query ribbons show removable filter chips. Results: one row per daily entry with sortable headers (`aria-sort`), pagination, and a single **Export CSV ▾** dropdown for daily activity, project work, test metrics, and follow-ups. An **Inspect** link opens the master/detail evidence workspace (`selected_entry`): the selected row is highlighted, a sticky inspector shows summary metrics, project work, test-metric tables (each in a keyboard-focusable scroll region), follow-ups, and an **Open complete entry** link; **Close** clears `selected_entry` without losing the other filters. Empty state and reverse-range error. Results are limited to the viewer's scope.
 
 ## 7. Project search and progress (`/projects/progress`)
 
-Filters: project (required), optional start/end date, phase (narrows effort and metrics), health and status (narrow
-the project list). The project header links the health badge to `/projects/{id}?tab=health`; directly below, a summary
-line lists active `red`/`amber` triggered rules (`Why Red:` / `Why Amber:`) or a fallback `Green:` note (omitted when
-`not_assessed`), linking to **View health details**, with the info icon and label styled in the matching status color
-(`.health-reason-red`, `.health-reason-amber`, `.health-reason-green`). Shows KPI cards (planned, actual, variance,
-effort consumed, automation progress, forecast), onboarding and team, effort by engineer and activity type, test metrics
-by category with totals and rates, current risks and blockers, dependencies, pending actions, overdue milestones,
-historical progress table, recent activity, **Export progress CSV** / **Export project work CSV** buttons, and 13 charts:
-planned vs actual progress, weekly effort / **Estimated vs. actual effort & daily burn** (legend uses **Actual (within
-budget)** and tooltip labels **Effort variance** with **Within estimate** / **Over +10%** / **Over +15%**, distinct from
-overall health), capacity allocation by engineer, automation savings trend, test development and execution trend, test
-execution velocity, defect density trend, test execution by status, pass/failure trend, defect trend, health history,
-risk distribution, and action-item status. Every chart has a title, axis labels, legend, tooltips, an empty state, a text
-summary and a keyboard-accessible data table (hidden when empty).
+The search ribbon has a **Search projects** field (`q`, code or name) shown when no project is selected, an optional
+project picker (the form submits without a selected project and shows the picker table), optional start/end date, phase
+(narrows effort and metrics), health and status (narrow the project list). With no project selected, a summary line
+counts projects by health and a searchable picker table lists Project, Health, Status, Phase, Progress, Lead and Planned
+end with a link to open each report. The project header links the health badge to `/projects/{id}?tab=health`; directly
+below, a summary line lists active `red`/`amber` triggered rules (`Why Red:` / `Why Amber:`) or a fallback `Green:`
+note (omitted when `not_assessed`), linking to **View health details**, with the info icon and label styled in the
+matching status color (`.health-reason-red`, `.health-reason-amber`, `.health-reason-green`). Shows KPI cards (planned,
+actual, variance, effort consumed, automation progress, forecast), chart-section jump chips (`#effort-delivery`,
+`#test-quality`, `#automation-governance`; destination headings take keyboard focus), onboarding and team, effort by
+engineer and activity type, test metrics by category with totals and rates, current risks and blockers, dependencies,
+pending actions, overdue milestones, historical progress table, recent activity, **Export progress CSV** / **Export
+project work CSV** buttons, and 13 charts: planned vs actual progress, weekly effort / **Estimated vs. actual effort &
+daily burn** (legend uses **Actual (within budget)** and tooltip labels **Effort variance** with **Within estimate** /
+**Over +10%** / **Over +15%**, distinct from overall health), capacity allocation by engineer, automation savings trend,
+test development and execution trend, test execution velocity, defect density trend, test execution by status,
+pass/failure trend, defect trend, health history, risk distribution, and action-item status. Primary charts stay visible;
+secondary quality and governance chart groups sit in collapsed disclosures that render lazily on open. Every chart has
+a title, axis labels, legend, tooltips, an empty state, a text summary and a keyboard-accessible data table (hidden when
+empty); wide detail tables are focusable scroll regions.
 
 ## 8. Dashboards (`/`)
 
-**Personal**: *Getting started* onboarding checklist (until profile mobile, first entry, first submission, and leave
-plan are complete), today's entry status, recorded hours, available capacity, capacity utilization, summary sentence,
-projects worked on today, pending follow-ups, overdue actions, recent entries and a missing-entry attention panel
-(*Log missing entry*). The analytics section defaults to the last 7 days and supports 7-day, 30-day, 90-day and custom
-ranges. It shows reportable effort, productive hours, utilization, entry completeness, overtime, unaccounted capacity,
-test outcomes where available, effort and utilization trends, project allocation and visible project health/progress.
-Every chart has a text summary and a keyboard-accessible data table; project rows link to project detail and Project
-Progress.
+**Personal**: missing/draft-entry attention panel (*Log missing entry* / *Continue draft*), then a single **Shift
+Docket** day sheet: a date stub (day number, month, weekday, 3px accent top inset), the main day area (period range,
+status, recorded/available hours, utilization, allocation meter and legend, summary, projects worked on today), and the
+permission-aware **Needs attention** column (count, numbered queue rows, follow-ups/risks footer). The sheet uses the
+existing data hooks and one primary page action. When
+the first-run checklist is incomplete, a compact **Getting started** card appears directly under the briefing with one
+purpose sentence, done/undone steps and links (profile mobile, first entry, first submission, leave plan); it disappears
+once complete. The analytics section defaults to the last 7 days and supports 7-day, 30-day, 90-day and custom ranges;
+date fields appear and enable only for Custom range (server preserves invalid submitted values, hidden dates are
+disabled so presets omit them). It shows reportable effort, productive hours, utilization, entry completeness, overtime,
+unaccounted capacity, test outcomes where available, effort and utilization trends, project allocation and visible
+project health/progress. Zero-data analytics shows a compact note with a **Start today's entry** action; secondary
+metrics and charts sit behind **More period metrics** / **More analytics** disclosures with lazy chart render; the
+collapsed **Details** section holds visible project health and recent entries. Primary charts are asymmetrical at xl
+(effort 7/12, utilization 5/12), and the period metric rail has no colored top rules. Every chart has a text summary and a
+keyboard-accessible data table; project rows link to project detail and Project progress.
 
-**Lead and manager** (`dashboard.team`): filters (7-day, 30-day, 90-day or custom range; exact date, team, engineer,
-project and project health; HTMX refresh), summary sentence, KPI cards (team utilization, submission rate, missing
-entry days, over capacity, tests executed, pass and failure rate), team submission status, capacity exceptions (over /
-under recorded capacity), period effort and utilization charts, project allocation, test execution by category,
-projects by health, planned versus actual progress, at-risk projects, active blockers, **Pending reviews** (entries
-and follow-ups with SLA age badges and bulk-review checkboxes via `POST /dashboard/team/bulk-review`), overdue actions,
-recent health changes and *Manage team capacity* link. All results use the viewer's existing team and project scopes.
+**Lead and manager** (`dashboard.team`): filters (7-day, 30-day, 90-day, exact date or custom range; exact date option
+is always available; team, engineer, project and project health; HTMX refresh), summary sentence, KPI cards (team
+utilization, submission rate, missing entry days, over capacity, tests executed, pass and failure rate), an always-
+rendered **Needs attention** queue (with an explicit empty message), operational queues before analytics —
+**Pending reviews** (entries and follow-ups with SLA age badges and bulk-review checkboxes via
+`POST /dashboard/team/bulk-review`), at-risk projects, active blockers, and capacity exceptions — then **Trends and
+diagnostics** (period effort/utilization charts plus **More analytics** disclosure covering allocation, tests, project
+health, progress, progress trend, and automation velocity), then **Details** (team daily entries, overdue actions,
+recent health changes) and a *Manage team capacity* link. All results use the viewer's existing team and project
+scopes.
 
 ## 9. Other pages
 
@@ -135,7 +152,7 @@ recent health changes and *Manage team capacity* link. All results use the viewe
 | Project detail | Tabs: Overview (details, current position, on-hold/archive, status history), Team (assignments), Plan (editable inline phases, deliverables), Progress (calculated now, method and weights, snapshot form, override 🛡, history), Health (current result with triggering rules, recalculate, override 🛡, history), Risks and actions, Follow-ups, Activity, History. |
 | Project Requests | Submit creation requests (`/project-requests` with Pending/Resolved tabs) and Admin approval queue (`/admin/project-requests` 🛡). |
 | Follow-ups | Filters: review status, project, mine only, overdue only; overdue rows highlighted with icon and text. |
-| Risks and Actions | Tabs per kind; filters project, status, assigned to me, overdue, include closed, archived; 5×5 risk matrix with counts. |
+| Risks and Actions | Tabs per kind; filters project, status, assigned to me, overdue, include closed, archived, with query-ribbon chips; 5×5 risk matrix whose cells filter the item table (probability + impact are one atomic filter, removable chip, selected-cell state) while matrix counts and the unpaginated highest-scoring list share every non-cell filter (access scope, project, owner, status, open/archived, overdue). |
 | Reports | Date range, project, team and engineer filters; ten CSV datasets. |
 | Administration | Users (status tabs, pending password resets, activate/reject, role change, deactivate/reactivate, unlock, temporary password), Teams (`/admin/teams`), Roles (`/admin/roles` + role request queue), Lookups (`activity-types`, `testing-categories`, `job-functions`), Settings, shared Work calendar (`/admin/calendar`), Backups (all 🛡). |
 | Team capacity & Forecast | Standard daily hours per person (`/capacity`) and Portfolio Roadmap & Capacity Forecast (`/capacity/forecast`). |

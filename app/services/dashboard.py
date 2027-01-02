@@ -6,7 +6,7 @@ from datetime import date, timedelta
 from decimal import Decimal
 from typing import Any
 
-from sqlalchemy import func, or_, select
+from sqlalchemy import event, func, or_, select
 from sqlalchemy.orm import Session, selectinload
 from sqlalchemy.sql.elements import ColumnElement
 
@@ -39,7 +39,10 @@ from app.models import (
 from app.permissions.policy import Access
 from app.services import app_settings
 from app.services.dashboard_charts import (
-    _automation_velocity_chart,
+    _automation_velocity_chart as _automation_velocity_chart,
+)
+from app.services.dashboard_charts import (
+    _automation_velocity_from_db,
     _bucket_dates,
     _bucket_label,
     _bucket_start,
@@ -48,6 +51,13 @@ from app.services.dashboard_charts import (
 )
 from app.services.progress import REPORTABLE_STATUSES
 from app.utils.timeutil import local_now, local_today, utc_now
+
+_REMINDER_CACHE_KEY = "_entry_reminder_cache"
+
+
+@event.listens_for(Session, "after_flush")
+def _clear_reminder_cache(session: Session, _flush_context: object) -> None:
+    session.info.pop(_REMINDER_CACHE_KEY, None)
 
 
 def _leave_pairs(
@@ -77,6 +87,14 @@ def entry_reminder(session: Session, actor: User) -> dict[str, Any] | None:
     settings = app_settings.load(session)
     now = local_now()
     today = now.date()
+    end_of_day = getattr(settings, "end_of_day_time", "22:00")
+    after_cutoff = now.strftime("%H:%M") >= end_of_day
+    cache: dict[tuple[int, str, bool], dict[str, Any] | None] = session.info.setdefault(
+        _REMINDER_CACHE_KEY, {}
+    )
+    cache_key = (actor.id, today.isoformat(), after_cutoff)
+    if cache_key in cache:
+        return cache[cache_key]
     start = today - timedelta(days=7)
     holidays = _non_working_dates(session, start, today)
     expected = working_days(start, today, settings.working_weekdays, holidays)
@@ -109,8 +127,6 @@ def entry_reminder(session: Session, actor: User) -> dict[str, Any] | None:
         .order_by(DailyEntry.id.desc())
         .limit(1)
     )
-    end_of_day = getattr(settings, "end_of_day_time", "22:00")
-    after_cutoff = now.strftime("%H:%M") >= end_of_day
     today_is_working = today in expected and (actor.id, today) not in leave_pairs
     today_due = (
         today_is_working and today not in recorded and today_draft_id is None and after_cutoff
@@ -118,16 +134,18 @@ def entry_reminder(session: Session, actor: User) -> dict[str, Any] | None:
     today_draft = (
         today_is_working and today not in recorded and today_draft_id is not None and after_cutoff
     )
-    if not missing and not today_due and not today_draft:
-        return None
-    return {
-        "missing": missing,
-        "today_due": today_due,
-        "today_draft": today_draft,
-        "today_draft_id": today_draft_id if today_draft else None,
-        "today": today,
-        "end_of_day_time": end_of_day,
-    }
+    result: dict[str, Any] | None = None
+    if missing or today_due or today_draft:
+        result = {
+            "missing": missing,
+            "today_due": today_due,
+            "today_draft": today_draft,
+            "today_draft_id": today_draft_id if today_draft else None,
+            "today": today,
+            "end_of_day_time": end_of_day,
+        }
+    cache[cache_key] = result
+    return result
 
 
 def _first_run_checklist(session: Session, actor: User) -> dict[str, Any]:
@@ -319,33 +337,13 @@ def personal(
             .limit(10)
         ).all()
     )
+    reminder = entry_reminder(session, actor)
     window_start = today - timedelta(days=7)
     history_start = max(filters.start, actor.created_at.date())
     holiday_start = min(window_start, filters.start)
     holiday_end = max(today - timedelta(days=1), filters.end)
     all_holidays = _non_working_dates(session, holiday_start, holiday_end)
-    reminder_holidays = {d for d in all_holidays if window_start <= d < today}
-    expected = working_days(
-        window_start,
-        today - timedelta(days=1),
-        settings.working_weekdays,
-        reminder_holidays,
-    )
-    recorded_dates = set(
-        session.scalars(
-            select(DailyEntry.work_date).where(
-                DailyEntry.user_id == actor.id,
-                DailyEntry.work_date >= window_start,
-                DailyEntry.work_date < today,
-                DailyEntry.status.in_(rep_statuses),
-                DailyEntry.archived_at.is_(None),
-            )
-        ).all()
-    )
-    leave_pairs = _leave_pairs(session, [actor.id], window_start, today - timedelta(days=1))
-    missing = [
-        day for day in expected if day not in recorded_dates and (actor.id, day) not in leave_pairs
-    ]
+    missing = list(reminder["missing"]) if reminder else []
     holidays = {d for d in all_holidays if filters.start <= d <= filters.end}
     expected_period_days = (
         working_days(history_start, filters.end, settings.working_weekdays, holidays)
@@ -362,10 +360,7 @@ def personal(
     project_scope = access.project_condition("project.view")
     history_entries = list(
         session.scalars(
-            select(DailyEntry)
-            .options(selectinload(DailyEntry.works).selectinload(ProjectWorkEntry.metrics))
-            .where(*history_conditions)
-            .order_by(DailyEntry.work_date)
+            select(DailyEntry).where(*history_conditions).order_by(DailyEntry.work_date)
         ).all()
     )
     history_by_date = {item.work_date: item for item in history_entries}
@@ -585,8 +580,8 @@ def personal(
             "progress_trend": _progress_trend_chart(
                 session, [pr.id for pr in visible_projects], filters.start, filters.end
             ),
-            "automation_velocity": _automation_velocity_chart(
-                history_entries, filters.start, filters.end
+            "automation_velocity": _automation_velocity_from_db(
+                session, history_conditions, filters.start, filters.end
             ),
         },
         "summary": summary,
@@ -702,13 +697,10 @@ def team(session: Session, access: Access, filters: TeamFilters) -> dict[str, An
                 )
             )
         )
-    entries = list(
-        session.scalars(
-            select(DailyEntry)
-            .options(selectinload(DailyEntry.works).selectinload(ProjectWorkEntry.metrics))
-            .where(*entry_conditions)
-        ).all()
-    )
+    entry_statement = select(DailyEntry).where(*entry_conditions)
+    if filters.project_id:
+        entry_statement = entry_statement.options(selectinload(DailyEntry.works))
+    entries = list(session.scalars(entry_statement).all())
     reportable = [entry for entry in entries if entry.status in rep_statuses]
     holiday_dates = _non_working_dates(session, filters.start, filters.end)
     days = working_days(filters.start, filters.end, settings.working_weekdays, holiday_dates)
@@ -1110,8 +1102,12 @@ def team(session: Session, access: Access, filters: TeamFilters) -> dict[str, An
     charts["progress_trend"] = _progress_trend_chart(
         session, [pr.id for pr in projects], filters.start, filters.end
     )
-    charts["automation_velocity"] = _automation_velocity_chart(
-        reportable, filters.start, filters.end, project_id=filters.project_id
+    charts["automation_velocity"] = _automation_velocity_from_db(
+        session,
+        [*entry_conditions, DailyEntry.status.in_(rep_statuses)],
+        filters.start,
+        filters.end,
+        project_id=filters.project_id,
     )
     return {
         "filters": filters,

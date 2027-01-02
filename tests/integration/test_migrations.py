@@ -93,9 +93,19 @@ def test_populated_database_upgrades_through_followup_status_rewrite(tmp_path: P
         metric = connection.execute(
             "SELECT execution_type FROM test_metric_entries WHERE id = 1"
         ).fetchone()
+        fts_work = connection.execute(
+            "SELECT rowid FROM project_work_fts WHERE project_work_fts MATCH ?",
+            ('"Legacy work"',),
+        ).fetchall()
+        fts_entry = connection.execute(
+            "SELECT rowid FROM daily_entry_fts WHERE daily_entry_fts MATCH ?",
+            ('"DE-000001"',),
+        ).fetchall()
     finally:
         connection.close()
     assert row == ("closed", "Not required")
     assert entry_code == ("DE-000001",)
     assert work_code == ("WT-000001",)
     assert metric == ("manual",)
+    assert fts_work == [(1,)]
+    assert fts_entry == [(1,)]

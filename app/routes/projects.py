@@ -61,6 +61,7 @@ from app.services.search import Page
 
 router = APIRouter()
 PAGE_SIZE = 25
+PICKER_PAGE_SIZE = 25
 TABS = (
     "overview",
     "team",
@@ -269,6 +270,18 @@ def project_progress(ctx: PageContext = Depends(page_context)) -> Response:
     if selected_project is not None and selected_project not in projects:
         projects.append(selected_project)
         projects.sort(key=lambda project: project.code)
+    picker_total = len(projects)
+    picker_pages = max(1, -(-picker_total // PICKER_PAGE_SIZE))
+    picker_page_number = min(max(1, safe_page_int(params.get("page"))), picker_pages)
+    picker_offset = (picker_page_number - 1) * PICKER_PAGE_SIZE
+    picker_projects = projects[picker_offset : picker_offset + PICKER_PAGE_SIZE]
+    picker_page = Page(picker_projects, picker_total, picker_page_number, PICKER_PAGE_SIZE)
+
+    def picker_params(**overrides: Any) -> dict[str, Any]:
+        values = dict(params)
+        values.update(overrides)
+        return {key: value for key, value in values.items() if value not in ("", None)}
+
     phase_map = {
         str(project.id): [{"id": phase.id, "name": phase.name} for phase in project.phases]
         for project in projects
@@ -284,14 +297,17 @@ def project_progress(ctx: PageContext = Depends(page_context)) -> Response:
         )
     context: dict[str, Any] = {
         "projects": projects,
+        "picker_projects": picker_projects,
+        "picker_page": picker_page,
+        "params": picker_params,
         "query": dict(params),
         "report": None,
         "project": selected_project,
         "phases": [],
         "phase_map": phase_map,
         "project_filter_note": filter_note,
-        "project_summaries": project_summaries(ctx.session, projects),
-        "breadcrumbs": [("Project Dashboard", None)],
+        "project_summaries": project_summaries(ctx.session, picker_projects),
+        "breadcrumbs": [("Project progress", None)],
     }
     if selected_project is not None:
         try:

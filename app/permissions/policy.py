@@ -65,7 +65,9 @@ def current_actor(request: Request, session: Session) -> User:
     ):
         request.session.clear()
         raise HTTPException(status_code=401, detail={"code": "session_expired"})
-    if request.url.path != "/notifications/badge":
+    if request.url.path != "/notifications/badge" and (
+        last_activity is None or now - last_activity >= timedelta(seconds=60)
+    ):
         request.session["session_last_activity_at"] = now.isoformat()
     user = session.get(User, user_id)
     credential = user.credential if user is not None else None

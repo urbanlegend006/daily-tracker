@@ -1,17 +1,19 @@
-"""Server-rendered checks for the visual theme foundation and login backdrop."""
+"""Server-rendered checks for the visual theme foundation and Focused Access login."""
 
 from __future__ import annotations
 
 from tests.conftest import Env
 
 
-def test_login_exposes_backdrop_hooks_and_serves_local_theme_css(env: Env) -> None:
+def test_login_uses_focused_access_and_serves_local_theme_css(env: Env) -> None:
     response = env.client.get("/login", headers={"accept": "text/html"})
     assert response.status_code == 200
     html = response.text
-    assert 'class="auth-shell auth-shell-login" data-auth-backdrop="mesh"' in html
-    assert '<div class="auth-backdrop" aria-hidden="true"></div>' in html
-    assert html.index("auth-backdrop") < html.index("card auth-card")
+    assert 'class="auth-shell auth-shell-login"' in html
+    assert "auth-backdrop" not in html
+    assert "auth-hero" not in html
+    assert "Workspace access" in html
+    assert "Request a reset" in html
     assert 'href="/static/css/app.css?v=' in html
     assert "http://" not in html
     assert "https://" not in html
@@ -32,13 +34,13 @@ def test_login_exposes_backdrop_hooks_and_serves_local_theme_css(env: Env) -> No
         "--dt-motion-fast: 120ms;",
         "--dt-motion-base: 180ms;",
         "--dt-motion-slow: 240ms;",
-        "--dt-auth-mesh:",
-        "--dt-auth-pattern:",
+        ".auth-shell-login",
         "prefers-reduced-motion: reduce",
         "backdrop-filter: none !important;",
         'url("/static/vendor/fonts/inter-latin.woff2")',
     ):
         assert marker in css, marker
+    assert "--dt-auth-mesh:" not in css and "--dt-auth-pattern:" not in css
     assert "url(http" not in css
     assert "@import" not in css
 
@@ -64,10 +66,10 @@ def test_font_preload_matches_css_url_and_no_glass_overlays(env: Env) -> None:
     assert "dt-confirm-modal" in app_js
 
 
-def test_login_backdrop_is_scoped_to_login_only(env: Env) -> None:
+def test_focused_access_styles_are_scoped_to_login_only(env: Env) -> None:
     for path in ("/register", "/forgot-password"):
         response = env.client.get(path, headers={"accept": "text/html"})
         assert response.status_code == 200, path
         assert 'class="auth-shell"' in response.text, path
-        assert "auth-backdrop" not in response.text, path
         assert "auth-shell-login" not in response.text, path
+        assert "auth-hero" in response.text, path
