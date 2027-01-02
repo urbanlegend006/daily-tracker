@@ -266,6 +266,7 @@
       className: "btn btn-sm btn-outline-danger remove-work",
       title: "Remove project work",
       "aria-label": "Remove project work",
+      "data-confirm": data.id ? "Remove this saved project work when you save the entry?" : undefined,
     }, [el("i", { className: "bi bi-trash", "aria-hidden": "true" })]);
     row.append(el("div", { className: "work-row-head" }, [
       summary,
@@ -378,15 +379,29 @@
     const projectId = ownValue(row, "project_id");
     const project = (options.projects || []).find((item) => String(item.id) === String(projectId));
     if (!project) {
-      summary.textContent = "New project work";
+      summary.replaceChildren(el("span", { className: "work-row-empty text-secondary", text: "New project work" }));
       return;
     }
-    const parts = [project.label];
-    const hours = ownValue(row, "hours");
-    if (hours) parts.push(`${hours} h`);
-    const title = ownValue(row, "title");
-    if (title) parts.push(title);
-    summary.textContent = parts.join(" · ");
+    const [code, ...nameParts] = String(project.label).split(" — ");
+    const projectName = nameParts.join(" — ") || code;
+    const title = ownValue(row, "title") || projectName;
+    const statusCode = ownValue(row, "status") || "";
+    const statusEntry = (options.workStatuses || []).find(([value]) => String(value) === statusCode);
+    const statusText = statusEntry ? statusEntry[1] : statusCode;
+    const hours = ownValue(row, "hours") || "0";
+    const markers = [];
+    if (ownValue(row, "has_blocker") || statusCode === "blocked") markers.push(["Blocker", "marker-danger"]);
+    if (ownValue(row, "has_risk")) markers.push(["Risk", "marker-warning"]);
+    if (ownValue(row, "has_dependency")) markers.push(["Dependency", "marker-info"]);
+    const nodes = [
+      el("span", { className: "work-row-index font-monospace", "aria-hidden": "true", text: row.dataset.indexLabel || "01" }),
+      el("span", { className: "work-row-code tag-primary", text: code }),
+      el("span", { className: "work-row-title", text: title }),
+    ];
+    if (statusText) nodes.push(el("span", { className: "work-row-status small text-secondary", text: statusText }));
+    markers.forEach(([label, cls]) => nodes.push(el("span", { className: `ledger-marker ${cls}`, text: label })));
+    nodes.push(el("span", { className: "work-row-hours font-monospace", text: `${hours} h` }));
+    summary.replaceChildren(...nodes);
   };
 
   const setCollapsed = (row, collapsed) => {
@@ -425,6 +440,7 @@
   const renumber = () => {
     const rows = [...list.querySelectorAll(".work-row")];
     rows.forEach((row, index) => {
+      row.dataset.indexLabel = String(index + 1).padStart(2, "0");
       const legend = row.querySelector("legend");
       if (legend) legend.textContent = `Project work ${index + 1}`;
       row.querySelectorAll(".metric-group").forEach((group, mIndex) => {
@@ -603,8 +619,6 @@
       }
     } else if (removeWork) {
       const row = removeWork.closest(".work-row");
-      const saved = ownValue(row, "id");
-      if (saved && !window.confirm("Remove this saved project work when you save the entry?")) return;
       row.remove();
       renumber();
       sync();
@@ -625,15 +639,24 @@
     if (row && event.target.dataset.field === "project_id") {
       populatePhases(own(row, "phase_id"), event.target.value);
     }
-    if (row) syncWorkRow(row);
+    if (row) {
+      syncWorkRow(row);
+      updateSummary(row);
+    }
   });
 
   form.addEventListener("input", (event) => {
     const group = event.target.closest(".metric-group");
     if (group) checkMetric(group);
+    const row = event.target.closest(".work-row");
+    if (row) updateSummary(row);
     sync();
   });
-  form.addEventListener("change", sync);
+  form.addEventListener("change", (event) => {
+    const row = event.target.closest(".work-row");
+    if (row) updateSummary(row);
+    sync();
+  });
 
   const validateEntryForm = () => {
     const complete = collect().filter((w) => w.project_id && w.activity_type_id && w.title);

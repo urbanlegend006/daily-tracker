@@ -103,8 +103,11 @@ system and the intended structure of the main page archetypes.
 
 ### Chart palette
 
-- Light: `#0000C9`, `#2E29FF`, `#3578FF`, `#0095FF`, `#68D1FF`, `#006EB2`
-- Dark: `#6397FF`, `#35B6FF`, `#9CC0FF`, `#68D1FF`, `#3578FF`, `#E8F2FF`
+- Light: `#0000C9`, `#006EB2`, `#187D5A`, `#A96508`, `#6B4FBB`, `#9C3D7A`, `#005E5E`, `#B23A48`, `#3F6C9E`, `#7A5A2E`, `#4E7D3A`, `#7B4B94`
+- Dark: `#6397FF`, `#68D1FF`, `#58C99A`, `#E7B45A`, `#B9A6FF`, `#F39AC7`, `#5ED6C8`, `#F07888`, `#A8C7FF`, `#D7C48C`, `#9FD17A`, `#D2A8F0`
+
+Chart tooltip status pills use the same semantic `tone-green` / `tone-amber` / `tone-red`
+foreground/background pairs as status badges (never white text on solid health fills).
 
 ## Page archetypes
 
@@ -112,18 +115,24 @@ system and the intended structure of the main page archetypes.
 
 ```
 [eyebrow] Workspace overview
-[title] Dashboard                              [primary action]
+[title] Dashboard                              [single primary action]
 [date]
-[attention panel: missing entries]             [review]
-[section] My day
-  [entry status] [recorded] [available] [utilization]
-[section] My work and project overview         [period and dates]
+[compact attention panel when missing/draft entries exist]
+[today briefing: day instrument (projects today tags) | Needs attention queue]
+[section] My work and project overview         [period; date fields only for Custom range]
   [compact analytics period toolbar]
-  [empty note OR KPI grid]
-  [charts: effort, utilization, allocation, tests, progress, velocity]
-  [visible project health table]
-[team dashboard when the role allows it]
+  [empty note OR 3 primary metrics + "More period metrics" disclosure]
+  [two primary charts: effort, utilization + "More analytics" disclosure]
+  [Details: Getting started (collapsed), visible project health, recent entries]
+[Team & Portfolio tab when allowed]
+  [summary] [Needs attention queue]
+  [Trends and diagnostics: effort/utilization + "More analytics" disclosure]
+  [Details: operational tables, reviews, capacity exceptions]
 ```
+
+Decorative body glows and hover lift/glow on non-interactive cards are intentionally
+avoided. Disclosure summaries use a count and chevron (with a visually hidden "Toggle
+details" label) rather than repeating "Show/Hide details".
 
 ### Entry form
 

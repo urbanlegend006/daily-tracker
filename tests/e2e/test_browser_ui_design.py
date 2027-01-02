@@ -336,10 +336,9 @@ def test_dashboard_day_instrument_meter_rail_and_overtime(
     instrument = page.locator(".day-instrument")
     expect(instrument).to_be_visible()
     expect(instrument).to_contain_text("Submitted")
-    expect(instrument.locator(".day-instrument-action")).to_have_text("Open entry")
-    expect(instrument.locator(".day-instrument-action")).to_have_attribute(
-        "href", f"/entries/{entry_id}"
-    )
+    expect(instrument.locator(".day-instrument-action")).to_have_count(0)
+    header_action = page.locator("main a.btn-primary", has_text="Open today's entry")
+    expect(header_action).to_have_attribute("href", f"/entries/{entry_id}")
     expect(instrument.locator(".kpi-value")).to_have_text("6.50 h")
     expect(instrument).to_contain_text("recorded of 8.00 h available")
     expect(instrument).to_contain_text("capacity utilization")
@@ -367,12 +366,14 @@ def test_dashboard_day_instrument_meter_rail_and_overtime(
     assert summary.evaluate("el => getComputedStyle(el).marginTop") == "13.6px"
 
     personal = page.locator("section[aria-labelledby='personal-heading']")
-    rail = personal.locator(".metric-rail")
+    rail = personal.locator("[data-primary-metrics]")
     expect(rail).to_be_visible()
-    expect(rail.locator(".kpi-card")).to_have_count(6)
-    expect(rail.locator(".kpi-card .kpi-inline-body")).to_have_count(6)
-    expect(rail.locator(".kpi-card .metric-help")).to_have_count(6)
-    for index in range(6):
+    expect(rail.locator(".kpi-card")).to_have_count(3)
+    expect(rail.locator(".kpi-card .kpi-inline-body")).to_have_count(3)
+    expect(rail.locator(".kpi-card .metric-help")).to_have_count(3)
+    expect(personal.locator(".metric-rail .kpi-card")).to_have_count(6)
+    expect(personal.locator(".metric-rail .kpi-card .metric-help")).to_have_count(6)
+    for index in range(3):
         expect(rail.locator(".kpi-card").nth(index)).to_have_attribute("role", "group")
     assert rail.locator(".kpi-card").first.evaluate(
         "el => getComputedStyle(el).backgroundColor"
@@ -442,21 +443,15 @@ def test_dashboard_no_entry_state_and_mobile_rail(
     expect(instrument).to_contain_text("Not started")
     expect(instrument.locator(".kpi-value")).to_have_text("0 h")
     expect(instrument).to_contain_text("recorded · available —")
-    expect(instrument.locator(".day-instrument-action")).to_have_text("Add entry")
-    expect(instrument.locator(".day-instrument-action")).to_have_attribute("href", "/entries/new")
+    expect(instrument.locator(".day-instrument-action")).to_have_count(0)
+    header_action = page.locator("main a.btn-primary", has_text="New daily entry")
+    expect(header_action).to_have_attribute("href", "/entries/new")
     expect(instrument.locator(".day-meter")).to_have_count(0)
     expect(instrument.locator(".day-meter-legend")).to_have_count(0)
 
-    rail = page.locator(".metric-rail")
-    expect(rail.locator(".kpi-card")).to_have_count(6)
-    assert len(rail.evaluate("el => getComputedStyle(el).gridTemplateColumns").split()) == 3
-
-    page.set_viewport_size({"width": 390, "height": 844})
-    page.goto(f"{live_server}/?personal_period=7", wait_until="load")
-    mobile_rail = page.locator(".metric-rail")
-    expect(mobile_rail).to_be_visible()
-    expect(mobile_rail.locator(".kpi-card")).to_have_count(6)
-    assert len(mobile_rail.evaluate("el => getComputedStyle(el).gridTemplateColumns").split()) == 2
+    expect(page.locator("[data-empty-analytics]")).to_contain_text("No activity recorded")
+    expect(page.locator("[data-primary-metrics]")).to_have_count(0)
+    expect(page.locator(".metric-rail")).to_have_count(0)
     assert page.evaluate("() => document.documentElement.scrollWidth - window.innerWidth") <= 1
 
     sign_out(page)

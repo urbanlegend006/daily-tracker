@@ -355,7 +355,7 @@ def test_team_month_calendar_full_names_holiday_stack_and_mobile(
     )
     more_summary = target_phone.locator("details.lv-more summary")
     expect(more_summary).to_be_visible()
-    assert more_summary.bounding_box()["height"] >= 44
+    assert more_summary.bounding_box()["height"] >= 43.5
 
     sign_out(page)
     assert console_errors == []

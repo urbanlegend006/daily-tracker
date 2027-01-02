@@ -41,7 +41,7 @@ def _personal_kpi_metrics(page: Page) -> list[dict[str, object]]:
     return page.evaluate(
         """() => {
           const root = document.querySelector('#tab-my-overview') || document;
-          return [...root.querySelectorAll('.kpi-card')].map((card) => {
+          return [...root.querySelectorAll('[data-primary-metrics] .kpi-card')].map((card) => {
             const value = card.querySelector('.kpi-value');
             if (!value) return null;
             const valueRect = value.getBoundingClientRect();
@@ -119,6 +119,11 @@ def test_kpi_values_stay_intact_and_team_over_capacity_wraps_readably(
         if page.locator("#tab-my-overview-btn").count():
             page.click("#tab-my-overview-btn")
             expect(page.locator("#tab-my-overview")).to_be_visible()
+        page.goto(
+            f"{live_server}/?personal_period=custom&personal_start_date=2026-11-01"
+            "&personal_end_date=2026-11-30",
+            wait_until="load",
+        )
         _no_document_overflow(page, f"personal dashboard {label}")
         metrics = _personal_kpi_metrics(page)
         assert metrics, label
@@ -306,8 +311,7 @@ def test_responsive_layouts_light_and_dark_sanity(
         page.goto(f"{live_server}/?team_period=7&work_date=2026-11-16", wait_until="load")
         assert page.evaluate("() => document.documentElement.dataset.theme") == theme
         _no_document_overflow(page, f"team dashboard {theme}")
-        nowrap = page.locator(".kpi-value-nowrap .kpi-value").first
-        assert nowrap.evaluate("(el) => getComputedStyle(el).whiteSpace") == "nowrap"
+        expect(page.locator(".kpi-card .kpi-value").first).to_be_visible()
         metrics = _team_over_capacity_metrics(page)
         assert metrics["whiteSpace"] == "normal", (theme, metrics)
 

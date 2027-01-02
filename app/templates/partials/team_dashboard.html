@@ -15,7 +15,27 @@
   <div class="col-12 col-md-4"><div class="card kpi-card kpi-red h-100"><div class="card-body"><div class="kpi-label">Failure rate {{ metric_help('Failure rate', 'Failed tests divided by executed tests in the selected scope.') }}</div><div class="kpi-value">{{ t.failure_rate|pct('—') }}</div></div></div></div>
 </div>
 
-<h2 class="h5 mt-4 mb-3">Charts</h2>
+{% if team_actions %}
+<section class="card needs-attention mb-3" aria-labelledby="team-needs-attention-heading">
+  <div class="card-body">
+    <h2 class="h5 mb-2" id="team-needs-attention-heading">Needs attention</h2>
+    <ol class="needs-attention-list" role="list">
+      {% for action in team_actions %}
+      <li class="needs-attention-item" data-action-kind="{{ action.kind }}">
+        <span class="needs-attention-index font-monospace" aria-hidden="true">{{ loop.index }}</span>
+        <div class="min-w-0 flex-grow-1">
+          <a class="needs-attention-link" href="{{ action.href }}">{{ action.title }}</a>
+          <div class="small text-secondary">{{ action.meta }}</div>
+        </div>
+        <span class="status-badge tone-{{ action.tone }}">{{ action.label }}</span>
+      </li>
+      {% endfor %}
+    </ol>
+  </div>
+</section>
+{% endif %}
+
+<h2 class="h5 mt-4 mb-3">Trends and diagnostics</h2>
 <div class="row g-3" id="team-charts">
   <div class="col-12 col-xl-6"><section class="card h-100"><div class="card-body">
     {% set effort_summary %}{{ t.project_min|hours }} project hours and {{ t.nonproject_min|hours }} non-project hours from submitted, reviewed and locked entries.{% endset %}
@@ -25,31 +45,36 @@
     {% set utilization_summary %}{{ t.utilization|pct('Not applicable') }} capacity utilization across {{ t.productive_min|hours }} productive hours and {{ t.available_min|hours }} available hours.{% endset %}
     {{ chart('chart-utilization-trend', t.charts.utilization_trend, utilization_summary) }}
   </div></section></div>
-  <div class="col-12 col-xl-6"><section class="card h-100"><div class="card-body">
-    {% set alloc_summary %}{% if t.allocation %}{% for code, minutes in t.allocation %}{{ code }}: {{ minutes|hours }} h{% if not loop.last %}; {% endif %}{% endfor %}.{% else %}No project hours recorded in this period.{% endif %}{% endset %}
-    {{ chart('chart-allocation', t.charts.allocation, alloc_summary) }}
-  </div></section></div>
-  <div class="col-12 col-xl-6"><section class="card h-100"><div class="card-body">
-    {% set test_summary %}{% if t.tests.executed %}{{ t.tests.executed }} tests executed: {{ t.tests.passed }} passed, {{ t.tests.failed }} failed, {{ t.tests.blocked }} blocked, {{ t.tests.skipped }} skipped.{% else %}No tests executed in this period.{% endif %}{% endset %}
-    {{ chart('chart-tests', t.charts.tests, test_summary) }}
-  </div></section></div>
-  <div class="col-12 col-xl-6"><section class="card h-100"><div class="card-body">
-    {% set health_summary %}{% if t.health_counts %}{% for key, count in t.health_counts|dictsort %}{{ label('health', key) }}: {{ count }}{% if not loop.last %}; {% endif %}{% endfor %}.{% else %}No active projects.{% endif %}{% endset %}
-    {{ chart('chart-health', t.charts.health, health_summary) }}
-  </div></section></div>
-  <div class="col-12 col-xl-6"><section class="card h-100"><div class="card-body">
-    {% set progress_summary %}{% if t.snapshots %}{% for project in t.projects if project.id in t.snapshots %}{{ project.code }}: planned {{ t.snapshots[project.id].planned_bp|bp_pct }}; calculated {{ t.snapshots[project.id].calculated_bp|bp_pct }}; approved {{ t.snapshots[project.id].approved_bp|bp_pct }}{% if not loop.last %}; {% endif %}{% endfor %}.{% else %}No progress snapshots recorded.{% endif %}{% endset %}
-    {{ chart('chart-progress', t.charts.progress, progress_summary) }}
-  </div></section></div>
-  <div class="col-12 col-xl-6"><section class="card h-100"><div class="card-body">
-    {% set progress_trend_summary %}Planned vs actual portfolio progress (%) over snapshot dates in this period.{% endset %}
-    {{ chart('chart-progress-trend', t.charts.progress_trend, progress_trend_summary) }}
-  </div></section></div>
-  <div class="col-12 col-xl-6"><section class="card h-100"><div class="card-body">
-    {% set velocity_summary %}Team automated test executions, scripts created, and scripts updated over this period.{% endset %}
-    {{ chart('chart-automation-velocity', t.charts.automation_velocity, velocity_summary) }}
-  </div></section></div>
 </div>
+<details class="dashboard-subdisclosure mb-3 mt-3" id="team-more-analytics">
+  <summary class="fw-semibold small">More analytics (6 charts)</summary>
+  <div class="row g-3 mt-1">
+    <div class="col-12 col-xl-6"><section class="card h-100"><div class="card-body">
+      {% set alloc_summary %}{% if t.allocation %}{% for code, minutes in t.allocation %}{{ code }}: {{ minutes|hours }} h{% if not loop.last %}; {% endif %}{% endfor %}.{% else %}No project hours recorded in this period.{% endif %}{% endset %}
+      {{ chart('chart-allocation', t.charts.allocation, alloc_summary) }}
+    </div></section></div>
+    <div class="col-12 col-xl-6"><section class="card h-100"><div class="card-body">
+      {% set test_summary %}{% if t.tests.executed %}{{ t.tests.executed }} tests executed: {{ t.tests.passed }} passed, {{ t.tests.failed }} failed, {{ t.tests.blocked }} blocked, {{ t.tests.skipped }} skipped.{% else %}No tests executed in this period.{% endif %}{% endset %}
+      {{ chart('chart-tests', t.charts.tests, test_summary) }}
+    </div></section></div>
+    <div class="col-12 col-xl-6"><section class="card h-100"><div class="card-body">
+      {% set health_summary %}{% if t.health_counts %}{% for key, count in t.health_counts|dictsort %}{{ label('health', key) }}: {{ count }}{% if not loop.last %}; {% endif %}{% endfor %}.{% else %}No active projects.{% endif %}{% endset %}
+      {{ chart('chart-health', t.charts.health, health_summary) }}
+    </div></section></div>
+    <div class="col-12 col-xl-6"><section class="card h-100"><div class="card-body">
+      {% set progress_summary %}{% if t.snapshots %}{% for project in t.projects if project.id in t.snapshots %}{{ project.code }}: planned {{ t.snapshots[project.id].planned_bp|bp_pct }}; calculated {{ t.snapshots[project.id].calculated_bp|bp_pct }}; approved {{ t.snapshots[project.id].approved_bp|bp_pct }}{% if not loop.last %}; {% endif %}{% endfor %}.{% else %}No progress snapshots recorded.{% endif %}{% endset %}
+      {{ chart('chart-progress', t.charts.progress, progress_summary) }}
+    </div></section></div>
+    <div class="col-12 col-xl-6"><section class="card h-100"><div class="card-body">
+      {% set progress_trend_summary %}Planned vs actual portfolio progress (%) over snapshot dates in this period.{% endset %}
+      {{ chart('chart-progress-trend', t.charts.progress_trend, progress_trend_summary) }}
+    </div></section></div>
+    <div class="col-12 col-xl-6"><section class="card h-100"><div class="card-body">
+      {% set velocity_summary %}Team automated test executions, scripts created, and scripts updated over this period.{% endset %}
+      {{ chart('chart-automation-velocity', t.charts.automation_velocity, velocity_summary) }}
+    </div></section></div>
+  </div>
+</details>
 
 <h2 class="h5 mt-4 mb-3">Details</h2>
 <div class="row g-3 align-items-start" id="team-details">
@@ -108,6 +133,7 @@
           {% if t.awaiting_review and access.can('entry.review') %}
           <form method="post" action="/dashboard/team/bulk-review" data-select-all-scope>
             <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+            {% for key in ['personal_period', 'personal_start_date', 'personal_end_date', 'team_period', 'work_date', 'start_date', 'end_date', 'user_id', 'project_id', 'health'] %}{% if query.get(key) %}<input type="hidden" name="{{ key }}" value="{{ query.get(key) }}">{% endif %}{% endfor %}
             <div class="card-body py-2 border-bottom d-flex flex-wrap justify-content-between align-items-center gap-2">
               <div class="form-check mb-0 d-flex align-items-center gap-2">
                 <input class="form-check-input mt-0" type="checkbox" id="bulk-review-select-all" data-select-all="entry_ids">

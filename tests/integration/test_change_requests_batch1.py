@@ -216,7 +216,13 @@ def test_entry_and_search_summaries_include_blocked_and_skipped(env: Env) -> Non
     assert created.status_code == 303
     search = env.client.get("/search/activity", params={"work_date": "2026-11-19"})
     assert search.status_code == 200
-    assert "5 / 1 / 1 / 2 / 1" in search.text
+    assert 'data-entry-id="' in search.text
+    entry_id = search.text.split('data-entry-id="', 1)[1].split('"', 1)[0]
+    detail = env.client.get(
+        "/search/activity",
+        params={"work_date": "2026-11-19", "selected_entry": entry_id},
+    )
+    assert "5 / 1 / 1 / 2 / 1" in detail.text
 
 
 def _project_id(env: Env, code: str) -> int:

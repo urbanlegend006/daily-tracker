@@ -34,6 +34,11 @@
     syncPhases();
   }
 
+  const inspectorHeading = document.getElementById("inspector-heading");
+  if (inspectorHeading && new URLSearchParams(window.location.search).has("selected_entry")) {
+    inspectorHeading.focus();
+  }
+
   const saveBtn = document.getElementById("save-search-preset");
   const loadBtn = document.getElementById("load-search-preset");
   const PRESET_KEY = "dt-saved-search";

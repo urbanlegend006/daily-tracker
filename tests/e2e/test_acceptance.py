@@ -173,18 +173,22 @@ def test_john_acceptance_scenario(clean_env: Env) -> None:
     env.login("validation-lead")
     page = env.client.get(f"/search/activity?work_date={DATE}&user_id={john}").text
     assert page.count("data-entry-id=") == 1
-    assert 'data-work-project="P1"' in page and 'data-work-project="P2"' in page
+    entry_id = page.split('data-entry-id="', 1)[1].split('"', 1)[0]
+    detail = env.client.get(
+        f"/search/activity?work_date={DATE}&user_id={john}&selected_entry={entry_id}"
+    ).text
+    assert 'data-work-project="P1"' in detail and 'data-work-project="P2"' in detail
     rates = re.findall(
         r'data-metric="(\w+)">.*?data-rate="pass">([^<]+)</td>'
         r'<td class="num" data-rate="failure">([^<]+)</td>',
-        page,
+        detail,
         re.S,
     )
     assert rates == [("ui", "75%", "25%"), ("ui", "25%", "75%"), ("api", "100%", "0%")]
-    assert 'data-total="utilization">100%' in page
-    assert 'data-total="allocation">100%' in page
-    assert 'data-total="tests">29 / 13 / 16 / 0 / 0' in page
-    assert 'data-followup="review"' in page
+    assert 'data-total="utilization">100%' in detail
+    assert 'data-total="allocation">100%' in detail
+    assert 'data-total="tests">29 / 13 / 16 / 0 / 0' in detail
+    assert 'data-followup="review"' in detail
 
     # 17-18. Project progress views show the recorded effort.
     for project_id in (p1, p2):

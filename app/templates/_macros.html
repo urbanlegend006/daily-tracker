@@ -116,8 +116,7 @@
       <span class="h6 mb-0">{{ title }}</span>
       <span class="d-flex align-items-center gap-2 small text-secondary text-nowrap flex-shrink-0">
         {% if count is not none %}<span class="badge text-bg-light border">{{ count }}</span>{% endif %}
-        <span class="disclosure-when-closed">Show details</span>
-        <span class="disclosure-when-open">Hide details</span>
+        <span class="visually-hidden">Toggle details</span>
         <i class="bi bi-chevron-down disclosure-chevron" aria-hidden="true"></i>
       </span>
     </span>
@@ -125,6 +124,18 @@
   {% if preview %}<div class="px-3 py-2 small text-secondary border-top">{{ preview }}</div>{% endif %}
   <div class="{% if flush %}p-0{% else %}card-body{% endif %}">{{ caller() }}</div>
 </details>
+{%- endmacro %}
+
+{% macro filter_chips(path, params, chips) -%}
+{% if chips %}
+<div class="filter-chips" role="group" aria-label="Active filters">
+  <span class="small text-secondary">Active:</span>
+  {% for key, label, value in chips %}
+  <a class="filter-chip" href="{{ query_url(path, params, drop=[key]) }}" aria-label="Remove {{ label }} filter: {{ value }}"><span aria-hidden="true">{{ label }}: {{ value }} ×</span></a>
+  {% endfor %}
+  <a class="filter-chips-clear small" href="{{ path }}">Clear all</a>
+</div>
+{% endif %}
 {%- endmacro %}
 
 {% macro chart(id, spec, summary) -%}
@@ -140,9 +151,37 @@
   <script type="application/json" id="{{ id }}-data">{{ spec|json_script }}</script>
   <details class="small mt-2">
       <summary>View data table</summary>
-      <div class="table-responsive mt-2">
+      <div class="table-responsive mt-2" tabindex="0" role="region" aria-label="{{ spec.title }} data table">
         <table class="table table-sm table-bordered mb-0">
           <caption class="visually-hidden">{{ spec.title }} chart data</caption>
+          {% if spec.type|default('') == 'effort_combo' %}
+          <thead><tr>
+            <th scope="col">{{ spec.x_label or 'Date' }}</th>
+            <th scope="col" class="num">Daily hours (h)</th>
+            <th scope="col">Engineer breakdown</th>
+            <th scope="col" class="num">Cumulative actual (h)</th>
+            <th scope="col" class="num">Estimated (h)</th>
+            <th scope="col" class="num">Amber threshold (+{{ spec.amber_threshold_pct|default(0) }}%) (h)</th>
+            <th scope="col" class="num">Red threshold (+{{ spec.red_threshold_pct|default(0) }}%) (h)</th>
+            <th scope="col">Effort status</th>
+          </tr></thead>
+          <tbody>
+            {% for category in spec.categories|default([]) %}{% set row_index = loop.index0 %}
+            {% set breakdown = spec.daily_breakdown[row_index] if spec.daily_breakdown is defined and row_index < spec.daily_breakdown|length else [] %}
+            {% set rag_state = spec.rag[row_index] if spec.rag is defined and row_index < spec.rag|length else 'not_evaluated' %}
+            <tr>
+              <th scope="row">{{ category }}</th>
+              <td class="num">{{ spec.daily_hours[row_index] if spec.daily_hours is defined and row_index < spec.daily_hours|length and spec.daily_hours[row_index] is not none else '—' }}</td>
+              <td>{% if breakdown %}{% for item in breakdown %}{{ item.user }}: {{ item.hours }} h{% if not loop.last %}; {% endif %}{% endfor %}{% else %}—{% endif %}</td>
+              <td class="num">{{ spec.actual_cumulative[row_index] if spec.actual_cumulative is defined and row_index < spec.actual_cumulative|length and spec.actual_cumulative[row_index] is not none else '—' }}</td>
+              <td class="num">{{ spec.estimated_cumulative[row_index] if spec.estimated_cumulative is defined and row_index < spec.estimated_cumulative|length and spec.estimated_cumulative[row_index] is not none else '—' }}</td>
+              <td class="num">{{ spec.amber_line[row_index] if spec.amber_line is defined and row_index < spec.amber_line|length and spec.amber_line[row_index] is not none else '—' }}</td>
+              <td class="num">{{ spec.red_line[row_index] if spec.red_line is defined and row_index < spec.red_line|length and spec.red_line[row_index] is not none else '—' }}</td>
+              <td>{% if rag_state == 'green' %}Within estimate{% elif rag_state == 'amber' %}Over +{{ spec.amber_threshold_pct|default(0) }}%{% elif rag_state == 'red' %}Over +{{ spec.red_threshold_pct|default(0) }}%{% else %}Not evaluated{% endif %}</td>
+            </tr>
+            {% else %}<tr><td colspan="8">No chart data.</td></tr>{% endfor %}
+          </tbody>
+          {% else %}
           <thead><tr>
             <th scope="col">{{ spec.x_label or 'Category' }}</th>
             {% if spec.data is defined %}<th scope="col">Value</th>
@@ -158,6 +197,7 @@
               </tr>{% else %}<tr><td colspan="{{ (spec.series|default([])|length) + 1 }}">No chart data.</td></tr>{% endfor %}
             {% endif %}
           </tbody>
+          {% endif %}
         </table>
       </div>
     </details>

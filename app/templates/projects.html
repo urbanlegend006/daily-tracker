@@ -1,16 +1,16 @@
 {% extends "base.html" %}
-{% from "_macros.html" import badge, empty, pagination, sort_header %}
+{% from "_macros.html" import badge, empty, pagination, sort_header, filter_chips %}
 {% block title %}Projects{% endblock %}
 {% block content %}
 <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-3">
-  <div><span class="text-eyebrow">Portfolio</span><h1 class="h2 mb-1">Projects</h1><p class="text-secondary mb-0">Projects in your scope.</p></div>
+  <div><h1 class="h2 mb-1">Projects</h1><p class="text-secondary mb-0">Projects in your scope.</p></div>
   <div class="d-flex flex-wrap gap-2">
     {% if access.can('report.view') %}<a class="btn btn-outline-primary" href="/projects/progress"><i class="bi bi-graph-up" aria-hidden="true"></i> Project dashboard</a>{% endif %}
     {% if access.can('project.request_create') and not access.can('project.create') %}<a class="btn btn-primary" href="/project-requests"><i class="bi bi-plus-lg" aria-hidden="true"></i> Request project</a>{% endif %}
     {% if access.can('project.create') %}<a class="btn btn-primary" href="/projects/onboard"><i class="bi bi-plus-lg" aria-hidden="true"></i> Onboard project</a>{% endif %}
   </div>
 </div>
-<form class="card card-body shadow-sm mb-3" method="get" action="/projects">
+<form class="search-ribbon mb-2" method="get" action="/projects">
   <div class="row g-2 align-items-end">
     <div class="col-md-4"><label class="form-label small" for="p-q">Project name</label><input class="form-control form-control-sm" id="p-q" name="q" value="{{ query.get('q', '') }}" maxlength="100"></div>
     <div class="col-6 col-md-2"><label class="form-label small" for="p-status">Status</label><select class="form-select form-select-sm" id="p-status" name="status"><option value="">All</option>{% for code, text in choices.PROJECT_STATUSES %}<option value="{{ code }}" {% if query.get('status') == code %}selected{% endif %}>{{ text }}</option>{% endfor %}</select></div>
@@ -19,16 +19,19 @@
     <div class="col-6 col-md-2 d-flex gap-2"><button class="btn btn-sm btn-primary" type="submit">Filter</button><a class="btn btn-sm btn-outline-secondary" href="/projects">Clear</a></div>
   </div>
 </form>
+{{ filter_chips('/projects', params, active_chips) }}
 {% if page.items %}
 <p class="responsive-scroll-hint d-md-none small text-secondary mb-2" data-responsive-scroll-hint><i class="bi bi-arrow-left-right" aria-hidden="true"></i> Swipe horizontally to see all columns</p>
 {% endif %}
 <section class="card shadow-sm">
   {% if page.items %}
   <div class="table-responsive responsive-table-scroll responsive-table-projects" role="region" aria-label="Projects table" tabindex="0"><table class="table table-hover align-middle mb-0">
-    <thead><tr>{{ sort_header('Code', 'code', sort, params, '/projects') }}{{ sort_header('Name', 'name', sort, params, '/projects') }}{{ sort_header('Status', 'status', sort, params, '/projects') }}{{ sort_header('Health', 'health', sort, params, '/projects') }}{{ sort_header('Start', 'start', sort, params, '/projects') }}{{ sort_header('Planned end', 'end', sort, params, '/projects') }}</tr></thead>
-    <tbody>{% for project in page.items %}<tr>
+    <thead><tr>{{ sort_header('Code', 'code', sort, params, '/projects') }}{{ sort_header('Name', 'name', sort, params, '/projects') }}{{ sort_header('Status', 'status', sort, params, '/projects') }}{{ sort_header('Health', 'health', sort, params, '/projects') }}<th scope="col" class="num">Progress</th><th scope="col">Lead</th>{{ sort_header('Start', 'start', sort, params, '/projects') }}{{ sort_header('Planned end', 'end', sort, params, '/projects') }}</tr></thead>
+    <tbody>{% for project in page.items %}{% set summary = project_summaries.get(project.id, {}) %}<tr>
       <td class="text-nowrap"><a href="/projects/{{ project.id }}">{{ project.code }}</a></td><td><span class="table-truncate-name" title="{{ project.name }}">{{ project.name }}</span>{% if project.on_hold %} <span class="status-badge tone-amber">On hold</span>{% endif %}{% if project.archived_at %} <span class="status-badge tone-gray">Archived</span>{% endif %}</td>
-      <td>{{ badge('project_status', project.status) }}</td><td>{{ badge('health', project.current_health) }}</td>
+      <td>{% if project.status == 'active' %}<span class="status-inline"><i class="bi bi-circle-fill" aria-hidden="true"></i> Active</span>{% else %}{{ badge('project_status', project.status) }}{% endif %}</td><td>{{ badge('health', project.current_health) }}</td>
+      <td class="num">{{ summary.approved_bp|bp_pct if summary.approved_bp is not none else '—' }}</td>
+      <td>{{ summary.lead_name or '—' }}</td>
       <td class="text-nowrap">{{ project.start_date|date }}</td><td class="text-nowrap">{{ project.planned_end_date|date }}</td>
     </tr>{% endfor %}</tbody>
   </table></div>

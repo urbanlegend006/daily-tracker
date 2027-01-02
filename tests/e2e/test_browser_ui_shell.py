@@ -51,7 +51,7 @@ def test_search_role_visibility_and_mobile_navigation(
     page.fill("#s-work_date", "2026-11-16")
     page.click("button:has-text('Search')")
     expect(page.locator("[data-entry-id]")).to_have_count(1)
-    page.locator("#results details summary").first.click()
+    page.locator("#results a:has-text('Inspect')").first.click()
     expect(page.locator('[data-total="tests"]').first).to_have_text("29 / 13 / 16 / 0 / 0")
     page.fill("#s-work_date", "2020-01-01")
     page.click("button:has-text('Search')")
@@ -100,9 +100,11 @@ def test_dashboard_and_progress_charts_render(
     use_actor(page, live_server, "manager")
     page.goto(f"{live_server}/?work_date=2026-11-16")
     expect(page.locator("[data-testid='team-summary']")).to_contain_text("2026")
+    page.locator("#team-more-analytics > summary").click()
     expect(page.locator("#chart-tests svg")).to_have_count(1)
     expect(page.locator("#chart-progress")).to_contain_text("no data")
     page.goto(f"{live_server}/projects/progress?project_id=2")
+    page.locator("#project-more-quality-charts > summary").click()
     expect(page.locator("#c-execution svg")).to_have_count(1)
     expect(page.locator("#c-effort svg")).to_have_count(1)
 
@@ -195,6 +197,7 @@ def test_theme_toggle_persists_across_pages_and_rethemes_charts(
     use_actor(page, live_server, "manager")
     page.goto(f"{live_server}/?work_date=2026-11-16")
     expect(html).to_have_attribute("data-theme", "dark")
+    page.locator("#team-more-analytics > summary").click()
     expect(page.locator("#chart-tests svg")).to_have_count(1)
     header_bg = page.evaluate(
         "getComputedStyle(document.querySelector('.card-header.bg-white')).backgroundColor"
@@ -472,6 +475,7 @@ def test_reduced_motion_clamps_transitions_and_renders_charts(
             "() => getComputedStyle(document.querySelector('.btn')).transitionDuration"
         )
         assert duration in {"0.01ms", "1e-05s", "0s"}, duration
+        page.locator("#team-more-analytics > summary").click()
         expect(page.locator("#chart-tests svg")).to_have_count(1)
     finally:
         context.close()
@@ -710,6 +714,7 @@ def test_dashboard_team_charts_palette_and_resize(
     page.goto(f"{live_server}/?work_date=2026-11-16", wait_until="load")
     page.evaluate("() => localStorage.setItem('dt-theme', 'light')")
     page.reload(wait_until="load")
+    page.locator("#team-more-analytics > summary").click()
 
     chart_ids = [
         "chart-effort-trend",
@@ -920,7 +925,7 @@ def test_section10_dashboard_charts_precede_collapsed_details_and_toggle(
     page.goto(f"{live_server}/")
     page.click("#tab-my-overview-btn")
     details = page.locator("details.dashboard-disclosure")
-    expect(details).to_have_count(12)
+    expect(details).to_have_count(9)
     assert page.evaluate(
         "Array.from(document.querySelectorAll('#personal-details details.dashboard-disclosure'))"
         ".every(d => !d.open)"
@@ -947,7 +952,7 @@ def test_section10_dashboard_charts_precede_collapsed_details_and_toggle(
     )
     assert page.evaluate(
         "() => document.querySelector('#team-capacity').getBoundingClientRect().top >"
-        " document.querySelector('#chart-automation-velocity').getBoundingClientRect().top"
+        " document.querySelector('#team-more-analytics').getBoundingClientRect().top"
     )
     page.locator("#team-capacity summary").click()
     expect(page.locator("#team-capacity")).to_have_attribute("open", "")
@@ -1086,14 +1091,15 @@ def test_section10_kpi_help_tooltip_is_not_clipped(
     _clone_entry_for_recent_day(live_database, "john")
     use_actor(page, live_server, "john")
     page.goto(f"{live_server}/?personal_period=30")
-    buttons = page.locator("section[aria-labelledby='personal-heading'] .metric-help")
+    buttons = page.locator("[data-primary-metrics] .metric-help")
+    expect(buttons).to_have_count(3)
     first = buttons.first
-    last = buttons.nth(5)
+    last = buttons.nth(2)
     card = first.locator("xpath=ancestor::div[contains(@class,'kpi-card')]").first
     expect(card).to_have_css("overflow", "visible")
     first.hover()
     expect(first).to_have_class(re.compile(r"tooltip-align-start"))
-    middle = buttons.nth(2)
+    middle = buttons.nth(1)
     middle.hover()
     middle_card = middle.locator("xpath=ancestor::div[contains(@class,'kpi-card')]").first
     expect(middle_card).to_have_css("z-index", "1090")
@@ -1136,6 +1142,7 @@ def test_section10_chart_series_colors_are_distinguishable(
         connection.commit()
     use_actor(page, live_server, "manager")
     page.goto(f"{live_server}/projects/progress?project_id={project_id}")
+    page.locator("#project-more-quality-charts > summary").click()
 
     def colors(selector: str) -> tuple[list[str], int]:
         result = page.evaluate(
@@ -1234,6 +1241,8 @@ def test_section10_chart_tooltips_separate_labels_and_values(
 ) -> None:
     use_actor(page, live_server, "manager")
     page.goto(f"{live_server}/")
+    page.click("#tab-team-portfolio-btn")
+    page.locator("#team-more-analytics > summary").click()
 
     def show_tip(selector: str) -> list[str]:
         page.evaluate(
@@ -1466,7 +1475,7 @@ def test_section11_entry_controls_align_and_have_visible_borders(
         }"""
     )
     assert borders["input"] == "rgb(138, 138, 138)", borders
-    assert borders["button"] == "rgb(201, 201, 201)", borders
+    assert borders["button"] == "rgb(138, 138, 138)", borders
     sign_out(page)
     assert console_errors == []
 
@@ -1507,9 +1516,12 @@ def test_ui_ux_audit_fixes(page: Page, live_server: str, console_errors: list[st
     page.click("#load-search-preset")
     page.wait_for_load_state("networkidle")
 
-    # 2. Dashboard: editing From date switches period to custom.
+    # 2. Dashboard: custom range reveals the date fields and editing From keeps custom.
     page.goto(f"{live_server}/", wait_until="load")
     page.click("#tab-my-overview-btn")
+    expect(page.locator("#p-start")).to_be_hidden()
+    page.select_option("#p-period", "custom")
+    expect(page.locator("#p-start")).to_be_visible()
     page.fill("#p-start", "2026-12-01")
     page.dispatch_event("#p-start", "change")
     expect(page.locator("#p-period")).to_have_value("custom")
@@ -1770,7 +1782,7 @@ def test_change_password_page_aligns_with_page_heading(
     page.goto(f"{live_server}/account/password")
     offsets = page.evaluate(
         """() => {
-          const heading = document.querySelector('.text-eyebrow').getBoundingClientRect();
+          const heading = document.querySelector('main h1').getBoundingClientRect();
           const card = document.querySelector('main section.card').getBoundingClientRect();
           return {headingLeft: heading.left, cardLeft: card.left, cardWidth: card.width};
         }"""

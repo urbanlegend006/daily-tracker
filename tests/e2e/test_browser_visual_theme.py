@@ -239,7 +239,7 @@ def test_reduced_motion_clamps_visual_theme_motion(
         assert login_state["cardAnimation"] == "none", login_state
 
         use_actor(page, live_server, "manager")
-        page.goto(f"{live_server}/", wait_until="load")
+        page.goto(f"{live_server}/?work_date=2026-11-16", wait_until="load")
         page.locator(".kpi-card").first.hover()
         page.wait_for_timeout(100)
         dash_state = page.evaluate(

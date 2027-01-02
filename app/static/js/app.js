@@ -28,6 +28,22 @@
     window.dispatchEvent(new CustomEvent("dt:themechange", { detail: { theme } }));
   };
 
+  const colorSchemeMedia = window.matchMedia
+    ? window.matchMedia("(prefers-color-scheme: dark)")
+    : null;
+  if (colorSchemeMedia) {
+    const onColorSchemeChange = () => {
+      if (document.documentElement.dataset.themePreference === "system") {
+        applyTheme(colorSchemeMedia.matches ? "dark" : "light", "system");
+      }
+    };
+    if (colorSchemeMedia.addEventListener) {
+      colorSchemeMedia.addEventListener("change", onColorSchemeChange);
+    } else if (colorSchemeMedia.addListener) {
+      colorSchemeMedia.addListener(onColorSchemeChange);
+    }
+  }
+
   const toggleBtn = document.getElementById("theme-toggle");
   if (toggleBtn) {
     const root = document.documentElement;
@@ -57,7 +73,8 @@
     root.querySelectorAll("details.dashboard-disclosure[id]").forEach((details) => {
       const key = `dt-disclosure:${window.location.pathname}:${details.id}`;
       try {
-        if (window.localStorage.getItem(key) === "open") details.open = true;
+        const saved = window.localStorage.getItem(key);
+        if (saved === "open" || saved === "closed") details.open = saved === "open";
       } catch (_) {}
       if (details.dataset.disclosureBound === "true") return;
       details.dataset.disclosureBound = "true";
@@ -441,9 +458,18 @@
       submitBtn.disabled = checked === 0;
     }
   };
-  document.querySelectorAll("[data-select-all-scope]").forEach((scope) => {
-    const master = scope.querySelector("[data-select-all]");
-    if (master && master.dataset.selectAll) syncSelectAllCount(scope, master.dataset.selectAll);
+  const initSelectAll = (root = document) => {
+    const scopes = [];
+    if (root instanceof Element && root.matches("[data-select-all-scope]")) scopes.push(root);
+    if (root.querySelectorAll) scopes.push(...root.querySelectorAll("[data-select-all-scope]"));
+    scopes.forEach((scope) => {
+      const master = scope.querySelector("[data-select-all]");
+      if (master && master.dataset.selectAll) syncSelectAllCount(scope, master.dataset.selectAll);
+    });
+  };
+  initSelectAll();
+  document.body.addEventListener("htmx:afterSwap", (event) => {
+    initSelectAll(event.target instanceof Element ? event.target : document);
   });
   document.addEventListener("change", (event) => {
     const target = event.target;

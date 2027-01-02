@@ -6,6 +6,7 @@ from sqlalchemy import func, or_, select
 
 from app.calculations.risk import risk_matrix
 from app.domain.choices import TERMINAL
+from app.domain.choices import label as choices_label
 from app.domain.errors import DomainError
 from app.models import (
     ActionItem,
@@ -115,6 +116,14 @@ def _users(ctx: PageContext) -> list[User]:
     )
 
 
+def _cell_filter(value: str | None) -> int | None:
+    if value and value.isdigit():
+        parsed = int(value)
+        if 1 <= parsed <= 5:
+            return parsed
+    return None
+
+
 @router.get("/raid", name="raid")
 def raid_page(ctx: PageContext = Depends(page_context)) -> Response:
     if not (ctx.access.can("raid.create") or ctx.access.can("raid.manage")):
@@ -152,6 +161,13 @@ def raid_page(ctx: PageContext = Depends(page_context)) -> Response:
         )
     if params.get("open") != "no":
         statement = statement.where(model.status.not_in(TERMINAL[TERMINAL_KEY[kind]]))
+    probability_filter = _cell_filter(params.get("probability")) if kind == "risks" else None
+    impact_filter = _cell_filter(params.get("impact")) if kind == "risks" else None
+    if kind == "risks":
+        if probability_filter is not None:
+            statement = statement.where(Risk.probability == probability_filter)
+        if impact_filter is not None:
+            statement = statement.where(Risk.impact == impact_filter)
     page_number = safe_page_int(params.get("page"))
     total = ctx.session.scalar(select(func.count()).select_from(statement.subquery())) or 0
     order = model.risk_score.desc() if kind == "risks" else due_column.asc()
@@ -200,6 +216,27 @@ def raid_page(ctx: PageContext = Depends(page_context)) -> Response:
         context["matrix"] = risk_matrix(**bands)
         context["matrix_counts"] = counts
         context["bands"] = bands
+        context["probability_filter"] = probability_filter
+        context["impact_filter"] = impact_filter
+        context["active_matrix_filter"] = (
+            probability_filter is not None and impact_filter is not None
+        )
+    active_chips: list[tuple[str, str, str]] = []
+    if project_id and project_id.isdigit():
+        project = next((p for p in visible_projects if p.id == int(project_id)), None)
+        if project is not None:
+            active_chips.append(("project_id", "Project", project.code))
+    if status:
+        active_chips.append(("status", "Status", choices_label(meta["status_kind"], status)))
+    if mine:
+        active_chips.append(("mine", "Assigned", "Me"))
+    if params.get("overdue") == "yes":
+        active_chips.append(("overdue", "Overdue", "Only"))
+    if params.get("open") == "no":
+        active_chips.append(("open", "Include", "Closed"))
+    if params.get("archived") == "yes":
+        active_chips.append(("archived", "Archived", "Only"))
+    context["active_chips"] = active_chips
     return render(ctx, "raid.html", context)
 
 

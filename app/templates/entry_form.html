@@ -3,7 +3,6 @@
 {% block title %}{{ 'Edit entry' if entry else 'New daily entry' }}{% endblock %}
 {% block content %}
 <div class="mb-3">
-  <span class="text-eyebrow">Daily work</span>
   <h1 class="h2 mb-1">{% if entry %}Edit daily entry{% else %}New daily entry{% endif %}</h1>
   <p class="text-secondary mb-0">Record your time, project work and test results. Drafts can be incomplete; submission runs every check.</p>
 </div>
@@ -47,8 +46,8 @@
       </section>
       <section class="card section-work shadow-sm mb-3" aria-labelledby="work-heading">
         <div class="card-header bg-white d-flex justify-content-between align-items-center">
-          <h2 class="h5 mb-0" id="work-heading"><i class="bi bi-kanban text-success me-1" aria-hidden="true"></i> Project work</h2>
-          <button type="button" class="btn btn-sm btn-outline-primary" id="add-work"{% if not projects %} disabled aria-disabled="true"{% endif %}><i class="bi bi-plus-lg" aria-hidden="true"></i> Add project work</button>
+          <h2 class="h5 mb-0" id="work-heading"><i class="bi bi-kanban text-primary me-1" aria-hidden="true"></i> Project work</h2>
+          <button type="button" class="btn btn-sm btn-outline-secondary" id="add-work"{% if not projects %} disabled aria-disabled="true"{% endif %}><i class="bi bi-plus-lg" aria-hidden="true"></i> Add project work</button>
         </div>
         <div class="card-body">
           {% if not projects %}

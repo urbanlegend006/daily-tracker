@@ -10,7 +10,9 @@ from tests.conftest import Env
 
 def test_personal_dashboard_has_kpi_nowrap_hooks_and_keeps_unit_class(env: Env) -> None:
     env.login("john")
-    html = env.client.get("/").text
+    html = env.client.get(
+        "/?personal_period=custom&personal_start_date=2026-11-01&personal_end_date=2026-11-30"
+    ).text
     assert "kpi-value-nowrap" in html
     assert "kpi-inline-body" in html
     assert 'class="kpi-value kpi-value-unit"' in html
@@ -119,7 +121,9 @@ def test_dashboard_and_entry_layouts_prevent_overflow_and_clipping(env: Env) -> 
     assert "overflow-x: hidden;" in responsive_css
 
     env.login("john")
-    dash = env.client.get("/").text
+    dash = env.client.get(
+        "/?personal_period=custom&personal_start_date=2026-11-01&personal_end_date=2026-11-30"
+    ).text
     assert "col-6 col-md-4" in dash
     assert "btn-sm btn-outline-primary px-3" in dash
 

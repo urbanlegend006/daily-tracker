@@ -87,7 +87,10 @@ def test_lead_and_manager_only_pages(env: Env) -> None:
 
 def test_personal_dashboard_has_scoped_analytics_and_project_summaries(env: Env) -> None:
     env.login("john")
-    text = _check(env, "/?personal_period=30")
+    text = _check(
+        env,
+        "/?personal_period=custom&personal_start_date=2026-11-01&personal_end_date=2026-11-30",
+    )
     for value in (
         "My work and project overview",
         "Entry completeness",

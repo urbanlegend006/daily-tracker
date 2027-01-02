@@ -43,6 +43,55 @@ from app.utils.timeutil import local_today
 HEALTH_LEVEL = {"red": 1, "amber": 2, "green": 3}
 
 
+def project_summaries(session: Session, projects: list[Project]) -> dict[int, dict[str, Any]]:
+    """Batch latest progress snapshot and lead display name for project list views."""
+    if not projects:
+        return {}
+    ids = [project.id for project in projects]
+    lead_ids = {
+        lead_id
+        for project in projects
+        for lead_id in (
+            project.project_manager_id,
+            project.engineering_lead_id,
+            project.validation_lead_id,
+        )
+        if lead_id is not None
+    }
+    names = (
+        {
+            user.id: user.display_name
+            for user in session.scalars(select(User).where(User.id.in_(lead_ids))).all()
+        }
+        if lead_ids
+        else {}
+    )
+    latest: dict[int, ProjectProgressSnapshot] = {}
+    for snapshot_row in session.scalars(
+        select(ProjectProgressSnapshot)
+        .where(ProjectProgressSnapshot.project_id.in_(ids))
+        .order_by(
+            ProjectProgressSnapshot.project_id,
+            ProjectProgressSnapshot.snapshot_date.desc(),
+            ProjectProgressSnapshot.id.desc(),
+        )
+    ).all():
+        latest.setdefault(snapshot_row.project_id, snapshot_row)
+    summaries: dict[int, dict[str, Any]] = {}
+    for project in projects:
+        snapshot = latest.get(project.id)
+        lead_id = (
+            project.project_manager_id or project.engineering_lead_id or project.validation_lead_id
+        )
+        summaries[project.id] = {
+            "planned_bp": snapshot.planned_bp if snapshot else None,
+            "calculated_bp": snapshot.calculated_bp if snapshot else None,
+            "approved_bp": snapshot.approved_bp if snapshot else None,
+            "lead_name": names.get(lead_id) if lead_id else None,
+        }
+    return summaries
+
+
 def _week(day: date) -> date:
     return day - timedelta(days=day.weekday())
 

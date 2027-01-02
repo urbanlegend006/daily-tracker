@@ -1152,5 +1152,116 @@ def team(session: Session, access: Access, filters: TeamFilters) -> dict[str, An
     }
 
 
+def build_next_actions(
+    personal: dict[str, Any],
+    team: dict[str, Any] | None,
+    *,
+    scope: str = "personal",
+    can_review: bool = False,
+    limit: int = 5,
+) -> list[dict[str, str]]:
+    """Assemble a short, prioritised action queue from existing dashboard payloads."""
+    actions: list[dict[str, str]] = []
+    today = personal.get("today")
+
+    if team is not None and can_review:
+        names = team.get("names", {})
+        for entry in team.get("awaiting_review", []) or []:
+            age = (today - entry.work_date).days if today is not None else 0
+            actions.append(
+                {
+                    "kind": "review",
+                    "label": "Review",
+                    "title": f"Review {entry.entry_code}",
+                    "meta": (
+                        f"{names.get(entry.user_id, 'Team member')} · "
+                        f"{entry.work_date:%d %b %Y} · {age} d old"
+                    ),
+                    "href": f"/entries/{entry.id}",
+                    "tone": "blue",
+                }
+            )
+
+    if scope == "team" and team is not None:
+        overdue_source = team.get("overdue_actions", []) or []
+        followup_source = team.get("pending_followups", []) or []
+        for item in overdue_source:
+            actions.append(
+                {
+                    "kind": "overdue_action",
+                    "label": "Overdue",
+                    "title": item.description[:120],
+                    "meta": f"Action item · due {item.due_date:%d %b %Y}",
+                    "href": f"/raid/actions/{item.id}",
+                    "tone": "red",
+                }
+            )
+        for item in followup_source:
+            due = item.due_at
+            due_text = due.strftime("%d %b %Y %H:%M") if due is not None else "No due date"
+            actions.append(
+                {
+                    "kind": "followup",
+                    "label": "Follow-up",
+                    "title": item.failure_summary[:120],
+                    "meta": f"Failed-test follow-up · due {due_text}",
+                    "href": f"/followups/{item.id}",
+                    "tone": "amber",
+                }
+            )
+        project_names = team.get("project_names", {})
+        for project in team.get("at_risk", []) or []:
+            actions.append(
+                {
+                    "kind": "at_risk",
+                    "label": "At risk",
+                    "title": f"{project.code} — {project.name}",
+                    "meta": "Project assessed amber or red",
+                    "href": f"/projects/{project.id}",
+                    "tone": project.current_health
+                    if project.current_health in {"green", "amber", "red"}
+                    else "amber",
+                }
+            )
+        for item in team.get("blockers", []) or []:
+            severity = getattr(item, "severity", "") or ""
+            actions.append(
+                {
+                    "kind": "blocker",
+                    "label": "Blocker",
+                    "title": str(item.title)[:120],
+                    "meta": f"Active blocker · {project_names.get(item.project_id, 'Project')}",
+                    "href": f"/raid/blockers/{item.id}",
+                    "tone": "red" if severity in {"critical", "high"} else "amber",
+                }
+            )
+    else:
+        for item in personal.get("overdue_actions", []) or []:
+            actions.append(
+                {
+                    "kind": "overdue_action",
+                    "label": "Overdue",
+                    "title": item.description[:120],
+                    "meta": f"Action item · due {item.due_date:%d %b %Y}",
+                    "href": f"/raid/actions/{item.id}",
+                    "tone": "red",
+                }
+            )
+        for item in personal.get("pending_followups", []) or []:
+            due = item.due_at
+            due_text = due.strftime("%d %b %Y %H:%M") if due is not None else "No due date"
+            actions.append(
+                {
+                    "kind": "followup",
+                    "label": "Follow-up",
+                    "title": item.failure_summary[:120],
+                    "meta": f"Failed-test follow-up · due {due_text}",
+                    "href": f"/followups/{item.id}",
+                    "tone": "amber",
+                }
+            )
+    return actions[:limit]
+
+
 def _bp_float(value: int | None) -> float | None:
     return None if value is None else float(Decimal(value) / Decimal(100))

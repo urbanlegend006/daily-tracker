@@ -166,7 +166,8 @@ def test_search_followups_forecast_and_admin_polish(env: Env) -> None:
     search_html = env.client.get("/search/activity").text
     assert 'id="search-export-dropdown"' in search_html
     assert "Advanced filters" in search_html
-    assert 'class="text-nowrap pe-3">Utilization' in search_html
+    assert "Select <strong>Inspect</strong> to review an entry" in search_html
+    assert "Open complete entry" not in search_html
 
     followups_html = env.client.get("/followups").text
     assert "table-danger" not in followups_html

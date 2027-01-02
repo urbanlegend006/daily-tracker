@@ -248,5 +248,9 @@ def test_password_toggle_checklist_and_profile_error_ux(
         "aria-describedby", "password-error password-help"
     )
     sign_out(page)
-    unexpected = [err for err in console_errors if "422 (Unprocessable Entity)" not in err]
+    unexpected = [
+        err
+        for err in console_errors
+        if "422 (Unprocessable Entity)" not in err and "422 (Unprocessable Content)" not in err
+    ]
     assert unexpected == [], unexpected

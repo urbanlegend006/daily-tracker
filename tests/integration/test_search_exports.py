@@ -19,11 +19,16 @@ def test_search_by_date_and_engineer_returns_full_detail(env: Env) -> None:
     page = env.client.get(f"/search/activity?work_date=2026-11-16&user_id={john}")
     assert page.status_code == 200
     assert 'data-entry-id="' in page.text
-    assert 'data-work-project="P1"' in page.text and 'data-work-project="P2"' in page.text
-    assert page.text.count('data-metric="ui"') == 2 and page.text.count('data-metric="api"') == 1
-    assert 'data-total="tests">29 / 13 / 16' in page.text
-    assert 'data-followup="review"' in page.text
-    assert 'data-total="utilization">100%' in page.text
+    assert "Select <strong>Inspect</strong> to review an entry" in page.text
+    entry_id = page.text.split('data-entry-id="', 1)[1].split('"', 1)[0]
+    detail = env.client.get(
+        f"/search/activity?work_date=2026-11-16&user_id={john}&selected_entry={entry_id}"
+    ).text
+    assert 'data-work-project="P1"' in detail and 'data-work-project="P2"' in detail
+    assert detail.count('data-metric="ui"') == 2 and detail.count('data-metric="api"') == 1
+    assert 'data-total="tests">29 / 13 / 16' in detail
+    assert 'data-followup="review"' in detail
+    assert 'data-total="utilization">100%' in detail
 
 
 def test_search_filters_sorting_pagination_and_empty_state(env: Env) -> None:

@@ -13,7 +13,9 @@ from tests.conftest import Env
 
 def test_dashboard_unit_values_use_single_line_style(env: Env) -> None:
     env.login("john")
-    html = env.client.get("/").text
+    html = env.client.get(
+        "/?personal_period=custom&personal_start_date=2026-11-01&personal_end_date=2026-11-30"
+    ).text
     assert 'class="kpi-value kpi-value-unit"' in html
     assert "kpi-value-unit" in html
 

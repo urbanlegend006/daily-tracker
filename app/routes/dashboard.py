@@ -1,4 +1,5 @@
 from datetime import timedelta
+from urllib.parse import urlencode
 
 from fastapi import APIRouter, Depends
 from fastapi.responses import Response
@@ -63,9 +64,45 @@ def dashboard_page(ctx: PageContext = Depends(page_context)) -> Response:
             .where(Project.archived_at.is_(None), ctx.access.project_condition("project.view"))
             .order_by(Project.code)
         ).all()
+    can_review = ctx.access.can("entry.review")
+    team_payload = context["team"] if isinstance(context["team"], dict) else None
+    context["personal_actions"] = dashboard.build_next_actions(
+        personal, team_payload, scope="personal", can_review=can_review
+    )
+    context["team_actions"] = (
+        dashboard.build_next_actions(personal, team_payload, scope="team", can_review=can_review)
+        if team_payload is not None
+        else []
+    )
     if ctx.request.headers.get("hx-request") == "true" and context["team"] is not None:
         return render(ctx, "partials/team_dashboard.html", context)
     return render(ctx, "dashboard.html", context)
+
+
+_TEAM_REDIRECT_KEYS = (
+    "personal_period",
+    "personal_start_date",
+    "personal_end_date",
+    "team_period",
+    "work_date",
+    "start_date",
+    "end_date",
+    "user_id",
+    "project_id",
+    "health",
+)
+
+
+def _team_redirect_url(form: object) -> str:
+    """Build a local team-dashboard redirect preserving allowlisted filters."""
+    params: list[tuple[str, str]] = [("team_tab", "1")]
+    get = getattr(form, "get", None)
+    if callable(get):
+        for key in _TEAM_REDIRECT_KEYS:
+            value = get(key)
+            if isinstance(value, str) and value.strip():
+                params.append((key, value.strip()))
+    return f"/?{urlencode(params)}#team-heading"
 
 
 @router.post("/dashboard/team/bulk-review", name="bulk_review_entries")
@@ -78,7 +115,7 @@ async def bulk_review_entries(ctx: PageContext = Depends(form_context)) -> Respo
     entry_ids = [int(value) for value in raw_ids if isinstance(value, str) and value.isdigit()]
     if not entry_ids:
         flash(ctx.request, "Select at least one submitted entry to mark reviewed.", "error")
-        return redirect("/#team-heading")
+        return redirect(_team_redirect_url(form))
     entries = list(
         ctx.session.scalars(
             select(DailyEntry).where(
@@ -108,7 +145,7 @@ async def bulk_review_entries(ctx: PageContext = Depends(form_context)) -> Respo
     if skipped_count:
         message += f" Skipped {skipped_count} requiring individual review."
     flash(ctx.request, message)
-    return redirect("/#team-heading")
+    return redirect(_team_redirect_url(form))
 
 
 @router.get("/capacity/forecast", name="capacity_forecast")

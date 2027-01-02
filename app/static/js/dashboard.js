@@ -36,6 +36,13 @@
         submitBtn.classList.toggle("btn-outline-primary", !pending);
       }
     };
+    const syncDateFields = () => {
+      form.querySelectorAll("[data-period-dates]").forEach((node) => {
+        const kind = node.getAttribute("data-period-dates");
+        if (kind === "exact") return;
+        node.classList.toggle("d-none", period.value !== "custom");
+      });
+    };
     const applyPeriod = (clearExact) => {
       if (!["7", "30", "90"].includes(period.value)) return;
       const range = rangeFor(today, Number(period.value));
@@ -45,6 +52,7 @@
     };
     period.addEventListener("change", () => {
       applyPeriod(true);
+      syncDateFields();
       markPending(true);
     });
     if (exact) {
@@ -62,10 +70,12 @@
         if (period && (startInput.value || endInput.value) && period.value !== "custom") {
           period.value = "custom";
         }
+        syncDateFields();
         markPending(true);
       });
     });
     applyPeriod(false);
+    syncDateFields();
     markPending(false);
   }
 

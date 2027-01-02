@@ -2,10 +2,12 @@
 
 import json
 import secrets
+from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 from datetime import date
 from pathlib import Path
 from typing import Any
+from urllib.parse import urlencode
 
 from fastapi import Depends, HTTPException, Request
 from fastapi.responses import RedirectResponse, Response
@@ -47,6 +49,45 @@ env.globals["label"] = choices.label
 env.globals["choices"] = choices
 env.globals["settings"] = get_settings()
 env.globals["role_access_help"] = ROLE_ACCESS_HELP
+
+
+def build_query_url(
+    path: str,
+    params: Mapping[str, Any] | Any = None,
+    *,
+    drop: Iterable[str] = (),
+    **overrides: Any,
+) -> str:
+    """Build a local URL carrying existing query parameters with optional changes."""
+    if callable(params):
+        params = params()
+    drop_set = set(drop)
+    override_keys = set(overrides)
+    pairs: list[tuple[str, str]] = []
+    for key, value in (params or {}).items():
+        if key in drop_set or key in override_keys:
+            continue
+        if value is None or value == "":
+            continue
+        if isinstance(value, list | tuple):
+            for item in value:
+                if item is not None and item != "":
+                    pairs.append((key, str(item)))
+        else:
+            pairs.append((key, str(value)))
+    for key, value in overrides.items():
+        if value is None or value == "":
+            continue
+        if isinstance(value, list | tuple):
+            for item in value:
+                if item is not None and item != "":
+                    pairs.append((key, str(item)))
+        else:
+            pairs.append((key, str(value)))
+    return f"{path}?{urlencode(pairs)}" if pairs else path
+
+
+env.globals["query_url"] = build_query_url
 
 
 def _asset_version() -> str:

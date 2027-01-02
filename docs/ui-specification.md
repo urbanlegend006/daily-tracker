@@ -1,7 +1,7 @@
 # UI Specification
 
 Covers: UI sitemap, page-by-page specification, daily-entry form, project-onboarding form, search design and
-dashboard design as implemented. Visual language: Bootstrap 5 and Bootstrap Icons, locally vendored; WCAG 2.1 AA
+dashboard design as implemented. Visual language: Bootstrap 5 and Bootstrap Icons, locally vendored; WCAG 2.2 AA
 practices (see [test-strategy.md §3](./test-strategy.md#3-accessibility-strategy)).
 
 ## 1. Sitemap

@@ -6,7 +6,6 @@
 {% block content %}
 <div class="d-flex flex-wrap justify-content-between align-items-start gap-3 mb-3">
   <div>
-    <span class="text-eyebrow">Daily work</span>
     <h1 class="h2 mb-1">Daily entry · {{ entry.user.display_name }} · {{ entry.work_date.strftime('%d %B %Y') }}</h1>
     <div class="d-flex flex-wrap gap-2 align-items-center">
       <span class="badge text-bg-light border font-monospace" id="entry-code-value" data-testid="entry-code">{{ entry.entry_code }}</span>
@@ -80,7 +79,7 @@
               <span class="badge text-bg-light border"><strong>{{ group.hours_min|hours }}</strong> h</span>
               {% if group.counts.executed %}
               <span class="badge text-bg-light border">Exec <strong>{{ group.counts.executed }}</strong></span>
-              <span class="badge text-bg-light border"><span class="text-success">{{ group.counts.passed }}P</span> / <span class="text-danger">{{ group.counts.failed }}F</span></span>
+              <span class="badge text-bg-light border" aria-label="{{ group.counts.passed }} passed, {{ group.counts.failed }} failed"><span class="text-success"><abbr title="Passed">{{ group.counts.passed }}P</abbr></span> / <span class="text-danger"><abbr title="Failed">{{ group.counts.failed }}F</abbr></span></span>
               <span class="badge text-bg-light border">Pass <strong>{{ group.rates.pass_rate|pct('—') }}</strong></span>
               {% endif %}
             </div>
@@ -150,15 +149,15 @@
                 <thead class="table-subtotal"><tr>
                   <th scope="col">Task / Category</th>
                   <th scope="col" class="text-nowrap">Type</th>
-                  <th scope="col" class="num" title="Planned tests">Plan</th>
-                  <th scope="col" class="num" title="Designed tests">Des</th>
-                  <th scope="col" class="num" title="Reviewed tests">Rev</th>
-                  <th scope="col" class="num" title="Automated tests">Auto</th>
-                  <th scope="col" class="num" title="Executed tests">Exec</th>
-                  <th scope="col" class="num" title="Passed tests">Pass</th>
-                  <th scope="col" class="num" title="Failed tests">Fail</th>
-                  <th scope="col" class="num" title="Blocked tests">Block</th>
-                  <th scope="col" class="num" title="Skipped tests">Skip</th>
+                  <th scope="col" class="num"><abbr title="Planned tests">Plan</abbr></th>
+                  <th scope="col" class="num"><abbr title="Designed tests">Des</abbr></th>
+                  <th scope="col" class="num"><abbr title="Reviewed tests">Rev</abbr></th>
+                  <th scope="col" class="num"><abbr title="Automated tests">Auto</abbr></th>
+                  <th scope="col" class="num"><abbr title="Executed tests">Exec</abbr></th>
+                  <th scope="col" class="num"><abbr title="Passed tests">Pass</abbr></th>
+                  <th scope="col" class="num"><abbr title="Failed tests">Fail</abbr></th>
+                  <th scope="col" class="num"><abbr title="Blocked tests">Block</abbr></th>
+                  <th scope="col" class="num"><abbr title="Skipped tests">Skip</abbr></th>
                   <th scope="col" class="num text-nowrap" title="Defects raised / closed">Defects (R/C)</th>
                   <th scope="col" class="num text-nowrap">Pass %</th>
                   <th scope="col" class="num text-nowrap">Fail %</th>

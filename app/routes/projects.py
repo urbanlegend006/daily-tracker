@@ -6,7 +6,7 @@ from fastapi.responses import Response
 from sqlalchemy import func, or_, select
 from sqlalchemy.orm import selectinload
 
-from app.domain.choices import PHASE_STATUSES, codes
+from app.domain.choices import PHASE_STATUSES, codes, label
 from app.domain.errors import DomainError
 from app.models import (
     ActionItem,
@@ -56,7 +56,7 @@ from app.services import projects as project_service
 from app.services.audit import capture, record
 from app.services.comments_history import list_comments, list_history
 from app.services.progress import DIMENSIONS, MANUAL_DIMENSIONS, configuration_for
-from app.services.project_report import project_report
+from app.services.project_report import project_report, project_summaries
 from app.services.search import Page
 
 router = APIRouter()
@@ -146,6 +146,15 @@ def projects_page(ctx: PageContext = Depends(page_context)) -> Response:
         values.update(overrides)
         return {key: value for key, value in values.items() if value not in ("", None)}
 
+    chips: list[tuple[str, str, str]] = []
+    if text:
+        chips.append(("q", "Search", text))
+    if status:
+        chips.append(("status", "Status", label("project_status", status)))
+    if health:
+        chips.append(("health", "Health", label("health", health)))
+    if archived:
+        chips.append(("archived", "Archived", "Only"))
     return render(
         ctx,
         "projects.html",
@@ -154,6 +163,8 @@ def projects_page(ctx: PageContext = Depends(page_context)) -> Response:
             "params": query,
             "sort": sort,
             "query": dict(params),
+            "project_summaries": project_summaries(ctx.session, list(projects)),
+            "active_chips": chips,
             "breadcrumbs": [("Projects", None)],
         },
     )
@@ -250,6 +261,10 @@ def project_progress(ctx: PageContext = Depends(page_context)) -> Response:
         statement = statement.where(Project.status == params["status"])
     if params.get("health"):
         statement = statement.where(Project.current_health == params["health"])
+    picker_search = (params.get("q") or "").strip()
+    if picker_search:
+        like = f"%{picker_search}%"
+        statement = statement.where(or_(Project.code.ilike(like), Project.name.ilike(like)))
     projects = list(ctx.session.scalars(statement.order_by(Project.code)).all())
     if selected_project is not None and selected_project not in projects:
         projects.append(selected_project)
@@ -275,6 +290,7 @@ def project_progress(ctx: PageContext = Depends(page_context)) -> Response:
         "phases": [],
         "phase_map": phase_map,
         "project_filter_note": filter_note,
+        "project_summaries": project_summaries(ctx.session, projects),
         "breadcrumbs": [("Project Dashboard", None)],
     }
     if selected_project is not None:

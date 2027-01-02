@@ -18,7 +18,7 @@
     root.setAttribute("data-bs-theme", theme);
     root.style.colorScheme = theme;
     const meta = document.querySelector('meta[name="theme-color"]');
-    if (meta) meta.content = theme === "dark" ? "#00003A" : "#F5F5F9";
+    if (meta) meta.content = theme === "dark" ? "#181b26" : "#F5F5F9";
   };
 
   let stored = null;

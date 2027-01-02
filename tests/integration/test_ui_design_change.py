@@ -174,10 +174,9 @@ def test_dashboard_day_instrument_meter_legend_overtime_and_rail_hooks(env: Env)
     )
 
     html = env.client.get("/").text
-    assert '<div class="day-instrument">' in html
-    assert (
-        f'class="btn-link day-instrument-action" href="/entries/{entry.id}">Open entry</a>' in html
-    )
+    assert '<div class="day-instrument h-100">' in html
+    assert "day-instrument-action" not in html
+    assert f'href="/entries/{entry.id}"' in html
     assert '<div class="kpi-value">6.50 h</div>' in html
     assert "recorded of 8.00 h available" in html
     assert "capacity utilization" in html
@@ -196,12 +195,13 @@ def test_dashboard_day_instrument_meter_legend_overtime_and_rail_hooks(env: Env)
     assert 'class="day-instrument-summary" data-testid="personal-summary"' in html
     assert 'class="day-meter-legend" role="list"' in html
 
-    # History metrics are one rail inside the personal section, not separate KPI cards.
-    assert '<div class="metric-rail mb-3">' in html
+    # History metrics are split into a primary rail and a collapsed secondary rail.
+    assert 'class="metric-rail mb-3"' in html
     assert html.count('class="kpi-card col-6 col-md-4') == 6
     assert html.count('class="kpi-inline-body"') >= 6
     assert html.count('role="group" aria-label="') >= 6
     assert 'id="personal-heading"' in html
+    assert 'id="personal-more-metrics"' in html
     assert html.index('id="personal-heading"') < html.index('class="metric-rail mb-3"')
 
     # Over capacity: overtime gets words as well as colour, and unaccounted disappears.
@@ -236,16 +236,18 @@ def test_dashboard_day_instrument_no_entry_state_for_admin(env: Env) -> None:
     env.login("admin1")
     html = env.client.get("/?personal_period=7").text
     assert 'class="tab-pane fade show active" id="tab-my-overview"' in html
-    assert '<div class="day-instrument">' in html
+    assert '<div class="day-instrument h-100">' in html
     assert "Not started" in html
     assert '<div class="kpi-value">0 h</div>' in html
     assert "recorded · available —" in html
-    assert 'href="/entries/new">Add entry</a>' in html
-    assert "Open entry" not in html
+    assert 'href="/entries/new"' in html
+    assert "New daily entry" in html
+    assert "day-instrument-action" not in html
     assert 'class="day-meter"' not in html
     assert 'class="day-meter-legend"' not in html
-    assert 'class="metric-rail mb-3"' in html
-    assert html.index('class="metric-rail mb-3"') < html.index('id="team-heading"')
+    assert "data-empty-analytics" in html
+    assert "data-primary-metrics" not in html
+    assert html.index("data-empty-analytics") < html.index('id="team-heading"')
 
 
 def test_dashboard_tab_activation_prefers_personal_query_and_drops_team_hidden_fields(
@@ -267,7 +269,7 @@ def test_dashboard_tab_activation_prefers_personal_query_and_drops_team_hidden_f
 
     team = env.client.get("/?team_period=7&work_date=2026-11-16").text
     assert 'class="tab-pane fade show active" id="tab-team-portfolio"' in team
-    my_overview = team.split('id="tab-my-overview"', 1)[1].split("</section>", 1)[0]
+    my_overview = team.split('id="tab-my-overview"', 1)[1].split('id="tab-team-portfolio"', 1)[0]
     for team_field in (
         'name="team_period"',
         'name="work_date"',

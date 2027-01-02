@@ -52,6 +52,7 @@ if (-not $SkipBrowser) {
         "tests/e2e/test_browser_ui_design.py",
         "tests/e2e/test_browser_leaves_design.py",
         "tests/e2e/test_browser_feature_updates.py",
+        "tests/e2e/test_browser_ui_improvement.py",
         "tests/e2e/test_browser_ui_remediation.py",
         "tests/e2e/test_browser_visual_theme.py",
         "tests/e2e/test_browser_axe_dark.py",

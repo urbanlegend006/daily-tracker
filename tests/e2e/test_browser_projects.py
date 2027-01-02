@@ -136,7 +136,7 @@ def test_failed_test_followup_create_filter_and_resolve_ui(
 ) -> None:
     use_actor(page, live_server, "john")
     page.goto(f"{live_server}/entries")
-    page.locator("tr", has_text="16 Nov 2026").locator("a:has-text('Open')").click()
+    page.locator("tr", has_text="16 Nov 2026").locator("a[aria-label^='Open entry']").click()
     first_group = page.locator("details.project-work-group").first
     if first_group.get_attribute("open") is None:
         first_group.locator("summary").first.click()
@@ -457,6 +457,7 @@ def test_search_projects_raid_dashboard_audit_filters_ui(
     expect(page.locator("main")).to_be_visible()
 
     page.goto(f"{live_server}/")
+    page.select_option("#p-period", "custom")
     page.fill("#p-start", "2026-11-01")
     page.fill("#p-end", "2026-11-30")
     page.click("button:has-text('Update my dashboard')")
@@ -603,9 +604,10 @@ def test_section10_project_charts_precede_collapsed_details(
     expect(page.locator("[data-chart]")).to_have_count(13)
     assert page.evaluate(
         "() => {"
-        " const d = document.querySelector('#project-details').getBoundingClientRect().top;"
+        " const details = document.querySelector('#project-details');"
         " return Array.from(document.querySelectorAll('#project-charts [data-chart]'))"
-        "   .every(n => n.getBoundingClientRect().top < d);"
+        "   .every(n => Boolean(n.compareDocumentPosition(details)"
+        "     & Node.DOCUMENT_POSITION_FOLLOWING));"
         "}"
     )
     assert page.evaluate(

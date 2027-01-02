@@ -479,7 +479,7 @@
                     : "Within estimate";
               body += tooltipRow("Estimated to date", `${estH} h`);
               if (diffPct !== null) {
-                const pill = `<span class="dt-chart-tip-pill" style="background:${ragColors[state]};">${escHtml(statusText)}</span>`;
+                const pill = `<span class="dt-chart-tip-pill tone-${state}">${escHtml(statusText)}</span>`;
                 body += tooltipRow("Effort variance", `${Number(diffPct) > 0 ? "+" : ""}${diffPct}%${pill}`, { bold: true });
               }
             } else {
@@ -681,6 +681,7 @@
       return;
     }
     root.querySelectorAll("[data-chart]").forEach((node) => {
+      if (node.closest("details:not([open])")) return;
       const spec = loadSpec(node);
       if (!spec) return;
       if (isEmpty(spec)) {
@@ -731,5 +732,9 @@
   render(document);
   document.addEventListener("htmx:beforeSwap", (event) => disposeAll(event.detail && event.detail.target));
   document.addEventListener("htmx:afterSwap", (event) => render(event.target));
+  document.addEventListener("toggle", (event) => {
+    const target = event.target;
+    if (target instanceof HTMLDetailsElement && target.open) render(target);
+  }, true);
   window.addEventListener("dt:themechange", () => render(document));
 })();

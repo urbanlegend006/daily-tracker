@@ -128,6 +128,7 @@ def test_sidebar_fits_on_900px_viewport_and_charts_use_readable_labels(
 
     use_actor(page, live_server, "manager")
     page.goto(f"{live_server}/?work_date=2026-11-16", wait_until="load")
+    page.locator("#team-more-analytics > summary").click()
     chart = page.locator("#chart-allocation")
     expect(chart).to_be_visible()
     option = page.evaluate(
@@ -148,8 +149,8 @@ def test_chart_fallback_when_vendor_script_fails(
     try:
         page = context.new_page()
         page.route("**/echarts.min.js*", lambda route: route.abort())
-        login(page, live_server, "john")
-        page.goto(f"{live_server}/", wait_until="load")
+        login(page, live_server, "manager")
+        page.goto(f"{live_server}/?work_date=2026-11-16", wait_until="load")
         expect(page.locator(".chart").first).to_contain_text("Chart unavailable")
     finally:
         context.close()

@@ -159,6 +159,7 @@ def test_browser_dashboard_and_project_charts_tooltips_and_responsive(
 ) -> None:
     use_actor(page, live_server, "manager")
     page.goto(f"{live_server}/?work_date=2026-11-16")
+    page.locator("#team-more-analytics > summary").click()
     headers = page.locator("#tab-team-portfolio .chart-header")
     assert headers.count() >= 4
     help_button = headers.first.locator(".metric-help")
@@ -198,6 +199,7 @@ def test_browser_dashboard_and_project_charts_tooltips_and_responsive(
     expect(
         page.get_by_role("heading", name="Estimated vs. actual effort & daily burn")
     ).to_be_visible()
+    page.locator("#project-more-quality-charts > summary").click()
     expect(page.get_by_role("heading", name="Test authoring & automation pipeline")).to_be_visible()
     effort_spec = json.loads(page.locator("#c-effort-data").text_content())
     effort_option = page.evaluate(

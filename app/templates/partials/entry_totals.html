@@ -8,6 +8,9 @@
     <span class="mono-num">{{ totals.total_recorded_min|hours }} / {{ totals.available_min|hours }} h</span>
   </div>
   <progress class="capacity-progress {{ bar_tone }}" value="{{ bar_width }}" max="100" aria-label="Logged capacity"></progress>
+  <div class="capacity-ruler-ticks small text-secondary" aria-hidden="true">
+    {% for fraction in [0, 0.25, 0.5, 0.75, 1] %}<span>{{ '%g'|format((totals.available_min / 60 * fraction)|round(2)) }} h</span>{% endfor %}
+  </div>
   <div class="small text-secondary mt-1">
     {% if totals.overtime_min > 0 %}<span class="text-danger fw-semibold">+{{ totals.overtime_min|hours }} h overtime</span>
     {% elif totals.unaccounted_min > 0 %}{{ totals.unaccounted_min|hours }} h remaining
