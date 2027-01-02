@@ -355,7 +355,7 @@
         <div><dt>Standard capacity</dt><dd>{{ entry.standard_capacity_min|hours }} h</dd></div>
         <div><dt>Leave / holiday</dt><dd>{{ entry.leave_min|hours }} / {{ entry.holiday_min|hours }} h</dd></div>
         <div><dt>Meetings / training</dt><dd>{{ entry.meeting_min|hours }} / {{ entry.training_min|hours }} h</dd></div>
-        <div><dt>Admin / support / other</dt><dd class="text-nowrap">{{ entry.admin_min|hours }} / {{ entry.support_min|hours }} / {{ entry.other_non_project_min|hours }} h</dd></div>
+        <div><dt>Admin / support / other</dt><dd>{{ entry.admin_min|hours }} / {{ entry.support_min|hours }} / {{ entry.other_non_project_min|hours }} h</dd></div>
         <div><dt>Project hours</dt><dd data-total="project">{{ entry.calc_project_min|hours }} h</dd></div>
         <div><dt>Non-project hours</dt><dd>{{ entry.calc_non_project_min|hours }} h</dd></div>
         <div><dt>Total recorded</dt><dd data-total="recorded">{{ entry.calc_total_recorded_min|hours }} h</dd></div>

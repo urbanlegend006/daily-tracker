@@ -10,11 +10,13 @@
 </div>
 
 <div class="dashboard-note mb-3 small">
-  <strong class="d-block mb-1">What each scope means (from narrowest to broadest):</strong>
-  <div class="d-flex flex-wrap gap-3 text-secondary">
-    {% for s in scopes %}
-    <span><code class="fw-semibold">{{ s }}</code> — {{ scope_descriptions[s] }}</span>
-    {% endfor %}
+  <div class="w-100">
+    <strong class="d-block mb-1">What each scope means (from narrowest to broadest):</strong>
+    <div class="d-flex flex-wrap gap-3 text-secondary">
+      {% for s in scopes %}
+      <span><code class="fw-semibold">{{ s }}</code> — {{ scope_descriptions[s] }}</span>
+      {% endfor %}
+    </div>
   </div>
 </div>
 
@@ -57,7 +59,7 @@
 {% else %}
 <section class="card shadow-sm mb-4">
   <div class="card-header bg-white"><h2 class="h6 mb-0">Role Creation Requests</h2></div>
-  <div class="card-body text-secondary small py-2">No pending role creation requests. Managers can propose custom roles from <strong>Request New Role</strong>.</div>
+  <div class="card-body text-secondary small py-2">No pending role creation requests. Managers can propose custom roles from <strong>Request Role</strong>.</div>
 </section>
 {% endif %}
 

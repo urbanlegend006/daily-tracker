@@ -1,41 +1,225 @@
 {% extends "base.html" %}
-{% from "_macros.html" import badge, empty, pagination, sort_header, filter_chips %}
+{% from "_macros.html" import empty, pagination, sort_header, filter_chips %}
 {% block title %}Projects{% endblock %}
 {% block content %}
-<div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-3">
-  <div><h1 class="h2 mb-1">Projects</h1><p class="text-secondary mb-0">Projects in your scope.</p></div>
+{%- set ns = namespace(active=0, on_hold=0, archived=0, green=0, amber=0, red=0, unassessed=0, attention=0, prog_sum=0, prog_count=0) -%}
+{%- for project in page.items -%}
+  {%- set summary = project_summaries.get(project.id, {}) -%}
+  {%- if project.status == 'active' -%}{%- set ns.active = ns.active + 1 -%}{%- endif -%}
+  {%- if project.on_hold -%}{%- set ns.on_hold = ns.on_hold + 1 -%}{%- endif -%}
+  {%- if project.archived_at -%}{%- set ns.archived = ns.archived + 1 -%}{%- endif -%}
+  {%- if project.current_health == 'green' -%}{%- set ns.green = ns.green + 1 -%}
+  {%- elif project.current_health == 'amber' -%}{%- set ns.amber = ns.amber + 1 -%}
+  {%- elif project.current_health == 'red' -%}{%- set ns.red = ns.red + 1 -%}
+  {%- else -%}{%- set ns.unassessed = ns.unassessed + 1 -%}{%- endif -%}
+  {%- if project.current_health in ('amber', 'red') or project.on_hold -%}{%- set ns.attention = ns.attention + 1 -%}{%- endif -%}
+  {%- if summary.approved_bp is not none -%}
+    {%- set ns.prog_sum = ns.prog_sum + summary.approved_bp -%}
+    {%- set ns.prog_count = ns.prog_count + 1 -%}
+  {%- endif -%}
+{%- endfor -%}
+{%- set shown_count = page.items|length -%}
+{%- set avg_pct = (ns.prog_sum / ns.prog_count / 100) if ns.prog_count else none -%}
+{%- set has_project_filters = query.get('q') or query.get('status') or query.get('health') or query.get('archived') -%}
+{%- set page_scope_note = ' on page' if page.pages > 1 else '' -%}
+
+<div class="d-flex flex-wrap justify-content-between align-items-end gap-3 mb-3">
+  <div>
+    <h1 class="h2 mb-1">Projects</h1>
+    <p class="text-secondary mb-0">Track health, delivery progress, and target milestones across your scope.</p>
+  </div>
   <div class="d-flex flex-wrap gap-2">
-    {% if access.can('report.view') %}<a class="btn btn-outline-primary" href="/projects/progress"><i class="bi bi-graph-up" aria-hidden="true"></i> Project progress</a>{% endif %}
+    {% if access.can('report.view') %}<a class="btn btn-outline-secondary" href="/projects/progress"><i class="bi bi-graph-up" aria-hidden="true"></i> Project progress</a>{% endif %}
     {% if access.can('project.request_create') and not access.can('project.create') %}<a class="btn btn-primary" href="/project-requests"><i class="bi bi-plus-lg" aria-hidden="true"></i> Request project</a>{% endif %}
     {% if access.can('project.create') %}<a class="btn btn-primary" href="/projects/onboard"><i class="bi bi-plus-lg" aria-hidden="true"></i> Onboard project</a>{% endif %}
   </div>
 </div>
-<form class="search-ribbon mb-2" method="get" action="/projects">
-  <div class="row g-2 align-items-end">
-    <div class="col-md-4"><label class="form-label small" for="p-q">Project name</label><input class="form-control form-control-sm" id="p-q" name="q" value="{{ query.get('q', '') }}" maxlength="100"></div>
-    <div class="col-6 col-md-2"><label class="form-label small" for="p-status">Status</label><select class="form-select form-select-sm" id="p-status" name="status"><option value="">All</option>{% for code, text in choices.PROJECT_STATUSES %}<option value="{{ code }}" {% if query.get('status') == code %}selected{% endif %}>{{ text }}</option>{% endfor %}</select></div>
-    <div class="col-6 col-md-2"><label class="form-label small" for="p-health">Health</label><select class="form-select form-select-sm" id="p-health" name="health"><option value="">All</option>{% for code, text in choices.PROJECT_HEALTH %}<option value="{{ code }}" {% if query.get('health') == code %}selected{% endif %}>{{ text }}</option>{% endfor %}</select></div>
-    <div class="col-6 col-md-2"><div class="form-check"><input class="form-check-input" type="checkbox" id="p-arch" name="archived" value="yes" {% if query.get('archived') == 'yes' %}checked{% endif %}><label class="form-check-label" for="p-arch">Include archived</label></div></div>
-    <div class="col-6 col-md-2 d-flex gap-2"><button class="btn btn-sm btn-primary" type="submit">Filter</button><a class="btn btn-sm btn-outline-secondary" href="/projects">Clear</a></div>
-  </div>
-</form>
-{{ filter_chips('/projects', params, active_chips) }}
+
 {% if page.items %}
-<p class="responsive-scroll-hint d-md-none small text-secondary mb-2" data-responsive-scroll-hint><i class="bi bi-arrow-left-right" aria-hidden="true"></i> Swipe horizontally to see all columns</p>
+<section class="prj-metric-rail mb-3" aria-label="Portfolio summary">
+  <div class="prj-metric">
+    <div class="prj-metric-label">Projects</div>
+    <div class="prj-metric-val">
+      <span class="tabular-nums">{{ page.total }}</span>
+      <span class="prj-metric-sub">{{ ns.active }} active{{ page_scope_note }}{% if ns.on_hold %} · {{ ns.on_hold }} on hold{% endif %}</span>
+    </div>
+  </div>
+  <div class="prj-metric">
+    <div class="prj-metric-label">Health distribution{% if page.pages > 1 %} <span class="prj-metric-scope">· page</span>{% endif %}</div>
+    <div class="prj-dist-bar" role="img" aria-label="Health distribution: {{ ns.green }} green, {{ ns.amber }} amber, {{ ns.red }} red, {{ ns.unassessed }} not assessed">
+      {% if ns.green %}<span class="prj-dist-seg is-green" style="width: {{ (ns.green / shown_count * 100)|round(2) }}%"></span>{% endif %}
+      {% if ns.amber %}<span class="prj-dist-seg is-amber" style="width: {{ (ns.amber / shown_count * 100)|round(2) }}%"></span>{% endif %}
+      {% if ns.red %}<span class="prj-dist-seg is-red" style="width: {{ (ns.red / shown_count * 100)|round(2) }}%"></span>{% endif %}
+      {% if ns.unassessed %}<span class="prj-dist-seg is-gray" style="width: {{ (ns.unassessed / shown_count * 100)|round(2) }}%"></span>{% endif %}
+    </div>
+    <div class="prj-dist-links">
+      {% if ns.green %}<a class="prj-dist-link is-green{% if query.get('health') == 'green' %} is-active{% endif %}" href="/projects?{{ params(health='green', page=1)|urlencode }}"><span class="prj-dot" aria-hidden="true"></span><span class="tabular-nums">{{ ns.green }}</span> Green</a>{% endif %}
+      {% if ns.amber %}<a class="prj-dist-link is-amber{% if query.get('health') == 'amber' %} is-active{% endif %}" href="/projects?{{ params(health='amber', page=1)|urlencode }}"><span class="prj-dot" aria-hidden="true"></span><span class="tabular-nums">{{ ns.amber }}</span> Amber</a>{% endif %}
+      {% if ns.red %}<a class="prj-dist-link is-red{% if query.get('health') == 'red' %} is-active{% endif %}" href="/projects?{{ params(health='red', page=1)|urlencode }}"><span class="prj-dot" aria-hidden="true"></span><span class="tabular-nums">{{ ns.red }}</span> Red</a>{% endif %}
+      {% if ns.unassessed %}<a class="prj-dist-link is-gray{% if query.get('health') == 'not_assessed' %} is-active{% endif %}" href="/projects?{{ params(health='not_assessed', page=1)|urlencode }}"><span class="prj-dot" aria-hidden="true"></span><span class="tabular-nums">{{ ns.unassessed }}</span> Unset</a>{% endif %}
+    </div>
+  </div>
+  <div class="prj-metric">
+    <div class="prj-metric-label">Avg. progress{% if page.pages > 1 %} <span class="prj-metric-scope">· page</span>{% endif %}</div>
+    <div class="prj-metric-val">
+      <span class="tabular-nums">{% if avg_pct is not none %}{{ '%.1f'|format(avg_pct) }}%{% else %}—{% endif %}</span>
+      <span class="prj-metric-sub">{% if ns.prog_count %}{{ ns.prog_count }} tracked{% else %}No snapshots yet{% endif %}</span>
+    </div>
+    <div class="prj-mini-track" aria-hidden="true">
+      <span class="prj-mini-fill" style="width: {{ ([100, ([0, avg_pct]|max)]|min)|round(1) if avg_pct is not none else 0 }}%"></span>
+    </div>
+  </div>
+  <div class="prj-metric">
+    <div class="prj-metric-label">Watchlist{% if page.pages > 1 %} <span class="prj-metric-scope">· page</span>{% endif %}</div>
+    <div class="prj-metric-val">
+      <span class="tabular-nums prj-watch-num {% if ns.red %}is-red{% elif ns.attention %}is-amber{% else %}is-green{% endif %}">{{ ns.attention }}</span>
+      {% if ns.red %}
+      <span class="prj-watch-pill is-red">Critical</span>
+      {% elif ns.attention %}
+      <span class="prj-watch-pill is-amber">On watch</span>
+      {% else %}
+      <span class="prj-watch-pill is-green">All clear</span>
+      {% endif %}
+    </div>
+    <div class="prj-metric-note">
+      {%- if ns.attention -%}
+        {%- set parts = [] -%}
+        {%- if ns.red %}{% set _ = parts.append(ns.red ~ ' red') %}{% endif -%}
+        {%- if ns.amber %}{% set _ = parts.append(ns.amber ~ ' amber') %}{% endif -%}
+        {%- if ns.on_hold %}{% set _ = parts.append(ns.on_hold ~ ' on hold') %}{% endif -%}
+        {{ parts|join(' · ') }}
+      {%- else -%}
+        No flagged or paused projects
+      {%- endif -%}
+    </div>
+  </div>
+</section>
 {% endif %}
-<section class="card shadow-sm">
+
+<section class="card prj-sheet shadow-sm">
+  <form class="prj-toolbar" method="get" action="/projects" role="search" aria-label="Filter projects">
+    <div class="prj-search-wrap">
+      <i class="bi bi-search prj-search-icon" aria-hidden="true"></i>
+      <label class="visually-hidden" for="p-q">Project name</label>
+      <input class="form-control form-control-sm prj-search-input" id="p-q" name="q" value="{{ query.get('q', '') }}" maxlength="100" placeholder="Search by name or code…">
+    </div>
+    <div class="prj-toolbar-controls">
+      <div class="prj-select-wrap">
+        <label class="prj-select-label" for="p-status">Status</label>
+        <select class="form-select form-select-sm prj-select" id="p-status" name="status">
+          <option value="">All</option>
+          {% for code, text in choices.PROJECT_STATUSES %}<option value="{{ code }}" {% if query.get('status') == code %}selected{% endif %}>{{ text }}</option>{% endfor %}
+        </select>
+      </div>
+      <div class="prj-select-wrap">
+        <label class="prj-select-label" for="p-health">Health</label>
+        <select class="form-select form-select-sm prj-select" id="p-health" name="health">
+          <option value="">All</option>
+          {% for code, text in choices.PROJECT_HEALTH %}<option value="{{ code }}" {% if query.get('health') == code %}selected{% endif %}>{{ text }}</option>{% endfor %}
+        </select>
+      </div>
+      <label class="prj-check-pill{% if query.get('archived') == 'yes' %} is-checked{% endif %}" for="p-arch">
+        <input class="form-check-input mt-0" type="checkbox" id="p-arch" name="archived" value="yes" {% if query.get('archived') == 'yes' %}checked{% endif %}>
+        <span>Include archived</span>
+      </label>
+      <div class="prj-toolbar-actions">
+        <button class="btn btn-sm btn-primary prj-filter-btn" type="submit">Filter</button>
+        <a class="btn btn-sm prj-clear-btn{% if has_project_filters %} is-active{% endif %}" href="/projects">Clear</a>
+      </div>
+    </div>
+  </form>
+
+  {% if active_chips %}
+  <div class="prj-chips-bar">
+    {{ filter_chips('/projects', params, active_chips) }}
+  </div>
+  {% endif %}
+
   {% if page.items %}
-  <div class="table-responsive responsive-table-scroll responsive-table-projects" role="region" aria-label="Projects table" tabindex="0"><table class="table table-hover align-middle mb-0">
-    <thead><tr>{{ sort_header('Code', 'code', sort, params, '/projects') }}{{ sort_header('Name', 'name', sort, params, '/projects') }}{{ sort_header('Status', 'status', sort, params, '/projects') }}{{ sort_header('Health', 'health', sort, params, '/projects') }}<th scope="col" class="num">Progress</th><th scope="col">Lead</th>{{ sort_header('Start', 'start', sort, params, '/projects') }}{{ sort_header('Planned end', 'end', sort, params, '/projects') }}</tr></thead>
-    <tbody>{% for project in page.items %}{% set summary = project_summaries.get(project.id, {}) %}<tr>
-      <td class="text-nowrap"><a href="/projects/{{ project.id }}">{{ project.code }}</a></td><td><span class="table-truncate-name" title="{{ project.name }}">{{ project.name }}</span>{% if project.on_hold %} <span class="status-badge tone-amber">On hold</span>{% endif %}{% if project.archived_at %} <span class="status-badge tone-gray">Archived</span>{% endif %}</td>
-      <td>{% if project.status == 'active' %}<span class="status-inline"><i class="bi bi-circle-fill" aria-hidden="true"></i> Active</span>{% else %}{{ badge('project_status', project.status) }}{% endif %}</td><td>{{ badge('health', project.current_health) }}</td>
-      <td class="num">{{ summary.approved_bp|bp_pct if summary.approved_bp is not none else '—' }}</td>
-      <td>{{ summary.lead_name or '—' }}</td>
-      <td class="text-nowrap">{{ project.start_date|date }}</td><td class="text-nowrap">{{ project.planned_end_date|date }}</td>
-    </tr>{% endfor %}</tbody>
-  </table></div>
-  {{ pagination(page, params, '/projects') }}
-  {% else %}<div class="card-body">{% set has_project_filters = query.get('q') or query.get('status') or query.get('health') or query.get('archived') %}{{ empty('No projects match these filters.' if has_project_filters else 'No projects are in your scope yet. An admin onboards projects.', 'kanban') }}</div>{% endif %}
+  <p class="responsive-scroll-hint d-md-none small text-secondary px-3 pt-2 pb-1 mb-0" data-responsive-scroll-hint><i class="bi bi-arrow-left-right" aria-hidden="true"></i> Swipe horizontally to see all columns</p>
+  <div class="table-responsive responsive-table-scroll responsive-table-projects" role="region" aria-label="Projects table" tabindex="0">
+    <table class="table align-middle mb-0 prj-table">
+      <thead>
+        <tr>
+          {{ sort_header('Code', 'code', sort, params, '/projects') }}
+          {{ sort_header('Name', 'name', sort, params, '/projects') }}
+          {{ sort_header('Status', 'status', sort, params, '/projects') }}
+          {{ sort_header('Health', 'health', sort, params, '/projects') }}
+          <th scope="col" class="prj-col-progress">Progress</th>
+          <th scope="col">Lead</th>
+          {{ sort_header('Start', 'start', sort, params, '/projects') }}
+          {{ sort_header('Planned end', 'end', sort, params, '/projects') }}
+          <th scope="col" class="prj-col-go"><span class="visually-hidden">Open</span></th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for project in page.items %}
+        {%- set summary = project_summaries.get(project.id, {}) -%}
+        {%- set health_tone = {'green': 'green', 'amber': 'amber', 'red': 'red'}.get(project.current_health, 'gray') -%}
+        {%- set status_tone = {'active': 'green', 'completed': 'green', 'in_progress': 'blue', 'onboarding': 'blue', 'on_hold': 'amber', 'delayed': 'amber', 'cancelled': 'red'}.get(project.status, 'gray') -%}
+        {%- set pct = ([100, ([0, (summary.approved_bp / 100)]|max)]|min) if summary.approved_bp is not none else none -%}
+        {%- set lead = summary.lead_name -%}
+        {%- if lead -%}
+          {%- set lead_parts = lead.split() -%}
+          {%- set lead_initials = (lead_parts[0][0] ~ (lead_parts[-1][0] if lead_parts|length > 1 else ''))|upper -%}
+          {%- set lead_tone = lead|length % 4 -%}
+        {%- endif -%}
+        <tr class="prj-row{% if project.archived_at %} is-archived{% endif %}">
+          <td class="text-nowrap prj-col-code">
+            <a class="prj-code-badge" href="/projects/{{ project.id }}">{{ project.code }}</a>
+          </td>
+          <td class="prj-col-name">
+            <div class="prj-name-wrap">
+              <a class="prj-name-link" href="/projects/{{ project.id }}" title="{{ project.name }}">{{ project.name }}</a>
+              {% if project.on_hold %}<span class="prj-meta-tag is-amber">On hold</span>{% endif %}
+              {% if project.archived_at %}<span class="prj-meta-tag is-gray">Archived</span>{% endif %}
+            </div>
+          </td>
+          <td class="text-nowrap">
+            <span class="prj-status is-{{ status_tone }}"><span class="prj-dot" aria-hidden="true"></span>{{ label('project_status', project.status) }}</span>
+          </td>
+          <td class="text-nowrap">
+            <span class="prj-health-pill is-{{ health_tone }}"><span class="prj-dot" aria-hidden="true"></span>{{ label('health', project.current_health) }}</span>
+          </td>
+          <td class="prj-col-progress">
+            {% if pct is not none %}
+            <div class="prj-progress-cell">
+              <span class="prj-prog-bar" aria-hidden="true">
+                <span class="prj-prog-fill is-{{ health_tone }}" style="width: {{ pct|round(1) }}%"></span>
+              </span>
+              <span class="prj-prog-val tabular-nums">{{ summary.approved_bp|bp_pct }}</span>
+            </div>
+            {% else %}
+            <span class="text-tertiary">—</span>
+            {% endif %}
+          </td>
+          <td class="text-nowrap">
+            {% if lead %}
+            <span class="prj-lead">
+              <span class="ltc-avatar is-tone-{{ lead_tone }} prj-avatar" aria-hidden="true">{{ lead_initials }}</span>
+              <span class="prj-lead-name">{{ lead }}</span>
+            </span>
+            {% else %}
+            <span class="text-tertiary">—</span>
+            {% endif %}
+          </td>
+          <td class="text-nowrap prj-date tabular-nums">{{ project.start_date|date }}</td>
+          <td class="text-nowrap prj-date tabular-nums">{{ project.planned_end_date|date }}</td>
+          <td class="prj-col-go">
+            <a class="prj-row-go" href="/projects/{{ project.id }}" aria-label="Open {{ project.name }}" tabindex="-1"><i class="bi bi-chevron-right" aria-hidden="true"></i></a>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  <div class="prj-sheet-foot">
+    {{ pagination(page, params, '/projects') }}
+  </div>
+  {% else %}
+  <div class="card-body py-5">
+    {{ empty('No projects match these filters.' if has_project_filters else 'No projects are in your scope yet. An admin onboards projects.', 'kanban') }}
+  </div>
+  {% endif %}
 </section>
 {% endblock %}

@@ -3,24 +3,47 @@
 {% block title %}Leave tracker{% endblock %}
 {% block content %}
 {% set lv_meta = {
-  'planned_leave': ('PL', 'tone-blue', 'lv-pl'),
-  'pto': ('PT', 'tone-purple', 'lv-pt'),
-  'sick': ('SK', 'tone-amber', 'lv-sk'),
-  'optional_holiday': ('OH', 'tone-green', 'lv-oh'),
-  'other': ('OT', 'tone-gray', 'lv-ot')
+  'planned_leave': ('PL', 'Planned leave', 'lv-pl'),
+  'pto': ('PT', 'PTO', 'lv-pt'),
+  'sick': ('SK', 'Sick', 'lv-sk'),
+  'optional_holiday': ('OH', 'Optional holiday', 'lv-oh'),
+  'other': ('OT', 'Other', 'lv-ot')
 } %}
 {% set portion_labels = {'full': 'Full day', 'half_am': 'Half (AM)', 'half_pm': 'Half (PM)'} %}
+{% set upcoming_rows = plan_rows|selectattr('plan.end_date', 'ge', today)|sort(attribute='plan.start_date')|list %}
+{% set earlier_rows = plan_rows|selectattr('plan.end_date', 'lt', today)|sort(attribute='plan.end_date', reverse=true)|list %}
+{% set upcoming_holidays = holidays|selectattr('work_date', 'ge', today)|sort(attribute='work_date')|list %}
+{% set older_holidays = holidays|selectattr('work_date', 'lt', today)|sort(attribute='work_date', reverse=true)|list %}
+{% set up_ns = namespace(days=0) %}
+{% for row in upcoming_rows %}{% set up_ns.days = up_ns.days + (row.days|float) %}{% endfor %}
+{% set holiday_map = {} %}
+{% for h in holidays %}{% set _ = holiday_map.update({h.work_date.isoformat(): h.label}) %}{% endfor %}
+{% set horizon_start = horizon_days[0] %}
+{% set horizon_end = horizon_days[-1] %}
+{% set horizon_rows = plan_rows|selectattr('plan.end_date', 'ge', horizon_start)|selectattr('plan.start_date', 'le', horizon_end)|list %}
+
+{# Group horizon days by month for clean collision-free month band headers #}
+{% set m_ns = namespace(groups=[]) %}
+{% for d in horizon_days %}
+  {% set key = d.strftime('%Y-%m') %}
+  {% if not m_ns.groups or m_ns.groups[-1].key != key %}
+    {% set m_ns.groups = m_ns.groups + [{'key': key, 'label': d.strftime('%b %Y'), 'count': 1}] %}
+  {% else %}
+    {% set last = m_ns.groups[-1] %}
+    {% set _ = last.update({'count': last.count + 1}) %}
+  {% endif %}
+{% endfor %}
 
 {% macro ledger_table(rows, is_past, meta_map, portions, holidays) %}
+<p class="responsive-scroll-hint d-md-none small text-secondary mb-0 px-3 pt-2" data-responsive-scroll-hint><i class="bi bi-arrow-left-right" aria-hidden="true"></i> Swipe horizontally to see all columns</p>
 <div class="table-responsive">
-  <table class="table align-middle mb-0 lv-ledger{% if is_past %} is-past{% endif %}">
+  <table class="table align-middle mb-0 lv2-ledger{% if is_past %} is-past{% endif %}">
     <caption class="visually-hidden">{{ 'Earlier' if is_past else 'Upcoming' }} leave plans</caption>
     <thead>
       <tr>
-        <th scope="col">Dates</th>
+        <th scope="col">Date</th>
         <th scope="col">Type</th>
-        <th scope="col">Portion</th>
-        <th scope="col" class="num pe-4">Working days</th>
+        <th scope="col" class="num">Days</th>
         <th scope="col">Notes</th>
         <th scope="col"><span class="visually-hidden">Actions</span></th>
       </tr>
@@ -28,7 +51,7 @@
     <tbody>
       {% for row in rows %}
       {% set item = row.plan %}
-      {% set meta = meta_map.get(item.leave_type, ('OT', 'tone-gray', 'lv-ot')) %}
+      {% set meta = meta_map.get(item.leave_type, ('OT', 'Other', 'lv-ot')) %}
       {% set overlap_ns = namespace(items=[]) %}
       {% for h in holidays %}
         {% if h.work_date >= item.start_date and h.work_date <= item.end_date %}
@@ -36,10 +59,17 @@
         {% endif %}
       {% endfor %}
       <tr id="plan-{{ item.id }}">
-        <td class="lv-ledger-dates">{{ item.start_date|date }}{% if item.end_date != item.start_date %} – {{ item.end_date|date }}{% endif %}</td>
-        <td><span class="status-badge {{ meta[1] }}">{{ meta[0] }} · {{ item.leave_type|leave_type }}</span></td>
-        <td>{{ portions.get(item.day_portion, item.day_portion) }}</td>
-        <td class="num pe-4 lv-ledger-days">{{ row.days }}</td>
+        <td class="text-nowrap">
+          <div class="lv2-date-main">{{ item.start_date|date }}{% if item.end_date != item.start_date %} – {{ item.end_date|date }}{% endif %}</div>
+          <div class="lv2-date-sub">{{ item.start_date.strftime('%A') }}{% if item.end_date != item.start_date %} – {{ item.end_date.strftime('%a') }}{% endif %} · {{ portions.get(item.day_portion, item.day_portion) }}</div>
+        </td>
+        <td>
+          <span class="ltc-leave-pill lv-type {{ meta[2] }}">
+            <span class="lv-chip-dot" aria-hidden="true"></span>
+            <span>{{ meta[1] }}</span>
+          </span>
+        </td>
+        <td class="num font-monospace fw-semibold">{{ row.days }}</td>
         <td class="small text-secondary">
           {{ item.notes or '—' }}
           {% if overlap_ns.items %}
@@ -49,7 +79,7 @@
         <td class="text-end">
           <form method="post" action="/leaves/{{ item.id }}/delete" class="d-inline">
             <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-            <button class="btn btn-sm btn-outline-danger" type="submit" data-confirm="Remove this leave plan?">Remove</button>
+            <button class="btn btn-sm lv2-ghost-del" type="submit" data-confirm="Remove this leave plan?" aria-label="Remove leave plan on {{ item.start_date|date }}" title="Remove"><i class="bi bi-trash3" aria-hidden="true"></i></button>
           </form>
         </td>
       </tr>
@@ -59,143 +89,225 @@
 </div>
 {% endmacro %}
 
-<div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-3">
+<div class="d-flex flex-wrap justify-content-between align-items-start gap-3 mb-3">
   <div>
     <h1 class="h2 mb-1">Leave tracker</h1>
-    <p class="text-secondary mb-0">Plan your upcoming time off and view organization-wide holidays. No approval workflow is required.</p>
+    <p class="text-secondary mb-0">Plan upcoming time off and track organization holidays. Changes update your capacity automatically.</p>
   </div>
   {% if access.can('leave.view_team') %}
-  <a class="btn btn-outline-primary" href="/leaves/team"><i class="bi bi-calendar3" aria-hidden="true"></i> Team leave calendar</a>
+  <a class="btn btn-sm btn-outline-secondary" href="/leaves/team"><i class="bi bi-calendar3" aria-hidden="true"></i> Team leave calendar</a>
   {% endif %}
 </div>
 {{ error_summary(errors) }}
 
-{% set horizon_start = horizon_days[0] %}
-{% set horizon_end = horizon_days[-1] %}
-{% set horizon_rows = plan_rows|selectattr('plan.end_date', 'ge', horizon_start)|selectattr('plan.start_date', 'le', horizon_end)|list %}
-<section class="card shadow-sm lv-horizon-card mb-3" aria-labelledby="lv-horizon-heading">
-  <h2 class="visually-hidden" id="lv-horizon-heading">Next six weeks</h2>
+{# Single unified Stripe-style metric rail (replaces 3 separate boxed KPI cards) #}
+<section class="card shadow-sm lv2-metric-rail mb-3" aria-label="My leave summary">
+  <div class="lv2-metric">
+    <div class="lv2-metric-label">Upcoming time off</div>
+    <div class="lv2-metric-val font-monospace">{{ '%g'|format(up_ns.days|round(1)) }} <span class="lv2-metric-sub">day{% if up_ns.days != 1 %}s{% endif %} across {{ upcoming_rows|length }} plan{% if upcoming_rows|length != 1 %}s{% endif %}</span></div>
+  </div>
+  <div class="lv2-metric">
+    <div class="lv2-metric-label">Next leave</div>
+    {% if upcoming_rows %}
+    {% set nxt = upcoming_rows[0].plan %}
+    {% set nd = (nxt.start_date - today).days %}
+    <div class="lv2-metric-val">{{ nxt.start_date.strftime('%a, %d %b') }} <span class="lv2-countdown font-monospace">{% if nd == 0 %}today{% elif nd == 1 %}tomorrow{% else %}in {{ nd }}d{% endif %}</span></div>
+    {% else %}
+    <div class="lv2-metric-val text-secondary">None planned</div>
+    {% endif %}
+  </div>
+  <div class="lv2-metric">
+    <div class="lv2-metric-label">Next holiday</div>
+    {% if upcoming_holidays %}
+    {% set nh = upcoming_holidays[0] %}
+    {% set hd = (nh.work_date - today).days %}
+    <div class="lv2-metric-val">{{ nh.work_date.strftime('%a, %d %b') }} <span class="lv2-metric-sub text-truncate">{{ nh.label }} · {% if hd == 0 %}today{% elif hd == 1 %}tomorrow{% else %}in {{ hd }}d{% endif %}</span></div>
+    {% else %}
+    <div class="lv2-metric-val text-secondary">None upcoming</div>
+    {% endif %}
+  </div>
+</section>
+
+{# Clean, interactive 6-week timeline with dedicated month bands, weekday letters & clickable days #}
+<section class="card shadow-sm lv2-timeline-card mb-3" aria-labelledby="lv-horizon-heading">
+  <div class="lv2-timeline-head">
+    <div class="d-flex align-items-baseline gap-2">
+      <h2 class="h6 mb-0" id="lv-horizon-heading">Next 6 weeks</h2>
+      <span class="small text-secondary">Click any weekday to pre-fill start &amp; end dates</span>
+    </div>
+    <span class="small text-secondary font-monospace">{{ horizon_start.strftime('%d %b') }} – {{ horizon_end.strftime('%d %b %Y') }}</span>
+  </div>
   <p class="visually-hidden">{{ horizon_rows|length }} leave plan{% if horizon_rows|length != 1 %}s{% endif %} in the next 6 weeks.</p>
-  <div class="lv-horizon-scroll">
-    <div class="lv-horizon">
-      {% for d in horizon_days %}
-      {% set is_first = loop.first %}
-      {% set is_weekend = d.weekday() >= 5 %}
-      {% set holiday_ns = namespace(label='') %}
-      {% for h in holidays %}
-        {% if h.work_date == d %}{% set holiday_ns.label = h.label %}{% endif %}
-      {% endfor %}
-      <div class="lv-horizon-day{% if is_weekend %} is-weekend{% endif %}{% if holiday_ns.label %} is-holiday{% endif %}{% if d == today %} is-today{% endif %}" aria-hidden="true"{% if holiday_ns.label %} title="Holiday: {{ holiday_ns.label }}"{% endif %}>
-        <span class="lv-horizon-month">{% if is_first or d.day == 1 %}{{ d.strftime('%b') }}{% endif %}</span>
-        <span class="lv-horizon-date">{{ d.day }}</span>
-        <span class="lv-horizon-track"></span>
+  <p class="responsive-scroll-hint d-md-none small text-secondary mb-0 px-3 pt-2" data-responsive-scroll-hint><i class="bi bi-arrow-left-right" aria-hidden="true"></i> Swipe horizontally to see all dates</p>
+  <div class="lv2-tl-scroll">
+    <div class="lv2-tl-grid" data-leave-timeline>
+      {# Row 1: Collision-free month band headers #}
+      <div class="lv2-tl-months" aria-hidden="true">
+        {% for grp in m_ns.groups %}
+        <div class="lv2-tl-month" style="grid-column: span {{ grp.count }};">{{ grp.label }}</div>
+        {% endfor %}
       </div>
-      {% endfor %}
-      <div class="lv-horizon-track-layer">
+      {# Row 2: 42 clickable day columns with weekday initials #}
+      <div class="lv2-tl-days">
+        {% for d in horizon_days %}
+        {% set is_weekend = d.weekday() >= 5 %}
+        {% set is_week_start = (not loop.first) and d.weekday() == 0 %}
+        {% set holiday_label = holiday_map.get(d.isoformat()) %}
+        <button type="button"
+                class="lv2-tl-day{% if is_weekend %} is-weekend{% endif %}{% if is_week_start %} is-week-start{% endif %}{% if holiday_label %} is-holiday{% endif %}{% if d == today %} is-today{% endif %}"
+                data-pick-date="{{ d.isoformat() }}"
+                title="{% if holiday_label %}Holiday: {{ holiday_label }} · {% endif %}{{ d.strftime('%A, %d %B %Y') }}"
+                aria-label="Pick {{ d.strftime('%A, %d %B %Y') }}{% if holiday_label %}, holiday: {{ holiday_label }}{% endif %}">
+          <span class="lv2-tl-wday" aria-hidden="true">{{ d.strftime('%a')[0] }}</span>
+          <span class="lv2-tl-num font-monospace" aria-hidden="true">{{ d.day }}</span>
+        </button>
+        {% endfor %}
+      </div>
+      {# Row 3: Leave span bars (with clear half-day split fill) #}
+      <div class="lv2-tl-track">
         {% for row in horizon_rows %}
         {% set item = row.plan %}
-        {% set meta = lv_meta.get(item.leave_type, ('OT', 'tone-gray', 'lv-ot')) %}
+        {% set meta = lv_meta.get(item.leave_type, ('OT', 'Other', 'lv-ot')) %}
         {% set clip_start = item.start_date if item.start_date > horizon_start else horizon_start %}
         {% set clip_end = item.end_date if item.end_date < horizon_end else horizon_end %}
         {% set col_start = (clip_start - horizon_start).days + 1 %}
         {% set col_end = (clip_end - horizon_start).days + 2 %}
         {% set is_half = item.day_portion != 'full' %}
-        {% set is_compact_half = is_half and (col_end - col_start == 1) %}
-        <a class="lv-horizon-span lv-type {{ meta[2] }}{% if is_half %} lv-half lv-half-{{ 'am' if item.day_portion == 'half_am' else 'pm' }}{% endif %}{% if is_compact_half %} is-compact-half{% endif %}" href="#plan-{{ item.id }}" style="grid-column: {{ col_start }} / {{ col_end }};" aria-label="{{ item.start_date|date }} to {{ item.end_date|date }}, {{ item.leave_type|leave_type }}, {{ portion_labels.get(item.day_portion, item.day_portion) }}">{% if is_half %}<span class="lv-horizon-label">{{ meta[0] }}<span class="lv-half-mark">½</span></span>{% else %}{{ meta[0] }}{% endif %}</a>
+        <a class="lv2-tl-bar lv-type {{ meta[2] }}{% if is_half %} is-half-{{ 'am' if item.day_portion == 'half_am' else 'pm' }}{% endif %}"
+           href="#plan-{{ item.id }}"
+           style="grid-column: {{ col_start }} / {{ col_end }};"
+           title="{{ item.start_date|date }} — {{ meta[1] }} ({{ portion_labels.get(item.day_portion, item.day_portion) }})"
+           aria-label="{{ item.start_date|date }} to {{ item.end_date|date }}, {{ meta[1] }}, {{ portion_labels.get(item.day_portion, item.day_portion) }}">
+          <span>{{ meta[0] }}</span>
+        </a>
         {% endfor %}
       </div>
     </div>
   </div>
+  <div class="ltc-legend-bar" aria-label="Calendar legend">
+    <span class="ltc-legend-item"><span class="ltc-dot is-pl" aria-hidden="true"></span>Planned (PL)</span>
+    <span class="ltc-legend-item"><span class="ltc-dot is-pt" aria-hidden="true"></span>PTO (PT)</span>
+    <span class="ltc-legend-item"><span class="ltc-dot is-sk" aria-hidden="true"></span>Sick (SK)</span>
+    <span class="ltc-legend-item"><span class="ltc-dot is-oh" aria-hidden="true"></span>Optional (OH)</span>
+    <span class="ltc-legend-item"><span class="ltc-dot is-ot" aria-hidden="true"></span>Other (OT)</span>
+    <span class="ltc-legend-sep" aria-hidden="true"></span>
+    <span class="ltc-legend-item"><span class="lv2-half-swatch" aria-hidden="true"></span>Half day (AM/PM split)</span>
+    <span class="ltc-legend-item"><span class="ltc-dot is-holiday" aria-hidden="true"></span>Holiday</span>
+    <span class="ltc-legend-item"><span class="ltc-dot is-weekend" aria-hidden="true"></span>Weekend</span>
+  </div>
 </section>
 
-<ul class="lv-legend mb-2" role="list" aria-label="Calendar legend">
-  <li><span class="lv-legend-chip lv-type lv-pl" aria-hidden="true">PL</span>Planned Leave</li>
-  <li><span class="lv-legend-chip lv-type lv-pt" aria-hidden="true">PT</span>PTO</li>
-  <li><span class="lv-legend-chip lv-type lv-sk" aria-hidden="true">SK</span>Sick</li>
-  <li><span class="lv-legend-chip lv-type lv-oh" aria-hidden="true">OH</span>Optional</li>
-  <li><span class="lv-legend-chip lv-type lv-ot" aria-hidden="true">OT</span>Other</li>
-  <li><span class="lv-legend-chip lv-legend-half lv-half-am" aria-hidden="true">½</span>Half day</li>
-  <li><span class="lv-legend-chip lv-legend-holiday" aria-hidden="true"></span>Holiday</li>
-  <li><span class="lv-legend-chip lv-legend-weekend" aria-hidden="true"></span>Weekend</li>
-</ul>
-
-{% set upcoming_rows = plan_rows|selectattr('plan.end_date', 'ge', today)|sort(attribute='plan.start_date')|list %}
-{% set earlier_rows = plan_rows|selectattr('plan.end_date', 'lt', today)|sort(attribute='plan.end_date', reverse=true)|list %}
-<div class="row g-4">
+{# Bottom 2-column workspace: quick-add form | unified leaves & holidays sheet #}
+<div class="row g-3 align-items-start">
   <div class="col-12 col-xl-4">
-    <section class="card shadow-sm mb-3">
-      <div class="card-header bg-white"><h2 class="h5 mb-0">Add leave plan</h2></div>
-      <form class="card-body row g-3" method="post" action="/leaves" novalidate>
-        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-        {{ input('start_date', 'Start date', form, field_errors, type='date', required=true, col='col-12') }}
-        {{ input('end_date', 'End date', form, field_errors, type='date', required=true, col='col-12') }}
-        {{ select('leave_type', 'Leave type', leave_types, form, field_errors, required=true, blank=None, col='col-12') }}
-        {{ select('day_portion', 'Day portion', leave_portions, form, field_errors, required=true, blank=None, col='col-12') }}
-        {{ input('notes', 'Notes (optional)', form, field_errors, type='textarea', col='col-12', attrs='maxlength="500"') }}
-        <div class="col-12">
-          <button class="btn btn-primary w-100" type="submit"><i class="bi bi-calendar-plus" aria-hidden="true"></i> Save leave plan</button>
+    <section class="card shadow-sm lv2-form-card">
+      <div class="lv2-form-head">
+        <div>
+          <h2 class="h6 mb-0">Plan time off</h2>
+          <p class="small text-secondary mb-0">No approval needed — updates capacity live.</p>
         </div>
+        <span class="lv2-duration-pill font-monospace" id="lv-duration-preview" aria-live="polite">1.0 day</span>
+      </div>
+      <form class="lv2-form-body" method="post" action="/leaves" novalidate data-leave-form data-holidays='{{ holiday_map.keys()|list|tojson }}'>
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <div class="lv2-presets" role="group" aria-label="Quick date presets">
+          <button type="button" class="lv2-preset-btn" data-preset="today">Today</button>
+          <button type="button" class="lv2-preset-btn" data-preset="tomorrow">Tomorrow</button>
+          <button type="button" class="lv2-preset-btn" data-preset="next_mon">Next Mon</button>
+        </div>
+        <div class="row g-3">
+          {{ input('start_date', 'Start date', form, field_errors, type='date', required=true, col='col-12 col-sm-6') }}
+          {{ input('end_date', 'End date', form, field_errors, type='date', required=true, col='col-12 col-sm-6') }}
+          {{ select('leave_type', 'Leave type', leave_types, form, field_errors, required=true, blank=None, col='col-12 col-sm-6') }}
+          {{ select('day_portion', 'Day portion', leave_portions, form, field_errors, required=true, blank=None, col='col-12 col-sm-6') }}
+          {{ input('notes', 'Notes (optional)', form, field_errors, type='textarea', col='col-12', attrs='rows="2" maxlength="500" placeholder="Handoff note or brief reason"') }}
+        </div>
+        <button class="btn btn-primary w-100 mt-3" type="submit"><i class="bi bi-calendar-plus" aria-hidden="true"></i> Save leave plan</button>
       </form>
     </section>
   </div>
+
   <div class="col-12 col-xl-8">
-    <section class="card shadow-sm mb-3 lv-ledger-card">
-      <div class="card-header bg-white"><h2 class="h5 mb-0">My planned leaves</h2></div>
+    <section class="card shadow-sm lv2-sheet">
+      {# Section 1: My planned leaves #}
+      <div class="lv2-sheet-head">
+        <div class="d-flex align-items-center gap-2">
+          <h2 class="h6 mb-0">My planned leaves</h2>
+          <span class="badge text-bg-light border font-monospace">{{ upcoming_rows|length }}</span>
+        </div>
+      </div>
       {% if plan_rows %}
         {% if upcoming_rows %}
-          <h3 class="lv-ledger-caption">Upcoming</h3>
           {{ ledger_table(upcoming_rows, false, lv_meta, portion_labels, holidays) }}
         {% else %}
-          <div class="lv-ledger-empty small text-secondary px-3 py-2">No upcoming leave plans.</div>
+          <div class="small text-secondary px-3 py-3">No upcoming leave plans yet. Pick a date on the timeline or use the form on the left.</div>
         {% endif %}
         {% if earlier_rows %}
         <details class="lv-earlier">
-          <summary>Earlier plans ({{ earlier_rows|length }})</summary>
+          <summary class="d-flex justify-content-between align-items-center">
+            <span>Earlier plans ({{ earlier_rows|length }})</span>
+            <i class="bi bi-chevron-down small" aria-hidden="true"></i>
+          </summary>
           {{ ledger_table(earlier_rows, true, lv_meta, portion_labels, holidays) }}
         </details>
         {% endif %}
       {% else %}
         <div class="card-body">{{ empty('No leave plans recorded yet.', 'calendar2-week') }}</div>
       {% endif %}
-    </section>
-    <section class="card shadow-sm lv-holidays-card">
-      <div class="card-header bg-white d-flex justify-content-between align-items-center">
-        <h2 class="h5 mb-0">Organization holidays</h2>
+
+      {# Section 2: Organization holidays inside same calm sheet #}
+      <div class="lv2-sheet-head lv2-sheet-divider">
+        <div class="d-flex align-items-center gap-2">
+          <h2 class="h6 mb-0">Organization holidays</h2>
+          <span class="badge text-bg-light border font-monospace">{{ upcoming_holidays|length }}</span>
+        </div>
         {% if access.can('admin.settings') %}
         <a class="btn btn-sm btn-outline-secondary" href="/admin/calendar">Manage holidays</a>
         {% endif %}
       </div>
       {% if holidays %}
-        {% set upcoming_holidays = holidays|selectattr('work_date', 'ge', today)|list %}
-        {% set older_holidays = holidays|selectattr('work_date', 'lt', today)|list %}
         {% if upcoming_holidays %}
-        <div class="table-responsive">
-          <table class="table table-sm align-middle mb-0 lv-holidays-table">
-            <thead><tr><th scope="col">Date</th><th scope="col">Holiday</th></tr></thead>
-            <tbody>
-              {% for h in upcoming_holidays[:8] %}
-              <tr><td>{{ h.work_date|date }}</td><td>{{ h.label }}</td></tr>
-              {% endfor %}
-            </tbody>
-          </table>
-        </div>
+        <ul class="lv2-holiday-list">
+          {% for h in upcoming_holidays[:8] %}
+          {% set hdays = (h.work_date - today).days %}
+          <li>
+            <div class="lv2-hol-date font-monospace">
+              <span class="lv2-hol-day">{{ h.work_date.strftime('%d') }}</span>
+              <span class="lv2-hol-mon">{{ h.work_date.strftime('%b') }}</span>
+            </div>
+            <div class="min-w-0 flex-grow-1">
+              <div class="fw-semibold text-body">{{ h.label }}</div>
+              <div class="small text-secondary">{{ h.work_date.strftime('%A, %d %B %Y') }}</div>
+            </div>
+            <span class="lv2-countdown font-monospace">{% if hdays == 0 %}Today{% elif hdays == 1 %}Tomorrow{% else %}in {{ hdays }}d{% endif %}</span>
+          </li>
+          {% endfor %}
+        </ul>
         {% endif %}
         {% if older_holidays %}
         <details class="lv-earlier-holidays">
-          <summary>Earlier holidays ({{ older_holidays|length }})</summary>
-          <div class="table-responsive">
-            <table class="table table-sm align-middle mb-0 lv-holidays-table">
-              <tbody>
-                {% for h in older_holidays %}
-                <tr><td>{{ h.work_date|date }}</td><td>{{ h.label }}</td></tr>
-                {% endfor %}
-              </tbody>
-            </table>
-          </div>
+          <summary class="d-flex justify-content-between align-items-center">
+            <span>Earlier holidays ({{ older_holidays|length }})</span>
+            <i class="bi bi-chevron-down small" aria-hidden="true"></i>
+          </summary>
+          <ul class="lv2-holiday-list is-past">
+            {% for h in older_holidays %}
+            <li>
+              <div class="lv2-hol-date font-monospace">
+                <span class="lv2-hol-day">{{ h.work_date.strftime('%d') }}</span>
+                <span class="lv2-hol-mon">{{ h.work_date.strftime('%b') }}</span>
+              </div>
+              <div class="min-w-0 flex-grow-1">
+                <div class="fw-medium">{{ h.label }}</div>
+                <div class="small text-secondary">{{ h.work_date.strftime('%A, %d %B %Y') }}</div>
+              </div>
+            </li>
+            {% endfor %}
+          </ul>
         </details>
         {% endif %}
       {% else %}
-        <div class="card-body text-secondary small">No organization holidays configured.</div>
+        <div class="px-3 py-3 text-secondary small">No organization holidays configured.</div>
       {% endif %}
     </section>
   </div>

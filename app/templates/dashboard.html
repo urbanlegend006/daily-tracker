@@ -9,7 +9,7 @@
     <h1 class="h2 mb-1">Dashboard</h1>
     <p class="text-secondary mb-0">{{ p.today.strftime('%A, %d %B %Y') }}</p>
   </div>
-  {% if access.can('entry.create') %}
+  {% if access.can('entry.create') and not is_admin %}
   <a class="btn btn-primary" href="{% if p.entry %}/entries/{{ p.entry.id }}{% else %}/entries/new{% endif %}">
     <i class="bi bi-{{ 'pencil' if p.entry else 'plus-lg' }}" aria-hidden="true"></i>
     {% if p.entry %}Open today's entry{% else %}New daily entry{% endif %}
@@ -127,6 +127,26 @@
           <li><span class="day-meter-swatch day-meter-unaccounted" aria-hidden="true"></span>Unaccounted {{ p.entry.calc_unaccounted_min|hours }} h</li>
         </ul>
         {% endif %}
+        {% if not p.entry %}
+        <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 border-top pt-3 mt-3">
+          <div class="small text-secondary">
+            {% if p.today.weekday() >= 5 %}
+            No workday entry expected today ({{ p.today.strftime('%A') }}).
+            {% else %}
+            No entry started yet for today.
+            {% endif %}
+            {% if p.history.recorded_min > 0 %}
+            <span class="d-block mt-1">This period: <strong class="text-body font-monospace">{{ p.history.recorded_min|hours }} h</strong> logged · <strong class="text-body font-monospace">{{ p.history.submission_count }}/{{ p.history.expected_count }}</strong> workdays submitted.</span>
+            {% endif %}
+          </div>
+          <div class="d-flex flex-wrap gap-2">
+            {% if access.can('entry.create') and not is_admin %}
+            <a class="btn btn-sm btn-primary" href="/entries/new"><i class="bi bi-plus-lg" aria-hidden="true"></i> Start today's entry</a>
+            {% endif %}
+            <a class="btn btn-sm btn-outline-secondary" href="/entries?week=today">Week view</a>
+          </div>
+        </div>
+        {% endif %}
         {% if p.summary %}<p class="day-instrument-summary" data-testid="personal-summary">{{ p.summary }}</p>{% endif %}
         {% if p.projects_today %}
         <div class="day-instrument-projects small mt-2" data-testid="projects-today">
@@ -144,19 +164,19 @@
         </div>
         {% if personal_actions %}
         <ol class="needs-attention-list" role="list">
-          {% for action in personal_actions %}
+          {% for action in personal_actions[:3] %}
           <li class="needs-attention-item" data-action-kind="{{ action.kind }}">
             <span class="needs-attention-index font-monospace" aria-hidden="true">{{ loop.index }}</span>
             <div class="min-w-0 flex-grow-1">
               <a class="needs-attention-link" href="{{ action.href }}">{{ action.title }}</a>
-              <div class="small text-secondary">{{ action.meta }}</div>
+              <div class="small text-secondary text-truncate" title="{{ action.meta }}">{{ action.meta }}</div>
             </div>
-            <span class="status-badge tone-{{ action.tone }}">{{ action.label }}</span>
+            <a class="status-badge tone-{{ action.tone }} flex-shrink-0 text-decoration-none needs-attention-action" href="{{ action.href }}" aria-label="{{ action.label }} {{ action.title }}">{{ action.label }}</a>
           </li>
           {% endfor %}
         </ol>
         <div class="needs-attention-footer small">
-          <a href="/followups">Follow-ups</a><span aria-hidden="true"> · </span><a href="/raid">Risks and Actions</a>
+          {% if personal_actions|length > 3 %}<a href="/entries?week=today">View all {{ personal_actions|length }} items</a><span aria-hidden="true"> · </span>{% endif %}<a href="/followups">Follow-ups</a><span aria-hidden="true"> · </span><a href="/raid">Risks and Actions</a>
         </div>
         {% else %}
         <p class="small text-secondary mb-0">Nothing needs your attention. Your next scheduled work will appear here.</p>
@@ -200,7 +220,7 @@
         </div>
         <div class="col-6 col-md-3{% if not show_personal_dates %} d-none{% endif %}" data-period-dates="personal"><label class="form-label small" for="p-start">From</label><input class="form-control form-control-sm" type="date" id="p-start" name="personal_start_date" value="{{ personal_start }}"{% if not show_personal_dates %} disabled{% endif %}></div>
         <div class="col-6 col-md-3{% if not show_personal_dates %} d-none{% endif %}" data-period-dates="personal"><label class="form-label small" for="p-end">To</label><input class="form-control form-control-sm" type="date" id="p-end" name="personal_end_date" value="{{ personal_end }}"{% if not show_personal_dates %} disabled{% endif %}></div>
-        <div class="col-6 col-md-3 col-xl-auto"><button class="btn btn-sm btn-outline-primary px-3" type="submit">Update my dashboard</button></div>
+        <div class="col-12 col-sm-auto"><button class="btn btn-sm btn-outline-primary px-3 w-100 w-sm-auto" type="submit">Update my dashboard</button></div>
       </div>
       <p class="form-text mb-0 mt-2">Charts and historical totals include submitted, reviewed and locked entries. Your current draft appears in "My day".</p>
     </form>
@@ -210,7 +230,7 @@
       <div class="flex-grow-1">
         <div class="fw-semibold">No activity recorded for this period</div>
         <div class="small text-secondary">Add or submit a daily entry to start tracking recorded time and capacity. Your submitted hours and analytics will appear here.</div>
-        {% if access.can('entry.create') %}<a class="btn btn-sm btn-outline-primary mt-2" href="{% if p.entry %}/entries/{{ p.entry.id }}{% else %}/entries/new{% endif %}"><i class="bi bi-{{ 'pencil' if p.entry else 'plus-lg' }}" aria-hidden="true"></i> {{ "Open today's entry" if p.entry else "Start today's entry" }}</a>{% endif %}
+        {% if access.can('entry.create') and not is_admin %}<a class="btn btn-sm btn-outline-primary mt-2" href="{% if p.entry %}/entries/{{ p.entry.id }}{% else %}/entries/new{% endif %}"><i class="bi bi-{{ 'pencil' if p.entry else 'plus-lg' }}" aria-hidden="true"></i> {{ "Open today's entry" if p.entry else "Start today's entry" }}</a>{% endif %}
       </div>
     </div>
     {% else %}
@@ -344,7 +364,7 @@
       <div class="col-6 col-lg-3"><label class="form-label small" for="d-user">Engineer</label><select class="form-select form-select-sm" id="d-user" name="user_id"><option value="">All</option>{% for u in users %}<option value="{{ u.id }}" {% if query.get('user_id') == u.id|string %}selected{% endif %}>{{ u.display_name }}</option>{% endfor %}</select></div>
       <div class="col-6 col-lg-4"><label class="form-label small" for="d-project">Project</label><select class="form-select form-select-sm" id="d-project" name="project_id"><option value="">All</option>{% for pr in projects %}<option value="{{ pr.id }}" {% if query.get('project_id') == pr.id|string %}selected{% endif %}>{{ pr.code }} — {{ pr.name }}</option>{% endfor %}</select></div>
       <div class="col-6 col-lg-2"><label class="form-label small" for="d-health">Project health</label><select class="form-select form-select-sm" id="d-health" name="health"><option value="">All</option>{% for code, text in choices.PROJECT_HEALTH %}<option value="{{ code }}" {% if query.get('health') == code %}selected{% endif %}>{{ text }}</option>{% endfor %}</select></div>
-      <div class="col-12 col-lg-3 d-flex justify-content-lg-end gap-2"><button class="btn btn-sm btn-primary" type="submit">Apply filters</button><a class="btn btn-sm btn-outline-secondary" href="/?personal_period={{ p.filters.period }}{% if p.filters.period == 'custom' %}&personal_start_date={{ p.filters.start.isoformat() }}&personal_end_date={{ p.filters.end.isoformat() }}{% endif %}&team_tab=1#team-heading">Clear team filters</a></div>
+      <div class="col-12 d-flex justify-content-end gap-2"><button class="btn btn-sm btn-primary" type="submit">Apply filters</button><a class="btn btn-sm btn-outline-secondary" href="/?personal_period={{ p.filters.period }}{% if p.filters.period == 'custom' %}&personal_start_date={{ p.filters.start.isoformat() }}&personal_end_date={{ p.filters.end.isoformat() }}{% endif %}&team_tab=1#team-heading">Clear team filters</a></div>
     </div>
     <p class="form-text mb-0 mt-2">Choose Last 7/30/90 days or a custom range. Exact date overrides the range and is cleared when a preset is selected.</p>
   </form>

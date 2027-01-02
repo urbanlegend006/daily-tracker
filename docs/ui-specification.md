@@ -44,7 +44,7 @@ flowchart TB
 
 ## 3. Sign-in pages
 
-- **Sign in** (`/login`): Focused Access layout — a single centered credential panel (`max-width: 460px`) beneath the standard header, with no hero or animated backdrop. Content order is the **Workspace access** eyebrow, **Sign in** title, one-line helper, notice/error summary, email/username field, password field with **Request a reset** beside its label, **Sign in**, and a bordered footer with **Register**. Email accepts a username such as `admin`; email input disables autocapitalize/spellcheck. Notices explain why the page appeared (`?reason=expired` for expired session, signed out, session ended by an account change, or registration received). Each failure has its own message linked to the field (`aria-invalid`, `aria-describedby`): email domain, unknown email, wrong password with attempts left, account locked until a time, pending, rejected or deactivated account, expired page. Register and forgot-password retain their split editorial layout.
+- **Sign in, Register & Forgot password** (`/login`, `/register`, `/forgot-password`): all three share the **Focused Access** layout — a single centered credential panel (`max-width: 460px`, `.auth-shell.auth-shell-login`) beneath the standard header, with no hero or animated backdrop. On `/login`, content order is the **Workspace access** eyebrow, **Sign in** title, one-line helper, notice/error summary, email/username field, password field with **Request a reset** beside its label, **Sign in**, and a bordered footer with **Register**. Email accepts a username such as `admin`; email input disables autocapitalize/spellcheck. Notices explain why the page appeared (`?reason=expired` for expired session, signed out, session ended by an account change, or registration received). Each failure has its own message linked to the field (`aria-invalid`, `aria-describedby`): email domain, unknown email, wrong password with attempts left, account locked until a time, pending, rejected or deactivated account, expired page.
 - **Forgot password** (`/forgot-password`): lets users submit a password-reset request into the Admin queue on `/admin/users`.
 - **Register** (`/register`): full name, `@pfizer.com` email, role (Automation Engineer, Lead or Manager; Admin shown as reserved and disabled), password and confirmation, with one message per problem. Success returns to Sign in with "Registration received. The Admin must activate your account before you can sign in."
 - **Change password** (`/account/password`) & **My Profile** (`/account/profile`): password updates and editable mobile number / profile summary. Users with a temporary password are sent to `/account/password` before any other page.
@@ -75,14 +75,15 @@ Two columns on ≥ xl (form 8/12, sticky **Calculated totals** card 4/12); singl
 
 ## 5. Project onboarding (`/projects/onboard`, `/projects/{id}/edit`)
 
-Single page in three sections: **1. Project details** (code, name, description, business unit, customer, priority,
-status, current phase, reporting frequency, and **Project template** picker on onboarding—Standard automation, Computer
-system validation, or Migration / platform cutover), **2. People and dates** (project manager, validation lead,
-engineering lead, start, planned end, actual end), **3. Plan and targets** (planned effort and capacity hours, team
-size, baseline completion %, planned test cases total/UI/API/integration, automation candidates, initial scope, success
-criteria, *create standard phases*). After saving, the project opens on the Team tab to add assignments, then Plan for
-phases and deliverables. Leads and Managers request new projects at `/project-requests` for Admin approval at
-`/admin/project-requests`.
+Two-column editorial studio layout on `≥ xl` (unified numbered sheet on the left, sticky **Live preview** and blueprint sidebar on the right; single column below):
+
+- **01 · Project identity**: project code (`#f-code`), name (`#f-name`), and description (`#f-description`).
+- **02 · Schedule & ownership**: status, priority, and Automation Lead aligned on one row; start date, planned end date, and conditional actual end date (shown for completed/cancelled) beneath.
+- **03 · Blueprint template** (onboarding only): interactive 3-card picker (`Standard automation`, `Computer system validation`, `Migration / platform cutover`) displaying phase/milestone counts and descriptions, kept in two-way sync with the `#f-template` dropdown.
+- **04 · Baselines & test targets** (collapsible optional disclosure, open by default): planned effort, planned capacity, planned test cases, and automation candidates.
+- **Sticky live preview** (`app/static/js/project-form.js`): live monospace code badge, status dot pill, priority tag, title, schedule duration (`days` and `~weeks`), lead initials avatar, numbered phase timeline, and auto-dated milestones calculated from start and planned end dates.
+
+After saving, the project opens on the Team tab to add assignments, then Plan for phases and deliverables. Leads and Managers request new projects at `/project-requests` for Admin approval at `/admin/project-requests`.
 
 ## 6. Activity search (`/search/activity`)
 
@@ -146,13 +147,13 @@ scopes.
 | Page | Key content |
 |---|---|
 | My Daily Activity | Own entries with status filter and pagination, plus **Week view** (`/entries?week=today`) with **Submit week** (`POST /entries/week/submit`). |
-| Leave Tracker | Self-service leave plans (`/leaves`) and Manager/Admin **Team Leave Calendar** (`/leaves/team`, week & month views). |
-| Notifications | Header bell dropdown and `/notifications` inbox with read/unread filters and mark-read actions. |
-| Projects list | Code/name search, status and health filters, include archived, sortable headers, pagination. |
+| Leave Tracker | Self-service leave plans (`/leaves`) with 3-column metric rail, interactive 6-week timeline (single-row leave track, AM/PM split bars, click-to-pick ranges), quick presets with live working-days counter, and Manager/Admin **Team Leave Calendar** (`/leaves/team`, segmented `Week | Month` views, 3-card KPI strip, initials avatars, Blue/Violet/Amber/Emerald palette). |
+| Notifications | Header bell dropdown (fixed full-width positioning on mobile) and `/notifications` inbox with read/unread filters and mark-read actions. |
+| Projects list | 4-column hairline metric rail (`Projects`, clickable `Health distribution` bar, `Avg. progress`, `Watchlist`) above a unified card merging search/status/health/archived filters, active filter chips, sortable table (monospace code badges, bold name links, borderless health pills, health-matched progress bars, lead initials avatars, hover chevrons), and pagination. |
 | Project detail | Tabs: Overview (details, current position, on-hold/archive, status history), Team (assignments), Plan (editable inline phases, deliverables), Progress (calculated now, method and weights, snapshot form, override 🛡, history), Health (current result with triggering rules, recalculate, override 🛡, history), Risks and actions, Follow-ups, Activity, History. |
 | Project Requests | Submit creation requests (`/project-requests` with Pending/Resolved tabs) and Admin approval queue (`/admin/project-requests` 🛡). |
 | Follow-ups | Filters: review status, project, mine only, overdue only; overdue rows highlighted with icon and text. |
-| Risks and Actions | Tabs per kind; filters project, status, assigned to me, overdue, include closed, archived, with query-ribbon chips; 5×5 risk matrix whose cells filter the item table (probability + impact are one atomic filter, removable chip, selected-cell state) while matrix counts and the unpaginated highest-scoring list share every non-cell filter (access scope, project, owner, status, open/archived, overdue). |
+| Risks and Actions | Tabs per kind; filters project, status, assigned to me, overdue, include closed, archived, with query-ribbon chips; Cartesian 5×5 risk exposure matrix (`↑ Probability` / `Impact →`, `Critical` top-right, `P × I` corner scores, 4-band KPI strip) whose occupied cells filter the item table (atomic, removable chip) while counts and the unpaginated highest-scoring list share every non-cell filter; `/raid/new?kind=risks` uses a unified editorial sheet with sticky severity-tinted exposure instrument and clickable 5×5 mini matrix. |
 | Reports | Date range, project, team and engineer filters; ten CSV datasets. |
 | Administration | Users (status tabs, pending password resets, activate/reject, role change, deactivate/reactivate, unlock, temporary password), Teams (`/admin/teams`), Roles (`/admin/roles` + role request queue), Lookups (`activity-types`, `testing-categories`, `job-functions`), Settings, shared Work calendar (`/admin/calendar`), Backups (all 🛡). |
 | Team capacity & Forecast | Standard daily hours per person (`/capacity`) and Portfolio Roadmap & Capacity Forecast (`/capacity/forecast`). |

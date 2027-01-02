@@ -2,25 +2,12 @@
 {% from "_macros.html" import auth_error_summary, errors_for %}
 {% block title %}Register{% endblock %}
 {% block content %}
-<div class="auth-shell">
+<div class="auth-shell auth-shell-login">
   <div class="card auth-card">
-    <div class="row g-0">
-      <div class="col-lg-5 d-none d-lg-flex auth-hero">
-        <div>
-          <span class="env-pill mb-3 d-inline-block">Create Account</span>
-          <p class="h3 fw-bold mb-2">Join Daily Tracker</p>
-          <p class="small opacity-75 mb-0">Register with your organization email to log daily activity, test metrics, and project progress.</p>
-          <ul class="auth-hero-list">
-            <li><i class="bi bi-person-check" aria-hidden="true"></i><span>Admin verifies and activates your requested role</span></li>
-            <li><i class="bi bi-lock" aria-hidden="true"></i><span>Encrypted credentials &amp; role-based access</span></li>
-            <li><i class="bi bi-graph-up" aria-hidden="true"></i><span>Instant personal analytics once active</span></li>
-          </ul>
-        </div>
-        <p class="small opacity-75 mb-0">Your role request is reviewed by the Admin before access is granted.</p>
-      </div>
-      <div class="col-12 col-lg-7 auth-panel">
-        <h1 class="h2 mb-1">Register</h1>
-        <p class="text-secondary small mb-3">The Admin activates new accounts and confirms your role. You can sign in after activation.</p>
+    <div class="auth-panel">
+      <span class="text-eyebrow">Create account</span>
+      <h1 class="h2 mb-1">Register</h1>
+      <p class="text-secondary small mb-3">The Admin activates new accounts and confirms your role. You can sign in after activation.</p>
         {{ auth_error_summary(errors, 'Registration problem') }}
         <form method="post" action="/register" novalidate>
           <input type="hidden" name="csrf_token" value="{{ csrf_token }}">

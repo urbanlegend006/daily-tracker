@@ -17,10 +17,10 @@
   {% endif %}
 </div>
 
-<ul class="nav nav-tabs mb-3" aria-label="Notification filters">
+<ul class="nav nav-tabs mb-3 flex-nowrap overflow-x-auto" aria-label="Notification filters">
   {% for key, label_text in filter_labels.items() %}
   <li class="nav-item">
-    <a class="nav-link{% if selected_filter == key %} active{% endif %}" href="/notifications?filter={{ key }}">{{ label_text }}</a>
+    <a class="nav-link text-nowrap{% if selected_filter == key %} active{% endif %}" href="/notifications?filter={{ key }}">{{ label_text }}</a>
   </li>
   {% endfor %}
 </ul>
@@ -82,7 +82,7 @@
 {% set window_end = [pages, page + 2]|min %}
 <nav aria-label="Notifications pagination" class="mt-3">
   <ul class="pagination pagination-sm">
-    <li class="page-item{% if page == 1 %} disabled{% endif %}"><a class="page-link" href="/notifications?filter={{ selected_filter }}&page={{ page - 1 }}">Previous</a></li>
+    <li class="page-item{% if page == 1 %} disabled{% endif %}"><a class="page-link" href="/notifications?filter={{ selected_filter }}&page={{ page - 1 }}"><i class="bi bi-chevron-left" aria-hidden="true"></i> Previous</a></li>
     {% if window_start > 1 %}<li class="page-item"><a class="page-link" href="/notifications?filter={{ selected_filter }}&page=1">1</a></li>{% if window_start > 2 %}<li class="page-item disabled"><span class="page-link">…</span></li>{% endif %}{% endif %}
     {% for p in range(window_start, window_end + 1) %}
     <li class="page-item{% if p == page %} active{% endif %}">
@@ -90,7 +90,7 @@
     </li>
     {% endfor %}
     {% if window_end < pages %}{% if window_end < pages - 1 %}<li class="page-item disabled"><span class="page-link">…</span></li>{% endif %}<li class="page-item"><a class="page-link" href="/notifications?filter={{ selected_filter }}&page={{ pages }}">{{ pages }}</a></li>{% endif %}
-    <li class="page-item{% if page == pages %} disabled{% endif %}"><a class="page-link" href="/notifications?filter={{ selected_filter }}&page={{ page + 1 }}">Next</a></li>
+    <li class="page-item{% if page == pages %} disabled{% endif %}"><a class="page-link" href="/notifications?filter={{ selected_filter }}&page={{ page + 1 }}">Next <i class="bi bi-chevron-right" aria-hidden="true"></i></a></li>
   </ul>
 </nav>
 {% endif %}

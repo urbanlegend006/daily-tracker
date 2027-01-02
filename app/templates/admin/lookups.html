@@ -44,7 +44,7 @@
   <div class="card-header bg-white"><h2 class="h6 mb-0">Add value to {{ meta.title }}</h2></div>
   <form class="card-body row g-2 align-items-end" method="post" action="/admin/lookups/{{ table }}" novalidate>
     <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-    {{ input('code', 'Code (permanent)', af, afe, required=true, col='col-12 col-md-3 col-lg-3', attrs='pattern="[a-z0-9_]+" maxlength="48" placeholder="e.g. api_smoke"') }}
+    {{ input('code', 'Code (permanent)', af, afe, required=true, col='col-12 col-md-3 col-lg-3', attrs='pattern="[a-z0-9_]+" maxlength="48" placeholder="e.g. code_name"') }}
     {{ input('label', 'Label', af, afe, required=true, col='col-12 col-md-4 col-lg-3', attrs='maxlength="120" placeholder="Shown in dropdown"') }}
     {{ input('description', 'Description (optional)', af, afe, col='col-12 col-md-5 col-lg-4', attrs='maxlength="500" placeholder="When should people choose this?"') }}
     {{ input('sort_order', 'Order', af, afe, type='number', col='col-6 col-md-2 col-lg-2', attrs='min="0"') }}

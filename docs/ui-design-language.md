@@ -139,19 +139,20 @@ Decorative body glows and hover lift/glow on non-interactive cards are intention
 avoided. Disclosure summaries use a count and chevron (with a visually hidden "Toggle
 details" label) rather than repeating "Show/Hide details".
 
-### Sign-in
+### Sign-in, Register & Forgot Password
+
+All three unauthenticated entry pages (`/login`, `/register`, `/forgot-password`) share the centered **Focused Access** card (`max-width: 460px`, `.auth-shell.auth-shell-login`) beneath the standard header with no split hero or backdrop:
 
 ```
 [standard header: brand, env pill, theme toggle]
 [centered Focused Access card, max-width 460px, no hero/backdrop]
   [eyebrow] Workspace access
-  [title] Sign in
+  [title] Sign in / Register / Forgot password
   [one-line helper]
   [notice / error summary]
-  [Email or username]
-  [Password                         Request a reset]
-  [Sign in]
-  [footer border] New to Daily Tracker? Register
+  [form fields]
+  [primary submit button]
+  [footer border] cross-link (Register / Back to sign in)
 ```
 
 ### Entry form
@@ -195,6 +196,43 @@ only structural add/remove events so screen readers are not interrupted while ty
 [My requests card: table or empty state]
 ```
 
+### Projects portfolio (`/projects`)
+
+```
+[title] Projects                               [Project progress] [Request/Onboard project]
+[subtitle] Track health, delivery progress, and target milestones across your scope.
+[4-column hairline metric rail: top-aligned baseline labels]
+  PROJECTS | HEALTH DISTRIBUTION (stacked bar + clickable filter dots) | AVG. PROGRESS | WATCHLIST
+[unified portfolio sheet card]
+  [toolbar: search input, inline-labeled STATUS & HEALTH selects, archive pill, Filter / Clear]
+  [active filter chips bar when filtered]
+  [table: monospace CODE badge, bold NAME link, dot STATUS, borderless HEALTH pill,
+          health-matched PROGRESS bar + %, LEAD initials avatar, START / END dates, hover chevron]
+  [pagination footer]
+```
+
+### Project onboarding & edit studio (`/projects/onboard`, `/projects/{id}/edit`)
+
+```
+[title] Project onboarding / Edit project {CODE}
+[2-column studio layout (single column below xl)]
+  [left unified editorial sheet (.rf-sheet / .ob-sheet)]
+    01 Project identity (code, name, description)
+    02 Schedule & ownership (status, priority, automation lead, start/end dates)
+    03 Blueprint template (interactive 3-card picker synced with #f-template; onboarding only)
+    04 Baselines & test targets (collapsible optional disclosure)
+    [footer: ghost Cancel | primary Onboard project / Save changes]
+  [right sticky live preview instrument (.ob-preview)]
+    [live status pill, monospace code badge, priority tag, title]
+    [schedule range + computed duration, lead avatar]
+    [scaffolded blueprint: numbered phase timeline + auto-dated milestones]
+```
+
+### Leave Tracker (`/leaves`) & Team Leave Calendar (`/leaves/team`)
+
+- **`/leaves`**: 3-column hairline metric rail (`.lv2-metric-rail`), interactive 6-week timeline with single-row leave track, AM/PM half-day split bars, click-to-pick date ranges, quick presets (`Today`, `Tomorrow`, `Next Mon`) with live working-days counter, and unified leaves/holidays sheet.
+- **`/leaves/team`**: 3-card KPI strip, unified card shell with segmented `Week | Month` toggle (defaults to `Week`), initials avatars (`.ltc-avatar`), Today pill, distinct Blue/Violet/Amber/Emerald leave palette, and integrated footer legend.
+
 ### RAID
 
 ```
@@ -203,12 +241,15 @@ only structural add/remove events so screen readers are not interrupted while ty
 [tabs] Risks | Blockers | Dependencies | Action items
 [filters: project, status, assigned, overdue, closed, archived]
 [query ribbon chips: project/status/mine/overdue/closed/archived + matrix cell pair]
-[matrix card]
-  [probability x impact matrix cells are filter links]
-  [scope-consistent total, band explanation, unpaginated top risks]
+[Cartesian Risk exposure matrix]
+  [5×5 heatmap: ↑ PROBABILITY (y) / IMPACT → (x), Critical top-right,
+   borderless empty tiles, elevated occupied tiles with P × I corner score]
+  [total open risks, 4-band KPI strip (Low → Critical), unpaginated highest-scoring risks]
   [matrix counts share every non-cell filter; cell pair is atomic and removable]
 [item table or empty state]
 ```
+
+The new/edit risk form (`/raid/new?kind=risks`) uses the unified editorial sheet (`01`–`04`, `.rf-sheet`) paired with a sticky severity-tinted **Exposure score** sidebar (`.rf-instrument`) featuring a clickable 5×5 mini matrix, 4-segment active meter, and dynamic required-field markers (`Owner *`, `Target date *`).
 
 ### Admin settings
 

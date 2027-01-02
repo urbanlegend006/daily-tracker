@@ -21,7 +21,7 @@
       <tbody>
       {% for r in pending_resets %}
         <tr>
-          <td><a class="fw-semibold text-decoration-underline" href="/admin/users/{{ r.user_id }}">{{ r.user.display_name }}</a></td>
+          <td><a class="fw-semibold" href="/admin/users/{{ r.user_id }}">{{ r.user.display_name }}</a></td>
           <td>{{ r.user.email or r.user.username }}</td>
           <td class="small text-nowrap">{{ r.requested_at|datetime }}</td>
           <td>
@@ -81,7 +81,7 @@
       {% for u in users %}
         {% set u_teams = team_names.get(u.id, []) %}
         <tr>
-          <td><a class="fw-semibold text-decoration-underline" href="/admin/users/{{ u.id }}">{{ u.display_name }}</a></td>
+          <td><a class="fw-semibold" href="/admin/users/{{ u.id }}">{{ u.display_name }}</a></td>
           <td>{{ u.email or u.username }}</td>
           <td>{{ u.roles|map(attribute='name')|join(', ') or '—' }}</td>
           <td class="small">{{ u_teams|join(', ') if u_teams else '—' }}</td>

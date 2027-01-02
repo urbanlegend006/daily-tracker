@@ -3,17 +3,31 @@
 {% block title %}Team leave calendar{% endblock %}
 {% block content %}
 {% set lv_meta = {
-  'planned_leave': ('PL', 'tone-blue', 'lv-pl'),
-  'pto': ('PT', 'tone-purple', 'lv-pt'),
-  'sick': ('SK', 'tone-amber', 'lv-sk'),
-  'optional_holiday': ('OH', 'tone-green', 'lv-oh'),
-  'other': ('OT', 'tone-gray', 'lv-ot')
+  'planned_leave': ('PL', 'Planned', 'lv-pl'),
+  'pto': ('PT', 'PTO', 'lv-pt'),
+  'sick': ('SK', 'Sick', 'lv-sk'),
+  'optional_holiday': ('OH', 'Optional', 'lv-oh'),
+  'other': ('OT', 'Other', 'lv-ot')
 } %}
 {% set portion_labels = {'full': 'Full day', 'half_am': 'Half (AM)', 'half_pm': 'Half (PM)'} %}
+{% set peak_ns = namespace(day=none, count=0, people_with_leave=0) %}
+{% for d in matrix.days %}
+  {% set c = matrix.daily_counts.get(d, 0) %}
+  {% if c > peak_ns.count %}{% set peak_ns.count = c %}{% set peak_ns.day = d %}{% endif %}
+{% endfor %}
+{% for row in matrix.rows %}
+  {% if row.total_days|float > 0 %}{% set peak_ns.people_with_leave = peak_ns.people_with_leave + 1 %}{% endif %}
+{% endfor %}
+
+{% macro avatar_initials(name) -%}
+  {%- set parts = name.split() -%}
+  {%- if parts|length >= 2 -%}{{ parts[0][0] }}{{ parts[-1][0] }}{%- elif parts -%}{{ parts[0][:2] }}{%- else -%}?{%- endif -%}
+{%- endmacro %}
 
 {% macro month_chip(user, plan, meta, type_label) %}
 {% set portion_label = {'full': 'Full day', 'half_am': 'Half (AM)', 'half_pm': 'Half (PM)'}.get(plan.day_portion, plan.day_portion) %}
 <span class="lv-month-chip lv-type {{ meta[2] }}{% if plan.day_portion != 'full' %} lv-half lv-half-{{ 'am' if plan.day_portion == 'half_am' else 'pm' }}{% endif %}" title="{{ user.display_name }} — {{ type_label }}, {{ portion_label }}{% if plan.notes %} — {{ plan.notes }}{% endif %}">
+  <span class="lv-chip-dot" aria-hidden="true"></span>
   <span class="lv-month-person">{{ user.display_name }}</span>
   {% if plan.day_portion != 'full' %}
   <span class="lv-month-portion" aria-hidden="true">½</span>
@@ -22,89 +36,109 @@
 </span>
 {%- endmacro %}
 
-<div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-3">
+<div class="d-flex flex-wrap justify-content-between align-items-start gap-3 mb-3">
   <div>
     <h1 class="h2 mb-1">Team leave calendar</h1>
-    <p class="text-secondary mb-0">See who is out each day this month, or switch to Week for a person-by-day sheet.</p>
+    <p class="text-secondary mb-0">See who is out each day this week, or switch to Month for the full monthly overview.</p>
   </div>
   <div class="d-flex flex-wrap gap-2">
     <a class="btn btn-sm btn-outline-secondary" href="/leaves"><i class="bi bi-person" aria-hidden="true"></i> My leaves</a>
   </div>
 </div>
 
-<div class="lv-toolbar" role="region" aria-label="Team calendar controls">
-  <div class="lv-toolbar-group">
-    <div class="btn-group btn-group-sm" role="group" aria-label="Period navigation">
-      <a class="btn btn-outline-secondary" href="/leaves/team?view={{ matrix.view }}&anchor={{ matrix.prev_anchor.isoformat() }}&team_id={{ query.team_id }}&user_id={{ query.user_id }}&leave_type={{ query.leave_type }}"><i class="bi bi-chevron-left" aria-hidden="true"></i> Prev</a>
-      <a class="btn btn-outline-secondary" href="/leaves/team?view={{ matrix.view }}&anchor={{ today.isoformat() }}&team_id={{ query.team_id }}&user_id={{ query.user_id }}&leave_type={{ query.leave_type }}">Today</a>
-      <a class="btn btn-outline-secondary" href="/leaves/team?view={{ matrix.view }}&anchor={{ matrix.next_anchor.isoformat() }}&team_id={{ query.team_id }}&user_id={{ query.user_id }}&leave_type={{ query.leave_type }}">Next <i class="bi bi-chevron-right" aria-hidden="true"></i></a>
-    </div>
-    <span class="lv-toolbar-period">{{ matrix.period_label }}</span>
-  </div>
-  <div class="btn-group btn-group-sm lv-view-switch" role="group" aria-label="Calendar view">
-    <a class="btn {{ 'btn-primary' if matrix.view == 'week' else 'btn-outline-secondary' }}" href="/leaves/team?view=week&anchor={{ query.anchor }}&team_id={{ query.team_id }}&user_id={{ query.user_id }}&leave_type={{ query.leave_type }}">Week</a>
-    <a class="btn {{ 'btn-primary' if matrix.view == 'month' else 'btn-outline-secondary' }}" href="/leaves/team?view=month&anchor={{ query.anchor }}&team_id={{ query.team_id }}&user_id={{ query.user_id }}&leave_type={{ query.leave_type }}">Month</a>
-  </div>
-  <div class="lv-person-days">
-    <span class="lv-person-days-value">{{ matrix.total_person_days }}</span>
-    <span class="lv-person-days-unit">person-day{% if matrix.total_person_days|float != 1 %}s{% endif %}</span>
-  </div>
-  <details class="lv-filters"{% if query.team_id or query.user_id or query.leave_type %} open{% endif %}>
-    <summary><i class="bi bi-funnel" aria-hidden="true"></i> Filters</summary>
-    <form class="lv-filter-form" method="get" action="/leaves/team">
-      <input type="hidden" name="view" value="{{ matrix.view }}">
-      <input type="hidden" name="anchor" value="{{ query.anchor }}">
-      <div class="row g-2 align-items-end">
-        <div class="col-12 col-md-3">
-          <label class="form-label small" for="lt-team">Team</label>
-          <select class="form-select form-select-sm" id="lt-team" name="team_id">
-            <option value="">All teams</option>
-            {% for t in matrix.teams %}
-            <option value="{{ t.id }}" {% if query.team_id == t.id|string %}selected{% endif %}>{{ t.name }}</option>
-            {% endfor %}
-          </select>
-        </div>
-        <div class="col-12 col-md-3">
-          <label class="form-label small" for="lt-user">Employee</label>
-          <select class="form-select form-select-sm" id="lt-user" name="user_id">
-            <option value="">All employees</option>
-            {% for u in matrix.all_users %}
-            <option value="{{ u.id }}" {% if query.user_id == u.id|string %}selected{% endif %}>{{ u.display_name }}</option>
-            {% endfor %}
-          </select>
-        </div>
-        <div class="col-12 col-md-3">
-          <label class="form-label small" for="lt-type">Leave type</label>
-          <select class="form-select form-select-sm" id="lt-type" name="leave_type">
-            <option value="">All types</option>
-            {% for code, text in leave_types %}
-            <option value="{{ code }}" {% if query.leave_type == code %}selected{% endif %}>{{ text }}</option>
-            {% endfor %}
-          </select>
-        </div>
-        <div class="col-12 col-md-3 d-flex gap-2">
-          <button class="btn btn-sm btn-outline-primary" type="submit">Apply</button>
-          <a class="btn btn-sm btn-outline-secondary" href="/leaves/team?view={{ matrix.view }}">Clear</a>
-        </div>
+{# Compact 3-card KPI strip #}
+<div class="row g-3 mb-3" aria-label="Leave summary">
+  <div class="col-12 col-sm-4">
+    <div class="card kpi-card ltc-kpi h-100">
+      <div class="card-body py-3 px-3">
+        <div class="ltc-kpi-label">Time off in period</div>
+        <div class="ltc-kpi-val font-monospace">{{ matrix.total_person_days }} <span class="ltc-kpi-unit">person-day{% if matrix.total_person_days|float != 1 %}s{% endif %}</span></div>
       </div>
-    </form>
-  </details>
+    </div>
+  </div>
+  <div class="col-12 col-sm-4">
+    <div class="card kpi-card ltc-kpi h-100">
+      <div class="card-body py-3 px-3">
+        <div class="ltc-kpi-label">Peak absence day</div>
+        {% if peak_ns.day and peak_ns.count > 0 %}
+        <div class="ltc-kpi-val">{{ peak_ns.day.strftime('%a, %d %b') }} <span class="ltc-peak-badge font-monospace">{{ peak_ns.count }} out</span></div>
+        {% else %}
+        <div class="ltc-kpi-val text-secondary">None scheduled</div>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+  <div class="col-12 col-sm-4">
+    <div class="card kpi-card ltc-kpi h-100">
+      <div class="card-body py-3 px-3">
+        <div class="ltc-kpi-label">Team members</div>
+        <div class="ltc-kpi-val font-monospace">{{ matrix.rows|length }} <span class="ltc-kpi-unit">· {{ peak_ns.people_with_leave }} with leave</span></div>
+      </div>
+    </div>
+  </div>
 </div>
 
-<ul class="lv-legend mb-2" role="list" aria-label="Calendar legend">
-  <li><span class="lv-legend-chip lv-type lv-pl" aria-hidden="true">PL</span>Planned Leave</li>
-  <li><span class="lv-legend-chip lv-type lv-pt" aria-hidden="true">PT</span>PTO</li>
-  <li><span class="lv-legend-chip lv-type lv-sk" aria-hidden="true">SK</span>Sick</li>
-  <li><span class="lv-legend-chip lv-type lv-oh" aria-hidden="true">OH</span>Optional</li>
-  <li><span class="lv-legend-chip lv-type lv-ot" aria-hidden="true">OT</span>Other</li>
-  <li><span class="lv-legend-chip lv-legend-half lv-half-am" aria-hidden="true">½</span>Half day</li>
-  <li><span class="lv-legend-chip lv-legend-holiday" aria-hidden="true"></span>Holiday</li>
-  <li><span class="lv-legend-chip lv-legend-weekend" aria-hidden="true"></span>Weekend</li>
-</ul>
+{# Unified toolbar + calendar card #}
+<section class="card shadow-sm ltc-shell">
+  <div class="ltc-toolbar" role="region" aria-label="Team calendar controls">
+    <div class="ltc-toolbar-left">
+      <div class="ltc-nav-group" role="group" aria-label="Period navigation">
+        <a class="ltc-nav-btn" href="/leaves/team?view={{ matrix.view }}&anchor={{ matrix.prev_anchor.isoformat() }}&team_id={{ query.team_id }}&user_id={{ query.user_id }}&leave_type={{ query.leave_type }}" aria-label="Previous period" title="Previous"><i class="bi bi-chevron-left" aria-hidden="true"></i></a>
+        <a class="ltc-nav-btn ltc-nav-today" href="/leaves/team?view={{ matrix.view }}&anchor={{ today.isoformat() }}&team_id={{ query.team_id }}&user_id={{ query.user_id }}&leave_type={{ query.leave_type }}">Today</a>
+        <a class="ltc-nav-btn" href="/leaves/team?view={{ matrix.view }}&anchor={{ matrix.next_anchor.isoformat() }}&team_id={{ query.team_id }}&user_id={{ query.user_id }}&leave_type={{ query.leave_type }}" aria-label="Next period" title="Next"><i class="bi bi-chevron-right" aria-hidden="true"></i></a>
+      </div>
+      <h2 class="ltc-period mb-0">{{ matrix.period_label }}</h2>
+    </div>
+    <div class="ltc-toolbar-right">
+      <div class="ltc-segmented" role="group" aria-label="Calendar view">
+        <a class="ltc-seg-btn{% if matrix.view == 'week' %} is-active{% endif %}" href="/leaves/team?view=week&anchor={{ query.anchor }}&team_id={{ query.team_id }}&user_id={{ query.user_id }}&leave_type={{ query.leave_type }}">Week</a>
+        <a class="ltc-seg-btn{% if matrix.view == 'month' %} is-active{% endif %}" href="/leaves/team?view=month&anchor={{ query.anchor }}&team_id={{ query.team_id }}&user_id={{ query.user_id }}&leave_type={{ query.leave_type }}">Month</a>
+      </div>
+      <details class="lv-filters ltc-filters"{% if query.team_id or query.user_id or query.leave_type %} open{% endif %}>
+        <summary><i class="bi bi-sliders2" aria-hidden="true"></i> Filters{% if query.team_id or query.user_id or query.leave_type %}<span class="ltc-filter-dot" aria-hidden="true"></span>{% endif %}</summary>
+        <form class="lv-filter-form ltc-filter-form" method="get" action="/leaves/team">
+          <input type="hidden" name="view" value="{{ matrix.view }}">
+          <input type="hidden" name="anchor" value="{{ query.anchor }}">
+          <div class="row g-2 align-items-end">
+            <div class="col-12 col-md-3">
+              <label class="form-label small" for="lt-team">Team</label>
+              <select class="form-select form-select-sm" id="lt-team" name="team_id">
+                <option value="">All teams</option>
+                {% for t in matrix.teams %}
+                <option value="{{ t.id }}" {% if query.team_id == t.id|string %}selected{% endif %}>{{ t.name }}</option>
+                {% endfor %}
+              </select>
+            </div>
+            <div class="col-12 col-md-3">
+              <label class="form-label small" for="lt-user">Employee</label>
+              <select class="form-select form-select-sm" id="lt-user" name="user_id">
+                <option value="">All employees</option>
+                {% for u in matrix.all_users %}
+                <option value="{{ u.id }}" {% if query.user_id == u.id|string %}selected{% endif %}>{{ u.display_name }}</option>
+                {% endfor %}
+              </select>
+            </div>
+            <div class="col-12 col-md-3">
+              <label class="form-label small" for="lt-type">Leave type</label>
+              <select class="form-select form-select-sm" id="lt-type" name="leave_type">
+                <option value="">All types</option>
+                {% for code, text in leave_types %}
+                <option value="{{ code }}" {% if query.leave_type == code %}selected{% endif %}>{{ text }}</option>
+                {% endfor %}
+              </select>
+            </div>
+            <div class="col-12 col-md-3 d-flex gap-2">
+              <button class="btn btn-sm btn-primary" type="submit">Apply</button>
+              <a class="btn btn-sm btn-outline-secondary" href="/leaves/team?view={{ matrix.view }}">Clear</a>
+            </div>
+          </div>
+        </form>
+      </details>
+    </div>
+  </div>
 
-{% if matrix.rows %}
-{% if matrix.view == 'month' %}
-<section class="card shadow-sm lv-month-card">
+  {% if matrix.rows %}
+  {% if matrix.view == 'month' %}
   <div class="lv-month-wrap">
     <div class="lv-month-weekdays" aria-hidden="true">
       {% for name in ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'] %}
@@ -123,9 +157,12 @@
       {% set is_weekend = d.weekday() not in matrix.working_weekdays %}
       {% set out_count = matrix.daily_counts.get(d, 0) %}
       <div class="lv-month-day{% if is_weekend %} is-weekend{% endif %}{% if holiday_label %} is-holiday{% endif %}{% if d == today %} is-today{% endif %}" role="group" aria-label="{{ d.strftime('%A') }} {{ d.day }} {{ d.strftime('%B %Y') }}">
-        <div class="lv-month-date"><span class="lv-month-weekday">{{ d.strftime('%a') }}</span> {{ d.day }}{% if d == today %}<span class="visually-hidden"> Today</span>{% endif %}{% if is_weekend %}<span class="visually-hidden"> Weekend</span>{% endif %}</div>
+        <div class="lv-month-head">
+          <div class="lv-month-date"><span class="lv-month-weekday">{{ d.strftime('%a') }}</span><span class="lv-day-num{% if d == today %} is-today-num{% endif %}">{{ d.day }}</span>{% if d == today %}<span class="visually-hidden"> Today</span>{% endif %}{% if is_weekend %}<span class="visually-hidden"> Weekend</span>{% endif %}</div>
+          {% if out_count > 0 %}<span class="ltc-out-badge font-monospace" aria-hidden="true">{{ out_count }} out</span><span class="visually-hidden">{{ out_count }} people out</span>{% endif %}
+        </div>
         {% if holiday_label %}
-        <div class="lv-month-holiday" aria-hidden="true">{{ holiday_label }}</div>
+        <div class="lv-month-holiday" aria-hidden="true"><i class="bi bi-calendar-event me-1"></i>{{ holiday_label }}</div>
         <span class="visually-hidden">Holiday: {{ holiday_label }}</span>
         {% endif %}
         {% if not is_weekend and not holiday_label %}
@@ -134,7 +171,7 @@
           {% set cell = row.cells[day_index] %}
           {% if cell.plan %}
             {% set plan = cell.plan %}
-            {% set meta = lv_meta.get(plan.leave_type, ('OT', 'tone-gray', 'lv-ot')) %}
+            {% set meta = lv_meta.get(plan.leave_type, ('OT', 'Other', 'lv-ot')) %}
             {% set chips_ns.entries = chips_ns.entries + [{'user': row.user, 'plan': plan, 'meta': meta, 'label': plan.leave_type|leave_type}] %}
           {% endif %}
         {% endfor %}
@@ -156,10 +193,6 @@
         </div>
         {% endif %}
         {% endif %}
-        {% if out_count > 0 %}
-        <div class="lv-month-count" aria-hidden="true">{{ out_count }} out</div>
-        <span class="visually-hidden">{{ out_count }} people out</span>
-        {% endif %}
       </div>
       {% endfor %}
       {% for pad in month_trailing_dates %}
@@ -169,22 +202,20 @@
       {% endfor %}
     </div>
   </div>
-</section>
-{% else %}
-<section class="card shadow-sm lv-week-card">
+  {% else %}
   <p class="responsive-scroll-hint d-md-none small text-secondary px-3 pt-3 mb-0" data-responsive-scroll-hint><i class="bi bi-arrow-left-right" aria-hidden="true"></i> Swipe horizontally to see the full week. The employee column stays visible.</p>
-  <div class="table-responsive responsive-table-scroll responsive-table-leaves-team lv-week-scroll" role="region" aria-label="Team leave table" tabindex="0">
-    <table class="table table-bordered table-sm align-middle mb-0 team-leave-table lv-week-table">
+  <div class="table-responsive responsive-table-scroll responsive-table-leaves-team ltc-week-scroll" role="region" aria-label="Team leave table" tabindex="0">
+    <table class="table align-middle mb-0 team-leave-table ltc-week-table">
       <thead>
         <tr>
-          <th scope="col" class="text-nowrap lv-week-name">Employee</th>
+          <th scope="col" class="text-nowrap ltc-emp-col">Employee</th>
           {% for d in matrix.days %}
           {% set is_today = d == today %}
           {% set holiday_label = matrix.holidays.get(d) %}
           {% set is_weekend = d.weekday() not in matrix.working_weekdays %}
-          <th scope="col" class="lv-week-head{% if is_today %} is-today{% endif %}{% if holiday_label %} is-holiday{% endif %}{% if is_weekend %} is-weekend{% endif %}">
-            <div class="lv-week-dayname">{{ d.strftime('%a') }}</div>
-            <div class="lv-week-date">{{ d.strftime('%d') }}</div>
+          <th scope="col" class="ltc-day-head{% if is_today %} is-today{% endif %}{% if holiday_label %} is-holiday{% endif %}{% if is_weekend %} is-weekend{% endif %}">
+            <div class="ltc-day-name">{{ d.strftime('%a') }}</div>
+            <div class="ltc-day-num font-monospace{% if is_today %} is-today-num{% endif %}">{{ d.strftime('%d') }}</div>
             {% if holiday_label %}
             <div class="lv-week-holiday" aria-hidden="true">{{ holiday_label }}</div>
             <span class="visually-hidden">Holiday: {{ holiday_label }}</span>
@@ -192,14 +223,19 @@
             {% if is_today %}<span class="visually-hidden">Today</span>{% endif %}
           </th>
           {% endfor %}
-          <th scope="col" class="num text-nowrap">Total</th>
+          <th scope="col" class="num text-nowrap ltc-total-col">Days off</th>
         </tr>
       </thead>
       <tbody>
         {% for row in matrix.rows %}
-        {% set row_index = loop.index0 %}
+        {% set av_tone = loop.index0 % 4 %}
         <tr>
-          <th scope="row" class="text-nowrap small lv-week-name">{{ row.user.display_name }}</th>
+          <th scope="row" class="text-nowrap ltc-emp-col">
+            <div class="ltc-person">
+              <span class="ltc-avatar is-tone-{{ av_tone }}" aria-hidden="true">{{ avatar_initials(row.user.display_name) }}</span>
+              <span class="ltc-person-name">{{ row.user.display_name }}</span>
+            </div>
+          </th>
           {% for cell in row.cells %}
           {% set d = matrix.days[loop.index0] %}
           {% set is_today = d == today %}
@@ -208,41 +244,66 @@
           {% set is_holiday = cell.is_holiday %}
           {% set plan = cell.plan %}
           {% set has_plan = plan is not none and not is_holiday and not is_weekend %}
-          {% if has_plan %}{% set meta = lv_meta.get(plan.leave_type, ('OT', 'tone-gray', 'lv-ot')) %}{% endif %}
-          <td class="text-center small lv-week-cell{% if is_holiday %} is-holiday{% endif %}{% if is_weekend %} is-weekend{% endif %}{% if is_today %} is-today{% endif %}{% if has_plan %} lv-week-leave lv-type {{ meta[2] }}{% endif %}{% if has_plan and plan.day_portion != 'full' %} lv-half lv-half-{{ 'am' if plan.day_portion == 'half_am' else 'pm' }}{% endif %}"
-              {% if is_holiday %}title="Holiday: {{ holiday_label }}"{% elif has_plan %}title="{{ plan.leave_type|leave_type }} — {{ portion_labels.get(plan.day_portion, plan.day_portion) }}{% if plan.notes %} — {{ plan.notes }}{% endif %}"{% endif %}>
+          {% if has_plan %}{% set meta = lv_meta.get(plan.leave_type, ('OT', 'Other', 'lv-ot')) %}{% endif %}
+          <td class="text-center ltc-cell{% if is_holiday %} is-holiday{% endif %}{% if is_weekend %} is-weekend{% endif %}{% if is_today %} is-today{% endif %}"
+              {% if is_holiday %}title="Holiday: {{ holiday_label }}"{% elif has_plan %}title="{{ row.user.display_name }} — {{ plan.leave_type|leave_type }}, {{ portion_labels.get(plan.day_portion, plan.day_portion) }}{% if plan.notes %} — {{ plan.notes }}{% endif %}"{% endif %}>
             {% if is_holiday %}
+            <span class="ltc-holiday-pill" aria-hidden="true">Holiday</span>
             <span class="visually-hidden">Holiday: {{ holiday_label }}</span>
             {% elif is_weekend %}
-            <span class="lv-weekend-mark" aria-hidden="true">·</span><span class="visually-hidden">Weekend</span>
+            <span class="visually-hidden">Weekend</span>
             {% elif has_plan %}
-            <span class="lv-code">{{ meta[0] }}{% if plan.day_portion != 'full' %} ½{% endif %}</span>
+            <span class="ltc-leave-pill lv-type {{ meta[2] }}{% if plan.day_portion != 'full' %} lv-half lv-half-{{ 'am' if plan.day_portion == 'half_am' else 'pm' }}{% endif %}">
+              <span class="lv-chip-dot" aria-hidden="true"></span>
+              <span>{{ meta[1] }}{% if plan.day_portion != 'full' %} ½{% endif %}</span>
+            </span>
             <span class="visually-hidden">{{ plan.leave_type|leave_type }}, {{ portion_labels.get(plan.day_portion, plan.day_portion) }}{% if plan.notes %}, {{ plan.notes }}{% endif %}</span>
             {% endif %}
           </td>
           {% endfor %}
-          <td class="num small fw-semibold">{{ row.total_days }}</td>
+          <td class="num ltc-total-col">
+            {% if row.total_days|float > 0 %}
+            <span class="ltc-days-val font-monospace fw-semibold">{{ row.total_days }}</span>
+            {% else %}
+            <span class="text-secondary font-monospace">—</span>
+            {% endif %}
+          </td>
         </tr>
         {% endfor %}
       </tbody>
       <tfoot>
-        <tr class="fw-semibold small">
-          <th scope="row" class="lv-week-name">Totals</th>
+        <tr class="ltc-totals-row">
+          <th scope="row" class="ltc-emp-col">Out per day</th>
           {% for d in matrix.days %}
           {% set count = matrix.daily_counts.get(d, 0) %}
           {% set is_heavy = count >= 3 or (matrix.rows|length > 0 and count * 4 >= matrix.rows|length) %}
-          <td class="text-center lv-out-cell{% if d == today %} is-today{% endif %}{% if is_heavy %} is-heavy{% endif %}">{{ count or '' }}{% if is_heavy %}<span class="visually-hidden"> high absence</span>{% endif %}</td>
+          <td class="text-center ltc-out-cell{% if d == today %} is-today{% endif %}{% if d.weekday() not in matrix.working_weekdays %} is-weekend{% endif %}">
+            {% if count %}
+            <span class="ltc-out-pill{% if is_heavy %} is-heavy{% endif %} font-monospace">{{ count }} out</span>
+            {% if is_heavy %}<span class="visually-hidden"> high absence</span>{% endif %}
+            {% endif %}
+          </td>
           {% endfor %}
-          <td class="num">{{ matrix.total_person_days }}</td>
+          <td class="num ltc-total-col font-monospace fw-bold">{{ matrix.total_person_days }}</td>
         </tr>
       </tfoot>
     </table>
   </div>
-</section>
-{% endif %}
-{% else %}
-<section class="card shadow-sm">
+  {% endif %}
+  {% else %}
   <div class="card-body">{{ empty('No employees match the selected filters.', 'people') }}</div>
+  {% endif %}
+
+  <div class="ltc-legend-bar" aria-label="Calendar legend">
+    <span class="ltc-legend-item"><span class="ltc-dot is-pl" aria-hidden="true"></span>Planned Leave</span>
+    <span class="ltc-legend-item"><span class="ltc-dot is-pt" aria-hidden="true"></span>PTO</span>
+    <span class="ltc-legend-item"><span class="ltc-dot is-sk" aria-hidden="true"></span>Sick</span>
+    <span class="ltc-legend-item"><span class="ltc-dot is-oh" aria-hidden="true"></span>Optional Holiday</span>
+    <span class="ltc-legend-item"><span class="ltc-dot is-ot" aria-hidden="true"></span>Other</span>
+    <span class="ltc-legend-sep" aria-hidden="true"></span>
+    <span class="ltc-legend-item"><span class="ltc-swatch-half" aria-hidden="true">½</span>Half day</span>
+    <span class="ltc-legend-item"><span class="ltc-dot is-holiday" aria-hidden="true"></span>Holiday</span>
+    <span class="ltc-legend-item"><span class="ltc-dot is-weekend" aria-hidden="true"></span>Weekend</span>
+  </div>
 </section>
-{% endif %}
 {% endblock %}

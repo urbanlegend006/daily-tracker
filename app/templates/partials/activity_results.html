@@ -1,12 +1,12 @@
 {% from "_macros.html" import badge, empty, error_summary, overdue_badge, pagination, sort_header, filter_chips %}
 {{ error_summary(errors) }}
 {{ filter_chips('/search/activity', params, active_chips) }}
-<div class="row g-3 align-items-start search-workspace">
-  <div class="col-12 col-xl-7">
+<div class="row g-3 search-workspace">
+  <div class="col-12{% if selected_entry %} col-xl-7{% endif %}">
     <section class="card shadow-sm search-results-card" aria-labelledby="results-heading">
       <div class="card-header bg-white d-flex flex-wrap justify-content-between align-items-center gap-2">
         <h2 class="h6 mb-0" id="results-heading">Results <span class="text-secondary">({{ page.total }})</span></h2>
-        {% if can_export and filters_valid %}
+        {% if can_export and filters_valid and page.total > 0 %}
         <div class="dropdown">
           <button class="btn btn-sm btn-outline-success dropdown-toggle" type="button" id="search-export-dropdown" data-bs-toggle="dropdown" aria-expanded="false">
             <i class="bi bi-download" aria-hidden="true"></i> Export CSV
@@ -17,6 +17,8 @@
             {% endfor %}
           </ul>
         </div>
+        {% elif can_export and filters_valid %}
+        <button class="btn btn-sm btn-outline-success" type="button" disabled><i class="bi bi-download" aria-hidden="true"></i> Export CSV</button>
         {% elif can_export %}
         <p class="small text-secondary mb-0">Fix the filters to export.</p>
         {% else %}
@@ -43,7 +45,7 @@
               <td class="text-nowrap"><a href="/entries/{{ entry.id }}">{{ entry.work_date|date }}</a></td>
               <td>{{ entry.user.display_name }}<div class="small text-secondary">{{ entry.job_function }} · {{ entry.team.name }}</div></td>
               <td>{{ badge('entry_status', entry.status) }}</td>
-              <td>{% for work in entry.works %}<span class="tag-primary me-1">{{ work.project.code }}</span>{% else %}<span class="text-secondary small">No project work</span>{% endfor %}</td>
+              <td><div class="d-flex flex-wrap gap-1">{% for work in entry.works[:3] %}<span class="tag-primary">{{ work.project.code }}</span>{% else %}<span class="text-secondary small">No project work</span>{% endfor %}{% if entry.works|length > 3 %}<span class="tag-primary" title="{{ entry.works[3:]|map(attribute='project.code')|join(', ') }}">+{{ entry.works|length - 3 }}</span>{% endif %}</div></td>
               <td class="num">{{ entry.calc_total_recorded_min|hours }}</td>
               <td class="text-end pe-3 text-nowrap"><a class="btn btn-sm btn-outline-primary" href="{{ query_url('/search/activity', params, selected_entry=entry.id) }}"{% if selected_entry and selected_entry.id == entry.id %} aria-current="true"{% endif %} aria-label="Inspect {{ entry.entry_code }}">Inspect</a></td>
             </tr>
@@ -57,9 +59,9 @@
       {% endif %}
     </section>
   </div>
+  {% if selected_entry %}
   <div class="col-12 col-xl-5">
     <aside class="card search-inspector" aria-labelledby="inspector-heading">
-      {% if selected_entry %}
       {% set entry = selected_entry %}{% set d = details[entry.id] %}
       <div class="card-header bg-white d-flex flex-wrap justify-content-between align-items-center gap-2">
         <h2 class="h6 mb-0" id="inspector-heading" tabindex="-1"><span class="font-monospace">{{ entry.entry_code }}</span> · {{ entry.work_date|date }}</h2>
@@ -77,7 +79,7 @@
           <div><dt>Capacity utilization</dt><dd data-total="utilization">{{ d.utilization|pct }}</dd></div>
           <div><dt>Project allocation</dt><dd data-total="allocation">{{ d.allocation|pct }}</dd></div>
           <div><dt>Overtime / unaccounted</dt><dd>{{ entry.calc_overtime_min|hours }} / {{ entry.calc_unaccounted_min|hours }} h</dd></div>
-          <div><dt>Tests executed / passed / failed / blocked / skipped</dt><dd data-total="tests">{{ d.tests.executed }} / {{ d.tests.passed }} / {{ d.tests.failed }} / {{ d.tests.blocked }} / {{ d.tests.skipped }}</dd></div>
+          <div><dt>Tests (exec / pass / fail / block / skip)</dt><dd class="text-nowrap" data-total="tests">{{ d.tests.executed }} / {{ d.tests.passed }} / {{ d.tests.failed }} / {{ d.tests.blocked }} / {{ d.tests.skipped }}</dd></div>
         </dl>
         <h3 class="h6 mb-2">Project work</h3>
         {% for work in entry.works %}
@@ -86,7 +88,7 @@
           {% if work.work_completed %}<div>Completed: {{ work.work_completed }}</div>{% endif %}
           {% if work.work_pending %}<div>Pending: {{ work.work_pending }}</div>{% endif %}
           {% if work.metrics %}
-          <div class="table-responsive responsive-table-scroll mt-1" tabindex="0" role="region" aria-label="Test metrics for {{ work.work_code }}"><table class="table table-sm mb-0"><thead><tr><th scope="col">Category</th><th scope="col" class="num">Executed</th><th scope="col" class="num">Passed</th><th scope="col" class="num">Failed</th><th scope="col" class="num">Pass rate</th><th scope="col" class="num">Failure rate</th></tr></thead>
+          <div class="table-responsive responsive-table-scroll mt-1" tabindex="0" role="region" aria-label="Test metrics for {{ work.work_code }}"><table class="table table-sm mb-0"><thead><tr><th scope="col">Cat</th><th scope="col" class="num">Exec</th><th scope="col" class="num">Pass</th><th scope="col" class="num">Fail</th><th scope="col" class="num">Pass %</th><th scope="col" class="num">Fail %</th></tr></thead>
             <tbody>{% for metric in work.metrics %}<tr data-metric="{{ metric.testing_category.code }}"><td>{{ metric.testing_category.label }} ({{ label('execution_type', metric.execution_type) }})</td><td class="num">{{ metric.executed }}</td><td class="num">{{ metric.passed }}</td><td class="num">{{ metric.failed }}</td><td class="num" data-rate="pass">{{ d.rates[metric.id].pass_rate|pct }}</td><td class="num" data-rate="failure">{{ d.rates[metric.id].failure_rate|pct }}</td></tr>{% endfor %}</tbody></table></div>
           {% endif %}
         </div>
@@ -99,9 +101,7 @@
         {% endif %}
         <a class="btn btn-sm btn-outline-primary mt-2" href="/entries/{{ entry.id }}">Open complete entry</a>
       </div>
-      {% else %}
-      <div class="search-inspector-empty" id="inspector-heading" tabindex="-1">Select <strong>Inspect</strong> to review an entry without leaving your results.</div>
-      {% endif %}
     </aside>
   </div>
+  {% endif %}
 </div>

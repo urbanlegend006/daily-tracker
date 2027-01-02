@@ -2,48 +2,192 @@
 {% from "_macros.html" import input, select, error_summary %}
 {% block title %}{{ 'Edit ' ~ project.code if project else 'Project onboarding' }}{% endblock %}
 {% block content %}
-<h1 class="h2 mb-1">{{ 'Edit project ' ~ project.code if project else 'Project onboarding' }}</h1>
-<p class="text-secondary">Capture the project's identity, automation lead and dates. The seven standard automation phases are created automatically.</p>
-{{ error_summary(errors) }}
 {% set people = [] %}{% for u in users %}{% set _ = people.append((u.id, u.display_name)) %}{% endfor %}
-<form method="post" action="{{ '/projects/' ~ project.id ~ '/edit' if project else '/projects/onboard' }}" data-dirty-warning="true" novalidate>
+{% set selected_template = form.get('template') or 'standard' %}
+{% set has_baselines = form.get('planned_effort_hours') or form.get('planned_capacity_hours') or form.get('planned_test_cases') or form.get('planned_automation_candidates') %}
+{% set has_baseline_errors = 'planned_effort_hours' in field_errors or 'planned_capacity_hours' in field_errors or 'planned_test_cases' in field_errors or 'planned_automation_candidates' in field_errors %}
+
+<div class="mb-3">
+  <h1 class="h2 mb-1">{{ 'Edit project ' ~ project.code if project else 'Project onboarding' }}</h1>
+  <p class="text-secondary mb-0">
+    {%- if project -%}
+      Update project identity, delivery schedule, ownership, and optional planning baselines.
+    {%- else -%}
+      Define identity, schedule, and delivery blueprint. Starting phases and milestones are scaffolded automatically.
+    {%- endif -%}
+  </p>
+</div>
+{{ error_summary(errors) }}
+
+<form method="post" action="{{ '/projects/' ~ project.id ~ '/edit' if project else '/projects/onboard' }}" data-dirty-warning="true" novalidate id="project-onboard-form">
   <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
   <input type="hidden" name="form_token" value="{{ form_token }}">
   {% if project %}<input type="hidden" name="version" value="{{ form.get('version') or project.version }}">{% endif %}
-  <section class="card shadow-sm mb-3" aria-labelledby="s1"><div class="card-header bg-white"><h2 class="h5 mb-0" id="s1">Project essentials</h2></div>
-    <div class="card-body"><div class="row g-3">
-      {{ input('code', 'Project code', form, field_errors, required=true, col='col-md-3', attrs='maxlength="32" pattern="[A-Za-z0-9_.\\-]+"', help='Letters, numbers, dot, dash, underscore.') }}
-      {{ input('name', 'Project name', form, field_errors, required=true, col='col-md-5', attrs='maxlength="200"') }}
-    {% if not project %}
-    <div class="col-md-4">
-      <label class="form-label" for="f-template">Project template</label>
-      <select class="form-select" id="f-template" name="template">
-        {% for t in templates %}<option value="{{ t.code }}" {% if (form.get('template') or 'standard') == t.code %}selected{% endif %}>{{ t.name }}</option>{% endfor %}
-      </select>
-      <div class="form-text">Sets the starting phases and milestones. You can change phases later.</div>
-    </div>
-    {% endif %}
-      {{ select('status', 'Status', choices.PROJECT_STATUSES|rejectattr('0', 'equalto', 'archived')|list, form, field_errors, blank=None, col='col-md-2') }}
-      {{ select('priority', 'Priority', choices.PRIORITIES, form, field_errors, blank=None, col='col-md-2') }}
-      {{ input('start_date', 'Start date', form, field_errors, type='date', required=true, col='col-md-3') }}
-      {{ input('planned_end_date', 'Planned end date', form, field_errors, type='date', required=true, col='col-md-3') }}
-      {{ select('engineering_lead_id', 'Automation Lead', people, form, field_errors, blank='Not set', col='col-md-3') }}
-      <div class="col-md-3" id="actual-end-wrapper" hidden>
-        {{ input('actual_end_date', 'Actual end date', form, field_errors, type='date', col='col-12') }}
+
+  <div class="ob-layout">
+    <div class="rf-sheet ob-sheet">
+      <!-- 01: Identity & context -->
+      <section class="rf-section" aria-labelledby="s1">
+        <div class="rf-section-head">
+          <span class="rf-step" aria-hidden="true">01</span>
+          <div>
+            <h2 class="rf-section-title" id="s1">Project identity</h2>
+            <p class="rf-section-sub">Unique key, display title, and brief scope for portfolio views.</p>
+          </div>
+        </div>
+        <div class="row g-3">
+          {{ input('code', 'Project code', form, field_errors, required=true, col='col-sm-5 col-md-4', attrs='maxlength="32" pattern="[A-Za-z0-9_.\\-]+" placeholder="e.g. LIMS-MOD" autocomplete="off"', help='Letters, numbers, dot, dash, underscore.') }}
+          {{ input('name', 'Project name', form, field_errors, required=true, col='col-sm-7 col-md-8', attrs='maxlength="200" placeholder="e.g. LIMS 9 Modernization"') }}
+          {{ input('description', 'Description', form, field_errors, type='textarea', col='col-12', attrs='placeholder="Scope, systems covered, and key business outcomes…"') }}
+        </div>
+      </section>
+
+      <!-- 02: Schedule & ownership -->
+      <section class="rf-section" aria-labelledby="s2">
+        <div class="rf-section-head">
+          <span class="rf-step" aria-hidden="true">02</span>
+          <div>
+            <h2 class="rf-section-title" id="s2">Schedule &amp; ownership</h2>
+            <p class="rf-section-sub">Lifecycle status, priority, delivery dates, and primary automation lead.</p>
+          </div>
+        </div>
+        <div class="row g-3">
+          {{ select('status', 'Status', choices.PROJECT_STATUSES|rejectattr('0', 'equalto', 'archived')|list, form, field_errors, blank=None, col='col-sm-4') }}
+          {{ select('priority', 'Priority', choices.PRIORITIES, form, field_errors, blank=None, col='col-sm-4') }}
+          {{ select('engineering_lead_id', 'Automation Lead', people, form, field_errors, blank='Not set', col='col-sm-4') }}
+          {{ input('start_date', 'Start date', form, field_errors, type='date', required=true, col='col-sm-6') }}
+          {{ input('planned_end_date', 'Planned end date', form, field_errors, type='date', required=true, col='col-sm-6') }}
+          <div class="col-sm-6" id="actual-end-wrapper" hidden>
+            {{ input('actual_end_date', 'Actual end date', form, field_errors, type='date', col='col-12') }}
+          </div>
+        </div>
+      </section>
+
+      <!-- 03: Blueprint template (onboarding only) -->
+      {% if not project %}
+      <section class="rf-section" aria-labelledby="s3">
+        <div class="rf-section-head ob-template-head">
+          <div class="d-flex align-items-start gap-3">
+            <span class="rf-step" aria-hidden="true">03</span>
+            <div>
+              <h2 class="rf-section-title" id="s3">Blueprint template</h2>
+              <p class="rf-section-sub">Sets the starting phases and milestones. You can edit them anytime after onboarding.</p>
+            </div>
+          </div>
+          <div class="ob-template-select-wrap">
+            <label class="visually-hidden" for="f-template">Project template</label>
+            <select class="form-select form-select-sm ob-template-select" id="f-template" name="template">
+              {% for t in templates %}<option value="{{ t.code }}" {% if selected_template == t.code %}selected{% endif %}>{{ t.name }}</option>{% endfor %}
+            </select>
+          </div>
+        </div>
+        <div class="ob-template-grid" role="group" aria-label="Choose a project template">
+          {% for t in templates %}
+          <button type="button" class="ob-tpl-card{% if selected_template == t.code %} is-selected{% endif %}" data-template-card="{{ t.code }}" aria-pressed="{{ 'true' if selected_template == t.code else 'false' }}">
+            <span class="ob-tpl-top">
+              <span class="ob-tpl-name">{{ t.name }}</span>
+              <span class="ob-tpl-radio" aria-hidden="true"></span>
+            </span>
+            <span class="ob-tpl-desc">{{ t.description }}</span>
+            <span class="ob-tpl-meta">
+              <span class="ob-tpl-pill">{{ t.phases|length }} phases</span>
+              {% if t.milestones %}
+              <span class="ob-tpl-pill is-accent">{{ t.milestones|length }} milestones</span>
+              {% else %}
+              <span class="ob-tpl-pill is-muted">No milestones</span>
+              {% endif %}
+            </span>
+          </button>
+          {% endfor %}
+        </div>
+      </section>
+      {% endif %}
+
+      <!-- 04: Baselines & test targets -->
+      <details class="rf-disclosure" {% if has_baselines or has_baseline_errors or not project %}open{% endif %}>
+        <summary class="rf-disclosure-summary">
+          <div class="d-flex align-items-center gap-3">
+            <span class="rf-step" aria-hidden="true">{{ '03' if project else '04' }}</span>
+            <div>
+              <div class="d-flex align-items-center gap-2">
+                <h2 class="rf-section-title mb-0" id="s4">Baselines &amp; test targets</h2>
+                <span class="rf-optional-pill">Optional</span>
+              </div>
+              <p class="rf-section-sub">Effort, capacity, and test-case denominators for health and progress charts.</p>
+            </div>
+          </div>
+          <i class="bi bi-chevron-down rf-chevron" aria-hidden="true"></i>
+        </summary>
+        <div class="rf-disclosure-body">
+          <div class="row g-3">
+            {{ input('planned_effort_hours', 'Planned effort (h)', form, field_errors, type='number', col='col-6 col-md-3', attrs='min="0" max="1000000" step="0.25" placeholder="0"', help='Effort health & variance charts.') }}
+            {{ input('planned_capacity_hours', 'Planned capacity (h)', form, field_errors, type='number', col='col-6 col-md-3', attrs='min="0" max="1000000" step="0.25" placeholder="0"', help='Capacity forecast utilization.') }}
+            {{ input('planned_test_cases', 'Planned test cases', form, field_errors, type='number', col='col-6 col-md-3', attrs='min="0" step="1" placeholder="0"', help='Design & execution progress.') }}
+            {{ input('planned_automation_candidates', 'Automation candidates', form, field_errors, type='number', col='col-6 col-md-3', attrs='min="0" step="1" placeholder="0"', help='Automation coverage KPI.') }}
+          </div>
+        </div>
+      </details>
+
+      <!-- Action footer -->
+      <div class="ob-footer">
+        <a class="btn ob-cancel-btn" href="{{ '/projects/' ~ project.id if project else '/projects' }}">Cancel</a>
+        <button class="btn btn-primary ob-submit-btn" type="submit">
+          <i class="bi bi-{{ 'check2' if project else 'rocket-takeoff' }}" aria-hidden="true"></i>
+          {{ 'Save changes' if project else 'Onboard project' }}
+        </button>
       </div>
-      {{ input('description', 'Description', form, field_errors, type='textarea', col='col-12') }}
-    </div></div></section>
-  <section class="card shadow-sm mb-3" aria-labelledby="s2"><div class="card-header bg-white"><h2 class="h5 mb-0" id="s2">Baselines &amp; test targets <span class="small fw-normal text-secondary">(optional)</span></h2></div>
-    <div class="card-body"><div class="row g-3">
-      {{ input('planned_effort_hours', 'Planned effort (h)', form, field_errors, type='number', col='col-6 col-md-3', attrs='min="0" max="1000000" step="0.25"', help='Used to evaluate effort health and Estimated vs. actual effort charts.') }}
-      {{ input('planned_capacity_hours', 'Planned capacity (h)', form, field_errors, type='number', col='col-6 col-md-3', attrs='min="0" max="1000000" step="0.25"', help='Used for planned utilization on the Roadmap & Capacity Forecast page.') }}
-      {{ input('planned_test_cases', 'Planned test cases', form, field_errors, type='number', col='col-6 col-md-3', attrs='min="0" step="1"', help='Denominator for test design and execution progress snapshots.') }}
-      {{ input('planned_automation_candidates', 'Automation candidates', form, field_errors, type='number', col='col-6 col-md-3', attrs='min="0" step="1"', help='Denominator for Automation coverage KPI and progress snapshots.') }}
-    </div></div></section>
-  <div class="d-flex gap-2">
-    <button class="btn btn-primary" type="submit">{{ 'Save changes' if project else 'Onboard project' }}</button>
-    <a class="btn btn-link text-secondary" href="{{ '/projects/' ~ project.id if project else '/projects' }}">Cancel</a>
+    </div>
+
+    <!-- Sticky Right Live Preview Instrument -->
+    <aside class="ob-preview" aria-label="Live project preview">
+      <div class="ob-preview-card">
+        <div class="ob-preview-eyebrow">
+          <span>{{ 'Project summary' if project else 'Live preview' }}</span>
+          <span class="ob-prev-status is-green" id="ob-prev-status"><span class="prj-dot" aria-hidden="true"></span>Active</span>
+        </div>
+
+        <div class="ob-prev-identity">
+          <span class="ob-prev-code" id="ob-prev-code">{{ form.get('code') or (project.code if project else 'CODE') }}</span>
+          <span class="ob-prev-priority" id="ob-prev-priority">Medium</span>
+        </div>
+        <h3 class="ob-prev-title" id="ob-prev-title">{{ form.get('name') or (project.name if project else 'Untitled project') }}</h3>
+
+        <div class="ob-prev-facts">
+          <div class="ob-prev-fact">
+            <span class="ob-prev-fact-label">Schedule</span>
+            <span class="ob-prev-fact-val" id="ob-prev-dates">Set start &amp; end dates</span>
+            <span class="ob-prev-fact-sub" id="ob-prev-duration">Duration calculates automatically</span>
+          </div>
+          <div class="ob-prev-fact">
+            <span class="ob-prev-fact-label">Automation Lead</span>
+            <span class="ob-prev-lead">
+              <span class="ltc-avatar is-tone-0 ob-prev-avatar" id="ob-prev-avatar" aria-hidden="true">—</span>
+              <span class="ob-prev-fact-val" id="ob-prev-lead">Not set</span>
+            </span>
+          </div>
+        </div>
+
+        {% if not project %}
+        <div class="ob-prev-blueprint">
+          <div class="ob-prev-bp-head">
+            <span class="ob-prev-bp-title">Scaffolded blueprint</span>
+            <span class="ob-prev-bp-count" id="ob-prev-bp-count">7 phases</span>
+          </div>
+          <div class="ob-prev-bp-name" id="ob-prev-bp-name">Standard automation</div>
+          <ol class="ob-phase-list" id="ob-phase-list"></ol>
+          <div id="ob-milestone-wrap" hidden>
+            <div class="ob-ms-title">Auto-dated milestones</div>
+            <ul class="ob-ms-list" id="ob-ms-list"></ul>
+          </div>
+        </div>
+        {% endif %}
+      </div>
+    </aside>
   </div>
 </form>
+
+{% if not project %}
+<script type="application/json" id="ob-templates-data">{{ templates|json_script }}</script>
+{% endif %}
 {% endblock %}
 {% block scripts %}<script src="/static/js/project-form.js?v={{ asset_version }}"></script>{% endblock %}

@@ -188,7 +188,7 @@
     // (for example removing a saved work row from an incomplete draft) must
     // be able to open the modal without being blocked by unrelated fields.
     if (trigger.type === "submit") {
-      if (trigger.form && !trigger.form.checkValidity()) {
+      if (trigger.form && !trigger.form.noValidate && !trigger.form.checkValidity()) {
         trigger.form.reportValidity();
         event.preventDefault();
         event.stopImmediatePropagation();
@@ -215,7 +215,9 @@
       if (modalEl && window.bootstrap && window.bootstrap.Modal) {
         const msgEl = document.getElementById("dt-confirm-message");
         const acceptBtn = document.getElementById("dt-confirm-accept");
-        const isDanger = /discard|delete|remove|reject|unlock|return/i.test(trigger.dataset.confirm);
+        const isDanger =
+          trigger.dataset.confirmTone === "danger" ||
+          /discard|delete|remove|reject|unlock|return|deactivate/i.test(trigger.dataset.confirm);
         if (msgEl) msgEl.textContent = trigger.dataset.confirm;
         if (acceptBtn) {
           acceptBtn.className = isDanger ? "btn btn-sm btn-danger" : "btn btn-sm btn-primary";
@@ -326,6 +328,28 @@
       const prob = raidForm.querySelector("#f-probability");
       const imp = raidForm.querySelector("#f-impact");
       const preview = document.getElementById("risk-score-preview");
+      const card = document.getElementById("risk-exposure-card");
+      const scoreNum = document.getElementById("risk-score-num");
+      const scoreFormula = document.getElementById("risk-score-formula");
+      const bandBadge = document.getElementById("risk-band-badge");
+      const bandMeter = document.getElementById("risk-band-meter");
+      const miniMatrix = document.getElementById("risk-mini-matrix");
+      const probWords = { 1: "Rare", 2: "Unlikely", 3: "Possible", 4: "Likely", 5: "Almost certain" };
+      const impWords = { 1: "Minimal", 2: "Minor", 3: "Moderate", 4: "Major", 5: "Severe" };
+      const syncRequiredStar = (fieldId, required) => {
+        const label = raidForm.querySelector(`label[for="${fieldId}"]`);
+        if (!label) return;
+        let star = label.querySelector(".rf-dyn-star");
+        if (required && !star) {
+          star = document.createElement("span");
+          star.className = "text-danger rf-dyn-star";
+          star.setAttribute("aria-hidden", "true");
+          star.textContent = " *";
+          label.appendChild(star);
+        } else if (!required && star) {
+          star.remove();
+        }
+      };
       const updateRiskPreview = () => {
         if (!prob || !imp || !preview) return;
         const p = Number(prob.value || 0);
@@ -336,9 +360,43 @@
         const mediumMax = Number(raidForm.dataset.riskMediumMax || 9);
         const highMax = Number(raidForm.dataset.riskHighMax || 14);
         const band = score <= lowMax ? "Low" : score <= mediumMax ? "Medium" : score <= highMax ? "High" : "Critical";
-        const note = (band === "High" || band === "Critical") ? " (Owner & target date required)" : "";
-        preview.textContent = `Score preview: ${p} × ${i} = ${score} · ${band}${note}`;
+        const tone = band.toLowerCase();
+        const isHigh = band === "High" || band === "Critical";
+        if (card) card.className = `card rf-instrument is-${tone}`;
+        if (scoreNum) scoreNum.textContent = String(score);
+        if (scoreFormula) scoreFormula.textContent = `P${p} ${probWords[p] || ""} × I${i} ${impWords[i] || ""}`;
+        if (bandBadge) {
+          bandBadge.textContent = band;
+          bandBadge.className = `rm-score-badge is-${tone} font-monospace`;
+        }
+        if (bandMeter) {
+          bandMeter.querySelectorAll(".rf-meter-seg").forEach((seg) => {
+            seg.classList.toggle("is-active", seg.dataset.band === tone);
+          });
+        }
+        if (miniMatrix) {
+          miniMatrix.querySelectorAll(".rf-mini-cell").forEach((cell) => {
+            const active = Number(cell.dataset.p) === p && Number(cell.dataset.i) === i;
+            cell.classList.toggle("is-active", active);
+            cell.setAttribute("aria-pressed", active ? "true" : "false");
+          });
+        }
+        syncRequiredStar("f-owner_id", isHigh);
+        syncRequiredStar("f-target_date", isHigh);
+        preview.className = `rf-req-note small${isHigh ? " is-warning" : ""}`;
+        preview.innerHTML = isHigh
+          ? `<i class="bi bi-exclamation-triangle-fill me-1" aria-hidden="true"></i><strong>${band} risk:</strong> Owner and Target date are required before saving.`
+          : `<i class="bi bi-info-circle me-1" aria-hidden="true"></i><strong>${band} risk:</strong> Owner and Target date are optional.`;
       };
+      if (miniMatrix && prob && imp) {
+        miniMatrix.querySelectorAll(".rf-mini-cell").forEach((cell) => {
+          cell.addEventListener("click", () => {
+            prob.value = cell.dataset.p || prob.value;
+            imp.value = cell.dataset.i || imp.value;
+            prob.dispatchEvent(new Event("change", { bubbles: true }));
+          });
+        });
+      }
       if (prob && imp) {
         prob.addEventListener("change", updateRiskPreview);
         imp.addEventListener("change", updateRiskPreview);
@@ -379,6 +437,87 @@
       }
     }
   }
+  // Leave Tracker interactive timeline picker, quick presets & live working-day counter.
+  const leaveForm = document.querySelector("form[data-leave-form]");
+  if (leaveForm) {
+    const startInput = leaveForm.querySelector("#f-start_date");
+    const endInput = leaveForm.querySelector("#f-end_date");
+    const portionSel = leaveForm.querySelector("#f-day_portion");
+    const durBadge = document.getElementById("lv-duration-preview");
+    const holidays = new Set(JSON.parse(leaveForm.dataset.holidays || "[]"));
+    const fmtDate = (d) =>
+      `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+    const parseIso = (s) => {
+      if (!s) return null;
+      const parts = s.split("-").map(Number);
+      if (parts.length !== 3 || parts.some(Number.isNaN)) return null;
+      return new Date(parts[0], parts[1] - 1, parts[2]);
+    };
+    const syncDuration = () => {
+      if (!durBadge || !startInput || !endInput) return;
+      const s = parseIso(startInput.value);
+      const e = parseIso(endInput.value);
+      if (!s || !e || e < s) {
+        durBadge.textContent = "—";
+        return;
+      }
+      const isHalf = portionSel && portionSel.value !== "full";
+      let count = 0;
+      const cur = new Date(s);
+      while (cur <= e && count < 366) {
+        const dow = cur.getDay();
+        if (dow !== 0 && dow !== 6 && !holidays.has(fmtDate(cur))) {
+          count += isHalf ? 0.5 : 1;
+        }
+        cur.setDate(cur.getDate() + 1);
+      }
+      durBadge.textContent = `${count.toFixed(1)} day${count === 1 ? "" : "s"}`;
+      document.querySelectorAll("[data-pick-date]").forEach((btn) => {
+        const iso = btn.dataset.pickDate;
+        btn.classList.toggle("is-selected", iso >= startInput.value && iso <= endInput.value);
+      });
+    };
+    leaveForm.querySelectorAll("[data-preset]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const d = new Date();
+        if (btn.dataset.preset === "tomorrow") d.setDate(d.getDate() + 1);
+        else if (btn.dataset.preset === "next_mon") {
+          const add = (8 - d.getDay()) % 7 || 7;
+          d.setDate(d.getDate() + add);
+        }
+        const iso = fmtDate(d);
+        if (startInput) startInput.value = iso;
+        if (endInput) endInput.value = iso;
+        syncDuration();
+      });
+    });
+    let pickingRange = false;
+    document.querySelectorAll("[data-pick-date]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const iso = btn.dataset.pickDate;
+        if (!iso || !startInput || !endInput) return;
+        if (!pickingRange) {
+          startInput.value = iso;
+          endInput.value = iso;
+          pickingRange = true;
+        } else {
+          if (iso < startInput.value) {
+            endInput.value = startInput.value;
+            startInput.value = iso;
+          } else {
+            endInput.value = iso;
+          }
+          pickingRange = false;
+        }
+        syncDuration();
+      });
+    });
+    [startInput, endInput, portionSel].forEach((el) => {
+      if (el) el.addEventListener("change", syncDuration);
+    });
+    syncDuration();
+  }
+
   // Reveal collapsed server-side validation errors and clear stale messages as users edit.
   const openErrorContainers = (root) => {
     (root || document).querySelectorAll("details").forEach((details) => {

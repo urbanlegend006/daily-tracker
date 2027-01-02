@@ -36,7 +36,9 @@
 
   const inspectorHeading = document.getElementById("inspector-heading");
   if (inspectorHeading && new URLSearchParams(window.location.search).has("selected_entry")) {
-    inspectorHeading.focus();
+    if (window.innerWidth >= 1200) {
+      inspectorHeading.focus({ preventScroll: true });
+    }
   }
 
   const saveBtn = document.getElementById("save-search-preset");

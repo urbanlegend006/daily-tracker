@@ -8,7 +8,7 @@
   'not_assessed': 'gray', 'not_started': 'gray', 'archived': 'gray', 'cancelled': 'gray', 'proposed': 'gray', 'low': 'gray',
   'review': 'amber', 'pending': 'gray', 'not_applicable': 'gray'
 }.get(code, 'gray') -%}
-{%- set icon = {'green': 'check-circle', 'amber': 'exclamation-circle', 'red': 'x-octagon', 'critical': 'exclamation-octagon', 'blue': 'arrow-repeat', 'gray': 'dash-circle'}[tone] -%}
+{%- set icon = {'green': 'check-circle', 'amber': 'exclamation-circle', 'red': 'exclamation-triangle', 'critical': 'x-octagon-fill', 'blue': 'arrow-repeat', 'gray': 'dash-circle'}[tone] -%}
 <span class="status-badge tone-{{ tone }}"><i class="bi bi-{{ icon }}" aria-hidden="true"></i> {{ label(kind, code) }}</span>
 {%- endmacro %}
 
